@@ -1,0 +1,68 @@
+# Allsmith
+
+Allsmith is a 3D CAD program for Windows that you and an AI agent can use on the same model. You sketch, build parts step by step, join them into assemblies and make drawings. An agent such as Claude Code or Codex does the same through [MCP](https://modelcontextprotocol.io). You see each of its changes as it happens and can undo it.
+
+![A drill press vise in Allsmith, assembled from eight different parts](docs/images/assembly.png)
+
+**State:** version 0.1.0 is complete but there is no download yet, so you [build it yourself](#build-it). PCB design is planned for release 2.
+
+## What it can do
+
+- **Parts:** sketches with constraints and dimensions, then extrude, revolve, sweep, loft, hole, fillet, chamfer, shell, pattern, mirror and combine. Every step stays editable. If a change breaks a later step, that step is kept and marked with the reason.
+- **Assemblies:** rigid, revolute, slider, cylindrical and planar joints, an interference check and a bill of materials.
+- **Drawings:** base, projected and section views with dimensions that follow the model, exported as PDF or DXF.
+- **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP and STL.
+- **Agents:** 25 MCP tools and sandboxed JavaScript. Agent access is off until you switch it on, and Allsmith opens no network port.
+
+## Build it
+
+You need Windows 11, [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 22 and the C++ build tools of Visual Studio 2019 or newer. Windows 10 has not been tested. Run this in PowerShell, in the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\fetch-occt.ps1
+rustup target add wasm32-unknown-unknown
+cd apps\desktop
+npm install
+npm run portable
+..\..\target\release\bundle\portable\allsmith\allsmith-desktop.exe
+```
+
+The first line downloads the geometry library [OCCT](https://dev.opencascade.org) into `.deps`. The last line starts Allsmith, and nothing is installed.
+
+- **New version:** close Allsmith and your agents, then run `npm run portable` again. It updates the folder in place.
+- **Installer:** `npm run bundle` puts one into `target\release\bundle\nsis`.
+- **Processor load:** a build uses all cores. `$env:CARGO_BUILD_JOBS = 4` limits it.
+
+## Use it with an agent
+
+![An agent runs a script in the open project, and a banner offers to stop it](docs/images/agent.png)
+
+Open a project, go to **Settings** and switch on **Let AI agents work on the open project**. Then run the command shown there in a terminal. It contains your own paths and looks like this:
+
+```
+claude mcp add allsmith -- "C:\allsmith\cad-mcp.exe" --project "D:\Projects\Motor plate"
+```
+
+For Codex, use `codex mcp add` instead of `claude mcp add`. The agent now works in your window, and nothing is saved until you save. If Allsmith does not have the project open, the agent works on the folder itself and saves after each change.
+
+## Develop
+
+| Folder | Command | What it does |
+|---|---|---|
+| project folder | `cargo test --workspace` | Runs all Rust tests, with the real geometry library |
+| `apps/desktop` | `npm test` | Runs the interface tests |
+| `apps/desktop` | `npm run tauri dev` | Starts the app and reloads the interface when you change it |
+| `apps/desktop` | `npm run dev` | Serves the interface with a sample project to a browser, without the app |
+
+Before the last two, run `npm run renderer` in `apps/desktop` and `cargo build -p kernel-worker -p cad-mcp` in the project folder once.
+
+| Folder | Contents |
+|---|---|
+| `crates` | Modeling, drawings, geometry, storage, rendering and agent access, one crate per component |
+| `apps/desktop` | The Tauri app: the Rust side in `src-tauri`, the React interface in `src` |
+| `tests` | Tests that span several components |
+| `docs/design` | [The design](docs/design/cad-foundation.md) with all requirements and decisions, and [the cases that must pass](docs/design/cad-foundation.tests.md) |
+
+## License
+
+Allsmith is free software under the [GNU General Public License, version 3](LICENSE). The built program contains other libraries, among them OCCT, FFmpeg and FreeImage. Their licenses are in its `licenses` folder, and `scripts/fetch-sources.ps1` downloads the sources that have to accompany a release.

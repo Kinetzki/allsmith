@@ -1,0 +1,51 @@
+.fd-pick {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 3px 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-input);
+  text-align: left;
+}
+
+.fd-pick:hover {
+  border-color: var(--text-faint);
+}
+
+.fd-pick[aria-pressed="true"] {
+  border: 1px solid var(--accent);
+  background: var(--surface-active);
+}
+
+.fd-chosen {
+  max-height: 132px;
+  margin-top: 2px;
+  overflow-y: auto;
+}
+
+.fd-chosen li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fd-name {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
+.fd-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fd-lost {
+  color: var(--danger);
+}
+
+.fd-lost > span {
+  white-space: normal;
+}

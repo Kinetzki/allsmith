@@ -1,0 +1,84 @@
+.vp-pane {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  height: 100%;
+  background: linear-gradient(var(--canvas-top), var(--canvas-bottom));
+  color: var(--canvas-text);
+  touch-action: none;
+}
+
+.vp-pane:focus-visible {
+  outline-offset: -2px;
+}
+
+.vp-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.vp-chrome {
+  position: absolute;
+  top: var(--gap-2);
+  right: var(--gap-2);
+  display: grid;
+  justify-items: end;
+  gap: var(--gap-2);
+  max-width: min(420px, 60%);
+  color: var(--text);
+}
+
+.vp-controls,
+.vp-prompt,
+.vp-chrome .ui-error-note {
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface-panel);
+}
+
+.vp-controls {
+  padding: 2px;
+}
+
+.vp-prompt {
+  padding: 5px 10px;
+}
+
+.vp-chrome .ui-error-note {
+  border-left: 2px solid var(--danger);
+}
+
+.vp-empty {
+  position: absolute;
+  /* The axis cross stands in the lower left corner. */
+  inset: auto 110px 14%;
+  color: var(--canvas-muted);
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.vp-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: var(--gap-4);
+  text-align: center;
+}
+
+.vp-message h2 {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.vp-reason {
+  max-width: 480px;
+  color: var(--canvas-muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}

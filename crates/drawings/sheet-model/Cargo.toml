@@ -1,0 +1,15 @@
+[package]
+name = "allsmith-sheet-model"
+description = "The laid-out 2D sheet that the engine produces and the exporter encodes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-doc-model.workspace = true
+serde.workspace = true
+ts-rs.workspace = true

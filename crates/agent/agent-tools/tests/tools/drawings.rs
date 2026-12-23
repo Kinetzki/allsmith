@@ -1,0 +1,153 @@
+use serde_json::{Value, json};
+
+use crate::support::{Bench, part_ref};
+
+fn sheet_with_one_view(bench: &Bench) -> (Value, Value, Value) {
+    let made = bench.add_box("Plate", [40.0, 20.0, 10.0]);
+    let drawing = bench.change("add_drawing", json!({ "name": "Sheet" }))["drawing"].clone();
+    let bottom = bench.shapes(&made.part, json!({ "kind": "edge", "near": [20, 0, 0], "limit": 1 }));
+    let edits = json!([
+        {
+            "type": "add_view",
+            "view": {
+                "id": "front",
+                "name": "Front",
+                "position": [100, 100],
+                "kind": { "type": "base", "model": part_ref(&made.part), "direction": "front" },
+            },
+        },
+        {
+            "type": "add_view",
+            "view": { "position": [100, 200], "kind": { "type": "projected", "parent": "front", "side": "above" } },
+        },
+        {
+            "type": "add_dimension",
+            "dimension": {
+                "id": "width",
+                "view": "front",
+                "kind": { "type": "linear", "a": { "shape": bottom[0]["reference"] } },
+                "text_at": [0, -20],
+            },
+        },
+        { "type": "set_title_block", "title_block": { "title": "Plate", "number": "1" } },
+    ]);
+    let edited = bench.change("edit_drawing", json!({ "drawing": drawing, "edits": edits }));
+    (made.part, drawing, edited["ids"].clone())
+}
+
+#[test]
+fn t_tools_07_views_and_dimensions_are_drawn_and_measured() {
+    let bench = Bench::new();
+    let (_, drawing, ids) = sheet_with_one_view(&bench);
+    let labels: Vec<_> = ids.as_object().unwrap().keys().cloned().collect();
+    assert_eq!(labels, ["front", "width"]);
+
+    let shown = bench.call("get_drawing", json!({ "drawing": drawing })).unwrap();
+    assert_eq!((&shown["revision"], &shown["title_block"]["title"]), (&json!(bench.revision()), &json!("Plate")));
+    let views = shown["views"].as_array().unwrap();
+    assert_eq!(views.len(), 2);
+    assert_eq!((&views[0]["id"], &views[0]["outcome"]["type"]), (&ids["front"], &json!("drawn")), "{shown}");
+    let dimension = &views[0]["outcome"]["dimensions"][0];
+    assert_eq!(dimension["id"], ids["width"]);
+    assert_eq!((&dimension["outcome"]["value"], &dimension["outcome"]["text"]), (&json!(40.0), &json!("40")));
+    assert!(!shown.to_string().contains("visible"), "drawn lines are left out: {shown}");
+}
+
+#[test]
+fn t_tools_07_projected_views_move_along_with_their_parent() {
+    let bench = Bench::new();
+    let (part, drawing, ids) = sheet_with_one_view(&bench);
+    let cut = json!({ "type": "section", "parent": ids["front"], "origin": [20, 0, 0], "normal": [1, 0, 0] });
+    let section = json!({ "name": "Section A-A", "position": [250, 100], "kind": cut });
+    let kind = json!({ "type": "base", "model": part_ref(&part), "direction": "front" });
+    let moved = json!({ "id": ids["front"], "name": "Front", "position": [120, 90], "kind": kind });
+    let edits = json!([{ "type": "add_view", "view": section }, { "type": "edit_view", "view": moved }]);
+    bench.change("edit_drawing", json!({ "drawing": drawing, "edits": edits }));
+
+    let shown = bench.call("get_drawing", json!({ "drawing": drawing })).unwrap();
+    let views = shown["views"].as_array().unwrap();
+    let positions: Vec<_> = views.iter().map(|view| view["position"].clone()).collect();
+    assert_eq!(positions, [json!([120.0, 90.0]), json!([120.0, 190.0]), json!([250.0, 100.0])]);
+    assert!(!shown.to_string().contains("cutting_lines"), "drawn lines are left out: {shown}");
+}
+
+#[test]
+fn t_tools_07_a_view_of_a_deleted_part_says_so() {
+    let bench = Bench::new();
+    let (part, drawing, _) = sheet_with_one_view(&bench);
+    bench.change("delete_item", json!({ "item": part_ref(&part) }));
+    let shown = bench.call("get_drawing", json!({ "drawing": drawing })).unwrap();
+    assert_eq!(shown["views"][0]["outcome"]["type"], "failed", "{shown}");
+}
+
+#[test]
+fn t_tools_07_a_dimension_that_lost_its_edge_says_so() {
+    let bench = Bench::new();
+    let (part, drawing, ids) = sheet_with_one_view(&bench);
+    let block = json!([{ "type": "rectangle", "label": "block", "min": [60, 0], "max": [75, 20] }]);
+    let sketch = json!({ "part": part, "plane": { "type": "xy" }, "shapes": block });
+    let sketch = bench.change("add_sketch", sketch)["sketch"].clone();
+    let kind = json!({ "type": "extrude", "sketch": sketch, "distance": 10, "operation": { "type": "new_body" } });
+    let extrude = bench.change("add_feature", json!({ "part": part, "kind": kind }))["feature"].clone();
+    let edge = bench.shapes(&part, json!({ "kind": "edge", "near": [67.5, 0, 0], "limit": 1 }))[0]["reference"].clone();
+    let kind = json!({ "type": "linear", "a": { "shape": edge } });
+    let dimension = json!({ "view": ids["front"], "kind": kind, "text_at": [30, -20] });
+    let edits = json!([{ "type": "add_dimension", "dimension": dimension }]);
+    bench.change("edit_drawing", json!({ "drawing": drawing, "edits": edits }));
+    let outcomes = || {
+        let shown = bench.call("get_drawing", json!({ "drawing": drawing })).unwrap();
+        [0, 1].map(|index| shown["views"][0]["outcome"]["dimensions"][index]["outcome"].clone())
+    };
+    assert_eq!(outcomes().map(|outcome| outcome["text"].clone()), ["40", "15"]);
+
+    bench.change("delete_feature", json!({ "part": part, "feature": extrude }));
+    let [kept, lost] = outcomes();
+    assert_eq!(kept["text"], "40");
+    assert_eq!(lost["type"], "dangling");
+    assert!(lost["reason"].as_str().is_some_and(|reason| !reason.is_empty()), "{lost}");
+    assert_eq!((lost.get("value"), lost.get("text")), (None, None), "the old number is gone");
+}
+
+#[test]
+fn t_tools_07_a_dimension_that_its_view_cannot_show_moves_to_another_view() {
+    let bench = Bench::new();
+    let (part, drawing, ids) = sheet_with_one_view(&bench);
+    let edit = |edit: Value| bench.change("edit_drawing", json!({ "drawing": drawing, "edits": [edit] }));
+    let views = || bench.call("get_drawing", json!({ "drawing": drawing })).unwrap()["views"].clone();
+    let depth = bench.shapes(&part, json!({ "kind": "edge", "near": [0, 10, 0], "limit": 1 }))[0]["reference"].clone();
+    let mut dimension = json!({
+        "id": "depth",
+        "view": ids["front"],
+        "kind": { "type": "linear", "a": { "shape": depth } },
+        "text_at": [-30, 0],
+    });
+    let added = edit(json!({ "type": "add_dimension", "dimension": dimension }));
+    let before = views();
+    let hidden = &before[0]["outcome"]["dimensions"][1]["outcome"];
+    assert_eq!(hidden["type"], "dangling", "the edge runs straight into the front view: {hidden}");
+    assert!(hidden["reason"].as_str().is_some_and(|reason| !reason.is_empty()), "{hidden}");
+
+    dimension["id"] = added["ids"]["depth"].clone();
+    dimension["view"] = before[1]["id"].clone();
+    edit(json!({ "type": "edit_dimension", "dimension": dimension }));
+    let after = views();
+    assert_eq!(after[0]["outcome"]["dimensions"].as_array().unwrap().len(), 1, "nothing stays behind");
+    assert_eq!(after[1]["outcome"]["dimensions"][0]["outcome"]["text"], "20");
+}
+
+#[test]
+fn t_tools_07_drawings_are_exported() {
+    let bench = Bench::new();
+    let (part, drawing, _) = sheet_with_one_view(&bench);
+    let item = json!({ "type": "drawing", "id": drawing });
+    let export =
+        |format: &str, path: &str| bench.call("export_file", json!({ "item": item, "format": format, "path": path }));
+    assert_eq!(export("pdf", "out/plate.pdf").unwrap()["path"], "out/plate.pdf");
+    assert!(bench.repository.export("out/plate.pdf").unwrap().starts_with(b"%PDF-"));
+    export("dxf", "out/plate.dxf").unwrap();
+    let dxf = String::from_utf8(bench.repository.export("out/plate.dxf").unwrap()).unwrap();
+    assert!(dxf.trim_start().starts_with('0') && dxf.trim_end().ends_with("EOF"));
+    assert_eq!(export("step", "out/plate.step").unwrap_err().code, "INVALID_ARGS");
+    let model = json!({ "item": part_ref(&part), "format": "pdf", "path": "out/part.pdf" });
+    assert_eq!(bench.call("export_file", model).unwrap_err().code, "INVALID_ARGS");
+}

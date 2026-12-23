@@ -1,0 +1,155 @@
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::{
+    AssemblyId, Dimension, DimensionId, DisplayUnits, DrawingId, DrawingView, Feature, FeatureId, FeatureKind,
+    Instance, InstanceId, Joint, JointId, PartId, Sheet, SketchEdit, TitleBlock, Transform, ViewId,
+};
+
+/// Every change to a project. Ids left out by the caller are generated while deserializing,
+/// so replaying a stored command always recreates the same ids.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum Command {
+    RenameProject {
+        name: String,
+    },
+    SetUnits {
+        units: DisplayUnits,
+    },
+
+    AddPart {
+        #[serde(default = "PartId::new")]
+        id: PartId,
+        name: String,
+    },
+    RenamePart {
+        part: PartId,
+        name: String,
+    },
+    DeletePart {
+        part: PartId,
+    },
+
+    AddFeature {
+        part: PartId,
+        feature: Feature,
+        /// Inserts after this feature. Appends when left out.
+        #[serde(default)]
+        after: Option<FeatureId>,
+    },
+    /// Replaces all parameters. The feature type cannot change.
+    EditFeature {
+        part: PartId,
+        feature: FeatureId,
+        kind: FeatureKind,
+    },
+    RenameFeature {
+        part: PartId,
+        feature: FeatureId,
+        name: String,
+    },
+    DeleteFeature {
+        part: PartId,
+        feature: FeatureId,
+    },
+    /// Applies the edits in order as one change.
+    EditSketch {
+        part: PartId,
+        sketch: FeatureId,
+        edits: Vec<SketchEdit>,
+    },
+
+    AddAssembly {
+        #[serde(default = "AssemblyId::new")]
+        id: AssemblyId,
+        name: String,
+    },
+    RenameAssembly {
+        assembly: AssemblyId,
+        name: String,
+    },
+    DeleteAssembly {
+        assembly: AssemblyId,
+    },
+    AddInstance {
+        assembly: AssemblyId,
+        instance: Instance,
+    },
+    /// Also removes the instance's joints.
+    DeleteInstance {
+        assembly: AssemblyId,
+        instance: InstanceId,
+    },
+    PlaceInstance {
+        assembly: AssemblyId,
+        instance: InstanceId,
+        placement: Transform,
+        grounded: bool,
+    },
+    AddJoint {
+        assembly: AssemblyId,
+        joint: Joint,
+    },
+    /// Replaces the joint with the same id.
+    EditJoint {
+        assembly: AssemblyId,
+        joint: Joint,
+    },
+    DeleteJoint {
+        assembly: AssemblyId,
+        joint: JointId,
+    },
+
+    AddDrawing {
+        #[serde(default = "DrawingId::new")]
+        id: DrawingId,
+        name: String,
+        #[serde(default)]
+        sheet: Sheet,
+    },
+    RenameDrawing {
+        drawing: DrawingId,
+        name: String,
+    },
+    DeleteDrawing {
+        drawing: DrawingId,
+    },
+    SetSheet {
+        drawing: DrawingId,
+        sheet: Sheet,
+    },
+    SetTitleBlock {
+        drawing: DrawingId,
+        title_block: TitleBlock,
+    },
+    AddView {
+        drawing: DrawingId,
+        view: DrawingView,
+    },
+    /// Replaces the view with the same id. Views projected from it move along with it.
+    EditView {
+        drawing: DrawingId,
+        view: DrawingView,
+    },
+    /// Also removes the view's dimensions and the views projected from it.
+    DeleteView {
+        drawing: DrawingId,
+        view: ViewId,
+    },
+    AddDimension {
+        drawing: DrawingId,
+        dimension: Dimension,
+    },
+    /// Replaces the dimension with the same id.
+    EditDimension {
+        drawing: DrawingId,
+        dimension: Dimension,
+    },
+    DeleteDimension {
+        drawing: DrawingId,
+        dimension: DimensionId,
+    },
+}

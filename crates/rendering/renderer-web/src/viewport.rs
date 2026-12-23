@@ -1,0 +1,131 @@
+use std::{cell::RefCell, rc::Rc};
+
+use allsmith_renderer::Backend;
+use wasm_bindgen::prelude::*;
+use web_sys::HtmlCanvasElement;
+
+use crate::{
+    convert::{ProjectionName, ViewName, bodies, pick_from_js, pick_to_js, projection, standard_view, vector},
+    host::Host,
+};
+
+/// A canvas that shows a scene. Positions are CSS pixels from the canvas's top left corner.
+#[wasm_bindgen]
+pub struct Viewport {
+    host: Rc<RefCell<Host>>,
+}
+
+#[wasm_bindgen]
+impl Viewport {
+    /// Uses WebGPU, or WebGL2 where that is missing. Rejects when neither works. Calls `redraw` when a frame
+    /// is due that nobody asked for, because the graphics device was replaced or has failed.
+    pub async fn create(
+        canvas: HtmlCanvasElement,
+        #[wasm_bindgen(unchecked_param_type = "() => void")] redraw: js_sys::Function,
+    ) -> Result<Viewport, JsError> {
+        Ok(Self { host: Host::open(canvas, redraw).await? })
+    }
+
+    #[wasm_bindgen(getter, unchecked_return_type = "\"webgpu\" | \"webgl2\"")]
+    pub fn backend(&self) -> String {
+        match self.host.borrow().backend {
+            Backend::WebGpu => "webgpu",
+            Backend::WebGl2 => "webgl2",
+        }
+        .to_owned()
+    }
+
+    /// Replaces every body and keeps the camera. Throws and changes nothing when the buffer or a mesh is damaged.
+    #[wasm_bindgen(js_name = setScene)]
+    pub fn set_scene(&self, bytes: &[u8]) -> Result<(), JsError> {
+        Ok(self.host.borrow_mut().viewport.set_scene(bodies(bytes)?)?)
+    }
+
+    /// Adds bodies, or replaces those with the same id and drops highlights on them.
+    #[wasm_bindgen(js_name = updateBodies)]
+    pub fn update_bodies(&self, bytes: &[u8]) -> Result<(), JsError> {
+        Ok(self.host.borrow_mut().viewport.update_bodies(bodies(bytes)?)?)
+    }
+
+    #[wasm_bindgen(js_name = removeBody)]
+    pub fn remove_body(&self, id: &str) {
+        self.host.borrow_mut().viewport.remove_body(id);
+    }
+
+    pub fn resize(
+        &self,
+        #[wasm_bindgen(js_name = cssWidth)] css_width: f64,
+        #[wasm_bindgen(js_name = cssHeight)] css_height: f64,
+        #[wasm_bindgen(js_name = pixelRatio)] pixel_ratio: f64,
+    ) {
+        self.host.borrow_mut().viewport.resize(css_width, css_height, pixel_ratio);
+    }
+
+    pub fn orbit(&self, dx: f64, dy: f64) {
+        self.host.borrow_mut().viewport.orbit(dx, dy);
+    }
+
+    pub fn pan(&self, dx: f64, dy: f64) {
+        self.host.borrow_mut().viewport.pan(dx, dy);
+    }
+
+    /// Enlarges the picture `factor` times (below 1 shrinks it) and keeps the point at (x, y) in place.
+    pub fn zoom(&self, factor: f64, x: f64, y: f64) {
+        self.host.borrow_mut().viewport.zoom(factor, x, y);
+    }
+
+    /// Looks from a named direction at the whole scene.
+    #[wasm_bindgen(js_name = setStandardView)]
+    pub fn set_standard_view(&self, name: ViewName) -> Result<(), JsError> {
+        self.host.borrow_mut().viewport.set_standard_view(standard_view(name)?);
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = setProjection)]
+    pub fn set_projection(&self, kind: ProjectionName) -> Result<(), JsError> {
+        self.host.borrow_mut().viewport.set_projection(projection(kind)?);
+        Ok(())
+    }
+
+    /// Shows the whole scene without turning.
+    pub fn fit(&self) {
+        self.host.borrow_mut().viewport.fit();
+    }
+
+    /// Faces the front of a plane, with its origin in the middle, at the current scale.
+    #[wasm_bindgen(js_name = lookAtPlane)]
+    pub fn look_at_plane(&self, origin: &[f32], normal: &[f32], up: &[f32]) -> Result<(), JsError> {
+        self.host.borrow_mut().viewport.look_at_plane(vector(origin)?, vector(normal)?, vector(up)?);
+        Ok(())
+    }
+
+    #[wasm_bindgen(unchecked_return_type = "Pick | undefined")]
+    pub fn pick(&self, x: f64, y: f64) -> Result<JsValue, JsValue> {
+        self.host.borrow().viewport.pick(x, y).map_or(Ok(JsValue::UNDEFINED), |pick| pick_to_js(&pick))
+    }
+
+    /// Replaces the highlight. Picks that are not in the scene are not drawn.
+    #[wasm_bindgen(js_name = setHighlight)]
+    pub fn set_highlight(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "Pick | undefined")] hover: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Pick[]")] selected: Vec<JsValue>,
+    ) -> Result<(), JsError> {
+        let hover = if hover.is_undefined() || hover.is_null() { None } else { Some(pick_from_js(&hover)?) };
+        let selected = selected.iter().map(pick_from_js).collect::<Result<_, _>>()?;
+        self.host.borrow_mut().viewport.set_highlight(hover, selected);
+        Ok(())
+    }
+
+    /// Column-major matrix from model millimetres to clip space, for overlays. Depth runs from 0 (near) to 1 (far).
+    #[wasm_bindgen(js_name = viewProjection)]
+    pub fn view_projection(&self) -> Box<[f32]> {
+        self.host.borrow().viewport.view_projection().into()
+    }
+
+    /// Draws one frame. Does nothing while a lost graphics device is being replaced. Once drawing has failed,
+    /// this and every later call throws, and only a new viewport helps.
+    pub fn render(&self) -> Result<(), JsError> {
+        Ok(self.host.borrow_mut().draw()?)
+    }
+}

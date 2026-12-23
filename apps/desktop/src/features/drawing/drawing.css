@@ -1,0 +1,244 @@
+.dw-pane {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  height: 100%;
+  background: var(--surface-app);
+  touch-action: none;
+}
+
+.dw-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dw-canvas path,
+.dw-canvas circle,
+.dw-canvas rect {
+  fill: none;
+}
+
+.dw-placing {
+  cursor: crosshair;
+}
+
+.dw-canvas .dw-paper {
+  fill: #ffffff;
+  stroke: var(--line-strong);
+  stroke-width: 0.3;
+}
+
+.dw-canvas text {
+  fill: #14181c;
+}
+
+.dw-border path,
+.dw-border circle,
+.dw-border rect {
+  stroke: #14181c;
+  stroke-width: 0.25;
+}
+
+.dw-border .dw-frame {
+  stroke-width: 0.5;
+}
+
+.dw-canvas .dw-label {
+  fill: #55616d;
+}
+
+.dw-visible {
+  stroke: #14181c;
+  stroke-linejoin: round;
+  stroke-width: 0.5;
+}
+
+.dw-hidden {
+  stroke: #14181c;
+  stroke-dasharray: 3 1.5;
+  stroke-width: 0.25;
+}
+
+.dw-hatch {
+  stroke: #14181c;
+  stroke-width: 0.18;
+}
+
+.dw-cutting-line {
+  stroke: #14181c;
+  stroke-dasharray: 6 1 0.5 1;
+  stroke-width: 0.25;
+}
+
+.dw-cutting-ends {
+  stroke: #14181c;
+  stroke-width: 0.5;
+}
+
+.dw-canvas .dw-failed rect {
+  fill: #fdf1f0;
+  stroke: #b3312b;
+  stroke-dasharray: 2 1;
+  stroke-width: 0.4;
+}
+
+.dw-failed p {
+  padding: 3px;
+  color: #b3312b;
+  font-size: 3.4px;
+  line-height: 4.6px;
+  overflow-wrap: anywhere;
+}
+
+.dw-canvas .dw-selection {
+  fill: rgb(31 111 184 / 7%);
+  stroke: #1f6fb8;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.dw-dimension-lines {
+  stroke: #14181c;
+  stroke-width: 0.25;
+}
+
+.dw-canvas .dw-arrows {
+  fill: #14181c;
+}
+
+.dw-canvas .dw-dimension rect {
+  fill: transparent;
+}
+
+.dw-dimension:hover rect {
+  stroke: #1f6fb8;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.dw-selected .dw-dimension-lines {
+  stroke: #1f6fb8;
+}
+
+.dw-canvas .dw-selected text,
+.dw-canvas .dw-selected .dw-arrows {
+  fill: #1f6fb8;
+}
+
+.dw-canvas .dw-dangling rect {
+  fill: #fdf1f0;
+  stroke: #b3312b;
+  stroke-dasharray: 3 2;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.dw-canvas .dw-dangling text {
+  fill: #b3312b;
+}
+
+.dw-canvas .dw-edge {
+  stroke: transparent;
+  stroke-linecap: round;
+  pointer-events: stroke;
+}
+
+.dw-canvas .dw-edge:hover {
+  stroke: rgb(31 111 184 / 45%);
+}
+
+.dw-canvas .dw-edge-picked {
+  stroke: rgb(217 102 10 / 60%);
+}
+
+.dw-ghost,
+.dw-ghost rect,
+.dw-ghost path {
+  stroke: #1f6fb8;
+  stroke-dasharray: 5 4;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.dw-ghost .dw-cut {
+  stroke: #d9660a;
+  stroke-dasharray: 14 4 3 4;
+  stroke-width: 2;
+}
+
+.dw-chrome {
+  position: absolute;
+  top: var(--gap-2);
+  right: var(--gap-2);
+  display: grid;
+  justify-items: end;
+  gap: var(--gap-2);
+  max-width: min(420px, 60%);
+}
+
+.dw-controls,
+.dw-hint,
+.dw-chrome .ui-error-note {
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface-panel);
+}
+
+.dw-controls {
+  padding: 2px;
+}
+
+.dw-hint {
+  padding: 5px 10px;
+}
+
+.dw-message {
+  position: absolute;
+  inset: auto 0 45%;
+  color: #55616d;
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.dw-form {
+  display: grid;
+  gap: var(--gap-2);
+  padding: 2px var(--gap-3) var(--gap-3);
+}
+
+.dw-form p {
+  color: var(--text-muted);
+}
+
+.dw-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.dw-dangling-list li {
+  padding: 0 4px 4px;
+}
+
+.dw-dangling-list button {
+  display: flex;
+  gap: 7px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+
+.dw-dangling-list button:hover {
+  background: var(--surface-hover);
+}
+
+.dw-dangling-list .ui-icon {
+  margin-top: 1px;
+  color: var(--danger);
+}

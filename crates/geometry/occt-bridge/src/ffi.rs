@@ -1,0 +1,230 @@
+//! The C++ boundary. Only plain data and shared shape handles cross it.
+
+// `cxx` generates the unsafe glue for the functions declared here.
+#![allow(unsafe_code)]
+
+#[cxx::bridge(namespace = "allsmith")]
+pub(crate) mod bridge {
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct Frame {
+        origin: [f64; 3],
+        x_direction: [f64; 3],
+        normal: [f64; 3],
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum SegmentKind {
+        Line,
+        Arc,
+        Circle,
+    }
+
+    /// One curve of a loop, in the direction the loop runs. Lines ignore the circle's fields,
+    /// and a circle starts and ends at `start`.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct Segment {
+        kind: SegmentKind,
+        start: [f64; 2],
+        end: [f64; 2],
+        center: [f64; 2],
+        radius: f64,
+        clockwise: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq)]
+    struct Loop {
+        segments: Vec<Segment>,
+    }
+
+    /// The first loop is the outline, counter-clockwise. The others are holes, clockwise.
+    #[derive(Debug, Clone, PartialEq)]
+    struct Region {
+        loops: Vec<Loop>,
+    }
+
+    /// `edges[i]` is the edge made from the i-th segment, counted through all regions.
+    struct Profile {
+        shape: SharedPtr<Shape>,
+        edges: Vec<u32>,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Relation {
+        /// The face is what remains of face `source`.
+        Kept,
+        /// The face was made from face, edge or vertex `source`.
+        FromFace,
+        FromEdge,
+        FromVertex,
+        /// The face closes a sweep where it starts or ends. `source` is the profile's face.
+        Start,
+        End,
+    }
+
+    /// Where a face of a result came from.
+    #[derive(Debug, Clone, PartialEq)]
+    struct Origin {
+        face: u32,
+        relation: Relation,
+        /// Which input: 0 is the first, tools of a boolean follow from 1.
+        operand: u32,
+        source: u32,
+        /// For edges and vertices, the input's faces that meet there.
+        around: Vec<u32>,
+    }
+
+    struct Traced {
+        shape: SharedPtr<Shape>,
+        origins: Vec<Origin>,
+    }
+
+    struct Operand {
+        shape: SharedPtr<Shape>,
+    }
+
+    /// `matrix` holds the first three rows of a rigid placement.
+    struct Placed {
+        shape: SharedPtr<Shape>,
+        name: String,
+        matrix: [f64; 12],
+    }
+
+    struct StepContent {
+        solids: Vec<Operand>,
+        left_out: u32,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum BooleanKind {
+        Union,
+        Cut,
+        Intersect,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum SurfaceType {
+        Plane,
+        Cylinder,
+        Cone,
+        Sphere,
+        Torus,
+        Other,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum CurveType {
+        Line,
+        Circle,
+        Other,
+    }
+
+    #[derive(Debug, Clone, PartialEq)]
+    struct FaceData {
+        surface: SurfaceType,
+        origin: [f64; 3],
+        direction: [f64; 3],
+        x_direction: [f64; 3],
+        area: f64,
+        /// Zero when the surface has none.
+        radius: f64,
+        /// Faces that share an edge with this one.
+        neighbors: Vec<u32>,
+    }
+
+    #[derive(Debug, Clone, PartialEq)]
+    struct EdgeData {
+        curve: CurveType,
+        start: [f64; 3],
+        end: [f64; 3],
+        origin: [f64; 3],
+        direction: [f64; 3],
+        x_direction: [f64; 3],
+        length: f64,
+        /// Zero when the curve has none.
+        radius: f64,
+        /// The faces on its left and right when walking from start to end on the outside. Just
+        /// one when the edge lies within a single face, and more where solids touch at an edge.
+        sides: Vec<u32>,
+        /// Faces that touch only an end of the edge.
+        at_start: Vec<u32>,
+        at_end: Vec<u32>,
+        /// Whether the sides meet without a crease, as where two flush blocks are joined.
+        smooth: bool,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct Measures {
+        volume: f64,
+        area: f64,
+        bounds_min: [f64; 3],
+        bounds_max: [f64; 3],
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    struct Range {
+        start: u32,
+        count: u32,
+    }
+
+    /// Faces and edges in the shape's own order.
+    #[derive(Debug, Clone, PartialEq)]
+    struct MeshData {
+        positions: Vec<f32>,
+        normals: Vec<f32>,
+        indices: Vec<u32>,
+        faces: Vec<Range>,
+        edge_positions: Vec<f32>,
+        edges: Vec<Range>,
+    }
+
+    /// Alternating x and y in the view's frame.
+    #[derive(Debug, Clone, PartialEq)]
+    struct Line2 {
+        points: Vec<f64>,
+    }
+
+    #[derive(Debug, Clone, PartialEq)]
+    struct ViewData {
+        visible: Vec<Line2>,
+        hidden: Vec<Line2>,
+    }
+
+    unsafe extern "C++" {
+        include!("bridge.hxx");
+
+        type Shape;
+
+        fn prepare_process() -> Result<()>;
+
+        fn make_profile(frame: &Frame, regions: &[Region]) -> Result<Profile>;
+        fn make_path(frame: &Frame, segments: &[Segment]) -> Result<SharedPtr<Shape>>;
+
+        fn extrude(profile: &Shape, vector: &[f64; 3]) -> Result<Traced>;
+        fn revolve(profile: &Shape, origin: &[f64; 3], direction: &[f64; 3], degrees: f64) -> Result<Traced>;
+        fn sweep(profile: &Shape, path: &Shape) -> Result<Traced>;
+        fn loft(profiles: &[Operand], ruled: bool) -> Result<Traced>;
+
+        fn boolean(target: &Shape, tools: &[Operand], kind: BooleanKind) -> Result<Traced>;
+        fn unify(shape: &Shape, kept_edges: &[u32]) -> Result<Traced>;
+
+        fn fillet(body: &Shape, edges: &[u32], radius: f64) -> Result<Traced>;
+        fn chamfer(body: &Shape, edges: &[u32], distance: f64) -> Result<Traced>;
+        fn shell(body: &Shape, openings: &[u32], thickness: f64) -> Result<Traced>;
+
+        fn transformed(shape: &Shape, matrix: &[f64; 12]) -> Result<Traced>;
+        fn compound(parts: &[Operand]) -> Result<SharedPtr<Shape>>;
+
+        fn face_count(shape: &Shape) -> u32;
+        fn describe_faces(shape: &Shape) -> Result<Vec<FaceData>>;
+        fn describe_edges(shape: &Shape) -> Result<Vec<EdgeData>>;
+        fn measure(shape: &Shape) -> Result<Measures>;
+
+        fn tessellate(shape: &Shape, linear: f64, degrees: f64) -> Result<MeshData>;
+
+        fn write_step(items: &[Placed]) -> Result<Vec<u8>>;
+        fn read_step(bytes: &[u8]) -> Result<StepContent>;
+
+        fn project(items: &[Placed], view: &Frame, tolerance: f64) -> Result<ViewData>;
+        fn outline(shape: &Shape, face: u32, view: &Frame, tolerance: f64) -> Result<Vec<Line2>>;
+    }
+}

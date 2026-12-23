@@ -1,0 +1,86 @@
+//! Builds one feature on top of a part.
+
+mod combine;
+mod dress;
+mod hole;
+mod import;
+mod pattern;
+mod solid;
+
+use std::rc::Rc;
+
+use allsmith_doc_model::{BodyOperation, Feature, FeatureKind, Sketch};
+
+use crate::{
+    datum,
+    error::{Rejection, Result},
+    named::NamedShape,
+    sketch,
+    state::{PartState, PlacedSketch, Tool},
+};
+
+pub fn build(input: &PartState, feature: &Feature, import: Option<&[u8]>) -> Result<PartState> {
+    let mut state = input.clone();
+    state.remark = None;
+    match &feature.kind {
+        FeatureKind::Sketch { sketch } => place_sketch(&mut state, feature, sketch)?,
+        FeatureKind::Extrude { sketch, distance, direction, operation } => {
+            let solid = solid::extrude(input, feature.id, *sketch, *distance, *direction)?;
+            apply(&mut state, feature, vec![solid], *operation)?;
+        }
+        FeatureKind::Revolve { sketch, axis, angle, operation } => {
+            let solid = solid::revolve(input, feature.id, *sketch, axis, *angle)?;
+            apply(&mut state, feature, vec![solid], *operation)?;
+        }
+        FeatureKind::Sweep { profile, path, operation } => {
+            let solid = solid::sweep(input, feature.id, *profile, *path)?;
+            apply(&mut state, feature, vec![solid], *operation)?;
+        }
+        FeatureKind::Loft { profiles, ruled, operation } => {
+            let solid = solid::loft(input, feature.id, profiles, *ruled)?;
+            apply(&mut state, feature, vec![solid], *operation)?;
+        }
+        FeatureKind::Hole { sketch, diameter, depth, style, thread: _, target } => {
+            let operation = BodyOperation::Cut { target: *target };
+            let body = &state.bodies[combine::target(&state, *target)?].solid;
+            let drill = hole::Drill { diameter: *diameter, depth: *depth, style: *style };
+            let cutters = hole::cutters(input, feature.id, *sketch, &drill, body)?;
+            apply(&mut state, feature, cutters, operation)?;
+        }
+        FeatureKind::Fillet { edges, radius } => dress::fillet(&mut state, feature.id, edges, *radius)?,
+        FeatureKind::Chamfer { edges, distance } => dress::chamfer(&mut state, feature.id, edges, *distance)?,
+        FeatureKind::Shell { openings, thickness } => dress::shell(&mut state, feature.id, openings, *thickness)?,
+        FeatureKind::LinearPattern { source, axis, spacing, count } => {
+            let placements = pattern::linear(datum::axis(input, axis)?, *spacing, *count)?;
+            pattern::repeat(&mut state, feature.id, *source, &placements)?;
+        }
+        FeatureKind::CircularPattern { source, axis, angle, count } => {
+            let placements = pattern::circular(datum::axis(input, axis)?, *angle, *count)?;
+            pattern::repeat(&mut state, feature.id, *source, &placements)?;
+        }
+        FeatureKind::Mirror { source, plane } => {
+            let placement = crate::placement::mirror(&datum::plane(input, plane)?);
+            pattern::repeat(&mut state, feature.id, *source, &[placement])?;
+        }
+        FeatureKind::Boolean { target, tools, operation } => {
+            combine::bodies(&mut state, feature.id, *target, tools, *operation)?;
+        }
+        FeatureKind::Imported { .. } => import::solids(&mut state, feature.id, import)?,
+    }
+    state.forget_topology();
+    Ok(state)
+}
+
+fn place_sketch(state: &mut PartState, feature: &Feature, sketch: &Sketch) -> Result<()> {
+    let frame = datum::plane(state, &sketch.plane)?;
+    sketch::check(sketch).map_err(Rejection::from)?;
+    state.sketches.insert(feature.id, PlacedSketch { frame, sketch: Rc::new(sketch.clone()) });
+    Ok(())
+}
+
+/// Adds the solids to the part and keeps them, so patterns can repeat them.
+fn apply(state: &mut PartState, feature: &Feature, solids: Vec<NamedShape>, operation: BodyOperation) -> Result<()> {
+    let operation = combine::apply(state, feature.id, &solids, operation)?;
+    state.tools.insert(feature.id, Rc::new(Tool { solids, operation }));
+    Ok(())
+}

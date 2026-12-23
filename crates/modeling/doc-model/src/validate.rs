@@ -1,0 +1,149 @@
+//! Checks commands before they are applied, and whole documents after loading.
+
+mod assembly;
+mod drawing;
+mod feature;
+mod links;
+pub(crate) mod project;
+pub(crate) mod sketch;
+pub(crate) mod values;
+
+pub(crate) use links::{Links, Scope};
+use values::{Check, Within, ensure, invalid, name, optional_name, transform, unused_id};
+
+use crate::{
+    Assembly, Command, DocError, Drawing, Feature, FeatureId, FeatureKind, Part, Project,
+    apply::{edited_sketch, with_edited_view},
+    lookup::{find, position},
+};
+
+/// Checks a command against the project without changing anything.
+pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
+    let part = |id| find(&project.parts, id);
+    let assembly = |id| find(&project.assemblies, id);
+    let drawing = |id| find(&project.drawings, id);
+    match command {
+        Command::RenameProject { name: new } => name("name", new),
+        Command::SetUnits { units: _ } => Ok(()),
+
+        Command::AddPart { id, name: new } => {
+            unused_id("id", &project.parts, *id)?;
+            name("name", new)
+        }
+        Command::RenamePart { part: id, name: new } => {
+            part(*id)?;
+            name("name", new)
+        }
+        Command::DeletePart { part: id } => part(*id).map(drop),
+        Command::AddFeature { part: id, feature, after } => new_feature(part(*id)?, feature, *after).within("feature"),
+        Command::EditFeature { part: id, feature, kind } => replaced_kind(part(*id)?, *feature, kind).within("kind"),
+        Command::RenameFeature { part: id, feature, name: new } => {
+            find(&part(*id)?.features, *feature)?;
+            name("name", new)
+        }
+        Command::DeleteFeature { part: id, feature } => find(&part(*id)?.features, *feature).map(drop),
+        Command::EditSketch { part: id, sketch, edits } => edited_sketch(part(*id)?, *sketch, edits).map(drop),
+
+        Command::AddAssembly { id, name: new } => {
+            unused_id("id", &project.assemblies, *id)?;
+            name("name", new)
+        }
+        Command::RenameAssembly { assembly: id, name: new } => {
+            assembly(*id)?;
+            name("name", new)
+        }
+        Command::DeleteAssembly { assembly: id } => assembly(*id).map(drop),
+        Command::AddInstance { assembly: id, instance } => {
+            unused_id("instance.id", &assembly(*id)?.instances, instance.id)?;
+            assembly::instance(project, instance, Links::Live).within("instance")
+        }
+        Command::DeleteInstance { assembly: id, instance } => find(&assembly(*id)?.instances, *instance).map(drop),
+        Command::PlaceInstance { assembly: id, instance, placement, grounded: _ } => {
+            find(&assembly(*id)?.instances, *instance)?;
+            transform("placement", placement)
+        }
+        Command::AddJoint { assembly: id, joint } => {
+            let assembly: &Assembly = assembly(*id)?;
+            unused_id("joint.id", &assembly.joints, joint.id)?;
+            assembly::joint(project, assembly, joint, Links::Live).within("joint")
+        }
+        Command::EditJoint { assembly: id, joint } => {
+            let assembly: &Assembly = assembly(*id)?;
+            let current = find(&assembly.joints, joint.id)?;
+            let links = links_of_edit((&current.parent, &current.child) == (&joint.parent, &joint.child));
+            assembly::joint(project, assembly, joint, links).within("joint")
+        }
+        Command::DeleteJoint { assembly: id, joint } => find(&assembly(*id)?.joints, *joint).map(drop),
+
+        Command::AddDrawing { id, name: new, sheet } => {
+            unused_id("id", &project.drawings, *id)?;
+            name("name", new)?;
+            drawing::sheet(sheet).within("sheet")
+        }
+        Command::RenameDrawing { drawing: id, name: new } => {
+            drawing(*id)?;
+            name("name", new)
+        }
+        Command::DeleteDrawing { drawing: id } => drawing(*id).map(drop),
+        Command::SetSheet { drawing: id, sheet } => {
+            drawing(*id)?;
+            drawing::sheet(sheet).within("sheet")
+        }
+        Command::SetTitleBlock { drawing: id, title_block } => {
+            drawing(*id)?;
+            drawing::title_block(title_block).within("title_block")
+        }
+        Command::AddView { drawing: id, view } => {
+            let drawing: &Drawing = drawing(*id)?;
+            unused_id("view.id", &drawing.views, view.id)?;
+            drawing::view(project, drawing, view, Links::Live).within("view")
+        }
+        Command::EditView { drawing: id, view } => {
+            let drawing: &Drawing = drawing(*id)?;
+            let links = links_of_edit(find(&drawing.views, view.id)?.kind == view.kind);
+            drawing::view(project, drawing, view, links).within("view")?;
+            with_edited_view(drawing, view).map(drop)
+        }
+        Command::DeleteView { drawing: id, view } => find(&drawing(*id)?.views, *view).map(drop),
+        Command::AddDimension { drawing: id, dimension } => {
+            let drawing: &Drawing = drawing(*id)?;
+            unused_id("dimension.id", &drawing.dimensions, dimension.id)?;
+            drawing::dimension(project, drawing, dimension, Links::Live).within("dimension")
+        }
+        Command::EditDimension { drawing: id, dimension } => {
+            let drawing: &Drawing = drawing(*id)?;
+            let current = find(&drawing.dimensions, dimension.id)?;
+            let links = links_of_edit((current.view, &current.kind) == (dimension.view, &dimension.kind));
+            drawing::dimension(project, drawing, dimension, links).within("dimension")
+        }
+        Command::DeleteDimension { drawing: id, dimension } => find(&drawing(*id)?.dimensions, *dimension).map(drop),
+    }
+}
+
+/// Something that lost what it refers to can still be moved and renamed, as long as the edit
+/// leaves the references as they are.
+fn links_of_edit(keeps_references: bool) -> Links {
+    if keeps_references { Links::MayBeBroken } else { Links::Live }
+}
+
+fn new_feature(part: &Part, feature: &Feature, after: Option<FeatureId>) -> Check {
+    let at = after.map_or(Ok(part.features.len()), |id| position(&part.features, id).map(|index| index + 1))?;
+    unused_id("id", &part.features, feature.id)?;
+    // Reusing a deleted id would make the features that still name it point forward.
+    let wanted_earlier = part.features[..at].iter().any(|earlier| earlier.kind.references().contains(&feature.id));
+    ensure(!wanted_earlier, "id", "belonged to a deleted feature that earlier features still use")?;
+    optional_name("name", &feature.name)?;
+    feature::feature(Scope { features: &part.features, at, links: Links::Live }, feature)
+}
+
+fn replaced_kind(part: &Part, id: FeatureId, kind: &FeatureKind) -> Check {
+    let at = position(&part.features, id)?;
+    let current = &part.features[at].kind;
+    if std::mem::discriminant(current) != std::mem::discriminant(kind) {
+        return Err(invalid("type", format!("must stay {:?}", current.label())));
+    }
+    // Sending a step again unchanged is how a crash or timeout is tried once more.
+    let is_import = matches!(kind, FeatureKind::Imported { .. });
+    ensure(!is_import || current == kind, "type", "imported geometry cannot be edited")?;
+    feature::kind(Scope { features: &part.features, at, links: Links::Live }, kind)
+}

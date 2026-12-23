@@ -1,0 +1,92 @@
+//! Whole documents, project settings and the undo history.
+
+use allsmith_session::HostMode;
+use serde_json::json;
+
+use crate::support::{Bench, part_ref};
+
+#[test]
+fn documents_are_added_renamed_and_deleted() {
+    let bench = Bench::new();
+    let part = bench.change("add_part", json!({ "name": "Lid" }))["part"].clone();
+    let assembly = bench.change("add_assembly", json!({ "name": "Case" }))["assembly"].clone();
+    let sheet = json!({ "width": 297, "height": 210, "scale": 0.5 });
+    let drawing = bench.change("add_drawing", json!({ "name": "Sheet", "sheet": sheet }))["drawing"].clone();
+    let overview = bench.call("get_model", json!({})).unwrap();
+    assert_eq!(overview["revision"], bench.revision());
+    assert_eq!(overview["parts"], json!([{ "id": part, "name": "Lid", "features": 0, "bodies": 0 }]));
+    assert_eq!(overview["assemblies"], json!([{ "id": assembly, "name": "Case", "instances": 0, "joints": 0 }]));
+    assert_eq!(overview["drawings"], json!([{ "id": drawing, "name": "Sheet", "views": 0, "dimensions": 0 }]));
+    assert_eq!(bench.snapshot().project.drawings[0].sheet.width, 297.0);
+
+    for (item, name) in [
+        (json!({ "type": "project" }), "Box"),
+        (json!({ "type": "part", "id": part }), "Lid 2"),
+        (json!({ "type": "assembly", "id": assembly }), "Case 2"),
+        (json!({ "type": "drawing", "id": drawing }), "Sheet 2"),
+    ] {
+        bench.change("rename_item", json!({ "item": item, "name": name }));
+    }
+    let project = &bench.snapshot().project;
+    let names = [&project.name, &project.parts[0].name, &project.assemblies[0].name, &project.drawings[0].name];
+    assert_eq!(names, ["Box", "Lid 2", "Case 2", "Sheet 2"]);
+
+    for (kind, id) in [("part", &part), ("assembly", &assembly), ("drawing", &drawing)] {
+        bench.change("delete_item", json!({ "item": { "type": kind, "id": id } }));
+    }
+    let project = &bench.snapshot().project;
+    assert_eq!((project.parts.len(), project.assemblies.len(), project.drawings.len()), (0, 0, 0));
+}
+
+#[test]
+fn a_feature_is_renamed() {
+    let bench = Bench::new();
+    let made = bench.add_box("Plate", [4.0, 2.0, 1.0]);
+    let item = json!({ "type": "feature", "part": made.part, "id": made.extrude });
+    bench.change("rename_item", json!({ "item": item, "name": "Base" }));
+    let shown = bench.call("get_model", json!({ "item": part_ref(&made.part) })).unwrap();
+    assert_eq!((&shown["features"][0]["name"], &shown["features"][1]["name"]), (&json!("Sketch 1"), &json!("Base")));
+}
+
+#[test]
+fn project_info_tells_what_undo_would_take_back() {
+    for (host, unsaved) in [(HostMode::App, true), (HostMode::Headless, false)] {
+        let bench = Bench::hosted_by(host);
+        bench.change("add_part", json!({ "name": "Lid" }));
+        bench.change("set_units", json!({ "units": "inches" }));
+        let info = bench.call("project_info", json!({})).unwrap();
+        assert_eq!(
+            info,
+            json!({
+                "name": "memory",
+                "revision": bench.revision(),
+                "display_units": "inches",
+                "unsaved_changes": unsaved,
+                "parts": 1,
+                "assemblies": 0,
+                "drawings": 0,
+                "next_undo": { "label": "Set units", "actor": "agent" },
+                "next_redo": null,
+            })
+        );
+    }
+}
+
+#[test]
+fn undo_and_redo_need_the_current_revision() {
+    let bench = Bench::new();
+    let part = bench.change("add_part", json!({ "name": "Lid" }))["part"].clone();
+    for tool in ["undo", "redo"] {
+        assert_eq!(bench.call(tool, json!({})).unwrap_err().code, "INVALID_ARGS");
+        assert_eq!(bench.call(tool, json!({ "base_revision": 1 })).unwrap_err().code, "STALE_REVISION");
+    }
+    let before = bench.revision();
+    let undone = bench.change("undo", json!({}));
+    assert_eq!((&undone["revision"], &undone["changed"]), (&json!(before + 1), &json!([part_ref(&part)])));
+    assert_eq!(bench.snapshot().project.parts.len(), 0);
+    assert_eq!(bench.refused("undo", json!({})).code, "NOTHING_TO_UNDO");
+    let redone = bench.change("redo", json!({}));
+    assert_eq!(redone["revision"], before + 2);
+    assert_eq!(bench.snapshot().project.parts.len(), 1);
+    assert_eq!(bench.refused("redo", json!({})).code, "NOTHING_TO_REDO");
+}

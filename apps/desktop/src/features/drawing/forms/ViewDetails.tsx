@@ -1,0 +1,107 @@
+import { useState } from "react";
+
+import type { Drawing, DrawingView, Project, RenderedSheet, ViewDirection, ViewKind, ViewSide } from "../../../shared/contract";
+import { sentence } from "../../../shared/ipc/failure";
+import { Button, Checkbox, ErrorNote, LengthInput, Section, Select, TextInput } from "../../../shared/ui";
+import { remove, submit } from "../editor";
+import { axesOf, positionOf } from "../model/axes";
+import { editView } from "../model/commands";
+import { placeFor } from "../model/placing";
+import { cutOf, sectionKind } from "../model/sections";
+import { SIDE_NAMES, VIEW_NAMES, modelKey, modelOfKey, modelOptions, optionsOf } from "../model/views";
+
+interface ViewDetailsProps {
+  project: Project;
+  drawing: Drawing;
+  view: DrawingView;
+  sheet: RenderedSheet | undefined;
+}
+
+export function ViewDetails({ project, drawing, view, sheet }: ViewDetailsProps) {
+  const [draft, setDraft] = useState(view);
+  const outcome = sheet?.views.find(({ id }) => id === view.id)?.outcome;
+  const isChanged = JSON.stringify(draft) !== JSON.stringify({ ...view, position: draft.position });
+  const children = drawing.views.filter(({ kind }) => kind.type !== "base" && kind.parent === view.id).length;
+  return (
+    <Section title="View">
+      <form
+        className="dw-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit(editView(drawing, { ...draft, position: placeFor(sheet, view, draft.kind) }));
+        }}
+      >
+        <TextInput label="Name" value={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
+        <KindFields project={project} sheet={sheet} kind={draft.kind} onChange={(kind) => setDraft({ ...draft, kind })} />
+        {outcome?.type === "failed" && <ErrorNote>{sentence(outcome.reason)}</ErrorNote>}
+        {children > 0 && <p>{children === 1 ? "One view depends" : `${children} views depend`} on this one.</p>}
+        <div className="dw-buttons">
+          <Button type="submit" variant="primary" disabled={!isChanged}>
+            Apply
+          </Button>
+          <Button icon="delete" onClick={() => void remove(drawing, { type: "view", id: view.id })}>
+            Delete view
+          </Button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+interface KindFieldsProps {
+  project: Project;
+  sheet: RenderedSheet | undefined;
+  kind: ViewKind;
+  onChange(kind: ViewKind): void;
+}
+
+function KindFields({ project, sheet, kind, onChange }: KindFieldsProps) {
+  if (kind.type === "base") {
+    return (
+      <>
+        <Select
+          label="Model"
+          value={modelKey(kind.model)}
+          options={modelOptions(project)}
+          onChange={(key) => onChange({ ...kind, model: modelOfKey(key) ?? kind.model })}
+        />
+        <Select<ViewDirection>
+          label="Seen from"
+          value={kind.direction}
+          options={optionsOf(VIEW_NAMES)}
+          onChange={(direction) => onChange({ ...kind, direction })}
+        />
+      </>
+    );
+  }
+  if (kind.type === "projected") {
+    if (!positionOf(sheet, kind.parent)) return <p>The side can be changed once its parent view is drawn.</p>;
+    return (
+      <Select<ViewSide>
+        label="Side"
+        value={kind.side}
+        options={optionsOf(SIDE_NAMES)}
+        onChange={(side) => onChange({ ...kind, side })}
+      />
+    );
+  }
+  const axes = axesOf(sheet, kind.parent);
+  if (!axes) return <p>The cut can be changed once its parent view is drawn.</p>;
+  const cut = cutOf(kind, axes);
+  if (!cut) return <p>This section is cut at an angle that can only be changed by an agent.</p>;
+  return (
+    <>
+      <LengthInput
+        label="Position"
+        value={cut.at}
+        units={project.units}
+        onChange={(at) => at !== undefined && onChange(sectionKind(kind.parent, axes, { ...cut, at }))}
+      />
+      <Checkbox
+        label={cut.line === "vertical" ? "Look to the left" : "Look down"}
+        value={cut.isFlipped}
+        onChange={(isFlipped) => onChange(sectionKind(kind.parent, axes, { ...cut, isFlipped }))}
+      />
+    </>
+  );
+}

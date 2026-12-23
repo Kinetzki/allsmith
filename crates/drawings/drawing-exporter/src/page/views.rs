@@ -1,0 +1,142 @@
+use allsmith_doc_model::Point2;
+use allsmith_sheet_model::{
+    ARROW_LENGTH, CUTTING_LABEL_HEIGHT, CuttingLine, DIMENSION_TEXT_HEIGHT, DimensionOutcome, RenderedDimension,
+    RenderedView, ViewOutcome,
+};
+
+use super::{
+    Anchor, Layer, Page, Primitive,
+    text::{one_line, wrap},
+};
+use crate::font::Font;
+
+const CAPTION_HEIGHT: f64 = 3.5;
+const CAPTION_GAP: f64 = 5.0;
+const NOTE_WIDTH: f64 = 80.0;
+const NOTE_PADDING: f64 = 3.0;
+const NOTE_HEIGHT: f64 = 2.5;
+const NOTE_LINE_PITCH: f64 = 4.5;
+const NOTE_LINES: usize = 6;
+/// Length of the leader of a dimension that has lost its shape.
+const LOOSE_LEADER: f64 = 10.0;
+
+pub fn draw(page: &mut Page, view: &RenderedView, font: &Font) {
+    let first = page.items.len();
+    match &view.outcome {
+        ViewOutcome::Drawn { visible, hidden, cut_faces, hatch, dimensions, cutting_lines, .. } => {
+            for segment in hatch {
+                page.line(Layer::Hatch, *segment);
+            }
+            for line in hidden.iter().filter(|line| line.len() > 1) {
+                page.line(Layer::Hidden, line.as_slice());
+            }
+            for outline in cut_faces.iter().flatten().filter(|outline| outline.len() > 1) {
+                page.outline(Layer::Visible, without_repeated_end(outline));
+            }
+            for line in visible.iter().filter(|line| line.len() > 1) {
+                page.line(Layer::Visible, line.as_slice());
+            }
+            for dimension in dimensions {
+                draw_dimension(page, dimension, view.position);
+            }
+            for cutting_line in cutting_lines {
+                draw_cutting_line(page, cutting_line);
+            }
+            if let Some(bottom) = lowest(&page.items[first..]) {
+                let at = [view.position[0], bottom - CAPTION_GAP - CAPTION_HEIGHT];
+                page.text(Layer::Notes, at, Anchor::Middle, CAPTION_HEIGHT, one_line(&view.name));
+            }
+        }
+        ViewOutcome::Failed { reason } => draw_failure(page, view, reason, font),
+    }
+}
+
+fn without_repeated_end(outline: &[Point2]) -> &[Point2] {
+    match outline {
+        [first, rest @ .., last] if first == last && !rest.is_empty() => &outline[..outline.len() - 1],
+        _ => outline,
+    }
+}
+
+fn draw_dimension(page: &mut Page, dimension: &RenderedDimension, view_centre: Point2) {
+    let [x, y] = dimension.text_at;
+    let baseline = [x, y - DIMENSION_TEXT_HEIGHT / 2.0];
+    let text = match &dimension.outcome {
+        DimensionOutcome::Value { text, lines, arrows, .. } => {
+            for line in lines {
+                page.line(Layer::Dimensions, *line);
+            }
+            for [tip, direction] in arrows {
+                page.items.push(arrowhead(*tip, *direction));
+            }
+            one_line(text)
+        }
+        DimensionOutcome::Dangling { .. } => {
+            page.items.extend(loose_leader(dimension.text_at, view_centre));
+            "?".to_owned()
+        }
+    };
+    page.text(Layer::Dimensions, baseline, Anchor::Middle, DIMENSION_TEXT_HEIGHT, text);
+}
+
+fn draw_cutting_line(page: &mut Page, CuttingLine { label, line, ends, .. }: &CuttingLine) {
+    page.line(Layer::CuttingLines, *line);
+    for end in ends {
+        page.line(Layer::CuttingEnds, end.stroke);
+        page.line(Layer::CuttingEnds, end.shaft);
+        page.items.push(Primitive::Triangle { layer: Layer::CuttingEnds, corners: end.head });
+        let baseline = [end.label_at[0], end.label_at[1] - CUTTING_LABEL_HEIGHT / 2.0];
+        page.text(Layer::CuttingEnds, baseline, Anchor::Middle, CUTTING_LABEL_HEIGHT, one_line(label));
+    }
+}
+
+fn arrowhead([x, y]: Point2, [dx, dy]: Point2) -> Primitive {
+    let back = [x - dx * ARROW_LENGTH, y - dy * ARROW_LENGTH];
+    let half_width = ARROW_LENGTH / 6.0;
+    let corners = [
+        [x, y],
+        [back[0] - dy * half_width, back[1] + dx * half_width],
+        [back[0] + dy * half_width, back[1] - dx * half_width],
+    ];
+    Primitive::Triangle { layer: Layer::Dimensions, corners }
+}
+
+/// Nothing is left to point at, so a short line leads from the text towards the view.
+fn loose_leader([x, y]: Point2, view_centre: Point2) -> Option<Primitive> {
+    let (dx, dy) = (view_centre[0] - x, view_centre[1] - y);
+    let distance = dx.hypot(dy);
+    let start = DIMENSION_TEXT_HEIGHT;
+    let end = (start + LOOSE_LEADER).min(distance);
+    let point = |at: f64| [x + dx / distance * at, y + dy / distance * at];
+    (end > start).then(|| Primitive::Line {
+        layer: Layer::Dimensions,
+        points: vec![point(start), point(end)],
+        is_closed: false,
+    })
+}
+
+fn draw_failure(page: &mut Page, view: &RenderedView, reason: &str, font: &Font) {
+    let name = one_line(&view.name);
+    let headline =
+        if name.is_empty() { "This view cannot be drawn:".to_owned() } else { format!("{name} cannot be drawn:") };
+    let room = NOTE_WIDTH - 2.0 * NOTE_PADDING;
+    let mut lines = wrap(&headline, NOTE_HEIGHT, room, 2, font);
+    lines.extend(wrap(reason, NOTE_HEIGHT, room, NOTE_LINES, font));
+
+    let height = 2.0 * NOTE_PADDING + NOTE_HEIGHT + NOTE_LINE_PITCH * (lines.len() as f64 - 1.0);
+    let [left, bottom] = [view.position[0] - NOTE_WIDTH / 2.0, view.position[1] - height / 2.0];
+    page.rectangle(Layer::Notes, [left, bottom], [NOTE_WIDTH, height]);
+    for (index, line) in lines.into_iter().enumerate() {
+        let baseline = bottom + height - NOTE_PADDING - NOTE_HEIGHT - NOTE_LINE_PITCH * index as f64;
+        page.text(Layer::Notes, [left + NOTE_PADDING, baseline], Anchor::Left, NOTE_HEIGHT, line);
+    }
+}
+
+fn lowest(items: &[Primitive]) -> Option<f64> {
+    let heights = items.iter().flat_map(|item| match item {
+        Primitive::Line { points, .. } => points.as_slice(),
+        Primitive::Triangle { corners, .. } => corners,
+        Primitive::Text(text) => std::slice::from_ref(&text.at),
+    });
+    heights.map(|point| point[1]).reduce(f64::min)
+}

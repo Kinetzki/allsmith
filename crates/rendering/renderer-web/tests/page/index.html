@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>allsmith renderer</title>
+<style>
+  body { margin: 0; font: 14px system-ui; }
+  #stage { position: relative; width: 1600px; height: 900px; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #menu { position: absolute; left: 24px; top: 24px; padding: 12px 20px; background: #ffffffd9; border-radius: 6px; box-shadow: 0 2px 8px #0003; }
+</style>
+<div id="stage">
+  <canvas></canvas>
+  <div id="menu">HTML over the canvas <button>Fit</button></div>
+</div>
+<script type="module" src="/page/main.js"></script>

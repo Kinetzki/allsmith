@@ -1,0 +1,39 @@
+//! Project documents, the commands that change them, and their validation.
+//!
+//! Lengths are stored in millimetres and angles in degrees. Nothing here performs I/O.
+
+pub mod assembly;
+pub mod command;
+pub mod drawing;
+pub mod error;
+pub mod feature;
+pub mod files;
+pub mod geometry;
+pub mod ids;
+pub mod limits;
+pub mod part;
+pub mod project;
+pub mod reference;
+pub mod sketch;
+
+mod apply;
+mod dependencies;
+mod lookup;
+mod naming;
+mod validate;
+
+pub use apply::apply;
+pub use assembly::*;
+pub use command::*;
+pub use dependencies::creates_bodies;
+pub use drawing::*;
+pub use error::DocError;
+pub use feature::*;
+pub use geometry::*;
+pub use ids::*;
+pub use naming::name_from;
+pub use part::*;
+pub use project::*;
+pub use reference::*;
+pub use sketch::*;
+pub use validate::validate;

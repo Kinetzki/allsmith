@@ -1,0 +1,70 @@
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-size: 12px;
+  --line: 16px;
+  --control-height: 24px;
+  --radius: 3px;
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+
+  /* The renderer paints a light backdrop in both themes, so what lies on it does not change either. */
+  --canvas-top: #eef1f5;
+  --canvas-bottom: #cbd3dc;
+  --canvas-text: #1f242b;
+  --canvas-muted: #55616d;
+  --sketch-free: #1769b5;
+  --sketch-fixed: #1f242b;
+  --sketch-construction: #8a6d1f;
+  --sketch-selected: #d9660a;
+  --sketch-conflict: #c22f28;
+  --sketch-halo: #f3f5f7;
+}
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-app: #dfe3e7;
+  --surface-panel: #f4f6f7;
+  --surface-raised: #ffffff;
+  --surface-input: #ffffff;
+  --surface-hover: #e6eaed;
+  --surface-active: #d5e4f3;
+  --line-soft: #d9dee2;
+  --line-strong: #b4bcc4;
+  --text: #1d242b;
+  --text-muted: #56616b;
+  --text-faint: #6b7680;
+  --accent: #1f6fb8;
+  --accent-text: #ffffff;
+  --danger: #b3312b;
+  --warning: #8a5a00;
+  --success: #2c7a4b;
+  --agent: #6a4bb5;
+  --agent-surface: #ece7f8;
+  --shadow: 0 6px 24px rgb(20 28 36 / 22%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-app: #14171a;
+  --surface-panel: #1d2125;
+  --surface-raised: #282d33;
+  --surface-input: #15181b;
+  --surface-hover: #2b3138;
+  --surface-active: #24425f;
+  --line-soft: #2c3238;
+  --line-strong: #454e57;
+  --text: #dde2e7;
+  --text-muted: #9ba5af;
+  --text-faint: #7f8993;
+  --accent: #6aabe8;
+  --accent-text: #0d1a26;
+  --danger: #f0817a;
+  --warning: #e3b04f;
+  --success: #6fc08d;
+  --agent: #b9a2f2;
+  --agent-surface: #2e2843;
+  --shadow: 0 6px 24px rgb(0 0 0 / 50%);
+}

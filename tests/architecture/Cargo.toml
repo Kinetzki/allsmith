@@ -1,0 +1,13 @@
+[package]
+name = "allsmith-architecture-tests"
+description = "Checks that crates depend only on what the design allows."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

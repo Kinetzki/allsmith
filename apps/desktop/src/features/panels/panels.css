@@ -1,0 +1,138 @@
+.pn-list {
+  padding-bottom: var(--gap-1);
+}
+
+nav .ui-section-header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pn-item {
+  padding: 0 4px;
+}
+
+.pn-line {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+}
+
+.pn-line:hover {
+  background: var(--surface-hover);
+}
+
+.pn-line:has([aria-current="true"]) {
+  background: var(--surface-active);
+}
+
+.pn-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+
+.pn-row .ui-icon {
+  color: var(--text-muted);
+}
+
+.pn-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pn-actions {
+  display: none;
+}
+
+.pn-line:hover .pn-actions,
+.pn-line:focus-within .pn-actions {
+  display: flex;
+}
+
+.pn-note {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  padding: 0 8px 5px 31px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.pn-failed .pn-row .ui-icon,
+.pn-failed .pn-note {
+  color: var(--danger);
+}
+
+.pn-skipped .pn-row {
+  color: var(--text-muted);
+}
+
+.pn-skipped .pn-row > span {
+  text-decoration: line-through;
+}
+
+.pn-item > .ui-text-input {
+  margin: 0 4px;
+  width: calc(100% - 8px);
+}
+
+.pn-form {
+  display: grid;
+  gap: var(--gap-2);
+  padding: 2px var(--gap-3) var(--gap-3);
+}
+
+.pn-buttons {
+  display: flex;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.pn-ordered li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-muted);
+}
+
+.pn-remark {
+  color: var(--text-muted);
+}
+
+.pn-agent {
+  display: grid;
+  gap: var(--gap-2);
+  margin: var(--gap-2) 0 0;
+  padding: var(--gap-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.pn-agent legend {
+  float: left;
+  padding: 0;
+  font-weight: 600;
+}
+
+.pn-agent p {
+  color: var(--text-muted);
+}
+
+.pn-agent .pn-agent-on {
+  color: var(--agent);
+}
+
+.pn-command {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}

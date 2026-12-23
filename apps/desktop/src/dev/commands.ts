@@ -1,0 +1,214 @@
+import type { ChangedItem, Command, Drawing, DrawingView, Feature, Project, SketchEdit, Sketch } from "../shared/contract";
+import { drawnAt } from "./renderSheet";
+
+/** Applies a command the way the document model does, without its checks. Returns what was touched. */
+export function applyCommand(project: Project, command: Command): ChangedItem {
+  switch (command.type) {
+    case "rename_project":
+      project.name = command.name;
+      return { type: "project" };
+    case "set_units":
+      project.units = command.units;
+      return { type: "project" };
+    case "add_part":
+      project.parts.push({ id: command.id, name: command.name, features: [] });
+      return { type: "part", id: command.id };
+    case "rename_part":
+      find(project.parts, command.part).name = command.name;
+      return { type: "part", id: command.part };
+    case "delete_part":
+      project.parts = without(project.parts, command.part);
+      return { type: "part", id: command.part };
+    case "add_feature":
+    case "edit_feature":
+    case "rename_feature":
+    case "delete_feature":
+    case "edit_sketch":
+      changeSteps(find(project.parts, command.part), command);
+      return { type: "part", id: command.part };
+    case "add_assembly":
+      project.assemblies.push({ id: command.id, name: command.name, instances: [], joints: [] });
+      return { type: "assembly", id: command.id };
+    case "rename_assembly":
+      find(project.assemblies, command.assembly).name = command.name;
+      return { type: "assembly", id: command.assembly };
+    case "delete_assembly":
+      project.assemblies = without(project.assemblies, command.assembly);
+      return { type: "assembly", id: command.assembly };
+    case "add_instance":
+    case "delete_instance":
+    case "place_instance":
+    case "add_joint":
+    case "edit_joint":
+    case "delete_joint":
+      changeAssembly(find(project.assemblies, command.assembly), command);
+      return { type: "assembly", id: command.assembly };
+    case "add_drawing":
+      project.drawings.push({
+        id: command.id,
+        name: command.name,
+        sheet: command.sheet,
+        title_block: { title: command.name, number: "", revision: "", author: "", date: "", material: "" },
+        views: [],
+        dimensions: [],
+      });
+      return { type: "drawing", id: command.id };
+    case "delete_drawing":
+      project.drawings = without(project.drawings, command.drawing);
+      return { type: "drawing", id: command.drawing };
+    default:
+      changeDrawing(find(project.drawings, command.drawing), command);
+      return { type: "drawing", id: command.drawing };
+  }
+}
+
+type Of<T extends Command["type"]> = Extract<Command, { type: T }>;
+
+const LABELS: Partial<Record<Feature["kind"]["type"], string>> = { linear_pattern: "Pattern", circular_pattern: "Pattern" };
+
+function changeSteps(
+  part: Project["parts"][number],
+  command: Of<"add_feature" | "edit_feature" | "rename_feature" | "delete_feature" | "edit_sketch">,
+): void {
+  if (command.type === "add_feature") {
+    const { feature, after } = command;
+    const { type } = feature.kind;
+    const label = LABELS[type] ?? `${type.charAt(0).toUpperCase()}${type.slice(1)}`;
+    const count = part.features.filter(({ kind }) => kind.type === type).length;
+    const position = after ? part.features.findIndex(({ id }) => id === after) + 1 : part.features.length;
+    part.features.splice(position, 0, { ...feature, name: feature.name || `${label} ${count + 1}` });
+  } else if (command.type === "edit_feature") find(part.features, command.feature).kind = command.kind;
+  else if (command.type === "rename_feature") find(part.features, command.feature).name = command.name;
+  else if (command.type === "delete_feature") part.features = without(part.features, command.feature);
+  else {
+    const { kind } = find(part.features, command.sketch);
+    if (kind.type === "sketch") for (const edit of command.edits) editSketch(kind.sketch, edit);
+  }
+}
+
+function editSketch(sketch: Sketch, edit: SketchEdit): void {
+  switch (edit.type) {
+    case "set_plane":
+      sketch.plane = edit.plane;
+      return;
+    case "add_entity":
+      sketch.entities.push(edit.entity);
+      return;
+    case "remove_entity":
+      sketch.entities = without(sketch.entities, edit.entity);
+      return;
+    case "move_point": {
+      const { geometry } = find(sketch.entities, edit.point);
+      if (geometry.type === "point") geometry.at = edit.to;
+      return;
+    }
+    case "set_circle_radius": {
+      const { geometry } = find(sketch.entities, edit.circle);
+      if (geometry.type === "circle") geometry.radius = edit.radius;
+      return;
+    }
+    case "set_construction":
+      find(sketch.entities, edit.entity).construction = edit.construction;
+      return;
+    case "add_constraint":
+      sketch.constraints.push(edit.constraint);
+      return;
+    case "remove_constraint":
+      sketch.constraints = without(sketch.constraints, edit.constraint);
+      return;
+    case "set_constraint_value": {
+      const { rule } = find(sketch.constraints, edit.constraint);
+      if ("value" in rule) rule.value = edit.value;
+      if ("degrees" in rule) rule.degrees = edit.value;
+    }
+  }
+}
+
+function changeAssembly(
+  assembly: Project["assemblies"][number],
+  command: Of<"add_instance" | "delete_instance" | "place_instance" | "add_joint" | "edit_joint" | "delete_joint">,
+): void {
+  switch (command.type) {
+    case "add_instance":
+      assembly.instances.push(command.instance);
+      return;
+    case "delete_instance":
+      assembly.instances = without(assembly.instances, command.instance);
+      assembly.joints = assembly.joints.filter(
+        ({ parent, child }) => parent.instance !== command.instance && child.instance !== command.instance,
+      );
+      return;
+    case "place_instance": {
+      const { placement, grounded } = command;
+      Object.assign(find(assembly.instances, command.instance), { placement, grounded });
+      return;
+    }
+    case "add_joint":
+      assembly.joints.push(command.joint);
+      return;
+    case "edit_joint":
+      Object.assign(find(assembly.joints, command.joint.id), command.joint);
+      return;
+    case "delete_joint":
+      assembly.joints = without(assembly.joints, command.joint);
+  }
+}
+
+function changeDrawing(
+  drawing: Drawing,
+  command: Extract<Command, { drawing: string }>,
+): void {
+  switch (command.type) {
+    case "rename_drawing":
+      drawing.name = command.name;
+      return;
+    case "set_sheet":
+      drawing.sheet = command.sheet;
+      return;
+    case "set_title_block":
+      drawing.title_block = command.title_block;
+      return;
+    case "add_view":
+      drawing.views.push(command.view);
+      return;
+    case "edit_view":
+      editView(drawing, command.view);
+      return;
+    case "delete_view":
+      drawing.views = without(drawing.views, command.view);
+      return;
+    case "add_dimension":
+      drawing.dimensions.push(command.dimension);
+      return;
+    case "edit_dimension":
+      Object.assign(find(drawing.dimensions, command.dimension.id), command.dimension);
+      return;
+    case "delete_dimension":
+      drawing.dimensions = without(drawing.dimensions, command.dimension);
+  }
+}
+
+/** Views projected from the edited one move along with it. */
+function editView(drawing: Drawing, edited: DrawingView): void {
+  const view = find(drawing.views, edited.id);
+  const from = drawnAt(drawing, view);
+  Object.assign(view, edited);
+  const to = drawnAt(drawing, view);
+  const move = (parent: string) => {
+    for (const follower of drawing.views) {
+      if (follower.kind.type !== "projected" || follower.kind.parent !== parent) continue;
+      const [x, y] = follower.position;
+      follower.position = [x + to[0] - from[0], y + to[1] - from[1]];
+      move(follower.id);
+    }
+  };
+  move(view.id);
+}
+
+export function find<T extends { id: string }>(items: T[], id: string): T {
+  const item = items.find((candidate) => candidate.id === id);
+  if (!item) throw { code: "NOT_FOUND", message: "That item no longer exists.", details: { id } };
+  return item;
+}
+
+const without = <T extends { id: string }>(items: T[], id: string): T[] => items.filter((item) => item.id !== id);

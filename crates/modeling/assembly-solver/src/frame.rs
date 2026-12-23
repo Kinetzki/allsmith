@@ -1,0 +1,36 @@
+//! Where on a part a joint attaches.
+
+use allsmith_doc_model::{FrameRef, Point3};
+use allsmith_kernel_proto::{CurveKind, SurfaceKind, Topology};
+use allsmith_shape_refs::{ResolvedShape, resolve_in};
+use glam::{DMat3, DQuat, DVec3};
+
+use crate::pose::Pose;
+
+/// The frame in the part's own coordinates, or why there is none.
+pub(crate) fn frame(at: &FrameRef, topology: Option<&Topology>) -> Result<Pose, String> {
+    let FrameRef::Shape { shape } = at else { return Ok(Pose::IDENTITY) };
+    let topology = topology.ok_or("the part was deleted")?;
+    match resolve_in(shape, topology).map_err(|error| error.to_string())? {
+        ResolvedShape::Face(face) => match face.surface {
+            SurfaceKind::Plane | SurfaceKind::Cylinder | SurfaceKind::Cone | SurfaceKind::Torus => {
+                pose(face.origin, face.direction, face.x_direction)
+            }
+            SurfaceKind::Sphere | SurfaceKind::Other => Err("the face has no axis or normal to align with".to_owned()),
+        },
+        ResolvedShape::Edge(edge) => match edge.curve {
+            CurveKind::Line | CurveKind::Circle => pose(edge.origin, edge.direction, edge.x_direction),
+            CurveKind::Other => Err("the edge is neither straight nor round".to_owned()),
+        },
+    }
+}
+
+/// Makes the axes exactly perpendicular, because the worker's are only nearly so.
+fn pose(origin: Point3, z: Point3, x: Point3) -> Result<Pose, String> {
+    let axes = DVec3::from_array(z).try_normalize().and_then(|z| {
+        let x = DVec3::from_array(x).reject_from_normalized(z).try_normalize()?;
+        Some(DMat3::from_cols(x, z.cross(x), z))
+    });
+    let rotation = DQuat::from_mat3(&axes.ok_or("the shape has no clear direction")?);
+    Ok(Pose { rotation, translation: DVec3::from_array(origin) })
+}

@@ -1,0 +1,107 @@
+import "./sketch.css";
+
+import { useMemo } from "react";
+
+import type { Camera, PlaneFrame } from "../../shared/geometry/camera";
+import type { Vec2 } from "../../shared/geometry/vector";
+import { useSelection } from "../../shared/state/selection";
+import { useProject } from "../../shared/state/session";
+import { type SketchRef, useEditor } from "./editor";
+import { ruleEntities } from "./model/constraints";
+import { layoutDimension } from "./model/dimensions";
+import { outline } from "./model/drafting";
+import type { Figure } from "./model/figure";
+import { type SketchView, sketchView } from "./model/view";
+import { ConstraintMarks } from "./overlay/ConstraintMarks";
+import { DimensionInput } from "./overlay/DimensionInput";
+import { DimensionMarks } from "./overlay/DimensionMarks";
+import { EntityShapes, path } from "./overlay/EntityShapes";
+import { usePointer } from "./overlay/usePointer";
+import { type OpenSketch, useSketch } from "./useSketch";
+
+interface SketchOverlayProps {
+  target: SketchRef;
+  plane: PlaneFrame;
+  camera: Camera;
+}
+
+/** Draws the open sketch over the model and edits it with the pointer. */
+export function SketchOverlay({ target, plane, camera }: SketchOverlayProps) {
+  const open = useSketch(target);
+  const view = useMemo(() => sketchView(camera, plane), [camera, plane]);
+  return open ? <Overlay key={open.feature} open={open} view={view} camera={camera} /> : null;
+}
+
+function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; camera: Camera }) {
+  const { figure, sketch } = open;
+  const units = useProject()?.units ?? "millimeters";
+  const { tool: chosen, selected, conflicts, draft, input } = useEditor((state) => state);
+  const isPicking = useSelection((state) => state.request !== null);
+  const tool = isPicking ? "select" : chosen;
+  const { pointer, hovered, handlers } = usePointer(open, view);
+  const centre = useMemo(() => middleOf(figure, view), [figure, view]);
+  const conflicting = useMemo(() => {
+    const rules = sketch.constraints.filter(({ id }) => conflicts.includes(id));
+    return new Set(rules.flatMap(({ rule }) => ruleEntities(rule)));
+  }, [sketch, conflicts]);
+
+  const inputAt = input && inView(layoutDimension(input.rule, figure, view.toScreen, centre)?.label ?? centre, camera);
+  const snapped = tool !== "select" && pointer?.snap ? view.toScreen(pointer.at) : undefined;
+  return (
+    <div className="sk-overlay">
+      <svg
+        className={tool === "select" ? "sk-canvas" : "sk-canvas sk-drawing"}
+        width={camera.width}
+        height={camera.height}
+        role="group"
+        aria-label={`Sketch ${open.name}`}
+        {...handlers}
+      >
+        <rect className="sk-ground" width={camera.width} height={camera.height} />
+        <Origin view={view} />
+        <EntityShapes {...{ figure, view, selected, conflicting, hovered }} />
+        <g pointerEvents={isPicking || tool !== "select" ? "none" : undefined}>
+          <ConstraintMarks {...{ sketch, figure, view, selected, conflicts }} />
+          <DimensionMarks {...{ sketch, figure, view, centre, units, selected, conflicts }} />
+        </g>
+        {tool !== "select" && pointer && <path className="sk-draft" d={path(outline(tool, draft, pointer), view)} />}
+        {snapped && <circle className="sk-snap" cx={snapped[0]} cy={snapped[1]} r={6} />}
+      </svg>
+      {input && inputAt && (
+        <DimensionInput key={JSON.stringify(input.rule)} target={open} input={input} at={inputAt} units={units} />
+      )}
+    </div>
+  );
+}
+
+/** Around the middle of a dimension's field, for the field and the message below it. */
+const FIELD_SPACE = { side: 104, above: 20, below: 90 };
+
+/** A field outside the view could not be seen, and focusing it there would scroll what is drawn over the model. */
+const inView = ([x, y]: Vec2, { width, height }: Camera): Vec2 => [
+  Math.max(FIELD_SPACE.side, Math.min(x, width - FIELD_SPACE.side)),
+  Math.max(FIELD_SPACE.above, Math.min(y, height - FIELD_SPACE.below)),
+];
+
+/** The sketch plane's own axes, long enough to cross the window. */
+function Origin({ view }: { view: SketchView }) {
+  const reach = view.perPixel * 5000;
+  return (
+    <g className="sk-origin">
+      <path className="sk-axis-u" d={path([[-reach, 0], [reach, 0]], view)} />
+      <path className="sk-axis-v" d={path([[0, -reach], [0, reach]], view)} />
+    </g>
+  );
+}
+
+function middleOf(figure: Figure, view: SketchView): Vec2 {
+  const points = figure.shapes.flatMap((shape) => {
+    const at = shape.type === "point" ? view.toScreen(shape.at) : undefined;
+    return at ? [at] : [];
+  });
+  const middle = (axis: 0 | 1) => {
+    const values = points.map((point) => point[axis]);
+    return (Math.min(...values) + Math.max(...values)) / 2;
+  };
+  return points.length > 0 ? [middle(0), middle(1)] : (view.toScreen([0, 0]) ?? [0, 0]);
+}

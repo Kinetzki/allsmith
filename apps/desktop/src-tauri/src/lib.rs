@@ -1,0 +1,20 @@
+//! The desktop app: exposes a session to the web view.
+//!
+//! Every command is a thin translation to `Session` as the user. Rules about documents live in
+//! the core, never here.
+
+pub mod agent_access;
+pub mod app;
+pub mod background;
+pub mod changes;
+pub mod dialogs;
+pub mod drawings;
+pub mod events;
+pub mod exchange;
+pub mod meshes;
+pub mod production;
+pub mod project;
+pub mod queries;
+pub mod settings;
+pub mod state;
+pub mod window;

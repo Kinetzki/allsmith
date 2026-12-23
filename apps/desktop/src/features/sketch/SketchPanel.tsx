@@ -1,0 +1,168 @@
+import { useEffect, useState } from "react";
+
+import type { DisplayUnits, FeatureStatus, PlaneRef } from "../../shared/contract";
+import { isCompletePlane, PlaneField } from "../../shared/fields/PlaneField";
+import { useLostShapes } from "../../shared/fields/useLostShapes";
+import type { PlaneFrame } from "../../shared/geometry/camera";
+import { Icon } from "../../shared/icons/Icon";
+import { fieldReason, sentence } from "../../shared/ipc/failure";
+import { useProject, useSession } from "../../shared/state/session";
+import { formatAngle } from "../../shared/units/angle";
+import { formatLengthWithUnit } from "../../shared/units/length";
+import { Button, ErrorNote, IconButton, Section } from "../../shared/ui";
+import { commit, editor, openInput, resetEditor, type SketchRef, toggleSelected, useEditor } from "./editor";
+import { RULE_LABELS, ruleValue } from "./model/constraints";
+import { TOOL_HINTS } from "./model/drafting";
+import type { OpenSketch } from "./useSketch";
+import { useSketchCommands } from "./useSketchCommands";
+
+interface SketchPanelProps {
+  target: SketchRef;
+  plane: PlaneFrame | undefined;
+}
+
+/** Nothing in here carries over from one sketch to the next. */
+export const SketchPanel = (props: SketchPanelProps) => <Panel key={props.target.feature} {...props} />;
+
+function Panel({ target, plane }: SketchPanelProps) {
+  const { open, canRemove, remove } = useSketchCommands(target);
+  const units = useProject()?.units ?? "millimeters";
+  const failure = useEditor((state) => state.failure);
+  const isMoving = useEditor((state) => state.isMoving);
+  useEffect(() => resetEditor, []);
+  if (!open) return null;
+  return (
+    <>
+      <Section title={open.name}>
+        <div className="sk-status">
+          <Freedom open={open} />
+          <Hint />
+          {failure && <ErrorNote>{fieldReason(failure)}</ErrorNote>}
+          {!plane && <p>{missingPlaneHint(open.status)}</p>}
+          <div className="sk-actions">
+            <Button onClick={() => editor.set({ isMoving: !isMoving })}>Change plane</Button>
+            <Button icon="delete" disabled={!canRemove} onClick={() => void remove()}>
+              Delete selected
+            </Button>
+          </div>
+        </div>
+        {isMoving && <PlaneChange open={open} units={units} onDone={() => editor.set({ isMoving: false })} />}
+      </Section>
+      <ConstraintList open={open} units={units} />
+    </>
+  );
+}
+
+function Freedom({ open: { status, sketch } }: { open: OpenSketch }) {
+  if (status?.type === "failed") return <ErrorNote>{sentence(status.message)}</ErrorNote>;
+  if (status?.type === "skipped") return <ErrorNote>An earlier step that this sketch depends on is broken.</ErrorNote>;
+  if (sketch.entities.length === 0) return <p className="sk-freedom">The sketch is empty.</p>;
+  const free = status?.type === "ok" ? status.under_constrained.length : 0;
+  return free > 0 ? (
+    <p className="sk-freedom sk-freedom-open">Blue geometry can still move.</p>
+  ) : (
+    <p className="sk-freedom sk-freedom-closed">
+      <Icon name="check" size={14} /> Fully constrained
+    </p>
+  );
+}
+
+/** A sketch that could not be built has no place in the model to draw on. */
+function missingPlaneHint(status: FeatureStatus | undefined): string {
+  const isFaceLost = status?.type === "failed" && (status.code === "REF_LOST" || status.code === "REF_AMBIGUOUS");
+  return isFaceLost
+    ? "The face this sketch lies on cannot be found. Choose another plane to draw on it again."
+    : "The sketch can be drawn on again once this is repaired.";
+}
+
+function Hint() {
+  const tool = useEditor((state) => state.tool);
+  const clicks = useEditor((state) => state.draft.anchors.length);
+  if (tool === "select") return <p>Select geometry to constrain it, or drag it. Double-click a dimension to edit it.</p>;
+  return <p>{TOOL_HINTS[tool][clicks]}</p>;
+}
+
+function ConstraintList({ open, units }: { open: OpenSketch; units: DisplayUnits }) {
+  const selected = useEditor((state) => state.selected);
+  const conflicts = useEditor((state) => state.conflicts);
+  const isWaiting = useSession((state) => state.pending > 0);
+  const { constraints } = open.sketch;
+  return (
+    <Section title={`Constraints (${constraints.length})`}>
+      {constraints.length === 0 && <p className="ui-empty">None yet.</p>}
+      <ul className="sk-list">
+        {constraints.map(({ id, rule }) => {
+          const { label, icon } = RULE_LABELS[rule.type];
+          const value = ruleValue(rule);
+          const amount = value && (value.isAngle ? `${formatAngle(value.amount)}°` : formatLengthWithUnit(value.amount, units));
+          return (
+            <li key={id} className={conflicts.includes(id) ? "sk-conflict" : undefined}>
+              <button
+                type="button"
+                className="sk-row"
+                aria-pressed={selected.includes(id)}
+                onClick={(event) => toggleSelected(id, event.ctrlKey || event.shiftKey)}
+              >
+                <Icon name={icon} size={14} />
+                <span>{label}</span>
+                {conflicts.includes(id) && <span className="sk-conflict-note">Conflict</span>}
+              </button>
+              {amount && (
+                <button
+                  type="button"
+                  className="sk-value"
+                  aria-label={`Edit ${label} ${amount}`}
+                  onClick={() => openInput({ rule, constraint: id })}
+                >
+                  {amount}
+                </button>
+              )}
+              <IconButton
+                icon="delete"
+                label={`Delete ${label}`}
+                disabled={isWaiting}
+                onClick={() => {
+                  editor.set({ selected: [] });
+                  void commit(open, [{ type: "remove_constraint", constraint: id }], "Delete constraint");
+                }}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}
+
+interface PlaneChangeProps {
+  open: OpenSketch;
+  units: DisplayUnits;
+  onDone(): void;
+}
+
+function PlaneChange({ open, units, onDone }: PlaneChangeProps) {
+  const [chosen, setChosen] = useState<{ plane: PlaneRef | undefined }>();
+  const isWaiting = useSession((state) => state.pending > 0);
+  const isLost = useLostShapes(open.part, open.status);
+  const draft = chosen ? chosen.plane : open.sketch.plane;
+  return (
+    <form
+      className="sk-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!isCompletePlane(draft)) return;
+        void commit(open, [{ type: "set_plane", plane: draft }], "Move sketch to another plane").then((done) => {
+          if (done) onDone();
+        });
+      }}
+    >
+      <PlaneField label="Plane" value={draft} onChange={(next) => setChosen({ plane: next })} {...{ units, isLost }} />
+      <div className="sk-actions">
+        <Button type="submit" variant="primary" disabled={isWaiting || !isCompletePlane(draft)}>
+          Move sketch
+        </Button>
+        <Button onClick={onDone}>Cancel</Button>
+      </div>
+    </form>
+  );
+}

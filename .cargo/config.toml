@@ -1,0 +1,4 @@
+[env]
+TS_RS_EXPORT_DIR = { value = "apps/desktop/src/generated", relative = true }
+ALLSMITH_OCCT_DIR = { value = ".deps/occt", relative = true }
+ALLSMITH_OCCT_3RDPARTY_DIR = { value = ".deps/occt-3rdparty", relative = true }

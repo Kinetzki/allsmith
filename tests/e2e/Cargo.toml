@@ -1,0 +1,23 @@
+[package]
+name = "allsmith-e2e-tests"
+description = "Tests that cross process boundaries."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+allsmith-agent-tools.workspace = true
+allsmith-attach-channel.workspace = true
+allsmith-doc-model.workspace = true
+allsmith-kernel-client.workspace = true
+allsmith-kernel-proto.workspace = true
+allsmith-mcp-test-client.workspace = true
+allsmith-project-store.workspace = true
+allsmith-session = { workspace = true, features = ["testing"] }
+allsmith-sheet-model.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

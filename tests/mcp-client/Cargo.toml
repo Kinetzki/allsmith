@@ -1,0 +1,13 @@
+[package]
+name = "allsmith-mcp-test-client"
+description = "Drives the built MCP server in tests, over its real stdin and stdout."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json.workspace = true

@@ -1,0 +1,36 @@
+{
+  "name": "allsmith-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node scripts/test.mjs",
+    "typecheck": "tsc --noEmit",
+    "tauri": "tauri",
+    "renderer": "powershell -NoProfile -ExecutionPolicy Bypass -File ../../scripts/build-renderer-web.ps1",
+    "sidecars": "node scripts/sidecars.mjs",
+    "portable": "node scripts/portable.mjs --check && tauri build --no-bundle --config src-tauri/tauri.bundle.conf.json && node scripts/portable.mjs",
+    "bundle": "tauri build --config src-tauri/tauri.bundle.conf.json"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "27.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,50 @@
+Color quantization (NNQuantizer.cpp):
+
+NeuQuant Neural-Net Quantization Algorithm
+
+Copyright (c) 1994 Anthony Dekker
+
+NEUQUANT Neural-Net quantization algorithm by Anthony Dekker, 1994.
+See "Kohonen neural networks for optimal colour quantization"
+in "Network: Computation in Neural Systems" Vol. 5 (1994) pp 351-367.
+for a discussion of the algorithm.
+
+Any party obtaining a copy of these files from the author, directly or
+indirectly, is granted, free of charge, a full and unrestricted irrevocable,
+world-wide, paid up, royalty-free, nonexclusive right and license to deal
+in this software and documentation files (the "Software"), including without
+limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons who receive
+copies from any such party to do so, with the only requirement being
+that this copyright notice remain intact.
+
+
+PICT images (PluginPICT.cpp):
+
+Based on PICT loading code from paintlib (http://www.paintlib.de/paintlib/).
+
+Paintlib License:
+The paintlib source code and all documentation are copyright (c) 1996-2002
+Ulrich von Zadow and other contributors.
+
+The paintlib source code is supplied "AS IS". Ulrich von Zadow and other
+contributors disclaim all warranties, expressed or implied, including, without
+limitation, the warranties of merchantability and of fitness for any purpose.
+The authors assume no liability for direct, indirect, incidental, special,
+exemplary, or consequential damages, which may result from the use of paintlib,
+even if advised of the possibility of such damage.
+
+Permission is hereby granted to use, copy, modify, and distribute this source
+code, or portions hereof, for any purpose, without fee, subject to the following
+restrictions:
+
+1. The origin of this source code must not be misrepresented.
+2. Altered versions must be plainly marked as such and must not be misrepresented
+   as being the original source.
+3. This Copyright notice may not be removed or altered from any source or altered
+   source distribution.
+4. Executables containing paintlib or parts of it must state that the software
+   "contains paintlib code. paintlib is copyright (c) 1996-2002 Ulrich von Zadow
+   and other contributors.". This notice must be displayed in at least one place
+   where the copyright for the software itself is displayed. The documentation must
+   also contain this notice.

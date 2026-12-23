@@ -1,0 +1,23 @@
+[package]
+name = "kernel-worker"
+description = "The geometry process: executes kernel requests with OCCT."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-doc-model.workspace = true
+allsmith-kernel-proto.workspace = true
+allsmith-mesh-data.workspace = true
+allsmith-occt-bridge.workspace = true
+allsmith-shape-refs.workspace = true
+glam.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+allsmith-kernel-client.workspace = true
+uuid.workspace = true

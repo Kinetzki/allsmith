@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": "npm run renderer && npm run build && npm run sidecars"
+  },
+  "bundle": {
+    "active": true,
+    "externalBin": ["sidecars/kernel-worker", "sidecars/cad-mcp"],
+    "resources": {
+      "sidecars/libraries/*.dll": "",
+      "sidecars/licenses/*": "licenses",
+      "../../../LICENSE": "licenses/allsmith.txt"
+    },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "installerHooks": "installer-hooks.nsh"
+      }
+    }
+  }
+}

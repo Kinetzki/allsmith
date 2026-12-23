@@ -1,0 +1,171 @@
+//! A model source and a wireframe kernel, both small enough to check by hand.
+
+mod kernel;
+mod parts;
+mod shapes;
+
+pub use kernel::FakeKernel;
+pub use parts::{block, trough, wedge};
+pub use shapes::{arc, edge_ref, face as shape_face, face_ref, line, plane, topology};
+
+use allsmith_doc_model::{
+    Dimension, DimensionId, DimensionKind, DimensionTarget, DisplayUnits, Drawing, DrawingId, DrawingView, InstanceId,
+    ModelRef, PartId, Point2, ShapeRef, Sheet, TitleBlock, Transform, ViewDirection, ViewId, ViewKind, ViewSide,
+};
+use allsmith_drawing_engine::{ModelSource, PlacedPart, render};
+use allsmith_kernel_proto::{StateId, Topology};
+use allsmith_sheet_model::{CuttingLine, DimensionOutcome, RenderedSheet, RenderedView, ViewOutcome};
+use uuid::Uuid;
+
+pub struct TestPart {
+    pub instance: Option<InstanceId>,
+    pub topology: Topology,
+    pub transform: Transform,
+}
+
+/// One model made of the given parts. The state id of a part is its position.
+#[derive(Default)]
+pub struct Model {
+    pub parts: Vec<TestPart>,
+    pub error: Option<String>,
+}
+
+impl Model {
+    pub fn part(topology: Topology) -> Self {
+        Self { parts: vec![TestPart { instance: None, topology, transform: Transform::IDENTITY }], error: None }
+    }
+}
+
+impl ModelSource for Model {
+    fn placed_parts(&self, _model: ModelRef) -> Result<Vec<PlacedPart<'_>>, String> {
+        if let Some(error) = &self.error {
+            return Err(error.clone());
+        }
+        let parts = self.parts.iter().enumerate().map(|(index, part)| PlacedPart {
+            instance: part.instance,
+            name: "part",
+            state: state(index),
+            topology: &part.topology,
+            transform: part.transform,
+        });
+        Ok(parts.collect())
+    }
+}
+
+pub fn state(index: usize) -> StateId {
+    StateId([index as u8; 32])
+}
+
+pub fn render_with(drawing: &Drawing, model: &Model) -> (RenderedSheet, FakeKernel) {
+    let kernel = FakeKernel::of(model);
+    (render(drawing, DisplayUnits::Millimeters, model, &kernel), kernel)
+}
+
+pub fn drawing(views: Vec<DrawingView>, dimensions: Vec<Dimension>) -> Drawing {
+    Drawing {
+        id: DrawingId::new(),
+        name: "test".to_owned(),
+        sheet: Sheet::default(),
+        title_block: TitleBlock::default(),
+        views,
+        dimensions,
+    }
+}
+
+pub fn view_id(number: u128) -> ViewId {
+    ViewId(Uuid::from_u128(number))
+}
+
+pub fn view(number: u128, position: Point2, kind: ViewKind) -> DrawingView {
+    DrawingView { id: view_id(number), name: format!("view {number}"), position, kind }
+}
+
+pub fn base(direction: ViewDirection) -> ViewKind {
+    ViewKind::Base { model: ModelRef::Part(PartId(Uuid::nil())), direction }
+}
+
+pub fn projected(parent: u128, side: ViewSide) -> ViewKind {
+    ViewKind::Projected { parent: view_id(parent), side }
+}
+
+pub fn section(parent: u128, origin: [f64; 3], normal: [f64; 3]) -> ViewKind {
+    ViewKind::Section { parent: view_id(parent), origin, normal }
+}
+
+pub fn dimension(view: u128, text_at: Point2, kind: DimensionKind) -> Dimension {
+    Dimension { id: DimensionId::new(), view: view_id(view), kind, text_at }
+}
+
+pub fn target(shape: ShapeRef) -> DimensionTarget {
+    DimensionTarget { instance: None, shape }
+}
+
+pub fn distance(a: ShapeRef, b: ShapeRef) -> DimensionKind {
+    DimensionKind::Linear { a: target(a), b: Some(target(b)) }
+}
+
+pub fn length(a: ShapeRef) -> DimensionKind {
+    DimensionKind::Linear { a: target(a), b: None }
+}
+
+pub fn angle(a: ShapeRef, b: ShapeRef) -> DimensionKind {
+    DimensionKind::Angle { a: target(a), b: target(b) }
+}
+
+pub fn diameter(edge: ShapeRef) -> DimensionKind {
+    DimensionKind::Diameter { edge: target(edge) }
+}
+
+pub fn radial(edge: ShapeRef) -> DimensionKind {
+    DimensionKind::Radial { edge: target(edge) }
+}
+
+pub fn visible(view: &RenderedView) -> &[Vec<Point2>] {
+    match &view.outcome {
+        ViewOutcome::Drawn { visible, .. } => visible,
+        ViewOutcome::Failed { reason } => panic!("{} failed: {reason}", view.name),
+    }
+}
+
+pub fn cutting_lines(view: &RenderedView) -> &[CuttingLine] {
+    match &view.outcome {
+        ViewOutcome::Drawn { cutting_lines, .. } => cutting_lines,
+        ViewOutcome::Failed { reason } => panic!("{} failed: {reason}", view.name),
+    }
+}
+
+pub fn failure(view: &RenderedView) -> &str {
+    match &view.outcome {
+        ViewOutcome::Drawn { .. } => panic!("{} was drawn", view.name),
+        ViewOutcome::Failed { reason } => reason,
+    }
+}
+
+/// Renders one dimension in a view of the given direction, centred at the sheet's origin.
+pub fn dimension_in(direction: ViewDirection, model: &Model, text_at: Point2, kind: DimensionKind) -> DimensionOutcome {
+    let drawing = drawing(vec![view(1, [0.0, 0.0], base(direction))], vec![dimension(1, text_at, kind)]);
+    let (sheet, _) = render_with(&drawing, model);
+    match &sheet.views[0].outcome {
+        ViewOutcome::Drawn { dimensions, .. } => dimensions[0].outcome.clone(),
+        ViewOutcome::Failed { reason } => panic!("the view failed: {reason}"),
+    }
+}
+
+pub fn value_and_text(outcome: &DimensionOutcome) -> (f64, &str) {
+    match outcome {
+        DimensionOutcome::Value { value, text, .. } => (*value, text),
+        DimensionOutcome::Dangling { reason } => panic!("dangling: {reason}"),
+    }
+}
+
+pub fn dangling(outcome: &DimensionOutcome) -> &str {
+    match outcome {
+        DimensionOutcome::Value { text, .. } => panic!("shows {text}"),
+        DimensionOutcome::Dangling { reason } => reason,
+    }
+}
+
+pub fn assert_close(actual: Point2, expected: Point2, what: &str) {
+    let off = (actual[0] - expected[0]).hypot(actual[1] - expected[1]);
+    assert!(off < 1e-6, "{what}: {actual:?} should be {expected:?}");
+}

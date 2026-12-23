@@ -1,0 +1,19 @@
+[package]
+name = "allsmith-doc-model"
+description = "Project documents, the commands that change them, and their validation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+# Without exact parsing, a saved coordinate could come back one bit off.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+thiserror.workspace = true
+ts-rs.workspace = true
+uuid.workspace = true

@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+
+import { formatAngle, parseAngle } from "./angle";
+import { formatArea, formatLength, formatLengthWithUnit, formatVolume, parseLength } from "./length";
+
+describe("lengths", () => {
+  it.each([
+    ["12", 12],
+    ["12.5 mm", 12.5],
+    ["12.5\u00a0mm", 12.5],
+    [".5", 0.5],
+    ["-3", -3],
+    ["+3", 3],
+    ["2cm", 20],
+    ["0.1 m", 100],
+    ["1/2 in", 12.7],
+    ["3/4 in", 19.05],
+    ["1 1/2\"", 38.1],
+    ["-1/8 IN", -3.175],
+    ["1'", 304.8],
+    ["2 ft", 609.6],
+    ["-1000 m", -1_000_000],
+  ])("reads %s as millimetres", (text, mm) => {
+    expect(parseLength(text, "millimeters")).toEqual({ ok: true, value: mm });
+  });
+
+  it.each([
+    ["1", 25.4],
+    ["1/16", 1.5875],
+    ["10 mm", 10],
+  ])("reads %s in a project in inches", (text, mm) => {
+    expect(parseLength(text, "inches")).toEqual({ ok: true, value: mm });
+  });
+
+  it.each([
+    ["", "Enter a length."],
+    ["1,5", "Use a dot for decimals."],
+    ["1/0 in", "A fraction cannot be divided by zero."],
+    ["5 miles", '"miles" is not a length unit. Use mm or in.'],
+    ["ten", "Enter a length such as 12.5 or 1/2 in."],
+    ["1e3", "Enter a length such as 12.5 or 1/2 in."],
+    ["5 constructor", '"constructor" is not a length unit. Use mm or in.'],
+    ["1 2", "Enter a length such as 12.5 or 1/2 in."],
+    ["NaN", "Enter a length such as 12.5 or 1/2 in."],
+    ["1000000.1", "That number is too large."],
+    ["-1000.1 m", "That number is too large."],
+    ["1000001/1", "That number is too large."],
+    ["3 1/00", "A fraction cannot be divided by zero."],
+  ])("explains what is wrong with %j", (text, reason) => {
+    expect(parseLength(text, "millimeters")).toEqual({ ok: false, reason });
+  });
+
+  it("shows lengths, areas and volumes in the display unit", () => {
+    expect(formatLength(12.70004, "millimeters")).toBe("12.7");
+    expect(formatLength(-0.0001, "millimeters")).toBe("0");
+    expect(formatLengthWithUnit(12.7, "inches")).toBe("0.5\u00a0in");
+    expect(formatArea(645.16, "inches")).toBe("1\u00a0in²");
+    expect(formatVolume(16387.064, "inches")).toBe("1\u00a0in³");
+    expect(formatVolume(1234.567, "millimeters")).toBe("1234.57\u00a0mm³");
+  });
+});
+
+describe("angles", () => {
+  it.each([
+    ["45", 45],
+    ["45°", 45],
+    ["-12.5 deg", -12.5],
+  ])("reads %s", (text, degrees) => expect(parseAngle(text)).toEqual({ ok: true, value: degrees }));
+
+  it("refuses anything else", () => {
+    expect(parseAngle("1 rad").ok).toBe(false);
+    expect(parseAngle("").ok).toBe(false);
+    expect(parseAngle("1000001")).toEqual({ ok: false, reason: "That number is too large." });
+  });
+
+  it("shows no trailing zeros", () => expect(formatAngle(90.00004)).toBe("90"));
+});

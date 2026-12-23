@@ -1,0 +1,18 @@
+[package]
+name = "allsmith-occt-bridge"
+description = "OCCT calls that return errors instead of throwing."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+cxx = { version = "1.0.206", features = ["c++17"] }
+thiserror.workspace = true
+
+[build-dependencies]
+cxx-build = "1.0.206"

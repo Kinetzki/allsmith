@@ -1,0 +1,48 @@
+//! What a change is called in the undo history and the log. Labels never contain names from the
+//! model, because the log must not either.
+
+use allsmith_doc_model::Command;
+
+pub(crate) fn label(commands: &[Command]) -> String {
+    match commands {
+        [] => "Change".to_owned(),
+        [only] => describe(only),
+        [first, rest @ ..] => format!("{} and {} more", describe(first), rest.len()),
+    }
+}
+
+fn describe(command: &Command) -> String {
+    let fixed = match command {
+        Command::AddFeature { feature, .. } => return format!("Add {}", feature.kind.label().to_lowercase()),
+        Command::EditFeature { kind, .. } => return format!("Edit {}", kind.label().to_lowercase()),
+        Command::RenameProject { .. } => "Rename project",
+        Command::SetUnits { .. } => "Set units",
+        Command::AddPart { .. } => "Add part",
+        Command::RenamePart { .. } => "Rename part",
+        Command::DeletePart { .. } => "Delete part",
+        Command::RenameFeature { .. } => "Rename feature",
+        Command::DeleteFeature { .. } => "Delete feature",
+        Command::EditSketch { .. } => "Edit sketch",
+        Command::AddAssembly { .. } => "Add assembly",
+        Command::RenameAssembly { .. } => "Rename assembly",
+        Command::DeleteAssembly { .. } => "Delete assembly",
+        Command::AddInstance { .. } => "Add instance",
+        Command::DeleteInstance { .. } => "Delete instance",
+        Command::PlaceInstance { .. } => "Place instance",
+        Command::AddJoint { .. } => "Add joint",
+        Command::EditJoint { .. } => "Edit joint",
+        Command::DeleteJoint { .. } => "Delete joint",
+        Command::AddDrawing { .. } => "Add drawing",
+        Command::RenameDrawing { .. } => "Rename drawing",
+        Command::DeleteDrawing { .. } => "Delete drawing",
+        Command::SetSheet { .. } => "Set sheet",
+        Command::SetTitleBlock { .. } => "Edit title block",
+        Command::AddView { .. } => "Add view",
+        Command::EditView { .. } => "Edit view",
+        Command::DeleteView { .. } => "Delete view",
+        Command::AddDimension { .. } => "Add dimension",
+        Command::EditDimension { .. } => "Edit dimension",
+        Command::DeleteDimension { .. } => "Delete dimension",
+    };
+    fixed.to_owned()
+}

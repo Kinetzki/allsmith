@@ -1,0 +1,6 @@
+/target
+/target-*
+/.deps
+node_modules
+dist
+/apps/desktop/src/generated/wasm

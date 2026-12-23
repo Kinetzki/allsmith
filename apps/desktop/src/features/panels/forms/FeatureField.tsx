@@ -1,0 +1,120 @@
+import type {
+  AxisRef,
+  BodyId,
+  BodyOperation,
+  DisplayUnits,
+  Feature,
+  HoleDepth,
+  HoleStyle,
+  PartState,
+  PlaneRef,
+  ShapeRef,
+} from "../../../shared/contract";
+import { PlaneField } from "../../../shared/fields/PlaneField";
+import { ShapesField } from "../../../shared/fields/ShapesField";
+import type { IsLost } from "../../../shared/fields/useLostShapes";
+import { AngleInput, Checkbox, CountInput, LengthInput, Select, TextInput } from "../../../shared/ui";
+import { AxisField } from "./AxisField";
+import { BodiesField, BodyField } from "./BodyField";
+import type { FieldSpec } from "./definitions";
+import { HoleDepthField, HoleStyleField } from "./HoleFields";
+import { OperationField } from "./OperationField";
+import { StepsField } from "./StepsField";
+
+interface FeatureFieldProps {
+  spec: FieldSpec;
+  value: unknown;
+  onChange(value: unknown): void;
+  /** The steps this one may refer to. */
+  earlier: Feature[];
+  bodies: BodyId[];
+  /** Where the points of every sketch are. */
+  points: PartState["sketch_points"] | undefined;
+  units: DisplayUnits;
+  isLost: IsLost | undefined;
+  error?: string;
+  /** What the session refused within the value, if it named that. */
+  failedPart?: string;
+  /** Whether clicks in the 3D view go to this field first. */
+  autoPick: boolean;
+}
+
+/** Shows the control for one parameter. The casts mirror the value types in `definitions.ts`. */
+export function FeatureField(props: FeatureFieldProps) {
+  const { spec, value, onChange, earlier, bodies, points, units, isLost, error, failedPart, autoPick } = props;
+  const { label } = spec;
+  const common = { label, onChange, error };
+  switch (spec.type) {
+    case "step":
+      return (
+        <Select
+          {...common}
+          value={(value as string | undefined) ?? ""}
+          options={earlier
+            .filter(({ kind }) => spec.accepts.includes(kind.type))
+            .map(({ id, name }) => ({ value: id, label: name }))}
+        />
+      );
+    case "steps":
+      return (
+        <StepsField
+          {...common}
+          value={value as string[]}
+          options={earlier.filter(({ kind }) => spec.accepts.includes(kind.type))}
+        />
+      );
+    case "length":
+      return <LengthInput {...common} units={units} value={value as number | undefined} />;
+    case "angle":
+      return <AngleInput {...common} value={value as number | undefined} />;
+    case "count":
+      return <CountInput {...common} value={value as number | undefined} />;
+    case "flag":
+      return <Checkbox {...common} value={value as boolean} />;
+    case "optional_text":
+      return (
+        <TextInput
+          {...common}
+          hint={spec.hint}
+          value={(value as string | null) ?? ""}
+          onChange={(text) => onChange(text === "" ? null : text)}
+        />
+      );
+    case "choice":
+      return <Select {...common} value={value as string} options={spec.options} />;
+    case "shapes":
+      return (
+        <ShapesField
+          {...common}
+          accepts={[spec.accepts]}
+          autoPick={autoPick}
+          isLost={isLost}
+          prompt={`Pick ${spec.accepts}s in the 3D view`}
+          value={(value as ShapeRef[]).map((shape) => ({ instance: null, shape }))}
+          onChange={(targets) => onChange(targets.map(({ shape }) => shape))}
+        />
+      );
+    case "axis":
+      return <AxisField {...common} value={value as AxisRef | undefined} {...{ earlier, points, units, isLost }} />;
+    case "plane":
+      return <PlaneField {...common} value={value as PlaneRef | undefined} {...{ units, isLost }} />;
+    case "operation":
+      return <OperationField {...common} value={value as BodyOperation} bodies={bodies} features={earlier} />;
+    case "body":
+      return (
+        <BodyField
+          {...common}
+          value={value as BodyId | null | undefined}
+          isOptional={spec.isOptional}
+          bodies={bodies}
+          features={earlier}
+        />
+      );
+    case "bodies":
+      return <BodiesField {...common} value={value as BodyId[]} bodies={bodies} features={earlier} />;
+    case "hole_depth":
+      return <HoleDepthField {...common} value={value as HoleDepth} {...{ units, failedPart }} />;
+    case "hole_style":
+      return <HoleStyleField {...common} value={value as HoleStyle} {...{ units, failedPart }} />;
+  }
+}

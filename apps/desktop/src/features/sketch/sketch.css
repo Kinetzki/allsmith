@@ -1,0 +1,297 @@
+.sk-overlay {
+  position: absolute;
+  inset: 0;
+}
+
+.sk-canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+.sk-idle {
+  pointer-events: none;
+}
+
+.sk-drawing {
+  cursor: crosshair;
+}
+
+.sk-ground {
+  fill: rgb(255 255 255 / 45%);
+}
+
+.sk-origin path {
+  fill: none;
+  stroke-width: 1;
+  opacity: 0.45;
+}
+
+.sk-axis-u {
+  stroke: #b92f2f;
+}
+
+.sk-axis-v {
+  stroke: #237a35;
+}
+
+.sk-entity {
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+circle.sk-entity {
+  fill: var(--sketch-halo);
+  stroke-width: 1.5;
+}
+
+.sk-free {
+  stroke: var(--sketch-free);
+}
+
+.sk-fixed {
+  stroke: var(--sketch-fixed);
+}
+
+.sk-construction {
+  stroke: var(--sketch-construction);
+  stroke-dasharray: 7 4;
+}
+
+circle.sk-construction {
+  stroke-dasharray: none;
+}
+
+.sk-hovered {
+  stroke-width: 3;
+}
+
+.sk-entity.sk-selected {
+  stroke: var(--sketch-selected);
+  stroke-width: 2.75;
+}
+
+.sk-entity.sk-conflict {
+  stroke: var(--sketch-conflict);
+  stroke-width: 2.75;
+}
+
+.sk-dimension {
+  color: var(--canvas-muted);
+  outline: none;
+}
+
+.sk-dimension line {
+  stroke: currentcolor;
+  stroke-width: 1;
+}
+
+.sk-dimension text {
+  fill: var(--canvas-text);
+  stroke: var(--sketch-halo);
+  stroke-width: 5;
+  paint-order: stroke;
+  font-size: 12px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.sk-dimension:hover text,
+.sk-dimension:focus-visible text {
+  text-decoration: underline;
+}
+
+.sk-dimension.sk-selected,
+.sk-dimension.sk-selected text {
+  color: var(--sketch-selected);
+  fill: var(--sketch-selected);
+}
+
+.sk-dimension.sk-conflict,
+.sk-dimension.sk-conflict text {
+  color: var(--sketch-conflict);
+  fill: var(--sketch-conflict);
+}
+
+.sk-mark {
+  color: var(--canvas-muted);
+}
+
+.sk-mark rect {
+  fill: var(--sketch-halo);
+  stroke: transparent;
+}
+
+.sk-mark path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sk-mark:hover rect {
+  stroke: currentcolor;
+}
+
+.sk-mark.sk-selected {
+  color: var(--sketch-selected);
+}
+
+.sk-mark.sk-conflict {
+  color: var(--sketch-conflict);
+}
+
+.sk-draft {
+  fill: none;
+  stroke: var(--sketch-free);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+.sk-snap {
+  fill: none;
+  stroke: var(--sketch-selected);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.sk-input {
+  display: flex;
+  position: absolute;
+  z-index: 5;
+  gap: 4px;
+  transform: translate(-50%, -50%);
+}
+
+.sk-input input {
+  width: 84px;
+  height: 26px;
+  padding: 0 6px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface-input);
+  color: var(--text);
+  text-align: center;
+  outline: none;
+  user-select: text;
+}
+
+.sk-input select {
+  height: 26px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-input);
+  color: var(--text);
+}
+
+.sk-input input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.sk-input p {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  width: max-content;
+  max-width: 200px;
+  padding: 4px 8px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  transform: translateX(-50%);
+}
+
+.sk-constraints {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+}
+
+.sk-constraints .ui-icon-button {
+  width: 22px;
+  height: 21px;
+}
+
+.sk-status,
+.sk-form {
+  display: grid;
+  gap: var(--gap-2);
+  padding: 2px var(--gap-3) var(--gap-3);
+}
+
+.sk-status > p:not(.ui-error-note, .sk-freedom) {
+  color: var(--text-muted);
+}
+
+.sk-freedom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sk-freedom-closed {
+  color: var(--success);
+}
+
+.sk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sk-list {
+  padding-bottom: var(--gap-2);
+}
+
+.sk-list li {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--gap-2) 0 var(--gap-1);
+}
+
+.sk-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+
+.sk-row .ui-icon {
+  color: var(--text-muted);
+}
+
+.sk-row:hover {
+  background: var(--surface-hover);
+}
+
+.sk-row[aria-pressed="true"] {
+  background: var(--surface-active);
+}
+
+.sk-value {
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+.sk-value:hover {
+  border-color: var(--line-strong);
+}
+
+.sk-conflict-note {
+  margin-left: auto;
+  color: var(--danger);
+}

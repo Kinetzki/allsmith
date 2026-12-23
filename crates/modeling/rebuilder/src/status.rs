@@ -1,0 +1,86 @@
+use std::{collections::BTreeMap, sync::Arc};
+
+use allsmith_doc_model::{EntityId, FeatureId, Point2};
+use allsmith_kernel_proto::{BodyMesh, SketchPlane, StateId, Topology};
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::fingerprint::Fingerprint;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[ts(export)]
+pub enum FailureCode {
+    BuildFailed,
+    SketchConflict,
+    RefLost,
+    RefAmbiguous,
+    ImportFailed,
+    KernelCrash,
+    KernelTimeout,
+    KernelUnavailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct FeatureFailure {
+    pub feature: FeatureId,
+    pub code: FailureCode,
+    pub message: String,
+    /// Conflicting constraints, lost references and similar specifics.
+    #[ts(type = "unknown")]
+    pub details: serde_json::Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[ts(export)]
+pub enum FeatureStatus {
+    Ok {
+        /// Sketch entities that can still move. Empty for other features.
+        under_constrained: Vec<EntityId>,
+        /// What the user should know although the feature was built.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        remark: Option<String>,
+    },
+    Failed {
+        code: FailureCode,
+        message: String,
+    },
+    /// Not attempted because it depends on a broken feature.
+    Skipped {
+        blocked_by: FeatureId,
+    },
+}
+
+/// The current geometry of a part: everything that could be built.
+#[derive(Debug, Clone, Default)]
+pub struct BuiltPart {
+    pub statuses: BTreeMap<FeatureId, FeatureStatus>,
+    /// The kernel state after each feature that built, for reuse by the next rebuild.
+    pub states: BTreeMap<FeatureId, StateId>,
+    /// `None` while the part has no geometry.
+    pub final_state: Option<StateId>,
+    pub meshes: Arc<Vec<BodyMesh>>,
+    pub topology: Arc<Topology>,
+    /// Solved sketch points, and circle radii under the circle's id.
+    pub sketch_points: BTreeMap<FeatureId, BTreeMap<EntityId, Point2>>,
+    pub sketch_radii: BTreeMap<FeatureId, BTreeMap<EntityId, f64>>,
+    /// Where each sketch that built lies.
+    pub sketch_planes: BTreeMap<FeatureId, SketchPlane>,
+    /// The details behind every `Failed` status.
+    pub failures: BTreeMap<FeatureId, FeatureFailure>,
+    pub reuse: ReuseKeys,
+}
+
+/// What the results were made from, so that the next rebuild can tell which of them still hold.
+#[derive(Debug, Clone, Default)]
+pub struct ReuseKeys {
+    /// Each solved sketch as it was drawn.
+    pub(crate) sketches: BTreeMap<FeatureId, Fingerprint>,
+    /// The state that each failed feature would have had.
+    pub(crate) attempts: BTreeMap<FeatureId, StateId>,
+    /// The state that meshes and topology show, even when it holds no bodies.
+    pub(crate) shown: Option<StateId>,
+}

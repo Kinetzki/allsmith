@@ -1,0 +1,309 @@
+.ap-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.ap-menubar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 0 var(--gap-2);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-panel);
+}
+
+.ap-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: var(--gap-2);
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-dirty {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.ap-push {
+  margin-left: auto;
+}
+
+.ap-agent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  margin-right: var(--gap-1);
+  padding: 0 8px;
+  border: 1px solid var(--agent);
+  border-radius: 11px;
+  background: var(--agent-surface);
+  color: var(--agent);
+  white-space: nowrap;
+}
+
+.ap-agent-chip-failed {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+
+.ap-notice,
+.ap-agent {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  min-height: 32px;
+  padding: 3px var(--gap-3);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+}
+
+.ap-notice p,
+.ap-agent p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.ap-notice p {
+  flex: 1;
+}
+
+.ap-notice > .ui-icon {
+  color: var(--success);
+}
+
+.ap-notice-error > .ui-icon {
+  color: var(--danger);
+}
+
+.ap-notice-warning > .ui-icon {
+  color: var(--warning);
+}
+
+/* Lies over the view, so that the model does not jump each time an agent changes something. */
+.ap-agent {
+  position: absolute;
+  z-index: 4;
+  top: var(--gap-2);
+  left: var(--gap-2);
+  max-width: calc(100% - 150px);
+  border: 1px solid var(--agent);
+  border-radius: 4px;
+  background: var(--agent-surface);
+}
+
+.ap-agent p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.ap-agent > .ui-icon {
+  color: var(--agent);
+}
+
+.ap-workspace {
+  display: grid;
+  flex: 1;
+  grid-template:
+    "toolbar toolbar toolbar" 50px
+    "left main right" minmax(0, 1fr) / 248px minmax(0, 1fr) 288px;
+  min-height: 0;
+}
+
+.ap-toolbar {
+  display: flex;
+  grid-area: toolbar;
+  align-items: center;
+  overflow: auto hidden;
+  padding: 0 var(--gap-2);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-panel);
+  scrollbar-width: none;
+}
+
+.ap-side {
+  overflow: hidden auto;
+  background: var(--surface-panel);
+}
+
+.ap-left {
+  grid-area: left;
+  border-right: 1px solid var(--line-soft);
+}
+
+.ap-right {
+  grid-area: right;
+  border-left: 1px solid var(--line-soft);
+}
+
+.ap-main {
+  position: relative;
+  display: grid;
+  grid-area: main;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ap-document {
+  min-width: 0;
+  min-height: 0;
+}
+
+.ap-status {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-4);
+  min-height: 22px;
+  padding: 0 var(--gap-3);
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-panel);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ap-folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ap-status-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--danger);
+  text-decoration: underline;
+}
+
+.ap-start {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  overflow: auto;
+  padding: var(--gap-4);
+}
+
+.ap-start-content {
+  display: grid;
+  gap: var(--gap-3);
+  width: min(560px, 100%);
+}
+
+.ap-start h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.ap-start-content > p {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.ap-start-actions {
+  display: flex;
+  gap: var(--gap-2);
+  padding-bottom: var(--gap-4);
+}
+
+.ap-start-actions p {
+  align-self: center;
+  color: var(--text-muted);
+}
+
+.ap-recent {
+  margin-top: var(--gap-2);
+  border-top: 1px solid var(--line-soft);
+}
+
+.ap-recent li {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.ap-recent-line {
+  display: flex;
+  align-items: center;
+}
+
+.ap-recent-line > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--gap-2);
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--gap-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+
+.ap-recent-line > button:first-child:hover {
+  background: var(--surface-hover);
+}
+
+.ap-recent-name {
+  flex: none;
+  font-weight: 600;
+}
+
+.ap-recent-path {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-nothing {
+  align-self: center;
+  padding: var(--gap-4);
+  color: var(--text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.ap-document > .ap-nothing {
+  display: grid;
+  height: 100%;
+  place-content: center;
+}
+
+.ap-files {
+  max-height: 120px;
+  overflow: auto;
+  padding: var(--gap-2);
+  background: var(--surface-input);
+  font-family: Consolas, monospace;
+  user-select: text;
+}
+
+.ap-broken {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--gap-2);
+  height: 100%;
+  padding: var(--gap-4);
+  text-align: center;
+}
+
+/* In place of a bar it leaves the rest its room. In place of the rest, the margins centre it. */
+.ap-window > .ap-broken {
+  height: auto;
+  margin-block: auto;
+}

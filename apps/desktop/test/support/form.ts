@@ -1,0 +1,71 @@
+import { act, fireEvent, screen } from "@testing-library/react";
+
+import type { FakeBackend } from "../../src/dev/fakeBackend";
+import type { Command, PartId, ShapeKind, ShapeRef } from "../../src/shared/contract";
+import { backend } from "../../src/shared/ipc/backend";
+import { clickShape } from "../../src/shared/state/selection";
+import { settle } from "./open";
+
+/** Types into the field with this label, or chooses the option with this text. */
+export function fill(label: string, value: string): void {
+  const field = screen.getByLabelText(label);
+  if (field instanceof HTMLSelectElement) {
+    const option = [...field.options].find(({ text }) => text === value);
+    if (!option) throw new Error(`${label} offers ${[...field.options].map(({ text }) => text).join(", ")}, not ${value}.`);
+    fireEvent.change(field, { target: { value: option.value } });
+  } else fireEvent.change(field, { target: { value } });
+}
+
+export const tick = (label: string) => fireEvent.click(screen.getByLabelText(label));
+export const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+export async function submit(name: string): Promise<void> {
+  press(name);
+  await settle();
+}
+
+type Args = Record<string, unknown>;
+
+/** Holds back the answers to a command. Each call of the result lets the next one through. */
+export function holdBack(fake: FakeBackend, command: string, answer: (args: Args) => unknown): () => Promise<void> {
+  const waiting: (() => void)[] = [];
+  fake.on(command, (args) => new Promise<void>((resolve) => waiting.push(resolve)).then(() => answer(args)));
+  return async () => {
+    await settle();
+    const next = waiting.shift();
+    if (!next) throw new Error(`Nobody waits for an answer to ${command}.`);
+    next();
+    await settle();
+  };
+}
+
+/** Holds back the answers to changes, which are then accepted like any other. */
+export const holdBackChanges = (fake: FakeBackend) =>
+  holdBack(fake, "change_apply", ({ commands, label }) =>
+    fake.change("user", commands as Command[], (label as string | null) ?? undefined),
+  );
+
+/** An open sketch lies in front of the model, so a click on the model has to get past it. */
+function clickThroughSketch(): void {
+  const canvas = document.querySelector(".sk-canvas:not(.sk-idle)");
+  if (!canvas) return;
+  let isThrough = false;
+  const notice = () => (isThrough = true);
+  document.addEventListener("pointerdown", notice);
+  fireEvent.pointerDown(canvas, { button: 0 });
+  fireEvent.pointerUp(canvas, { button: 0 });
+  document.removeEventListener("pointerdown", notice);
+  if (!isThrough) throw new Error("The open sketch keeps the click for itself.");
+}
+
+/** Clicks a face or edge of a part's first body in the 3D view, as part of an assembly or alone. */
+export async function pick(part: PartId, kind: ShapeKind, index: number, instance: string | null = null): Promise<ShapeRef> {
+  const { topology } = await backend.query.topology(part);
+  const [first] = topology.bodies;
+  const info = first?.[kind === "face" ? "faces" : "edges"][index];
+  if (!first || !info) throw new Error(`The part has no ${kind} ${index}.`);
+  const sceneBody = `${instance ? `${instance}/` : ""}${first.body.feature}:0`;
+  clickThroughSketch();
+  act(() => clickShape({ sceneBody, instance, part, body: first.body, kind, index, info }, false));
+  return info.reference;
+}

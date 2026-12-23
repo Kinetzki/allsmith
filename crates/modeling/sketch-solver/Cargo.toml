@@ -1,0 +1,19 @@
+[package]
+name = "allsmith-sketch-solver"
+description = "Solves 2D sketch constraints."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-doc-model.workspace = true
+kcl-ezpz = "0.2.18"
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true

@@ -1,0 +1,134 @@
+//! Checks on sheets, views and dimensions.
+
+use super::{
+    assembly::model_shape,
+    links::Links,
+    values::{Check, Within, ensure, invalid, length, optional_name, point, shape_ref, text, unique_ids},
+};
+use crate::{
+    Dimension, DimensionKind, DimensionTarget, DocError, Drawing, DrawingView, ModelRef, Project, ShapeKind, Sheet,
+    TitleBlock, ViewId, ViewKind, lookup,
+};
+
+pub(crate) fn drawing(project: &Project, drawing: &Drawing, links: Links) -> Check {
+    sheet(&drawing.sheet).within("sheet")?;
+    title_block(&drawing.title_block).within("title_block")?;
+    unique_ids("views", &drawing.views)?;
+    unique_ids("dimensions", &drawing.dimensions)?;
+    for (index, item) in drawing.views.iter().enumerate() {
+        view(project, drawing, item, links).within_item("views", index)?;
+    }
+    for (index, item) in drawing.dimensions.iter().enumerate() {
+        dimension(project, drawing, item, links).within_item("dimensions", index)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn sheet(sheet: &Sheet) -> Check {
+    length("width", sheet.width)?;
+    length("height", sheet.height)?;
+    ensure(sheet.scale > 0.0 && sheet.scale <= 1000.0, "scale", "must be above 0 and at most 1000")
+}
+
+pub(crate) fn title_block(block: &TitleBlock) -> Check {
+    let TitleBlock { title, number, revision, author, date, material } = block;
+    text("title", title)?;
+    text("number", number)?;
+    text("revision", revision)?;
+    text("author", author)?;
+    text("date", date)?;
+    text("material", material)
+}
+
+/// `drawing` may hold an older version of the view with the same id.
+pub(crate) fn view(project: &Project, drawing: &Drawing, view: &DrawingView, links: Links) -> Check {
+    optional_name("name", &view.name)?;
+    point("position", &view.position)?;
+    match &view.kind {
+        ViewKind::Base { model, direction: _ } => {
+            if links == Links::Live {
+                match model {
+                    ModelRef::Part(id) => lookup::find(&project.parts, *id).map(drop)?,
+                    ModelRef::Assembly(id) => lookup::find(&project.assemblies, *id).map(drop)?,
+                }
+            }
+        }
+        ViewKind::Projected { parent, side: _ } => descends_from_another(drawing, view.id, *parent)?,
+        ViewKind::Section { parent, origin, normal } => {
+            descends_from_another(drawing, view.id, *parent)?;
+            point("kind.origin", origin)?;
+            point("kind.normal", normal)?;
+            let length = normal.iter().map(|value| value * value).sum::<f64>().sqrt();
+            ensure(length > 1e-9, "kind.normal", "must not be zero")?;
+        }
+    }
+    Ok(())
+}
+
+fn descends_from_another(drawing: &Drawing, view: ViewId, parent: ViewId) -> Check {
+    let mut ancestor = parent;
+    for _ in 0..=drawing.views.len() {
+        if ancestor == view {
+            break;
+        }
+        match &lookup::find(&drawing.views, ancestor)?.kind {
+            ViewKind::Base { .. } => return Ok(()),
+            ViewKind::Projected { parent, .. } | ViewKind::Section { parent, .. } => ancestor = *parent,
+        }
+    }
+    Err(invalid("kind.parent", "must not lead back to the view itself"))
+}
+
+pub(crate) fn dimension(project: &Project, drawing: &Drawing, dimension: &Dimension, links: Links) -> Check {
+    lookup::find(&drawing.views, dimension.view)?;
+    point("text_at", &dimension.text_at)?;
+    let target = |field: &str, target: &DimensionTarget| match links {
+        Links::Live => live_target(project, shown_model(drawing, dimension.view)?, field, target),
+        Links::MayBeBroken => shape_ref(&format!("{field}.shape"), &target.shape, &[ShapeKind::Face, ShapeKind::Edge]),
+    };
+    dimension_kind(&dimension.kind, target).within("kind")
+}
+
+fn dimension_kind(kind: &DimensionKind, target: impl Fn(&str, &DimensionTarget) -> Check) -> Check {
+    match kind {
+        DimensionKind::Linear { a, b: None } => {
+            target("a", a)?;
+            ensure(a.shape.kind == ShapeKind::Edge, "a.shape", "must be an edge")
+        }
+        DimensionKind::Linear { a, b: Some(b) } | DimensionKind::Angle { a, b } => {
+            target("a", a)?;
+            target("b", b)?;
+            ensure(a != b, "b", "must be different from a")
+        }
+        DimensionKind::Radial { edge: round } | DimensionKind::Diameter { edge: round } => target("edge", round),
+    }
+}
+
+fn live_target(project: &Project, model: ModelRef, field: &str, target: &DimensionTarget) -> Check {
+    let part = match (model, target.instance) {
+        (ModelRef::Part(part), None) => part,
+        (ModelRef::Assembly(assembly), Some(instance)) => {
+            let assembly = lookup::find(&project.assemblies, assembly)?;
+            lookup::find(&assembly.instances, instance)?.part
+        }
+        (ModelRef::Part(_), Some(_)) => {
+            return Err(invalid(format!("{field}.instance"), "must be left out when the view shows a part"));
+        }
+        (ModelRef::Assembly(_), None) => {
+            return Err(invalid(format!("{field}.instance"), "is required when the view shows an assembly"));
+        }
+    };
+    model_shape(project, part, &format!("{field}.shape"), &target.shape, Links::Live)
+}
+
+/// The model of the base view that `view` comes from.
+fn shown_model(drawing: &Drawing, view: ViewId) -> Result<ModelRef, DocError> {
+    let mut current = view;
+    for _ in 0..=drawing.views.len() {
+        match &lookup::find(&drawing.views, current)?.kind {
+            ViewKind::Base { model, .. } => return Ok(*model),
+            ViewKind::Projected { parent, .. } | ViewKind::Section { parent, .. } => current = *parent,
+        }
+    }
+    Err(invalid("view", "does not lead to a base view"))
+}

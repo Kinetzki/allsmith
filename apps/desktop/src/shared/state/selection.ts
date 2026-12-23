@@ -1,0 +1,79 @@
+import type { BodyId, DimensionTarget, EdgeInfo, FaceInfo, FeatureId, InstanceId, PartId, ShapeKind, ShapeRef } from "../contract";
+import { createStore, useStore } from "./store";
+
+/** A face or edge of the shown model. */
+export interface PickedShape {
+  /** The body's id in the scene. */
+  sceneBody: string;
+  instance: InstanceId | null;
+  part: PartId;
+  body: BodyId;
+  kind: ShapeKind;
+  /** Position in the body's topology. */
+  index: number;
+  info: FaceInfo | EdgeInfo;
+}
+
+/** While one is open, clicks in the viewport go to a form field instead of the selection. */
+interface PickRequest {
+  owner: string;
+  accepts: ShapeKind[];
+  prompt: string;
+  /** Already chosen shapes, highlighted in the viewport. */
+  chosen: DimensionTarget[];
+  onPick(shape: PickedShape): void;
+}
+
+interface SelectionState {
+  shapes: PickedShape[];
+  feature: FeatureId | null;
+  request: PickRequest | null;
+}
+
+export const selection = createStore<SelectionState>({ shapes: [], feature: null, request: null });
+
+export const useSelection = <S>(select: (state: SelectionState) => S): S => useStore(selection, select);
+
+export const isSameRef = (a: ShapeRef, b: ShapeRef) =>
+  a.kind === b.kind &&
+  a.name === b.name &&
+  a.neighbors.length === b.neighbors.length &&
+  a.neighbors.every((name, index) => name === b.neighbors[index]);
+
+const isSameShape = (a: PickedShape, b: PickedShape) =>
+  a.sceneBody === b.sceneBody && a.kind === b.kind && a.index === b.index;
+
+/** Every shape name starts with the id of the feature that created it. */
+export const featureOf = (reference: ShapeRef): FeatureId => reference.name.split("/", 1)[0] ?? "";
+
+export function clickShape(shape: PickedShape | null, extend: boolean): void {
+  const { request, shapes } = selection.get();
+  if (request) {
+    if (shape && request.accepts.includes(shape.kind)) request.onPick(shape);
+    return;
+  }
+  if (!shape) {
+    if (!extend) clearSelection();
+    return;
+  }
+  const others = shapes.filter((other) => !isSameShape(other, shape));
+  const wasSelected = others.length < shapes.length;
+  if (!extend) selection.set({ shapes: [shape], feature: featureOf(shape.info.reference) });
+  else selection.set({ shapes: wasSelected ? others : [...shapes, shape] });
+}
+
+export const selectFeature = (feature: FeatureId | null) => selection.set({ feature, shapes: [] });
+export const clearSelection = () => selection.set({ shapes: [], feature: null });
+export const requestPicks = (request: PickRequest) => selection.set({ request });
+
+export function stopPicks(owner: string): void {
+  if (selection.get().request?.owner === owner) selection.set({ request: null });
+}
+
+/** Follows the selected shapes to their new positions after a rebuild. Lost ones are dropped. */
+export function relocateShapes(find: (shape: PickedShape) => PickedShape | undefined): void {
+  const { shapes } = selection.get();
+  const relocated = shapes.map(find);
+  if (relocated.every((shape, index) => shape === shapes[index])) return;
+  selection.set({ shapes: relocated.filter((shape) => shape !== undefined) });
+}
