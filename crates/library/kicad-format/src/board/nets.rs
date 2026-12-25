@@ -46,7 +46,7 @@ impl Nets {
     }
 
     fn named(&mut self, written: &str) -> Option<NetName> {
-        if written.is_empty() || written.starts_with(UNCONNECTED) {
+        if written.is_empty() {
             return None;
         }
         if let Some(net) = self.written.get(written) {
@@ -57,8 +57,14 @@ impl Nets {
         Some(net)
     }
 
-    pub fn new_names(&self) -> NewNames {
-        let written: BTreeSet<&str> = self.written.keys().map(String::as_str).collect();
+    /// `at_pads` has the net of every pad, once for each number in each footprint. KiCad also makes up a net for a pad
+    /// that leads nowhere. That is one only if wires join it with another such pad.
+    pub fn new_names<'n>(&self, at_pads: impl Iterator<Item = &'n NetName>) -> NewNames {
+        let mut pads: HashMap<&NetName, u32> = HashMap::new();
+        at_pads.for_each(|net| *pads.entry(net).or_default() += 1);
+        let is_net = |net: &NetName| !leads_nowhere(net) || pads.get(net).is_some_and(|count| *count > 1);
+        let written = self.written.iter().filter(|(_, net)| is_net(net));
+        let written: BTreeSet<&str> = written.map(|(written, _)| written.as_str()).collect();
         let full: Vec<(&str, String)> = written.into_iter().map(|written| (written, full_name(written))).collect();
         let in_kicad: BTreeSet<&str> = full.iter().map(|(_, full)| full.as_str()).collect();
         let mut taken = BTreeSet::new();
@@ -79,6 +85,11 @@ impl Nets {
         }
         NewNames(names)
     }
+}
+
+/// Says so of a pad whose net KiCad has made up. Each such pad has its own, even if several have the same number.
+pub fn leads_nowhere(net: &NetName) -> bool {
+    net.as_str().starts_with(UNCONNECTED)
 }
 
 /// A name in quotes can look like a number.
@@ -106,10 +117,9 @@ struct Names {
 }
 
 impl NewNames {
-    pub fn give(&self, net: &mut NetName) {
-        if let Some(names) = self.0.get(net) {
-            *net = names.ours.clone();
-        }
+    /// Nothing for what is no net at all.
+    pub fn of(&self, written: &NetName) -> Option<NetName> {
+        self.0.get(written).map(|names| names.ours.clone())
     }
 
     /// The patterns in KiCad's settings are written for its own names.

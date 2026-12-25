@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { openPage } from "../../../test/support/circuitPage";
 import { draftAs, sentLabels, sentSteps, shownCircuit } from "../../../test/support/drawing";
-import { ITEMS } from "../../../test/support/electronics";
+import { captionsOf, ITEMS } from "../../../test/support/electronics";
 import { click, facts, picture } from "../../../test/support/flat";
 import { holdBackScenes } from "../../../test/support/flatPane";
 import { holdBack, press, submit } from "../../../test/support/form";
@@ -21,7 +21,7 @@ const WIRE = `wire:${ITEMS.wire}`;
 const LABEL = `label:${ITEMS.label}`;
 
 /** What the picture has names for of a resistor. */
-const piecesOf = (id: string) => [`unit:${id}:1`, `pin:${id}:1`, `pin:${id}:2`];
+const piecesOf = (id: string) => [`unit:${id}:1`, `pin:${id}:1`, `pin:${id}:2`, ...captionsOf(`${id}:1`)];
 
 const move = (items: string[], by: Vec2, content: object = {}): CircuitStep => ({
   type: "move",
@@ -37,7 +37,7 @@ const selected = () => itemSelection.get().selected;
 const placeOfR1 = () => shownCircuit().components.find(({ id }) => id === ITEMS.r1)?.units[0]?.at;
 
 describe("T-CIRCUITUI-01: moving with the pointer", () => {
-  it("lifts a component with its pins, takes it along on the grid, and is one change with one undo step", async () => {
+  it("lifts a component with its pins and texts, takes it along on the grid, and is one change with one undo step", async () => {
     const { fake, renderer, mouse } = await openPage();
     mouse.press(AT_R1, R1);
     mouse.pull([106.9, 101.8]);

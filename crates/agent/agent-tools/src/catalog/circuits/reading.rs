@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use allsmith_doc_model::{CircuitId, Project};
-use allsmith_electronics_model::{Component, LibraryRef, NetName, Page, Pin, PinUse, same_reference};
+use allsmith_electronics_model::{
+    Caption, Component, LibraryRef, NetName, Page, Pin, PinUse, TextPlace, same_reference,
+};
 use allsmith_electronics_state::{CircuitState, NetPin, PageItem};
 use allsmith_session::ProjectView;
 use schemars::JsonSchema;
@@ -19,10 +21,11 @@ is a pin that nothing connects, `unused` lists the ones left open on purpose. `f
 when they say something.
 - pins: number, name, electrical kind and net of each.
 - nets: the pins of each. `named` is false when nobody gave the net a name.
-- wires, labels, supplies, texts: what is drawn on the pages. `item` is the name that edits take.
+- wires, labels, supplies, texts: what is drawn on the pages. `item` is the name that edits take. The texts with \
+`which` belong to components.
 
-`of` narrows components and pins to one reference, nets, labels and supplies to one net, wires and texts to one page. A \
-long list goes on with `start` set to the `next_start` of the reply.
+`of` narrows components and pins to one reference, nets, labels and supplies to one net, wires to one page, and texts \
+to a page or a reference. A long list goes on with `start` set to the `next_start` of the reply.
 
 Example: get_circuit {circuit: \"<uuid>\", list: \"pins\", of: \"R1\"}";
 
@@ -72,7 +75,7 @@ pub fn get_circuit(view: &ProjectView<'_>, arguments: GetCircuit) -> Outcome {
         List::Wires => ("wires", wires(&circuit.pages, of)),
         List::Labels => ("labels", labels(&circuit.pages, of)),
         List::Supplies => ("supplies", sheet.supplies(of)),
-        List::Texts => ("texts", texts(&circuit.pages, of)),
+        List::Texts => ("texts", sheet.texts(of)),
     };
     pages::add(&mut reply, name, items, arguments.start);
     Ok(reply)
@@ -146,6 +149,37 @@ impl Sheet<'_> {
         self.state.netlist.net_at(component.id, number).map(|net| &net.name)
     }
 
+    /// Those that stand for themselves, and then what components show.
+    fn texts(&self, of: Option<&str>) -> Vec<Value> {
+        let pages = &self.state.circuit.pages;
+        let alone = on_pages(pages, of).flat_map(|page| page.texts.iter().map(move |text| (page, text)));
+        let alone = alone.map(|(page, text)| written(&PageItem::Text(text.id), page, &text.place, &text.text));
+        let captions = self.state.circuit.components.iter().flat_map(|component| self.captions(component, of));
+        alone.chain(captions).collect()
+    }
+
+    /// In the words of `place_text`. `of` is a page or the reference of the component.
+    fn captions(&self, component: &Component, of: Option<&str>) -> Vec<Value> {
+        let Some(symbol) = self.state.symbol_of(component) else { return Vec::new() };
+        let is_named = of.is_some_and(|of| same_reference(of, &component.reference));
+        let pages = on_pages(&self.state.circuit.pages, of.filter(|_| !is_named));
+        let units = pages
+            .flat_map(|page| component.units.iter().filter(|unit| unit.page == page.id).map(move |unit| (page, unit)));
+        let shown = units.flat_map(|(page, unit)| {
+            Caption::ALL.map(|caption| {
+                let place = unit.caption(caption, symbol).on_page(&unit.frame(), unit.turn).upright();
+                let item = PageItem::Caption { caption, component: component.id, unit: unit.unit };
+                let words = caption.of(&component.reference, &component.value);
+                let mut shown = written(&item, page, &place, words);
+                shown["component"] = json!(component.reference);
+                shown["unit"] = json!(unit.unit);
+                shown["which"] = json!(caption);
+                shown
+            })
+        });
+        shown.collect()
+    }
+
     fn supplies(&self, of: Option<&str>) -> Vec<Value> {
         let supplies =
             self.state.circuit.pages.iter().flat_map(|page| page.supplies.iter().map(move |one| (page, one)));
@@ -192,19 +226,19 @@ fn labels(pages: &[Arc<Page>], of: Option<&str>) -> Vec<Value> {
     shown.collect()
 }
 
-fn texts(pages: &[Arc<Page>], of: Option<&str>) -> Vec<Value> {
-    let texts = on_pages(pages, of).flat_map(|page| page.texts.iter().map(move |text| (page, text)));
-    let shown = texts.map(|(page, text)| {
-        json!({
-            "item": PageItem::Text(text.id).to_string(),
-            "page": page.name,
-            "text": text.text,
-            "at": text.place.at,
-            "angle": text.place.angle,
-            "size": text.place.style.size.height,
-        })
+fn written(item: &PageItem, page: &Page, place: &TextPlace, words: &str) -> Value {
+    let mut shown = json!({
+        "item": item.to_string(),
+        "page": page.name,
+        "text": words,
+        "at": place.at,
+        "angle": place.angle,
+        "size": place.style.size.height,
     });
-    shown.collect()
+    if place.hidden {
+        shown["hidden"] = json!(true);
+    }
+    shown
 }
 
 fn is_net(wanted: Option<&str>, net: &NetName) -> bool {

@@ -1,9 +1,7 @@
 //! A Gerber file for each layer that something is made from.
 
-use std::sync::Arc;
-
 use allsmith_electronics_model::{Board, CopperLayer, Layer, Patch, Point, Side};
-use allsmith_electronics_state::{FilledArea, PlacedFootprint};
+use allsmith_electronics_state::{BoardState, FilledArea, PlacedFootprint};
 
 use crate::{
     attributes::{Function, Owner},
@@ -18,14 +16,15 @@ use crate::{
 const EDGE_WIDTH: i64 = 50_000;
 
 /// Copper, solder mask, solder paste and print.
-pub fn files(board: &Board, footprints: &[&PlacedFootprint], areas: &[Arc<FilledArea>]) -> Vec<File> {
+pub fn files(state: &BoardState, footprints: &[&PlacedFootprint]) -> Vec<File> {
+    let board = &*state.board;
     let pads: Vec<_> = footprints.iter().copied().flat_map(BoardPad::all_of).collect();
     let graphics = graphics(board, footprints);
     let copper = CopperLayer::stack(board.copper_layers).zip(1..).map(|(layer, position)| {
         let place = layer.side().map_or("Inr", outer_place);
         let mut gerber = Gerber::new(&format!("Copper,L{position},{place}"), "Positive");
-        draw_copper(&mut gerber, layer, board, &pads);
-        areas.iter().filter(|area| area.layer == layer).for_each(|area| draw_area(&mut gerber, area));
+        draw_copper(&mut gerber, layer, state, &pads);
+        state.areas.iter().filter(|area| area.layer == layer).for_each(|area| draw_area(&mut gerber, area));
         for graphic in graphics.iter().filter(|graphic| graphic.layer == Layer::Copper(layer)) {
             gerber.drawing(&graphic.surface, graphic.function, graphic.owner);
         }
@@ -74,12 +73,13 @@ fn file(layer: Layer, gerber: Gerber) -> File {
 }
 
 /// Pads, vias and tracks.
-fn draw_copper(gerber: &mut Gerber, layer: CopperLayer, board: &Board, pads: &[BoardPad]) {
+fn draw_copper(gerber: &mut Gerber, layer: CopperLayer, state: &BoardState, pads: &[BoardPad]) {
+    let board = &state.board;
     for pad in pads {
         let surface = pad.surface_on(Layer::Copper(layer), &board.openings);
         gerber.pad(pad.middle, &surface, pad.function_on(layer), pad.owner_on(layer));
     }
-    for via in board.vias.iter().filter(|via| via.reaches(layer)) {
+    for via in board.vias.iter().filter(|via| state.has_ring(via, layer)) {
         let disc = Patch::disc(Point::ORIGIN, via.diameter.nm() / 2);
         gerber.pad(via.at, &[disc], Function::ViaPad, Owner::net(via.net.as_ref()));
     }

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use allsmith_copper_geometry::CopperShape;
+use allsmith_copper_geometry::{CopperShape, Hole};
 use allsmith_electronics_model::{AreaKind, Bounds, CopperLayer, Forbidden, Layer, LayerSet, NetName, Patch, Point};
 use allsmith_electronics_state::{BoardItem, BoardRule};
 
@@ -37,9 +37,7 @@ pub fn check(ground: &Ground, findings: &mut Findings) {
             }
         }
         count += found.len();
-        if keepout.forbids.pads {
-            keepout.check_bare_holes(ground, findings);
-        }
+        keepout.check_bare_holes(ground, findings);
         if keepout.forbids.components {
             keepout.check_components(ground, findings);
         }
@@ -96,11 +94,23 @@ impl Keepout {
         self.found(ground, shape.item, shape.net.as_ref(), patch, layer)
     }
 
-    /// Pads that are only a hole have no copper, but KiCad counts them.
+    /// Whether a hole goes through here that has no copper around it on any of the layers. KiCad counts them all the
+    /// same.
+    pub fn is_broken_by_hole(&self, ground: &Ground, hole: &Hole) -> bool {
+        let is_forbidden = match hole.item {
+            BoardItem::Via(_) => {
+                let bare = ground.copper.bare_layers(hole.item);
+                let is_here = |layers| shared_layer(self.layers, layers).is_some();
+                self.forbids.vias && is_here(bare) && !is_here(hole.layers.without(bare))
+            }
+            _ => self.forbids.pads && ground.pad(hole.item).is_some_and(|pad| pad.is_only_a_hole()),
+        };
+        is_forbidden && self.limits.is_too_near(&hole.patch, 0)
+    }
+
     fn check_bare_holes(&self, ground: &Ground, findings: &mut Findings) {
         for hole in ground.copper.holes_near(self.limits.bounds()) {
-            let is_bare = ground.pad(hole.item).is_some_and(|pad| pad.is_only_a_hole());
-            if is_bare && self.limits.is_too_near(&hole.patch, 0) && ground.is_on_board(hole.item) {
+            if self.is_broken_by_hole(ground, hole) && ground.is_on_board(hole.item) {
                 findings.add(BoardRule::ItemsNotAllowed, || {
                     self.found(ground, hole.item, hole.net.as_ref(), Some(&hole.patch), None)
                 });

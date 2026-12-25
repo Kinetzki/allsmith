@@ -70,6 +70,8 @@ fn t_kicad_08_pads_with_one_number_share_the_first_net() {
         (pad("", "A") + &pad("", "A"), vec![("", "A")], 0),
         (pad("", "A") + &pad("", "B"), vec![], 1),
         (pad("1", "unconnected-(U1-Pad1)"), vec![], 0),
+        (pad("1", "unconnected-(U1-Pad1)") + &pad("1", "unconnected-(U1-Pad1)_1"), vec![], 0),
+        (pad("1", "unconnected-(U1-Pad1)") + &pad("1", "B"), vec![("1", "B")], 1),
     ];
     for (pads, nets, listed) in cases {
         let read = read(&format!("(footprint \"F\" (at 100 100) {pads})"));

@@ -1,5 +1,6 @@
 import type { Board, BoardOutline, Project, Shape } from "../../../shared/contract";
 import { type Box, boxAround, boxCorners } from "../../../shared/flat/box";
+import { isWithin } from "../../../shared/flat/ring";
 import { pointsOf } from "../../../shared/flat/shapes";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { loopsIn } from "./loops";
@@ -38,16 +39,6 @@ export function withCutouts(shapes: Shape[], corners: Vec2[], before: BoardOutli
   const kept = cutouts.filter(({ extent }) => boxCorners(extent).every((corner) => isWithin(corners, corner)));
   const outline: BoardOutline = { type: "own", shapes: [...shapes, ...kept.flatMap((cutout) => cutout.shapes)] };
   return { outline, kept: kept.length, lost: cutouts.length - kept.length };
-}
-
-/** Counts how often a line from the point to the right crosses the sides. */
-function isWithin(corners: Vec2[], [x, y]: Vec2): boolean {
-  const crossings = corners.filter((from, index) => {
-    const to = corners[(index + 1) % corners.length] ?? from;
-    if (from[1] > y === to[1] > y) return false;
-    return x < from[0] + ((y - from[1]) / (to[1] - from[1])) * (to[0] - from[0]);
-  });
-  return crossings.length % 2 === 1;
 }
 
 /** Whether anything says where the board ends. Footprints can bring a part of the edge along. */

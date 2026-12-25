@@ -104,7 +104,8 @@ describe("what the router is to do", () => {
 
   it("T-BOARDUI-03 is the nets of what is selected, without those taken out, and those that were typed", async () => {
     const { fake, renderer } = await openBoard(({ boards: [board] }) => {
-      board?.vias.push({ id: ITEMS.missing, net: "GND", at: [30, 10], diameter: 0.6, hole: 0.3, from: "F.Cu", to: "B.Cu" });
+      const size = { diameter: 0.6, hole: 0.3 };
+      board?.vias.push({ id: ITEMS.missing, net: "GND", at: [30, 10], ...size, from: "F.Cu", to: "B.Cu", rings: "all" });
     });
     const nets = () => [...screen.getByRole("list", { name: "Nets to route" }).children].map(({ textContent }) => textContent);
     press("Route…");

@@ -54,7 +54,7 @@ Tauri 2, Rust, React + TypeScript (npm), wgpu (WASM in the web view, native for 
 
 - `cargo test --tests -p allsmith-session` tests one crate. After a change that takes seconds, because nothing that depends on the crate is compiled. Only its first run can take two minutes.
 - `cargo quick` runs the Rust tests that take no time and need nothing installed. `cargo quick -- t_session` picks those of one component.
-- `cargo full` runs all of them. It needs KiCad 10, Edge and the portable build.
+- `cargo full` runs all of them. It needs KiCad 10, Edge, the portable build and NSIS, which `npm run bundle` downloads.
 - `npm test` in `apps/desktop` runs the window's tests on a backend that is played. `npm run test:window` drives the portable build in its real window, out of sight.
 - `npm run portable` in `apps/desktop` builds the app into `target/release/bundle/portable/allsmith`, a folder that runs without being installed (D33).
 - `npm run bundle` in `apps/desktop` builds the installer into `target/release/bundle/nsis`. A release also needs the archives from `scripts/fetch-sources.ps1` (D26).

@@ -33,7 +33,7 @@ export interface Corner {
   /** Its place in the ring, or that which a new one gets. */
   index: number;
   isNew: boolean;
-  /** Whether it would stay empty if the ring crossed itself. */
+  /** Whether a part would stay empty if the ring crossed itself. */
   isFilled: boolean;
 }
 

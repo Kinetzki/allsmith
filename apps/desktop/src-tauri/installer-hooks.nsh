@@ -24,3 +24,13 @@
     ${EndIf}
   ${EndIf}
 !macroend
+
+; An older router can have files that the new one lacks. Without this they would stay beside it.
+!macro NSIS_HOOK_PREINSTALL
+  ; Otherwise the folder is not ours.
+  ${If} ${FileExists} "$INSTDIR\router\freerouting.jar"
+    ; Tauri's script does this only later. Whoever cancels there still needs the old router.
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    RMDir /r "$INSTDIR\router"
+  ${EndIf}
+!macroend

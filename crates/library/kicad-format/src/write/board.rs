@@ -48,7 +48,7 @@ fn write_contents(lists: &mut Lists, state: &BoardState, sheet: &Sheet, names: &
     write_edge(lists, state);
     write_drawings(lists, board, names);
     board.tracks.iter().for_each(|track| copper::write_track(lists, track, &names.nets));
-    board.vias.iter().for_each(|via| copper::write_via(lists, via, &names.nets));
+    board.vias.iter().for_each(|via| copper::write_via(lists, state, via, &names.nets));
     write_areas(lists, state, names);
     for _ in &board.accepted {
         lists.leave_out("accepted problems");

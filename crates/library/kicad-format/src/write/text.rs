@@ -16,8 +16,7 @@ const SHORT_VARIABLES: [&str; 2] = ["%R", "%V"];
 /// The place of a text in a footprint that is turned by this angle. KiCad leaves none of them on its head, and neither
 /// do we, but only ours keep their anchor on the same side then.
 pub(super) fn in_footprint(place: &TextPlace, turned_by: Angle) -> TextPlace {
-    let place = TextPlace { angle: place.angle + turned_by, ..*place };
-    if place.angle.is_on_its_head() { place.turned_around() } else { place }
+    TextPlace { angle: place.angle + turned_by, ..*place }.upright()
 }
 
 impl Lists {

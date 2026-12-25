@@ -200,6 +200,7 @@ fn state_of(sample: &Sample, board: Board) -> BoardState {
         footprints: placed,
         open_connections: Vec::new(),
         areas: Vec::new(),
+        bare_vias: Default::default(),
         problems: Vec::new(),
         is_settled: true,
         board: Arc::new(board),

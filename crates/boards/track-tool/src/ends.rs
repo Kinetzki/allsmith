@@ -1,13 +1,15 @@
 //! Finds where a track begins and ends (A170).
 
-use std::iter;
+use std::{iter, slice};
 
 use allsmith_copper_geometry::{Copper, CopperShape, distance};
-use allsmith_electronics_model::{Bounds, CopperLayer, LayerSet, Length, NetName, Patch, Point};
+use allsmith_electronics_model::{Bounds, CopperLayer, Layer, LayerSet, Length, NetName, Patch, Point};
 use allsmith_electronics_state::{BoardItem, BoardState};
 
 use crate::End;
 
+/// They come after pads and before tracks.
+const OF_VIAS: u8 = 1;
 /// Places on oblique tracks are rounded, so an end can miss them by this much.
 const ROUNDING: f64 = 2.0;
 
@@ -23,7 +25,7 @@ pub struct Place {
     pub at: Point,
     pub item: Option<BoardItem>,
     pub net: Option<NetName>,
-    /// Those that the item joins.
+    /// Those that the item joins, or would join if a track ended at it there.
     pub layers: LayerSet,
 }
 
@@ -53,7 +55,7 @@ impl Ends<'_> {
     /// Foreign things under the pointer are nothing to end at. A track without a net may end anywhere and gets the net
     /// of what is there.
     pub fn end(&self, pointer: Point, layer: CopperLayer, net: Option<&NetName>) -> Place {
-        let is_wanted = |shape: &CopperShape| net.is_none() || shape.net.as_ref() == net;
+        let is_wanted = |found: Option<&NetName>| net.is_none() || found == net;
         let thing = self.thing_at(pointer, self.reach.nm(), layer, is_wanted);
         thing.unwrap_or_else(|| self.on_grid(pointer, layer))
     }
@@ -68,7 +70,8 @@ impl Ends<'_> {
     fn bare(&self, at: Point, layer: CopperLayer) -> Place {
         let dot = Patch::disc(at, 0);
         let near = Bounds::of([at]).into_iter().flat_map(|bounds| self.copper.near(layer, bounds));
-        let mut drawings = near.filter(|shape| matches!(shape.item, BoardItem::Drawing(_)) && touches(shape, &dot));
+        let is_drawing = |shape: &&CopperShape| matches!(shape.item, BoardItem::Drawing(_));
+        let mut drawings = near.filter(is_drawing).filter(|shape| touches(&shape.patches, &dot));
         let area = || self.copper.area_at(layer, at).and_then(|area| area.net.clone());
         let net = drawings.find_map(|shape| shape.net.clone()).or_else(area);
         Place { at, item: None, net, layers: LayerSet::default() }
@@ -80,17 +83,27 @@ impl Ends<'_> {
         point: Point,
         reach: i64,
         layer: CopperLayer,
-        is_wanted: impl Fn(&CopperShape) -> bool,
+        is_wanted: impl Fn(Option<&NetName>) -> bool,
     ) -> Option<Place> {
         let dot = Patch::disc(point, reach.max(0));
-        let near = self.copper.near(layer, dot.bounds()?).filter(|shape| is_wanted(shape) && touches(shape, &dot));
-        let places = near.filter_map(|shape| {
+        let bounds = dot.bounds()?;
+        let shapes = self.copper.near(layer, bounds).filter(|shape| touches(&shape.patches, &dot));
+        let on_shapes = shapes.filter_map(|shape| {
             let (rank, at) = self.place_on(shape, &dot)?;
-            let away = at.distance(point);
-            Some(((away > ROUNDING, rank, away as i64), shape, at))
+            Some((rank, at, shape.item, &shape.net, shape.layers.and(self.copper.bare_layers(shape.item))))
         });
-        let (_, shape, at) = places.min_by_key(|(order, ..)| *order)?;
-        Some(Place { at, item: Some(shape.item), net: shape.net.clone(), layers: shape.layers })
+        // A via without a ring here gets one from a track that ends in its hole.
+        let is_bare = |item| self.copper.bare_layers(item).contains(Layer::Copper(layer));
+        let holes = self.copper.holes_near(bounds).filter(|hole| is_bare(hole.item));
+        let holes = holes.filter(|hole| touches(slice::from_ref(&hole.patch), &dot));
+        let in_holes =
+            holes.filter_map(|hole| Some((OF_VIAS, *hole.patch.core.first()?, hole.item, &hole.net, hole.layers)));
+        let places = on_shapes.chain(in_holes).filter(|(_, _, _, net, _)| is_wanted(net.as_ref()));
+        let (_, at, item, net, layers) = places.min_by_key(|(rank, at, ..)| {
+            let away = at.distance(point);
+            (away > ROUNDING, *rank, away as i64)
+        })?;
+        Some(Place { at, item: Some(item), net: net.clone(), layers })
     }
 
     fn place_on(&self, shape: &CopperShape, dot: &Patch) -> Option<(u8, Point)> {
@@ -99,15 +112,15 @@ impl Ends<'_> {
                 let footprint = self.state.footprint(owner).filter(|footprint| footprint.is_placed)?;
                 Some((0, footprint.pad(index)?.at))
             }
-            BoardItem::Via(_) => Some((1, shape.bounds.center())),
+            BoardItem::Via(_) => Some((OF_VIAS, shape.bounds.center())),
             BoardItem::Track(_) => Some((2, on_track(shape.patches.first()?, dot)?)),
             _ => None,
         }
     }
 }
 
-fn touches(shape: &CopperShape, dot: &Patch) -> bool {
-    shape.patches.iter().any(|patch| distance(patch, dot) == 0.0)
+fn touches(patches: &[Patch], dot: &Patch) -> bool {
+    patches.iter().any(|patch| distance(patch, dot) == 0.0)
 }
 
 /// An end of the track when it is near, otherwise the nearest place on its middle line.

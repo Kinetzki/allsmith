@@ -50,7 +50,7 @@ impl<'a> Ground<'a> {
 
     /// Components without a place lie beside it, and nothing about them is checked (A129).
     pub fn is_on_board(&self, item: BoardItem) -> bool {
-        owner(item).is_none_or(|owner| self.footprint(owner).is_some_and(|footprint| footprint.is_placed))
+        item.owner().is_none_or(|owner| self.footprint(owner).is_some_and(|footprint| footprint.is_placed))
     }
 
     pub fn shapes(&self) -> impl Iterator<Item = &'a CopperShape> {
@@ -71,17 +71,9 @@ impl<'a> Ground<'a> {
     }
 }
 
-/// The footprint that something is a part of.
-pub fn owner(item: BoardItem) -> Option<FootprintOwner> {
-    match item {
-        BoardItem::Footprint(owner) | BoardItem::Pad { owner, .. } => Some(owner),
-        _ => None,
-    }
-}
-
 /// Whether the item can belong to a net. KiCad treats the graphics of footprints and all texts differently.
 pub fn can_have_net(item: BoardItem) -> bool {
-    !matches!(item, BoardItem::Footprint(_) | BoardItem::Text(_))
+    !matches!(item, BoardItem::Footprint(_) | BoardItem::Caption { .. } | BoardItem::Text(_))
 }
 
 pub fn touch(a: &CopperShape, b: &CopperShape) -> bool {
@@ -98,7 +90,7 @@ pub fn order(item: BoardItem) -> (u8, BoardItem) {
         BoardItem::Track(_) => 0,
         BoardItem::Via(_) => 1,
         BoardItem::Drawing(_) => 2,
-        BoardItem::Text(_) => 3,
+        BoardItem::Text(_) | BoardItem::Caption { .. } => 3,
         BoardItem::Footprint(_) => 4,
         BoardItem::Pad { .. } => 5,
         BoardItem::Area(_) => 6,

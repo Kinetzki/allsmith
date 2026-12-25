@@ -1,5 +1,6 @@
 //! Every kind of edit that an agent can make on a board.
 
+use allsmith_electronics_model::ViaRings;
 use serde_json::{Value, json};
 
 use crate::{
@@ -184,6 +185,7 @@ fn t_tools_08_texts_and_drawings_are_shown_in_the_words_that_made_them() {
     };
     let short = json!({ "type": "add_text", "text": "Rev A", "at": [25, 2] });
     let made = desk.edit(json!([edit("add_text", &text), edit("add_drawing", &drawing), short]));
+    assert!(desk.items("texts").iter().all(|text| text.get("which").is_none()), "no component has a place yet");
     let (texts, drawings) = (desk.items("texts"), desk.items("drawings"));
     assert_eq!((without(&texts[0], &["item"]), without(&drawings[0], &["item"])), (text, drawing));
     assert_eq!(
@@ -206,6 +208,60 @@ fn t_tools_08_tracks_and_vias_are_deleted_by_the_names_in_the_lists() {
     assert_eq!(made["created"], json!({ "total": 3, "first": all }));
     desk.edit(json!([{ "type": "delete", "items": [all[0], all[2]] }]));
     assert_eq!((names("tracks"), names("vias")), (vec![all[1].clone()], vec![]));
+}
+
+#[test]
+fn t_tools_16_an_agent_chooses_the_rings_of_a_via() {
+    let desk = Desk::new();
+    desk.edit(json!([
+        { "type": "set_layers", "copper_layers": 4 },
+        { "type": "add_via", "net": "MID", "at": [5, 5] },
+        { "type": "add_via", "net": "MID", "at": [10, 10], "rings": "joined_and_ends" },
+        { "type": "add_track", "net": "MID", "layer": "In1.Cu", "points": [[10, 10], [15, 10]] },
+    ]));
+    let rings: Vec<_> = desk.items("vias").iter().map(|via| via["rings"].clone()).collect();
+    assert_eq!(rings, ["all", "joined_and_ends"]);
+    let vias = &desk.bench.snapshot().project.boards[0].vias;
+    assert_eq!([vias[0].rings, vias[1].rings], [ViaRings::All, ViaRings::JoinedAndEnds]);
+    let edits = json!([{ "type": "add_via", "net": "MID", "at": [20, 10], "rings": "none" }]);
+    let error = desk.bench.refused("edit_board", json!({ "board": desk.board, "edits": edits }));
+    assert_eq!(error.code, "INVALID_ARGS", "{error}");
+}
+
+#[test]
+fn t_tools_16_an_agent_sees_and_places_the_texts_of_a_component() {
+    let desk = Desk::new();
+    let texts = |of: &Value| {
+        let arguments = json!({ "board": desk.board, "list": "texts", "of": of });
+        desk.bench.call("get_board", arguments).unwrap()["texts"].as_array().unwrap().clone()
+    };
+    let hole = json!({ "type": "add_footprint", "footprint": "Resistor_SMD:R_0603_1608Metric", "at": [40, 5] });
+    let place = json!({ "type": "place", "component": "R1", "at": [10, 15], "angle": 90 });
+    let hole = desk.edit(json!([place, hole]))["created"]["first"][0].clone();
+    let before = texts(&json!("r1"));
+    assert_eq!(before.len(), 2);
+    assert_eq!((&before[0]["which"], &before[1]["which"]), (&json!("reference"), &json!("value")));
+    assert_eq!((&before[0]["component"], &before[0]["text"]), (&json!("R1"), &json!("R1")));
+    assert_eq!(texts(&Value::Null).len(), 4, "R2 has no place yet");
+
+    let put = |component: &Value, which: &str, at: [f64; 2]| json!({ "type": "place_text", "component": component, "which": which, "at": at });
+    let hide = json!({ "type": "place_text", "component": "R1", "which": "value", "hidden": true });
+    let made = desk.edit(json!([put(&json!("R1"), "reference", [12.5, 18.0]), put(&hole, "value", [42.0, 7.0]), hide]));
+    assert!(made.get("created").is_none(), "moving creates nothing: {made}");
+    let after = texts(&json!("R1"));
+    assert_eq!((&after[0]["at"], &after[0]["angle"]), (&json!([12.5, 18.0]), &before[0]["angle"]));
+    assert_eq!((&after[1]["at"], &after[1]["hidden"]), (&before[1]["at"], &json!(true)));
+    let all = texts(&Value::Null);
+    let of_hole: Vec<_> = all.iter().filter(|text| text["component"] == hole).collect();
+    assert_eq!((of_hole.len(), &of_hole[1]["at"]), (2, &json!([42.0, 7.0])));
+
+    let turned = json!({ "type": "place_text", "component": "R1", "which": "reference", "angle": 0 });
+    desk.edit(json!([turned, { "type": "place", "component": "R1", "at": [20, 15] }]));
+    let along = &texts(&json!("R1"))[0];
+    assert_eq!((&along["at"], &along["angle"]), (&json!([22.5, 18.0]), &json!(0.0)), "it goes along");
+    let reset = |which: &str| json!({ "type": "place_text", "component": "R1", "which": which, "reset": true });
+    desk.edit(json!([reset("reference"), reset("value"), { "type": "place", "component": "R1", "at": [10, 15] }]));
+    assert_eq!(texts(&json!("R1")), before);
 }
 
 #[test]
@@ -272,6 +328,13 @@ fn t_tools_09_edits_of_a_board_that_make_no_sense_say_which_one_and_why() {
             "INVALID_ARGS",
             "delete it in the schematic",
         ),
+        (
+            json!({ "type": "delete", "items": [format!("value:component:{nowhere}")] }),
+            "INVALID_ARGS",
+            "Hide it with place_text",
+        ),
+        (json!({ "type": "place_text", "component": "R1", "which": "value" }), "INVALID_ARGS", "Place it first"),
+        (json!({ "type": "place_text", "component": "R9", "which": "value" }), "NOT_FOUND", "R9"),
     ] {
         // The first edit is fine, and gives a second footprint the same reference.
         let edits =

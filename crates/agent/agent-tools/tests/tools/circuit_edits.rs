@@ -127,13 +127,50 @@ fn t_tools_08_drawings_for_people_are_made_and_deleted() {
     let text = schematic.list("texts")[0].clone();
     assert_eq!((&text["text"], &text["size"]), (&json!("Divider"), &json!(2.5)));
 
-    let drawn: Vec<Value> =
-        ["wires", "labels", "supplies", "texts"].map(|list| schematic.list(list)[0]["item"].clone()).into();
+    let lists = ["wires", "labels", "supplies", "texts"];
+    let drawn = lists.map(|list| schematic.list(list)[0]["item"].clone());
     schematic.edit(json!([{ "type": "delete", "items": drawn }]));
-    for list in ["wires", "labels", "supplies", "texts"] {
-        assert_eq!(schematic.list(list), json!([]), "{list}");
+    for list in lists {
+        let left = schematic.list(list);
+        let are_of_components = left.as_array().unwrap().iter().all(|item| item["component"].is_string());
+        assert!(are_of_components, "{list}: {left}");
     }
     assert_eq!(schematic.component("R1")["pins"], json!({ "1": null, "2": null }));
+}
+
+#[test]
+fn t_tools_16_an_agent_sees_and_places_the_texts_of_a_component() {
+    let schematic = Schematic::new();
+    let texts = |of: &str| {
+        let arguments = json!({ "circuit": schematic.circuit, "list": "texts", "of": of });
+        schematic.bench.call("get_circuit", arguments).unwrap()["texts"].as_array().unwrap().clone()
+    };
+    let before = texts("r1");
+    let words =
+        |texts: &[Value]| texts.iter().map(|text| (text["which"].clone(), text["text"].clone())).collect::<Vec<_>>();
+    assert_eq!(words(&before), [(json!("reference"), json!("R1")), (json!("value"), json!("10k"))]);
+    assert_eq!((&before[0]["component"], &before[0]["unit"]), (&json!("R1"), &json!(1)));
+    assert_eq!(texts("Page 1").len(), 4, "R1 and R2 stand on it");
+
+    schematic.edit(json!([
+        { "type": "place_text", "component": "R1", "which": "reference", "at": [58.42, 104.14], "turn": 90 },
+        { "type": "place_text", "component": "R1", "which": "value", "hidden": true },
+    ]));
+    let after = texts("R1");
+    assert_eq!((&after[0]["at"], &after[0]["angle"]), (&json!([58.42, 104.14]), &json!(90.0)));
+    assert!(after[0].get("hidden").is_none());
+    assert_eq!((&after[1]["at"], &after[1]["hidden"]), (&before[1]["at"], &json!(true)));
+
+    let item = &before[0]["item"];
+    schematic.edit(json!([{ "type": "move", "items": [item], "by": [0, 2.54] }]));
+    assert_eq!(texts("R1")[0]["at"], json!([58.42, 106.68]));
+    schematic.edit(json!([{ "type": "delete", "items": [item] }]));
+    assert_eq!(texts("R1")[0]["hidden"], true);
+    schematic.edit(json!([
+        { "type": "place_text", "component": "R1", "which": "reference", "reset": true },
+        { "type": "place_text", "component": "R1", "which": "value", "reset": true },
+    ]));
+    assert_eq!(texts("R1"), before);
 }
 
 #[test]
@@ -195,6 +232,13 @@ fn t_tools_09_edits_of_a_schematic_that_make_no_sense_say_which_one_and_why() {
         ),
         (json!({ "type": "rename_net", "from": "NOPE", "to": "A" }), "NOT_FOUND", "NOPE"),
         (json!({ "type": "leave_open", "pins": ["R1.7"] }), "NOT_FOUND", "R1.7"),
+        (json!({ "type": "place_text", "component": "R9", "which": "value" }), "NOT_FOUND", "R9"),
+        (
+            json!({ "type": "place_text", "component": "R1", "unit": 2, "which": "value" }),
+            "INVALID_ARGS",
+            "edits[0].unit",
+        ),
+        (json!({ "type": "place_text", "component": "R1", "which": "name" }), "INVALID_ARGS", "`reference` or `value`"),
         (json!({ "type": "add_page", "colour": "red" }), "INVALID_ARGS", "colour"),
     ] {
         let (found, message) = schematic.refused(edit.clone());

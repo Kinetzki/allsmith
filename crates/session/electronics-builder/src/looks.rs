@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use allsmith_electronics_model::{
     Area, AreaKind, Component, ComponentId, Forbidden, Layer, LayerSet, LayerText, NetName, Patch, Pin, Point,
-    TextPlace, Track, Via,
+    TextPlace, Track, Via, ViaRings,
 };
 use allsmith_electronics_state::{BoardItem, BoardState, CircuitState, PageItem, PlacedFootprint, PlacedPad};
 
@@ -80,7 +80,9 @@ pub fn on_pages(state: &CircuitState, wanted: &HashSet<PageItem>) -> HashMap<Pag
 
 fn owner(item: &PageItem) -> Option<ComponentId> {
     match item {
-        PageItem::Unit { component, .. } | PageItem::Pin { component, .. } => Some(*component),
+        PageItem::Unit { component, .. } | PageItem::Caption { component, .. } | PageItem::Pin { component, .. } => {
+            Some(*component)
+        }
         PageItem::Supply(_) | PageItem::Wire(_) | PageItem::Label(_) | PageItem::Text(_) => None,
     }
 }
@@ -92,7 +94,12 @@ fn of_track(track: &Track) -> String {
 
 fn of_via(via: &Via) -> String {
     let sizes = format!("{} {}", via.diameter.nm(), via.hole.nm());
-    format!("{} {sizes} {} {} {}", point(via.at), via.from, via.to, net(&via.net))
+    let rings = match via.rings {
+        ViaRings::All => "",
+        ViaRings::Joined => " joined",
+        ViaRings::JoinedAndEnds => " joined and ends",
+    };
+    format!("{} {sizes} {} {} {}{rings}", point(via.at), via.from, via.to, net(&via.net))
 }
 
 fn of_area(area: &Area) -> String {

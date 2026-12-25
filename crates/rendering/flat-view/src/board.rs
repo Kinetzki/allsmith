@@ -97,7 +97,7 @@ fn lay_out(state: &BoardState, view: &BoardView) -> Layers {
     let put = |(footprint, pads): (&Arc<_>, _)| put_footprint(layers.blank(), footprint, pads, &board.openings);
     parallel::map(footprints.collect(), put).into_iter().for_each(|part| layers.add(part));
     for via in &board.vias {
-        put_via(&mut layers, via, &board.openings);
+        put_via(&mut layers, state, via);
     }
     layers
 }
@@ -136,8 +136,8 @@ fn put_footprint(mut layers: Layers, footprint: &PlacedFootprint, pads: Range<us
             let placed = visible(drawing).iter().map(|patch| patch.placed(&frame)).collect();
             layers.put(footprint.layer(drawing.layer), Kind::Drawings, item, placed);
         }
-        for (layer, patches) in footprint.texts() {
-            layers.put(layer, Kind::Texts, item, patches);
+        for (item, text) in footprint.written() {
+            layers.put(text.layer, Kind::Texts, Some(item), text.patches(&footprint.reference, &footprint.value));
         }
     }
     for pad in pads.filter_map(|index| footprint.pad(index)) {
@@ -155,13 +155,14 @@ fn put_footprint(mut layers: Layers, footprint: &PlacedFootprint, pads: Range<us
     layers
 }
 
-fn put_via(layers: &mut Layers, via: &Via, openings: &Openings) {
+fn put_via(layers: &mut Layers, state: &BoardState, via: &Via) {
     let item = Some(BoardItem::Via(via.id));
     for layer in layers.copper().filter(|layer| via.reaches(*layer)) {
-        // The copper is drawn beneath the hole too, where a click has to find the via.
-        layers.put(Layer::Copper(layer), Kind::Vias, item, vec![Patch::disc(via.at, via.diameter.nm() / 2)]);
+        // Something is drawn beneath the hole too, where a click has to find the via.
+        let width = if state.has_ring(via, layer) { via.diameter } else { via.hole };
+        layers.put(Layer::Copper(layer), Kind::Vias, item, vec![Patch::disc(via.at, width.nm() / 2)]);
     }
-    for (layer, opening) in openings::of_via(via, openings) {
+    for (layer, opening) in openings::of_via(via, &state.board.openings) {
         layers.put(layer, Kind::Vias, item, vec![opening]);
     }
 }

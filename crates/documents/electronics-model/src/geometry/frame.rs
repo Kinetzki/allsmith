@@ -47,6 +47,13 @@ impl Frame {
         self.at + Point::nm(x.round() as i64, y.round() as i64)
     }
 
+    /// The way back: a point of the page or board as seen from here.
+    pub fn own_point(&self, point: Point) -> Point {
+        let Point { x, y } = point - self.at;
+        let along = |[to_x, to_y]: [f64; 2]| (x as f64 * to_x + y as f64 * to_y).round() as i64;
+        Point::nm(along(self.x), along(self.y))
+    }
+
     pub fn vector(&self, [x, y]: [f64; 2]) -> [f64; 2] {
         [self.x[0] * x + self.y[0] * y, self.x[1] * x + self.y[1] * y]
     }

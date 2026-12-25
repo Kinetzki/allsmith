@@ -7,7 +7,7 @@ use std::{
 
 use allsmith_doc_model::DocError;
 use allsmith_electronics_model::{
-    CircuitEdit, Component, ComponentId, Label, PageId, Point, Turn, UnitPlace, Wire, WireId,
+    CircuitEdit, Component, ComponentId, Label, PageId, PageText, Point, Turn, UnitPlace, Wire, WireId,
 };
 
 use super::{Draft, items, picked::Picked};
@@ -54,6 +54,7 @@ impl<P: Parts> Draft<'_, P> {
             }
             picked.units.extend(component.units.iter().map(|place| (component.id, place.unit)));
         }
+        let captions = picked.take_captions();
         let pages = self.by_page(picked)?;
         if shift.is_nothing() {
             return Ok(());
@@ -61,7 +62,7 @@ impl<P: Parts> Draft<'_, P> {
         for (page, picked) in pages {
             self.carry(path, "by", &picked, &shift, [page, page])?;
         }
-        Ok(())
+        self.move_captions(captions, &shift).map_err(|error| renamed(error, |_| format!("{path}.by")))
     }
 
     pub(super) fn place(&mut self, path: &str, name: &str, unit: u16, to: Place) -> Result<(), DocError> {
@@ -117,12 +118,12 @@ impl<P: Parts> Draft<'_, P> {
         }
         let pages = self.editor.circuit().pages.iter().map(|page| {
             let here = Picked {
-                components: BTreeSet::new(),
                 units: units.remove(&page.id).unwrap_or_default(),
                 wires: taken(&mut picked.wires, page.wires.iter().map(|wire| wire.id)),
                 labels: taken(&mut picked.labels, page.labels.iter().map(|label| label.id)),
                 supplies: taken(&mut picked.supplies, page.supplies.iter().map(|supply| supply.id)),
                 texts: taken(&mut picked.texts, page.texts.iter().map(|text| text.id)),
+                ..Picked::default()
             };
             (page.id, here)
         });
@@ -199,7 +200,8 @@ impl<P: Parts> Draft<'_, P> {
         let texts = page.texts.iter().filter(|text| picked.texts.contains(&text.id));
         let (wires, labels): (Vec<Wire>, Vec<Label>) = (wires.collect(), labels.collect());
         let supplies: Vec<_> = supplies.map(|supply| shift.supply(supply)).collect();
-        let texts: Vec<_> = texts.map(|text| shift.text(text)).collect();
+        let texts = texts.map(|text| PageText { place: shift.text(text.place), ..PageText::clone(text) });
+        let texts: Vec<PageText> = texts.collect();
         let gone: Vec<WireId> = gone.collect();
         if !(wires.is_empty() && labels.is_empty() && supplies.is_empty() && texts.is_empty()) {
             self.edit(CircuitEdit::Draw { page: to, wires, labels, supplies, texts })?;

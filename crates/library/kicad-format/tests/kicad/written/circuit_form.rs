@@ -49,10 +49,7 @@ fn page(page: &Page, state: &CircuitState) -> Value {
         json!([symbol, supply.net, rounded(supply.at), supply.turn, supply.mirrored])
     });
     let texts = page.texts.iter().filter(|text| !text.place.hidden);
-    let texts = texts.map(|text| {
-        let on_head = text.place.angle.is_on_its_head();
-        json!([text.text, place(&if on_head { text.place.turned_around() } else { text.place })])
-    });
+    let texts = texts.map(|text| json!([text.text, place(&text.place.upright())]));
     json!({
         "name": page.name,
         "size": page.size,

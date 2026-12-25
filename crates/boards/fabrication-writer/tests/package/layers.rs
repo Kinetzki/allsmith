@@ -73,6 +73,21 @@ fn t_fab_02_inner_layers_show_plated_pads_vias_and_their_own_tracks() {
     assert_eq!(package.layer("In2_Cu").described(), [&pads[..], &[track]].concat());
 }
 
+#[test]
+fn t_fab_07_a_via_has_no_pad_where_it_has_no_ring() {
+    let mut bench = Bench::new(4);
+    bench.board.vias = vec![via("SDA", mm(5.0, 5.0)), via("SDA", mm(10.0, 5.0))];
+    let everywhere = bench.package();
+    let inner = CopperLayer::inner(1).map(Layer::Copper).into_iter().collect();
+    bench.bare_vias = [(bench.board.vias[0].id, inner)].into();
+    let package = bench.package();
+    let pads = ["ViaPad: circle 0.6 at 5,5; net SDA", "ViaPad: circle 0.6 at 10,5; net SDA"];
+    for (layer, expected) in [("F_Cu", &pads[..]), ("In1_Cu", &pads[1..]), ("In2_Cu", &pads), ("B_Cu", &pads)] {
+        assert_eq!(package.layer(layer).described(), expected, "{layer}");
+    }
+    assert_eq!(package.drilled("PTH"), everywhere.drilled("PTH"), "both are drilled");
+}
+
 /// Parts, contacts of plugs and copper that is drawn by hand are not the same to a manufacturer.
 #[test]
 fn t_fab_02_copper_says_what_it_is_for() {

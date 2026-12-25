@@ -2,15 +2,13 @@ import { useCallback, useEffect } from "react";
 
 import type { Board, Project } from "../../shared/contract";
 import { FlatPane } from "../../shared/flat/FlatPane";
-import type { Vec2 } from "../../shared/geometry/vector";
 import { useProblemCounts } from "../../shared/state/problemCounts";
 import { session } from "../../shared/state/session";
 import { Button } from "../../shared/ui";
 import { useConnectionsInSight } from "./connections";
 import { chooseTool, letGoOfLost, openSettings, resetEditor, SELECT, stepBack, useEditor } from "./editor";
 import { hasEdge } from "./model/edge";
-import { footprintAround } from "./model/extent";
-import { withPads } from "./model/handling";
+import { withParts } from "./model/handling";
 import { itemOf } from "./model/items";
 import { requestFor } from "./model/open";
 import { optionsOf, popupOf } from "./options";
@@ -40,8 +38,7 @@ export function BoardPane({ project, board }: { project: Project; board: Board }
   const suggested = useSuggested();
   const isSettled = useProblemCounts(board.id)?.is_settled ?? true;
   const has = useCallback((item: string) => itemOf(project, board, item) !== undefined, [project, board]);
-  const around = useCallback((at: Vec2) => footprintAround(open, at), [open]);
-  const withParts = useCallback((items: string[]) => withPads(project, board, items), [project, board]);
+  const marked = useCallback((items: string[]) => withParts(project, board, items), [project, board]);
 
   useEffect(() => letGoOfLost(has, session.get().snapshot?.revision ?? 0), [has]);
   useEffect(() => resetEditor, [board.id]);
@@ -54,7 +51,8 @@ export function BoardPane({ project, board }: { project: Project; board: Board }
       <FlatPane
         request={requestFor({ board, view })}
         label={`Board ${board.name}`}
-        {...{ has, around, withParts }}
+        has={has}
+        withParts={marked}
         emptyHint={hasEdge(project, board) ? undefined : NO_EDGE}
         isSettling={!isSettled}
         tool={tool}

@@ -7,11 +7,11 @@ use allsmith_copper_geometry::testing::{
 };
 use allsmith_electronics_model::{
     Angle, Area, AreaId, AreaKind, BoardText, Footprint, Forbidden, Islands, Keepout, LayerDrawing, LayerText, MarkId,
-    Pad, PadKind, PadRules, PadShape, Patch, Point, Side, TextPlace, TextStyle,
+    Pad, PadKind, PadRules, PadShape, Patch, Point, Side, TextPlace, TextStyle, ViaRings,
 };
 use allsmith_electronics_state::{BoardItem, Outline, PlacedFootprint};
 
-use crate::support::{TOLERANCE, filled, gap, is_copper, surface, values};
+use crate::support::{TOLERANCE, check_gap, filled, gap, is_copper, surface, values};
 
 /// An area of `NET` over a whole board of 40 by 30 mm, with its own distance of 0.3 mm.
 fn board() -> Scene {
@@ -22,15 +22,6 @@ fn board() -> Scene {
     // Nothing connects the area here.
     fill.islands = Islands::Keep;
     scene
-}
-
-fn check(name: &str, scene: &Scene, patch: &Patch, millimetres: f64) {
-    for area in filled(scene) {
-        let (found, wanted) = (gap(&area, patch), long(millimetres).nm() as f64);
-        let layer = area.layer;
-        assert!(found >= wanted, "{name} on {layer}: {found} nm is nearer than {wanted}");
-        assert!(found <= wanted + TOLERANCE, "{name} on {layer}: {found} nm is further away than {wanted}");
-    }
 }
 
 fn copper_of(scene: &Scene, item: BoardItem) -> Vec<Patch> {
@@ -74,7 +65,7 @@ fn t_fill_01_foreign_copper() {
         let mut scene = board();
         let item = draw(&mut scene);
         for patch in copper_of(&scene, item) {
-            check(name, &scene, &patch, *millimetres);
+            check_gap(name, &scene, &patch, *millimetres);
         }
     }
 }
@@ -89,6 +80,21 @@ fn plated(scene: &mut Scene, clearance: Option<f64>) -> BoardItem {
     let own = Pad { rules, ..pad(PadKind::Through, Point::ORIGIN, shape, &["*.Cu", "*.Mask"]) };
     let turned = placed(footprint(vec![own]), mm(12.0, 14.0), 30, Side::Back);
     scene.footprint(PlacedFootprint { nets: vec![Some("GND".into())], ..turned })[0]
+}
+
+#[test]
+fn t_drc_09_an_area_comes_nearer_to_a_via_where_it_has_no_ring() {
+    let mut scene = board();
+    via(&mut scene, "GND");
+    scene.with_rings(ViaRings::Joined);
+    let [ring, hole] = [0.3, 0.15].map(|radius| Patch::disc(mm(10.0, 10.0), long(radius).nm()));
+    check_gap("no ring at all", &scene, &hole, 0.3);
+    scene.track_of("GND", "F.Cu", mm(10.0, 10.0), mm(5.0, 10.0));
+    let [front, back] = <[_; 2]>::try_from(filled(&scene)).unwrap();
+    for (area, patch) in [(front, ring), (back, hole)] {
+        let found = gap(&area, &patch);
+        assert!((3e5..=3e5 + TOLERANCE).contains(&found), "{found} nm on {}", area.layer);
+    }
 }
 
 #[test]
@@ -119,14 +125,14 @@ fn t_fill_01_holes() {
     };
     let mut scene = board();
     let drilled = draw(&mut scene, hole(size(3.0, 3.0)));
-    check("a drilled hole", &scene, &drilled, 0.4);
+    check_gap("a drilled hole", &scene, &drilled, 0.4);
     let mut scene = board();
     let milled = draw(&mut scene, hole(size(4.0, 2.0)));
-    check("a milled slot counts as an edge", &scene, &milled, 0.75);
+    check_gap("a milled slot counts as an edge", &scene, &milled, 0.75);
     let mut scene = board();
     let small_ring = Pad { hole: Some(size(1.9, 1.9)), ..pad(PadKind::Through, Point::ORIGIN, round(2.0), &["*.Cu"]) };
     let plated = draw(&mut scene, small_ring);
-    check("a hole with hardly any copper around it", &scene, &plated, 0.4);
+    check_gap("a hole with hardly any copper around it", &scene, &plated, 0.4);
 }
 
 #[test]
@@ -138,7 +144,7 @@ fn t_fill_01_the_edge_of_the_board() {
     let rings = [edge, &cutouts[0]].into_iter();
     let edges: Vec<_> = rings.flat_map(|ring| ring.iter().zip(ring.iter().cycle().skip(1))).collect();
     for (from, to) in edges {
-        check("the edge", &scene, &Patch::line(*from, *to, 0), 0.6);
+        check_gap("the edge", &scene, &Patch::line(*from, *to, 0), 0.6);
     }
     let front = &filled(&scene)[0];
     assert!(!is_copper(front, mm(15.0, 12.0)), "a cut-out has no copper");

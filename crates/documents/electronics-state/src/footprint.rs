@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    Angle, Footprint, Frame, Layer, LayerSet, LayerText, NetName, Pad, Patch, Point, Presence, Side, TextPlace,
+    Angle, Caption, Footprint, Frame, Layer, LayerSet, LayerText, NetName, Pad, Patch, Point, Presence, Side, TextPlace,
 };
 
 use crate::{BoardItem, FootprintOwner};
@@ -100,32 +100,39 @@ impl PlacedFootprint {
 
     /// Reference, value and further texts, without the hidden ones.
     pub fn texts(&self) -> impl Iterator<Item = (Layer, Vec<Patch>)> {
-        self.written().map(|text| (text.layer, text.patches(&self.reference, &self.value)))
+        self.written().map(|(_, text)| (text.layer, text.patches(&self.reference, &self.value)))
     }
 
-    /// The same as they stand on the board.
-    pub fn written(&self) -> impl Iterator<Item = LayerText> {
-        let moved = |text: &LayerText, place: Option<TextPlace>| match place {
-            Some(place) => LayerText { place, ..text.clone() },
-            None => text.clone(),
-        };
-        let reference = moved(&self.footprint.reference_text, self.reference_place);
-        let value = moved(&self.footprint.value_text, self.value_place);
-        let texts = [reference, value].into_iter().chain(self.footprint.texts.iter().cloned());
-        texts.filter(|text| !text.place.hidden).map(|text| self.on_board(text))
+    /// The same as they stand on the board, each with what it can be pointed at by.
+    pub fn written(&self) -> impl Iterator<Item = (BoardItem, LayerText)> {
+        let captions = Caption::ALL.into_iter().map(|caption| (self.caption_item(caption), self.caption(caption)));
+        let others = self.footprint.texts.iter().map(|text| (BoardItem::Footprint(self.owner), self.on_board(text)));
+        captions.chain(others).filter(|(_, text)| !text.place.hidden)
+    }
+
+    /// The reference or the value as it stands on the board, or would stand there if it were not hidden.
+    pub fn caption(&self, caption: Caption) -> LayerText {
+        let text = caption.of(&self.footprint.reference_text, &self.footprint.value_text);
+        self.on_board(&LayerText { place: self.caption_place(caption), ..text.clone() })
+    }
+
+    /// The same as seen from the footprint.
+    pub fn caption_place(&self, caption: Caption) -> TextPlace {
+        let own = caption.of(&self.footprint.reference_text, &self.footprint.value_text).place;
+        caption.of(self.reference_place, self.value_place).unwrap_or(own)
+    }
+
+    /// As long as the footprint has no place, its texts only move with it.
+    fn caption_item(&self, caption: Caption) -> BoardItem {
+        let owner = self.owner;
+        if self.is_placed { BoardItem::Caption { caption, owner } } else { BoardItem::Footprint(owner) }
     }
 
     /// Texts are not simply placed as all else is: like in KiCad, none of them stands on its head, however the
     /// footprint is turned.
-    fn on_board(&self, text: LayerText) -> LayerText {
-        let own = text.place;
-        let angle = match self.side {
-            Side::Front => self.angle + own.angle,
-            Side::Back => self.angle - own.angle + Angle::from_degrees(180),
-        };
-        let place = TextPlace { at: self.frame().point(own.at), angle, ..own };
-        let place = if angle.is_on_its_head() { place.turned_around() } else { place };
-        LayerText { layer: self.layer(text.layer), place, ..text }
+    fn on_board(&self, text: &LayerText) -> LayerText {
+        let place = text.place.on_board(&self.frame(), self.angle).upright();
+        LayerText { layer: self.layer(text.layer), place, ..text.clone() }
     }
 
     fn placed(&self, patches: &[Patch]) -> Vec<Patch> {

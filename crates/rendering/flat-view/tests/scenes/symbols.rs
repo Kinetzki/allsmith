@@ -6,7 +6,7 @@ use allsmith_flat_view::page;
 
 use crate::support::{
     around, assert_near, assert_reads, items, mm, names,
-    pages::{PEN, component, first_page, pen_strokes, state, symbol},
+    pages::{PEN, caption, component, first_page, pen_strokes, state, symbol},
     piece, strokes,
 };
 
@@ -35,7 +35,8 @@ fn texts_of_symbols_stay_readable_in_every_position() {
             let frame = unit.frame();
             let scene = first_page(&sample);
             let item = PageItem::Unit { component: sample.id_of("R1"), unit: 1 }.to_string();
-            let drawn = strokes(piece(&scene, "symbols/references"), &item);
+            let reference = caption(&sample, Caption::Reference, "R1", 1);
+            let drawn = strokes(piece(&scene, "symbols/references"), &reference);
             let case = format!("{turn:?}, mirrored: {mirrored}, {horizontal:?} {vertical:?}");
 
             // It covers what the text would cover that is turned and mirrored with the symbol.
@@ -83,9 +84,31 @@ fn a_place_of_its_own_decides_whether_a_text_is_hidden() {
         let moved = TextPlace { hidden: is_hidden_in_unit, ..r.reference_text };
         component(&mut sample, "R1").units[0].reference_text = Some(moved);
         let shown = if is_hidden_in_unit { "R2" } else { "R1" };
-        let item = PageItem::Unit { component: sample.id_of(shown), unit: 1 }.to_string();
+        let item = caption(&sample, Caption::Reference, shown, 1);
         assert_eq!(items(piece(&first_page(&sample), "symbols/references")), [item]);
     }
+}
+
+#[test]
+fn t_flat_05_the_reference_and_the_value_of_every_unit_have_names_of_their_own() {
+    let mut sample = Sample::new().with("R", &["R1", "R2"]);
+    let r = symbol(&mut sample, "R");
+    r.units.push(r.units[0].clone());
+    let hidden = TextPlace { hidden: true, ..r.value_text };
+    let first = component(&mut sample, "R1");
+    first.value = "10k".into();
+    first.units.push(UnitPlace { unit: 2, value_text: Some(hidden), ..first.units[0] });
+    component(&mut sample, "R2").value = "47k".into();
+    let scene = first_page(&sample);
+    for (kind, name, units) in [
+        (Caption::Reference, "symbols/references", vec![("R1", 1), ("R1", 2), ("R2", 1)]),
+        (Caption::Value, "symbols/values", vec![("R1", 1), ("R2", 1)]),
+    ] {
+        let expected: Vec<_> = units.into_iter().map(|(owner, unit)| caption(&sample, kind, owner, unit)).collect();
+        assert_eq!(items(piece(&scene, name)), expected, "{kind}");
+    }
+    let of_unit = PageItem::Unit { component: sample.id_of("R1"), unit: 1 }.to_string();
+    assert!(items(piece(&scene, "symbols/lines")).contains(&of_unit.as_str()));
 }
 
 #[test]
@@ -129,7 +152,7 @@ fn units_are_told_apart_by_a_letter_or_their_name() {
         r.units[1].name = "PWR".into();
         component(&mut sample, "R1").units[0].unit = unit;
         let scene = first_page(&sample);
-        let item = PageItem::Unit { component: sample.id_of("R1"), unit }.to_string();
+        let item = caption(&sample, Caption::Reference, "R1", unit);
         let mut place = sample.symbol("R").reference_text;
         place.at += mm(25.4, 101.6);
         let expected = place.patches(&format!("R1{shown}"));

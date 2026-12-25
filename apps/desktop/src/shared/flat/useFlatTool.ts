@@ -19,8 +19,6 @@ export const LOOKING: FlatTool = {
 export interface Shown {
   /** Whether the project has what the picture calls by this name. The picture can be a moment older. */
   has(item: string): boolean;
-  /** What a place belongs to where nothing is drawn, such as the inside of a footprint. */
-  around?: ((at: Vec2) => string | undefined) | undefined;
   /** These items and those that are marked with them, because the picture has other names for their parts. */
   withParts?: ((items: string[]) => string[]) | undefined;
 }
@@ -39,7 +37,7 @@ interface ToolHandlers extends Pointing {
 }
 
 /** Hands pointer and keys to the open tool, and shows what it wants to show. */
-export function useFlatTool(controller: FlatController | undefined, { request, has, around, withParts, tool }: ToolProps): ToolHandlers {
+export function useFlatTool(controller: FlatController | undefined, { request, has, withParts, tool }: ToolProps): ToolHandlers {
   const [hovered, setHovered] = useState<string>();
   const [hint, setHint] = useState<string>();
   const selected = useItemSelection((state) => state.selected);
@@ -54,7 +52,7 @@ export function useFlatTool(controller: FlatController | undefined, { request, h
     const at = controller.position(...pixel);
     if (!at) return undefined;
     const drawn = controller.pick(...pixel);
-    const item = drawn !== undefined && has(drawn) ? drawn : around?.(at);
+    const item = drawn !== undefined && has(drawn) ? drawn : undefined;
     return { at, item, perPixel: controller.perPixel(), isStraight: hasShift.current };
   };
 

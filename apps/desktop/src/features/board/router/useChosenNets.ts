@@ -5,7 +5,7 @@ import { compareNames } from "../../../shared/flat/listing";
 import { backend } from "../../../shared/ipc/backend";
 import { useItemSelection } from "../../../shared/state/itemSelection";
 import { useReply } from "../../../shared/state/useReply";
-import { withPads } from "../model/handling";
+import { withParts } from "../model/handling";
 import { netsOf } from "../model/nets";
 import type { OpenBoard } from "../model/open";
 
@@ -29,7 +29,7 @@ export function useChosenNets({ project, board, view }: OpenBoard, isWanted: boo
   const selected = useItemSelection((state) => state.selected);
   const [changes, setChanges] = useState<Changes>({ typed: [], removed: [], selection: undefined });
   const known = useMemo(() => netsOf(project, board), [project, board]);
-  const copper = withPads(project, board, selected).filter((item) => /^(pad|track|via|area):/.test(item));
+  const copper = withParts(project, board, selected).filter((item) => /^(pad|track|via|area):/.test(item));
   const question = isWanted && copper.length > 0 ? JSON.stringify(copper) : undefined;
   const reply = useReply(question, (items) => {
     const request: SceneRequest = { type: "board", board: board.id, view };

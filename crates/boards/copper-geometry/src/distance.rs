@@ -4,9 +4,18 @@ use allsmith_electronics_model::{Patch, Point};
 /// by this much.
 pub const ROUNDING: f64 = 3.0;
 
+/// Far below a nanometre, and far above what is lost in f64.
+const NOTHING: f64 = 1e-7;
+
 /// In nanometres. Zero when they touch or overlap.
 pub fn distance(a: &Patch, b: &Patch) -> f64 {
     between(&a.core, &b.core, a.radius + b.radius)
+}
+
+/// Whether they do more than just meet at their rounded edges.
+pub fn overlap(a: &Patch, b: &Patch) -> bool {
+    let gap = between_cores(&a.core, &b.core);
+    gap == 0.0 || gap < (a.radius + b.radius) as f64 - NOTHING
 }
 
 /// The same for two patches in parts, with the sum of their radii.

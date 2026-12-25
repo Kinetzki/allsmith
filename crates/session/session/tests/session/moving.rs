@@ -1,11 +1,12 @@
 //! What the user moves on a board, and what the window hears of it on the way.
 
-use std::sync::Arc;
+use std::{slice, sync::Arc};
 
 use allsmith_doc_model::BoardId;
 use allsmith_electronics_model::{
-    Angle, Area, AreaId, AreaKind, Board, BoardDrawing, BoardText, CopperLayer, Forbidden, Layer, LayerDrawing,
-    LayerText, Length, LooseFootprint, LooseId, MarkId, Motion, Point, Presence, Shape, Side, TextPlace, TextStyle,
+    Angle, Area, AreaId, AreaKind, Board, BoardDrawing, BoardText, Caption, CopperLayer, Forbidden, Layer,
+    LayerDrawing, LayerText, Length, LooseFootprint, LooseId, MarkId, Motion, Placement, Point, Presence, Shape, Side,
+    TextPlace, TextStyle,
     testing::{Sample, track, via},
 };
 use allsmith_electronics_state::FootprintOwner;
@@ -94,6 +95,13 @@ impl Bench {
     fn now(&self) -> Board {
         Board::clone(&self.rig.session.view().board(self.board.id).unwrap().board)
     }
+
+    /// Where a text of a footprint stands on the board. `owner` is the footprint by its name.
+    fn text(&self, caption: Caption, owner: &str) -> TextPlace {
+        let state = self.rig.session.view().board(self.board.id).unwrap();
+        let footprint = state.footprints.iter().find(|footprint| footprint.owner.to_string() == owner);
+        footprint.unwrap().caption(caption).place
+    }
 }
 
 fn by(x: i64, y: i64) -> Motion {
@@ -160,6 +168,70 @@ fn one_locked_thing_keeps_the_others_where_they_are() {
     }
     assert_eq!(bench.rig.fingerprint(), before);
     bench.go(&items[..1], by(1_000, 0)).unwrap();
+}
+
+#[test]
+fn t_session_36_texts_are_moved_without_their_component_even_if_it_is_locked() {
+    let bench = Bench::with(|board| Arc::make_mut(&mut board.placements[1]).locked = true);
+    let before = bench.now();
+    let (r2, h1) = (bench.component("R2"), format!("loose:{}", before.loose[0].id));
+    let moving = [(Caption::Value, &r2), (Caption::Reference, &r2), (Caption::Reference, &h1)];
+    let items = moving.map(|(caption, owner)| format!("{caption}:{owner}"));
+    let stood = moving.map(|(caption, owner)| bench.text(caption, owner));
+    let lifted = bench.lift(&items).unwrap();
+    assert_eq!(lifted.at, stood[0].at);
+
+    let motion = Motion { around: lifted.middle, turn: Angle::from_degrees(90), ..by(1_000, -500) };
+    bench.go(&items, motion).unwrap();
+    for ((caption, owner), stood) in moving.into_iter().zip(stood) {
+        let stands = bench.text(caption, owner);
+        assert!(stands.at.distance(motion.point(stood.at)) <= 2.0, "{caption} of {owner}: {stands:?}");
+        assert_eq!(stands.angle, TextPlace { angle: stood.angle + motion.turn, ..stood }.upright().angle);
+    }
+    let after = bench.now();
+    let without_texts = |place: &Placement| Placement { reference_text: None, value_text: None, ..*place };
+    assert!(after.placements.iter().zip(&before.placements).all(|(now, then)| without_texts(now) == **then));
+    assert_eq!((after.loose[0].at, after.loose[0].value_text), (before.loose[0].at, None));
+
+    bench.rig.session.undo(Actor::User, None).unwrap();
+    assert_eq!(bench.now(), before);
+}
+
+#[test]
+fn t_session_36_a_text_goes_along_with_its_component_once() {
+    let bench = Bench::new();
+    let id = bench.sample.id_of("R1");
+    let r1 = bench.component("R1");
+    let before = bench.now().placement(id).unwrap().clone();
+    let motion = Motion { flipped: true, around: before.at, ..by(2_000, 1_000) };
+    bench.go(&[format!("reference:{r1}"), r1.clone(), format!("value:{r1}")], motion).unwrap();
+    assert_eq!(**bench.now().placement(id).unwrap(), motion.placement(&before));
+
+    let moved = by(0, 3_000);
+    bench.go(&[format!("reference:{r1}")], moved).unwrap();
+    let stood = bench.text(Caption::Reference, &r1);
+    let further = by(-4_000, 0);
+    bench.go(slice::from_ref(&r1), further).unwrap();
+    assert_eq!(bench.text(Caption::Reference, &r1), TextPlace { at: further.point(stood.at), ..stood });
+}
+
+#[test]
+fn t_session_36_a_text_alone_keeps_its_side_and_never_leaves_a_component_beside_the_board() {
+    let bench = Bench::with(|board| board.placements.truncate(2));
+    let (r1, r3) = (bench.component("R1"), bench.component("R3"));
+    let before = bench.rig.fingerprint();
+    let flip = Motion { flipped: true, ..Motion::default() };
+    assert_eq!(code(bench.go(&[format!("reference:{r1}")], flip)), ErrorCode::InvalidArgs);
+    let beside = [format!("value:{r3}")];
+    let refused = [bench.lift(&beside).map(drop), bench.go(&beside, by(1_000, 0)).map(drop)];
+    for refused in refused.map(Result::unwrap_err) {
+        assert_eq!(refused.code, ErrorCode::InvalidArgs);
+        assert!(refused.message.contains("R3"), "{}", refused.message);
+    }
+    let unknown = format!("reference:loose:{}", LooseId::new());
+    assert_eq!(code(bench.lift(slice::from_ref(&unknown))), ErrorCode::NotFound);
+    assert_eq!(code(bench.go(&[unknown], by(1_000, 0))), ErrorCode::NotFound);
+    assert_eq!(bench.rig.fingerprint(), before);
 }
 
 #[test]

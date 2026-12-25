@@ -7,6 +7,7 @@ mod closing;
 mod commands;
 mod events;
 mod folders;
+mod installer;
 mod library;
 mod problems;
 mod routing;

@@ -49,10 +49,7 @@ impl<'a> Ground<'a> {
 
     /// A component without a place only lies beside the board until it gets one.
     pub fn is_placed(&self, item: BoardItem) -> bool {
-        match item {
-            BoardItem::Footprint(owner) | BoardItem::Pad { owner, .. } => self.footprints.contains_key(&owner),
-            _ => true,
-        }
+        item.owner().is_none_or(|owner| self.footprints.contains_key(&owner))
     }
 
     /// Whether the router has to know of something with these bounds. What lies wholly beside the board is in nobody's

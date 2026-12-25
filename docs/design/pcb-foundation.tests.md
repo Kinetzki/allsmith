@@ -26,6 +26,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-ELEC-09 | a document at its limit | one more item is added | LIMIT_REACHED, nothing changed | components; pages; track pieces; vias; areas | unit | A159 |
 | T-ELEC-10 | the project's copy of a symbol or footprint | a pin's or pad's number, kind, size or place is corrected | every component with it follows | | unit | D46 |
 | T-ELEC-11 | a net whose name stands in five places | one of them is changed; the net is renamed | only that place changes; all five change | name at a pin; label; supply symbol | unit | A118, A183 |
+| T-ELEC-12 | the name or value of a component on a board | moved and turned, alone; then its component is | it stands where it was put, and keeps that place to its component | front; back; component at 30°; already moved before; on its head | unit | R18, A255 |
 
 ## SketchOutline
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -60,6 +61,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-DRAFT-02 | a page without room | a component is drafted | it comes on a new page | | unit | A123 |
 | T-DRAFT-03 | "connect U1.3 and R1.1 to SDA" | drafted | a short wire with that name at each of the pins | pin by number; by name; already on this net | unit | D40, A124 |
 | T-DRAFT-04 | a pin that does not exist, or a name that several pins share | drafted | NOT_FOUND, or AMBIGUOUS_PIN with the numbers; nothing is drafted | | unit | A124 |
+| T-DRAFT-05 | the name or value of a component on a page | moved, turned, hidden, put back | only this text changes, and it goes along when its symbol moves | symbol turned; mirrored; moved together with it, which counts once; one of several units | unit | R15, A255 |
 
 ## CopperGeometry
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -68,6 +70,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-COPPER-02 | a component on the back | its pads are asked for | mirrored, on the back layers, turned as KiCad does it | 0°; 90°; 45° | unit | R18 |
 | T-COPPER-03 | the copper of one net | grouped | what touches is one group; layers meet only in a via or plated hole that reaches both | tracks; pads; polygons; buried via | unit | R19, A125 |
 | T-COPPER-04 | a net in n groups | its open connections are asked for | n−1 short lines | 1 group; 2; 40 | unit | R17 |
+| T-COPPER-05 | a via that has rings only where something is joined to it | its copper is asked for | a ring only on those layers, and its hole on all | ends kept; none kept; track to the hole; track that only meets the ring; foreign track; another via; a pad; area of its net; area below a higher foreign one | unit | R25, A254 |
 
 ## CopperFiller
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -76,8 +79,9 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-FILL-02 | pads and vias of the area's own net | filled | four spokes to each pad, vias joined fully | pad at the rim of the area; pad set to solid | unit | R21, A133 |
 | T-FILL-03 | pieces without a connection, or thinner than the smallest width | filled | they are left out | | unit | R21, A133 |
 | T-FILL-04 | two areas on top of each other | filled | the higher priority gets the space, the other keeps its distance | same net; foreign net | unit | R21, A133 |
-| T-FILL-05 | an area that cannot be filled | filled | it is empty and listed as a problem | outline that crosses itself; outside the board; too thin | unit | R21, A133 |
-| T-FILL-06 | KiCad's demo boards | filled | the same surface as in KiCad's file within 1 %, for areas of one net that overlap: both together | 2 layers; 4 layers; 37 areas | contract | R21, Q10 |
+| T-FILL-05 | an area that cannot be filled | filled | it is empty and listed as a problem | outside the board; on its edge; too thin | unit | R21, A133 |
+| T-FILL-06 | KiCad's demo boards | filled | the same surface as in KiCad's file within 1 %, for areas of one net that overlap: both together | 2 layers; 4 layers; 37 areas; outlines that cross themselves | contract | R21, Q10 |
+| T-FILL-07 | an area whose outline crosses itself | filled | only a part that runs the other way round stays empty, and every distance is kept | bow tie; loop at a corner; twice around one place, also with cut-outs there; at the edge of the board | unit | R21, A253 |
 
 ## BoardChecker
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -88,8 +92,9 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-DRC-04 | two net classes next to each other | checked | the larger distance counts | | unit | R22, A130 |
 | T-DRC-05 | items in a keep-out area | checked | an error for what the area forbids, nothing for the rest | tracks; vias; areas; components | unit | R22 |
 | T-DRC-06 | an accepted violation | the board changes | it stays accepted while the items at it are the same, and otherwise counts again | unrelated track; one of the items moved by 1 µm | unit | D53, A132 |
-| T-DRC-07 | KiCad's demo boards | checked by both programs | the same wrong distances, touching nets and open connections | routed; unrouted; with mistakes put in | contract | R22, Q10 |
+| T-DRC-07 | KiCad's demo boards | checked by both programs | the same wrong distances, touching nets and open connections | routed; unrouted; with mistakes put in; vias without rings | contract | R22, Q10 |
 | T-DRC-08 | a new track or via | compared with what is there | the first rule it breaks, with item, measured and needed value, or nothing | foreign pad; edge; keep-out; too narrow; own net | unit | D43, A135 |
+| T-DRC-09 | foreign copper next to a via that has no ring on that layer | checked; laid; an area around it is filled | the distance counts from the hole, and from the ring on layers that have one | track between ring and hole; track into the hole; via that is laid again | unit | R22, D43, A254 |
 
 ## BoardSync
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -143,6 +148,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-FAB-04 | slots, unplated holes and buried vias | packed | each in the right drill file, slots as slots | | unit | R23, A125 |
 | T-FAB-05 | components on the back, turned or not fitted | packed | places and angles as in KiCad's placement list; those not fitted or kept out by a mark are missing there and in the bill of materials | | contract | R23, A156, A176 |
 | T-FAB-06 | hostile references, values and names | packed | valid files with the text as it is; no cell runs as a formula | comma; quote; line break; `=1+1`; `%`; `*`; unicode | unit | R23, A157 |
+| T-FAB-07 | a via that has no ring on some layers | packed; drawn | the file and the picture of such a layer show none, and the hole is there | | unit | R23, R28, A254 |
 
 ## Specctra
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -182,12 +188,13 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-KICAD-05 | our documents | written and read again | the same circuit and the same board | names at pins; drawn wires; every kind of item | unit | R25, Q10, A182 |
 | T-KICAD-06 | a file that is not right | read | KICAD_UNREADABLE with file and line, or KICAD_VERSION with the version; nothing is taken over | cut off; 100,000 brackets deep; over 200 MB; KiCad 7; a future version; no KiCad file | unit | R25, A151 |
 | T-KICAD-07 | a board with 12 layers, curved tracks and buried vias | read | all layers are there, the curves are straight pieces within 5 µm, the vias end where they did | | unit | A125, A127 |
-| T-KICAD-08 | a board without a schematic | read | its components belong to the board alone and keep their nets | | unit | A152 |
+| T-KICAD-08 | a board without a schematic | read | its components belong to the board alone and keep their nets | pads that share a net, although KiCad calls it unconnected | unit | A152 |
 | T-KICAD-09 | a schematic and a board that differ | read | connections from the schematic, footprints from the board, each difference listed | net; footprint; component missing on one side | unit | A155 |
 | T-KICAD-10 | names that clash | read | the same local name on two sheets gives two nets with the page's name in front; of two names on one net, KiCad's order decides | | unit | A118, A153 |
 | T-KICAD-11 | a 3D shape with a path that leads elsewhere | read | it is not opened, and listed | `..`; absolute; network path | unit | R25, D36 |
 | T-KICAD-12 | components and footprints with KiCad's marks | read | each mark is kept; accepted violations are listed and not taken over | not on the board; not in the bill of materials; not in the placement list; net tie; a plated hole that names only the outer layers has copper on all of them | unit | R25, A176 |
 | T-KICAD-13 | KiCad's demo boards | read | each has one closed outline, with KiCad's surface within 1 mm² | ends up to 0.0035 mm apart; edge lines inside a footprint; cut-outs | contract | R25, A177 |
+| T-KICAD-14 | a KiCad board whose vias leave out rings | read, and written again | each via keeps its setting, and KiCad sees rings on the layers where we do | everywhere; where joined; at the ends too; only at the ends | contract | R25, Q10, A254 |
 
 ## PartLibrary
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -214,6 +221,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-FLAT-02 | a board | drawn with some of its layers | only these, in order; open connections as thin lines; components without a place beside the board | front; back; one inner layer | unit | R17, R28, A129 |
 | T-FLAT-03 | a drawn board | one track is added | only the pieces of the scene with that layer are new | | unit | Q7 |
 | T-FLAT-04 | a circuit with three pages | exported as PDF | three sheets in their size, with the text as it is; a box for a character that the font lacks | brackets; backslash; unicode | unit | R29, A158, A164 |
+| T-FLAT-05 | a component on a page or a board | drawn | its name and its value each have an id of their own; a hidden one is not there | several units; footprint without a component | unit | R15, R18, A255 |
 
 ## CircuitUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -221,6 +229,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-CIRCUITUI-01 | an open page | the user places, wires, names, moves, turns, deletes | matching commands, each action one undo step; a refusal leaves the page as the session reports it | every tool; Escape in the middle | unit | R15, D12 |
 | T-CIRCUITUI-02 | a wire that would join two named nets | it is finished | the window asks which name stays; Cancel changes nothing | | unit | A118 |
 | T-CIRCUITUI-03 | a problem in the list | clicked | its page opens and the place is shown | | unit | R16 |
+| T-CIRCUITUI-04 | the name or value of a component on a page | dragged, turned, deleted, shown again, put back | matching commands, each one undo step; the component stays where it is | taken hold of between its letters | unit | R15, D12, A255, A257 |
 
 ## BoardUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -231,6 +240,8 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-BOARDUI-04 | areas, rules, layers, outline and texts | edited | matching commands; a refusal is shown at its field | mm; mil; inches | unit | R21, R22, D35, A165 |
 | T-BOARDUI-05 | a violation in the list | clicked | the board shows its place, with the layers it is on | layer that was hidden | unit | R22 |
 | T-BOARDUI-06 | a board with mistakes | the factory files are exported | the list of mistakes with "Export anyway" | | unit | R23, D49 |
+| T-BOARDUI-07 | the name or value of a component on a board | dragged, turned, deleted, shown again, put back | matching commands, each one undo step; the component stays where it is | locked component; footprint without a component | unit | R18, D12, A255 |
+| T-BOARDUI-08 | a board that is covered with copper | the user clicks or drags between the letters of a text, between the pads of a footprint, or beside them | the text, the footprint or the area is meant | text on the back; turned; moved; hidden layer; text over a footprint; area below a footprint; first corner of a new area, which gets the net below | unit | R18, D12, A257 |
 
 ## LibraryUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -258,6 +269,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SESSION-33 | a board in an assembly whose 3D shapes are still loading | interference is checked; STEP is exported | both wait up to 45 s, then use boxes and name those components; boxes of unknown height are not in the file | loaded in time; not loaded; no height | integration | R26, D47, A180 |
 | T-SESSION-34 | a case around a board with 300 components | interference is checked | it finishes in several requests, none over 5 s, and an edit in between is not held up longer | | integration | R26, A179 |
 | T-SESSION-35 | a view of one version of the project | the project changes meanwhile | the view goes on answering from its version, and a new one shows the change | a change; undo; a slow question about shapes | unit | Q6, D56 |
+| T-SESSION-36 | the name or value of a component on a board | moved alone, or together with its component; flipped alone | one undo step, and it goes along once; alone it cannot be flipped, and nothing changes | locked component; component beside the board | unit | R10, R18, A255 |
 
 ## AssemblySolver
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -307,6 +319,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-TOOLS-13 | a script | it uses the new tools | it can read and edit circuits and boards as one undo step, but not open KiCad projects, export or take pictures | | unit | R27, D15 |
 | T-TOOLS-14 | a page or a board | `render_sheet` is called | a PNG of the current revision | chosen layers; with and without the app | unit | R28 |
 | T-TOOLS-15 | a board and a case | an agent puts the board into an assembly, joins it at a hole, enters a height and checks | each works as for a part; the reply lists overlaps and unknown heights by reference | hole; edge; height of a footprint | unit | R26, R27 |
+| T-TOOLS-16 | names and values of components, vias without rings | an agent reads and changes them | it sees where they are, and can move, turn, hide and put back the texts, and choose the rings of a via | page; board | unit | R27, A254, A255 |
 
 ## McpServer
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -318,6 +331,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 |---|---|---|---|---|---|---|
 | T-SHELL-06 | an open project with a large board | a part is changed; a track is added | the window gets only the changed document and the changed pieces of the scene | | integration | Q6, Q7 |
 | T-SHELL-07 | a running router | the project is left | the question about unsaved work; "Save" keeps the last finished round | window closed; other project opened; reloaded; each with save, discard and cancel | integration | A145, A173 |
+| T-SHELL-08 | an installed version whose router has files that the new one lacks | the installer runs over it | the router's folder holds only the new files; the user's own files stay | the user cancels because allsmith is running, and nothing is gone; a folder with this name that is not ours | integration | R20, A256 |
 
 ## PanelsUI
 | ID | Given | When | Then | Probes | Level | Covers |

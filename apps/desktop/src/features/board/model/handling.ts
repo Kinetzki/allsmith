@@ -1,6 +1,7 @@
 import type { Board, Project } from "../../../shared/contract";
 import { boxAround } from "../../../shared/flat/box";
 import { middle2, type Vec2 } from "../../../shared/geometry/vector";
+import { CAPTIONS } from "../../../shared/model/captions";
 import { type BoardItem, itemOf } from "./items";
 import { placeOfItem } from "./places";
 import { padName, padsOf } from "./standing";
@@ -13,11 +14,12 @@ export function ownerOf(project: Project, board: Board, name: string): string | 
   return item && name;
 }
 
+/** Each once. The reference and value of a footprint go where it goes. */
 const owners = (project: Project, board: Board, names: string[]): { name: string; item: BoardItem }[] => {
   const all = new Set(names.flatMap((name) => ownerOf(project, board, name) ?? []));
   return [...all].flatMap((name) => {
     const item = itemOf(project, board, name);
-    return item ? [{ name, item }] : [];
+    return !item || (item.type === "caption" && all.has(item.owner)) ? [] : [{ name, item }];
   });
 };
 
@@ -31,13 +33,15 @@ export const removable = (project: Project, board: Board, names: string[]): stri
     item.type === "component" && !item.placement ? [] : name,
   );
 
-/** Each footprint with its pads, which have names of their own in the picture. */
-export const withPads = (project: Project, board: Board, names: string[]): string[] =>
+/** Each footprint with its pads and texts, which have names of their own in the picture. */
+export const withParts = (project: Project, board: Board, names: string[]): string[] =>
   names.flatMap((name) => {
     const item = itemOf(project, board, name);
     if (item?.type !== "component" && item?.type !== "loose") return name;
     const footprint = item.type === "loose" ? item.loose.footprint : item.component.footprint;
-    return [name, ...padsOf(project, footprint).map((_, index) => padName(name, index))];
+    const pads = padsOf(project, footprint).map((_, index) => padName(name, index));
+    const captions = CAPTIONS.map((caption) => `${caption}:${name}`);
+    return [name, ...pads, ...captions.filter((caption) => itemOf(project, board, caption) !== undefined)];
   });
 
 /** The middle of those things that have a place. */

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use allsmith_board_checker::check_new;
 use allsmith_copper_geometry::Copper;
 use allsmith_electronics_model::{
-    CopperLayer, Layer, LayerSet, Length, NetClass, NetName, Point, Track, TrackId, Via, ViaId,
+    CopperLayer, Layer, LayerSet, Length, NetClass, NetName, Point, Track, TrackId, Via, ViaId, ViaRings,
 };
 use allsmith_electronics_state::{BoardItem, BoardProblem, BoardState};
 use serde::Deserialize;
@@ -89,5 +89,6 @@ pub fn lay(state: &BoardState, copper: &Copper, request: &TrackRequest) -> LaidT
 
 fn through(place: &Place, net: Option<NetName>, class: &NetClass) -> Via {
     let (from, to) = (CopperLayer::FRONT, CopperLayer::BACK);
-    Via { id: ViaId::new(), net, at: place.at, diameter: class.via_diameter, hole: class.via_hole, from, to }
+    let (diameter, hole) = (class.via_diameter, class.via_hole);
+    Via { id: ViaId::new(), net, at: place.at, diameter, hole, from, to, rings: ViaRings::All }
 }

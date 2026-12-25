@@ -2,7 +2,7 @@
 
 use allsmith_electronics_model::{
     Area, AreaFill, AreaId, AreaJoin, AreaKind, BoardEdit, CopperLayer, Forbidden, Islands, LayerSet, Length, NetName,
-    Point, Track, TrackId, Via, ViaId,
+    Point, Track, TrackId, Via, ViaId, ViaRings,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -55,11 +55,14 @@ pub struct AddVia {
     /// The outermost layers it joins. Front and back when left out.
     from: Option<CopperLayer>,
     to: Option<CopperLayer>,
+    /// On which of these layers it has a ring of copper. Fewer leave more room for other nets.
+    #[serde(default)]
+    rings: ViaRings,
 }
 
 impl AddVia {
     pub fn resolve(self, desk: &Desk) -> Outcome<BoardEdit> {
-        let Self { net, at, diameter, hole, from, to } = self;
+        let Self { net, at, diameter, hole, from, to, rings } = self;
         desk.check_net(&net)?;
         let class = desk.board().rules.class_of(Some(&net));
         let via = Via {
@@ -69,6 +72,7 @@ impl AddVia {
             hole: hole.unwrap_or(class.via_hole),
             from: from.unwrap_or(CopperLayer::FRONT),
             to: to.unwrap_or(CopperLayer::BACK),
+            rings,
             net: Some(net),
         };
         Ok(BoardEdit::Lay { tracks: Vec::new(), vias: vec![via] })

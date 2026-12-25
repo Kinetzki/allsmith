@@ -11,7 +11,7 @@ use ts_rs::TS;
 use super::ProjectView;
 use crate::{
     ErrorCode, SessionError,
-    moving::{gone, movable},
+    moving::{captioned, gone, movable},
 };
 
 /// What the window needs to know of things that the user begins to move.
@@ -69,6 +69,7 @@ fn place_of(state: &BoardState, item: BoardItem) -> Result<Point, SessionError> 
             }
             footprint => footprint.map(|footprint| footprint.at),
         },
+        BoardItem::Caption { caption, owner } => Some(captioned(state, owner)?.caption(caption).place.at),
         BoardItem::Area(id) => {
             let area = board.areas.iter().find(|area| area.id == id);
             area.and_then(|area| area.outline.first().copied())

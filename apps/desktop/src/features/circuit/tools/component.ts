@@ -6,9 +6,8 @@ import type { FlatTool } from "../../../shared/flat/tool";
 import { waitingFor } from "../../../shared/flat/waiting";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { titleOf } from "../../../shared/model/libraryNames";
-import { unitName } from "../../../shared/model/symbolUnits";
 import { isChanging } from "../../../shared/state/session";
-import { symbolOf } from "../model/items";
+import { nameOfUnit, symbolOf } from "../model/items";
 import { GRID, type OpenPage } from "../model/open";
 import type { ToolContext } from "./context";
 import { type SymbolPicture, symbolAt } from "./inHand";
@@ -34,7 +33,7 @@ export function componentTool(
   const { component, unit } = nextUnit(open, state);
   const { id: page } = open.page;
   return placingTool({
-    hint: `Click where ${component ? nameOf(open, component, unit) : titleOf(chosen.symbol)} goes. R turns it, X mirrors it.`,
+    hint: `Click where ${component ? nameOfUnit(open.project, component, unit) : titleOf(chosen.symbol)} goes. R turns it, X mirrors it.`,
     hold,
     become: (next) => become({ ...state, hold: next }),
     placeAt: ({ at }) => snapped(at, GRID),
@@ -62,10 +61,4 @@ export function nextUnit(open: OpenPage, { chosen, begun }: PlacingComponent): {
   const isThere = (unit: number) => component?.units.some((place) => place.unit === unit);
   for (let unit = 1; component && unit <= (chosen?.units ?? 0); unit += 1) if (!isThere(unit)) return { component, unit };
   return { unit: 1 };
-}
-
-/** Such as `U1B`. */
-function nameOf({ project }: OpenPage, { reference, symbol }: Component, unit: number): string {
-  const copy = symbolOf(project, symbol);
-  return copy ? `${reference}${unitName(copy, unit)}` : reference;
 }

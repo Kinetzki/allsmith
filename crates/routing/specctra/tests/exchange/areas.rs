@@ -53,6 +53,16 @@ fn t_dsn_01_a_net_with_an_area_is_a_plane_on_its_layers() {
 }
 
 #[test]
+fn t_dsn_01_there_is_no_plane_where_an_outline_that_crosses_itself_covers_nothing() {
+    let mut scene = scene();
+    // With a loop at a corner, which runs the other way round.
+    let outline = [[-8.0, -8.0], [9.0, -8.0], [9.0, -9.0], [8.0, -9.0], [8.0, 8.0], [-8.0, 8.0]];
+    scene.area_of("GND", &["B.Cu"], &outline);
+    let square = rectangle([-8.0, -8.0], [8.0, 8.0]);
+    assert_eq!(planes(&file(&scene, &["GND"])), [plane("N1", "L4", &square, &[])]);
+}
+
+#[test]
 fn t_dsn_01_there_is_no_plane_where_another_area_comes_first() {
     let inside = rectangle([-2.0, -2.0], [2.0, 2.0]);
     let beside = rectangle([5.0, -10.0], [15.0, 10.0]);

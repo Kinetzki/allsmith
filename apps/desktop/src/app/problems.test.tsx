@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { answer, choose, onlyElectronics, startWithFlatView } from "../../test/support/app";
 import { piecesOf } from "../../test/support/boardPage";
-import { BOARD, CIRCUIT, electronics, ITEMS } from "../../test/support/electronics";
+import { BOARD, captionsOf, CIRCUIT, electronics, ITEMS } from "../../test/support/electronics";
 import { sceneOf } from "../../test/support/fakeFlatRenderer";
 import { click, lendRenderer } from "../../test/support/flat";
 import { holdBack, submit, tick } from "../../test/support/form";
@@ -32,7 +32,7 @@ const ADD_VIA: Command = {
     {
       type: "lay",
       tracks: [],
-      vias: [{ id: ITEMS.missing, net: "LED", at: [13, 14], diameter: 0.6, hole: 0.3, from: "F.Cu", to: "B.Cu" }],
+      vias: [{ id: ITEMS.missing, net: "LED", at: [13, 14], diameter: 0.6, hole: 0.3, from: "F.Cu", to: "B.Cu", rings: "all" }],
     },
   ],
 };
@@ -76,7 +76,7 @@ describe("T-CIRCUITUI-03 a problem in the list of a circuit", () => {
     const items = [`unit:${R1}:1`, `unit:${R10}:1`];
     const { renderer } = await openCircuit([problem({ items, text: "two are alike", page: ITEMS.mainPage, at: [100, 100] })]);
     await submit(/^Two are alike/);
-    expect(renderer.last("setHighlight")?.[1]).toEqual([`unit:${R1}:1`]);
+    expect(renderer.last("setHighlight")?.[1]).toEqual([`unit:${R1}:1`, ...captionsOf(`${R1}:1`)]);
     expect(renderer.sight).toEqual({ at: [100, 100], reach: 15 });
   });
 
@@ -125,8 +125,10 @@ describe("T-BOARDUI-05 a problem in the list of a board", () => {
       open_connections: true,
     });
     expect(renderer.sight).toEqual({ at: [8, 15], reach: 5 });
-    // Both are marked with their pads.
-    expect(renderer.last("setHighlight")?.[1]).toEqual([...piecesOf(`component:${R1}`), `loose:${ITEMS.hole}`, `pad:loose:${ITEMS.hole}:0`]);
+    // Both are marked with their pads and texts.
+    const hole = `loose:${ITEMS.hole}`;
+    const pieces = [...piecesOf(`component:${R1}`), hole, `pad:${hole}:0`, ...captionsOf(hole)];
+    expect(renderer.last("setHighlight")?.[1]).toEqual(pieces);
     expect(chosen()).toEqual(["R1 and H1 overlap."]);
   });
 
@@ -202,7 +204,7 @@ describe("the way to the list", () => {
     await click(renderer, `unit:${R1}:1`);
     await submit("1 error in Blinker");
     expect(tab("Problems").getAttribute("aria-selected")).toBe("true");
-    expect(renderer.last("setHighlight")?.[1]).toEqual([`unit:${R1}:1`]);
+    expect(renderer.last("setHighlight")?.[1]).toEqual([`unit:${R1}:1`, ...captionsOf(`${R1}:1`)]);
   });
 
   it("stays open from document to document, and starts anew with the next project", async () => {

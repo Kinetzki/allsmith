@@ -57,7 +57,7 @@ def add_via(board, at, net):
 
 def put_mistakes_into(board):
     tracks = [one for one in board.GetTracks() if one.GetClass() == "PCB_TRACK" and one.GetLength() > MM]
-    # Pads that KiCad calls unconnected have no net on our boards.
+    # A pad that KiCad calls unconnected has no net on our boards, unless another one shares it.
     has_net = lambda pad: pad.GetNetCode() > 0 and not pad.GetNetname().startswith("unconnected-(")
     pads = [pad for pad in board.GetPads() if has_net(pad)]
     removed, moved = spread(tracks, 9)[::2], spread(tracks, 9)[1::2]

@@ -173,7 +173,7 @@ pub fn called(sample: &Sample, item: &PageItem) -> String {
             let index = page.wires.iter().position(|wire| wire.id == *id)?;
             Some(format!("wire {index}"))
         }),
-        PageItem::Text(_) => None,
+        PageItem::Caption { .. } | PageItem::Text(_) => None,
     };
     name.expect("the item is in the circuit")
 }

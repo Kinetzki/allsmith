@@ -3,7 +3,7 @@ import type { Board, BoardEdit, Motion, Placement, Project, SceneRequest } from 
 import type { Stroke } from "../../src/shared/flat/tool";
 import type { Vec2 } from "../../src/shared/geometry/vector";
 import { session } from "../../src/shared/state/session";
-import { BOARD, ITEMS, placement } from "./electronics";
+import { BOARD, captionsOf, ITEMS, placement } from "./electronics";
 import type { FakeFlatRenderer } from "./fakeFlatRenderer";
 import { open } from "./flat";
 import { mouseOver } from "./mouse";
@@ -21,8 +21,11 @@ export const CIRCLE = `drawing:${ITEMS.arrow}`;
 export const AT_R1: Vec2 = [10, 20];
 export const AT_HOLE: Vec2 = [3, 4];
 
-/** What the picture has names for of a footprint with two pads. */
-export const piecesOf = (item: string) => [item, `pad:${item}:0`, `pad:${item}:1`];
+/** What the picture has names for of a footprint with two pads that lies beside the board. */
+export const piecesBeside = (item: string) => [item, `pad:${item}:0`, `pad:${item}:1`];
+
+/** The same of one that has a place. Its texts can be moved alone. */
+export const piecesOf = (item: string) => [...piecesBeside(item), ...captionsOf(item)];
 
 /** R1 can be moved, and the first pads of R1 and R10 belong together. R10 lies beside the board. */
 export function layOut({ boards, circuits }: Project): void {

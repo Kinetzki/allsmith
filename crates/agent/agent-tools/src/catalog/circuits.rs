@@ -40,7 +40,7 @@ purpose, `rename_net` changes a name everywhere.
 - `change_component` sets reference, value, footprint, `fitted` and fields such as the manufacturer. \
 `delete_components` takes them off the board, too.
 - `place` puts one component elsewhere, `move` shifts, turns or mirrors several `items`. Wires follow, all pins keep \
-their nets.
+their nets. `place_text` moves or hides the reference or value of a component.
 - `add_page`, `change_page`, `delete_page`.
 - For people who read the pages: `add_wires`, `add_labels`, `add_supplies` with symbols such as power:GND, and \
 `add_texts`. `delete` takes away what get_circuit lists as `item`.

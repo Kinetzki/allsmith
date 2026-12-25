@@ -78,7 +78,7 @@ fn write_texts(lists: &mut Lists, page: &Page) {
         lists.list("text", |lists| {
             lists.shown(&text.text, &[]);
             lists.flag("exclude_from_sim", false);
-            let place = if place.angle.is_on_its_head() { place.turned_around() } else { place };
+            let place = place.upright();
             lists.text_place(&place);
             lists.page_effects(&place.style);
             lists.id(&id);

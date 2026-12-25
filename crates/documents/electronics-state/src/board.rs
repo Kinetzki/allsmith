@@ -1,6 +1,6 @@
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
-use allsmith_electronics_model::{Board, NetName, Point};
+use allsmith_electronics_model::{Board, CopperLayer, Layer, LayerSet, NetName, Point, Via, ViaId};
 
 use crate::{BoardItem, BoardProblem, FilledArea, FootprintOwner, PlacedFootprint};
 
@@ -13,6 +13,8 @@ pub struct BoardState {
     pub open_connections: Vec<OpenConnection>,
     /// In the order of the board's areas, each on all of its layers. Keep-out areas have none.
     pub areas: Vec<Arc<FilledArea>>,
+    /// The copper layers that vias go through without a ring. Only of those that leave some out (A254).
+    pub bare_vias: BTreeMap<ViaId, LayerSet>,
     pub problems: Vec<BoardProblem>,
     /// Areas and problems take longer to work out than the rest. Until then they are those of an earlier version (A134).
     pub is_settled: bool,
@@ -21,6 +23,12 @@ pub struct BoardState {
 impl BoardState {
     pub fn footprint(&self, owner: FootprintOwner) -> Option<&Arc<PlacedFootprint>> {
         self.footprints.iter().find(|footprint| footprint.owner == owner)
+    }
+
+    /// Whether the via has copper around its hole on this layer.
+    pub fn has_ring(&self, via: &Via, layer: CopperLayer) -> bool {
+        let bare = self.bare_vias.get(&via.id);
+        via.reaches(layer) && !bare.is_some_and(|layers| layers.contains(Layer::Copper(layer)))
     }
 }
 

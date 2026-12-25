@@ -1,11 +1,16 @@
-//! T-FILL-06: the copper areas of KiCad's demo boards come out as KiCad itself fills them.
+//! T-FILL-06: copper areas come out as KiCad itself fills them.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use allsmith_electronics_model::{AreaKind, MAX_DEVIATION, Point, Region};
 use serde::Deserialize;
 
-use super::{kicad::Demos, ours, python::ask};
+use super::{
+    kicad::Demos,
+    ours,
+    python::ask,
+    support::{FILE, board_file},
+};
 
 /// With 2 and with 4 copper layers, and one with 37 areas.
 const BOARDS: [&str; 6] =
@@ -42,12 +47,39 @@ struct KicadArea {
 
 #[test]
 #[ignore = "needs KiCad 10"]
-fn t_fill_06_areas_have_the_surface_that_kicad_gives_them() {
-    let demos = Demos::copied();
-    let boards = demos.named(&BOARDS);
-    let (kicad, _): (Vec<Vec<KicadArea>>, _) = ask(SCRIPT, &boards);
+fn t_fill_06_areas_of_the_demo_boards_have_the_surface_that_kicad_gives_them() {
+    assert_same_surfaces(&Demos::copied().named(&BOARDS));
+}
+
+#[test]
+#[ignore = "needs KiCad 10"]
+fn t_fill_06_an_outline_that_crosses_itself_covers_what_it_does_in_kicad() {
+    let outlines = [
+        "(xy 105 105) (xy 115 115) (xy 115 105) (xy 105 115)",
+        "(xy 125 105) (xy 135 105) (xy 135 115) (xy 126 115) (xy 126 106) (xy 134 106) (xy 134 114) (xy 125 114)",
+        "(xy 145 105) (xy 157 105) (xy 157 103) (xy 155 103) (xy 155 115) (xy 145 115)",
+        // A star with five points, in whose middle something is cut out.
+        "(xy 170 102) (xy 176 120) (xy 160.5 109) (xy 179.5 109) (xy 164 120))) \
+            (polygon (pts (xy 168 109) (xy 172 109) (xy 172 113) (xy 168 113)",
+    ];
+    let areas = outlines.map(|corners| {
+        format!(
+            "(zone (net \"GND\") (layers \"F.Cu\" \"B.Cu\") (connect_pads (clearance 0.3)) (min_thickness 0.25)
+            (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3) (island_removal_mode 1)) (polygon (pts {corners})))"
+        )
+    });
+    let track = "(segment (start 100 110) (end 185 111) (width 0.3) (layer \"F.Cu\") (net \"SDA\"))";
+    let folder = tempfile::tempdir().unwrap();
+    let board = folder.path().join(FILE);
+    fs::write(&board, board_file(&(areas.concat() + track))).unwrap();
+    assert_same_surfaces(&[board]);
+}
+
+fn assert_same_surfaces(boards: &[PathBuf]) {
+    let (kicad, _): (Vec<Vec<KicadArea>>, _) = ask(SCRIPT, boards);
     let mut report = String::new();
-    for ((path, kicad), name) in boards.iter().zip(&kicad).zip(BOARDS) {
+    for (path, kicad) in boards.iter().zip(&kicad) {
+        let name = path.file_stem().unwrap().to_string_lossy();
         let state = ours::settled(ours::read(path).item);
         let areas = state.board.areas.iter().filter(|area| matches!(area.kind, AreaKind::Copper { .. }));
         let areas: Vec<_> = areas.collect();

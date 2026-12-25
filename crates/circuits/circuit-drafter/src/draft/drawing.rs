@@ -117,8 +117,7 @@ fn page_text(new: &NewText) -> PageText {
     // As KiCad does it, since small letters would run together otherwise.
     let pen = TextStyle::PAGE.pen.min(Length::from_nm(size.nm() / 4));
     let style = TextStyle { horizontal: Horizontal::Left, ..TextStyle::plain(size, pen) };
-    let place = TextPlace { at: new.at, angle: new.turn.into(), style, hidden: false };
-    let place = if place.angle.is_on_its_head() { place.turned_around() } else { place };
+    let place = TextPlace { at: new.at, angle: new.turn.into(), style, hidden: false }.upright();
     PageText { id: MarkId::new(), text: new.text.clone(), place }
 }
 

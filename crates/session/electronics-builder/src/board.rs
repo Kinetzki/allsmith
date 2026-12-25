@@ -57,6 +57,7 @@ pub fn fresh(
         outline,
         footprints,
         areas,
+        bare_vias: copper.bare_vias().clone(),
         problems: shown.map(|shown| shown.problems.clone()).unwrap_or_default(),
         is_settled: false,
     };

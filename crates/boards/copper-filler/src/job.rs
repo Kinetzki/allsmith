@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use allsmith_copper_geometry::{Clearance, CopperShape, RegionMap};
+use allsmith_copper_geometry::{Clearance, CopperShape, RegionMap, covered};
 use allsmith_electronics_model::{
     Area, AreaFill, AreaJoin, AreaKind, Bounds, CopperLayer, Layer, LayerSet, MAX_DEVIATION, NetName, PadKind, Patch,
     Point, Region,
@@ -33,7 +33,8 @@ pub struct CopperArea<'a> {
     pub fill: &'a AreaFill,
     clearance: Clearance,
     bounds: Bounds,
-    outline: RegionMap,
+    covered: Vec<Region>,
+    map: RegionMap,
     min_width: i64,
     /// The area gets narrower by this much on every side and then wider again. What is too thin gets lost.
     half: i64,
@@ -42,7 +43,8 @@ pub struct CopperArea<'a> {
 /// Everything the copper depends on. From two equal ones comes the same copper.
 #[derive(Hash)]
 pub struct Job<'a> {
-    pub outline: &'a [Point],
+    /// All that the area covers before anything takes a part of it away.
+    pub covered: &'a [Region],
     /// The edge of the board, if it has one.
     pub board: Option<&'a [Point]>,
     pub min_width: i64,
@@ -86,15 +88,17 @@ pub fn copper_areas<'a>(ground: &Ground<'a>) -> Vec<CopperArea<'a>> {
         let AreaKind::Copper { net, priority, fill } = &area.kind else { return None };
         let of_class = ground.copper.clearance_of(net.as_ref()).usual;
         let min_width = fill.min_width.nm().max(LEAST_WIDTH);
-        let region = Region { outline: area.outline.clone(), holes: area.cutouts.clone() };
+        let bounds = Bounds::of(area.outline.iter().copied())?;
+        let covered = covered(area);
         Some(CopperArea {
             area,
             net: net.as_ref(),
             priority: *priority,
             fill,
             clearance: Clearance { own: None, usual: of_class.max(fill.clearance.nm()) },
-            bounds: Bounds::of(area.outline.iter().copied())?,
-            outline: RegionMap::new(&[region]),
+            bounds,
+            map: RegionMap::new(&covered),
+            covered,
             min_width,
             half: min_width / 2 - TOLERANCE,
         })
@@ -133,7 +137,7 @@ impl<'a> CopperArea<'a> {
         higher: &'a [(&'a CopperArea<'a>, Arc<FilledArea>)],
     ) -> Job<'a> {
         let mut job = Job {
-            outline: &self.area.outline,
+            covered: &self.covered,
             board: None,
             min_width: self.min_width,
             half: self.half,
@@ -181,8 +185,7 @@ impl<'a> CopperArea<'a> {
             AreaJoin::Spokes => true,
             AreaJoin::SpokesForHoles => placed.pad.kind == PadKind::Through,
         };
-        let is_touched =
-            shape.patches.iter().any(|patch| !self.outline.touched_by(&patch.core, patch.radius).is_empty());
+        let is_touched = shape.patches.iter().any(|patch| !self.map.touched_by(&patch.core, patch.radius).is_empty());
         if has_spokes && is_touched {
             let gap = rules.spoke_gap.unwrap_or(self.fill.spoke_gap).nm();
             let own_width = rules.spoke_width.map(|width| width.nm().max(self.min_width));
@@ -206,9 +209,6 @@ impl<'a> CopperArea<'a> {
     }
 
     fn add_edges(&self, ground: &Ground<'a>, job: &mut Job<'a>) {
-        for cutout in &self.area.cutouts {
-            self.add_core(cutout, self.half, &mut job.obstacles);
-        }
         let Outline::Closed { edge, cutouts } = ground.outline else { return };
         let radius = ground.board.rules.minimum.copper_to_edge.nm() + MARGIN + self.half;
         job.board = Some(edge);

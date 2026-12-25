@@ -1,5 +1,6 @@
 mod any_move;
 mod blocked_moves;
+mod captions;
 mod common;
 mod components;
 mod connecting;

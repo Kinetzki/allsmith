@@ -15,6 +15,7 @@ use super::{
     drawing::open_mask,
     flip::flipped,
     items::{Found, Items, Placed},
+    nets::leads_nowhere,
     variables::Variables,
 };
 use crate::{
@@ -246,14 +247,16 @@ impl<'v> Reading<'v> {
             nets.entry(number).or_default().push(net);
         }
         for (number, nets) in nets {
-            let are_same = nets.windows(2).all(|pair| pair[0] == pair[1]);
+            let leading: Vec<_> = nets.iter().map(|net| net.as_ref().filter(|net| !leads_nowhere(net))).collect();
+            let are_same = leading.windows(2).all(|pair| pair[0] == pair[1]);
             let has_number = !number.is_empty();
             if !are_same {
                 let what =
                     if has_number { "pads with one number on different nets" } else { "nets of pads without a number" };
                 self.contents.left_out.add(what, list);
             }
-            if let Some(net) = nets.into_iter().flatten().next().filter(|_| are_same || has_number) {
+            let net = leading.into_iter().flatten().next().or_else(|| nets.into_iter().flatten().next());
+            if let Some(net) = net.filter(|_| are_same || has_number) {
                 self.loose.pads.insert(number.to_owned(), net.clone());
             }
         }
@@ -262,10 +265,7 @@ impl<'v> Reading<'v> {
 
 /// Texts never stand on their head on our boards, so one that does within the footprint is the same as its opposite.
 fn upright(footprint: Footprint) -> Footprint {
-    let upright = |text: LayerText| {
-        let place = if text.place.angle.is_on_its_head() { text.place.turned_around() } else { text.place };
-        LayerText { place, ..text }
-    };
+    let upright = |text: LayerText| LayerText { place: text.place.upright(), ..text };
     Footprint {
         reference_text: upright(footprint.reference_text),
         value_text: upright(footprint.value_text),

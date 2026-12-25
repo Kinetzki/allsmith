@@ -5,8 +5,8 @@ use std::{collections::BTreeMap, fs, io, path::Path, sync::Arc};
 use allsmith_doc_model::Project;
 use allsmith_electronics_builder::{BoardVersion, ElectronicsState, SolveSketch, update};
 use allsmith_electronics_model::{
-    Angle, AreaKind, BoardOutline, Bounds, Forbidden, Layer, LayerDrawing, LayerSet, Length, NetName, PadKind,
-    PadShape, Patch, Point, Shape, Side, check,
+    Angle, AreaKind, BoardOutline, Bounds, CopperLayer, Forbidden, Layer, LayerDrawing, LayerSet, Length, NetName,
+    PadKind, PadShape, Patch, Point, Shape, Side, check,
 };
 use allsmith_electronics_state::{BoardState, Outline, PlacedFootprint, PlacedPad};
 use allsmith_kicad_format::{KicadProject, Reading, read_project};
@@ -92,6 +92,10 @@ pub fn measured(state: &BoardState, kicad: &MeasuredBoard) -> MeasuredBoard {
                 diameter: via.diameter.nm(),
                 hole: via.hole.nm(),
                 layers: vec![via.from.to_string(), via.to.to_string()],
+                rings: CopperLayer::stack(board.copper_layers)
+                    .filter(|layer| state.has_ring(via, *layer))
+                    .map(|layer| layer.to_string())
+                    .collect(),
                 net: net_name(via.net.as_ref()),
             })
             .collect(),

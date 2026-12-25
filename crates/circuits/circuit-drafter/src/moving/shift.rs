@@ -1,4 +1,4 @@
-use allsmith_electronics_model::{Angle, Frame, Label, PageText, Point, Supply, Turn, UnitPlace};
+use allsmith_electronics_model::{Angle, Frame, Label, Point, Supply, TextPlace, Turn, UnitPlace};
 
 use crate::touch::Line;
 
@@ -58,20 +58,19 @@ impl Shift {
     }
 
     /// It fills the same place as if it were turned and mirrored itself, but it can still be read.
-    pub fn text(&self, text: &PageText) -> PageText {
-        let mut place = text.place;
-        place.at = self.point(place.at);
-        if self.plain().is_none() {
-            place.angle = place.angle + self.turn.into();
-            if self.mirrored {
-                place.angle = Angle::from_degrees(180) - place.angle;
-                place.style.vertical = place.style.vertical.opposite();
-            }
-            if place.angle.is_on_its_head() {
-                place = place.turned_around();
-            }
+    pub fn text(&self, place: TextPlace) -> TextPlace {
+        let moved = TextPlace { at: self.point(place.at), ..place };
+        if self.plain().is_some() {
+            return moved;
         }
-        PageText { place, ..text.clone() }
+        let turned = TextPlace { angle: moved.angle + Angle::from(self.turn), ..moved };
+        if self.mirrored { turned.mirrored().upright() } else { turned.upright() }
+    }
+
+    /// The same for a text of a symbol that stays where it is. Both places are as seen from the symbol.
+    pub fn caption(&self, own: TextPlace, unit: &UnitPlace) -> TextPlace {
+        let symbol = unit.frame();
+        self.text(own.on_page(&symbol, unit.turn)).off_page(&symbol, unit.turn)
     }
 
     fn stand(&self, turn: Turn, mirrored: bool) -> (Turn, bool) {

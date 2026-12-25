@@ -108,11 +108,16 @@ pub struct LayerText {
 }
 
 impl LayerText {
+    /// What it says on a component with this reference and value.
+    pub fn words(&self, reference: &str, value: &str) -> String {
+        self.text.replace(REFERENCE, reference).replace(VALUE, value)
+    }
+
     pub fn patches(&self, reference: &str, value: &str) -> Vec<Patch> {
         if self.place.hidden {
             return Vec::new();
         }
-        let text = self.text.replace(REFERENCE, reference).replace(VALUE, value);
+        let text = self.words(reference, value);
         match self.layer.side() {
             Some(Side::Back) => self.place.patches_from_behind(&text),
             Some(Side::Front) | None => self.place.patches(&text),

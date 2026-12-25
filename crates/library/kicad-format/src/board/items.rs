@@ -43,15 +43,28 @@ impl Items {
         self.texts.push(Found { item, line });
     }
 
+    /// That of every pad, once for each number in each footprint.
+    pub fn nets_at_pads(&self) -> impl Iterator<Item = &NetName> {
+        self.footprints.iter().flat_map(|found| found.item.loose.pads.values())
+    }
+
     pub fn rename_nets(&mut self, names: &NewNames) {
-        let tracks = self.tracks.iter_mut().filter_map(|found| found.item.net.as_mut());
-        let vias = self.vias.iter_mut().filter_map(|found| found.item.net.as_mut());
-        let drawings = self.drawings.iter_mut().filter_map(|found| found.item.net.as_mut());
+        let tracks = self.tracks.iter_mut().map(|found| &mut found.item.net);
+        let vias = self.vias.iter_mut().map(|found| &mut found.item.net);
+        let drawings = self.drawings.iter_mut().map(|found| &mut found.item.net);
         let areas = self.areas.iter_mut().filter_map(|found| match &mut found.item.kind {
-            AreaKind::Copper { net, .. } => net.as_mut(),
+            AreaKind::Copper { net, .. } => Some(net),
             AreaKind::Keepout { .. } => None,
         });
-        let pads = self.footprints.iter_mut().flat_map(|found| found.item.loose.pads.values_mut());
-        tracks.chain(vias).chain(drawings).chain(areas).chain(pads).for_each(|net| names.give(net));
+        for net in tracks.chain(vias).chain(drawings).chain(areas) {
+            *net = net.take().and_then(|net| names.of(&net));
+        }
+        for found in &mut self.footprints {
+            found.item.loose.pads.retain(|_, net| {
+                let Some(name) = names.of(net) else { return false };
+                *net = name;
+                true
+            });
+        }
     }
 }

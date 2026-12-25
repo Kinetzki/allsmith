@@ -11,8 +11,8 @@ use std::{
 use allsmith_doc_model::Project;
 use allsmith_electronics_builder::{BoardVersion, ElectronicsState, SolveSketch, follow_and_update, update};
 use allsmith_electronics_model::{
-    Area, AreaFill, AreaId, AreaKind, Board, CopperLayer, Layer, Point,
-    testing::{Sample, track},
+    Area, AreaFill, AreaId, AreaKind, Board, CopperLayer, Layer, Point, Via, ViaRings,
+    testing::{Sample, track, via},
 };
 use allsmith_electronics_state::BoardState;
 
@@ -72,6 +72,19 @@ fn t_elbuild_06_a_change_shows_at_once_and_its_areas_later() {
     assert!(!shown.is_settled && Arc::ptr_eq(&shown.areas[0], &done.areas[0]), "until then with the areas from before");
     assert_eq!(shown.board.tracks.len(), 1);
     assert_ne!(settled(&second).areas, done.areas);
+}
+
+#[test]
+fn t_elbuild_06_rings_of_vias_are_known_before_the_areas_are_filled() {
+    let mut project = project();
+    let mut via = Via::clone(&via("GND", Point::um(30_000, 15_000)));
+    via.rings = ViaRings::Joined;
+    let id = via.id;
+    Arc::make_mut(&mut project.boards[0]).vias.push(Arc::new(via));
+    let state = update(&project, &ElectronicsState::default(), NO_SKETCHES);
+    let bare = [(id, [Layer::Copper(CopperLayer::BACK)].into_iter().collect())].into();
+    assert_eq!(version(&state).state().bare_vias, bare);
+    assert_eq!(settled(&state).bare_vias, bare);
 }
 
 #[test]

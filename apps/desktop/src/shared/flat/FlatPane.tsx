@@ -40,15 +40,14 @@ interface FlatPaneProps extends Shown {
 
 /** Shows a page or a board. */
 export function FlatPane(props: FlatPaneProps) {
-  const { request: wanted, label, has, around, withParts, emptyHint, isSettling, tool = LOOKING, grid, note, options, popup } =
-    props;
+  const { request: wanted, label, has, withParts, emptyHint, isSettling, tool = LOOKING, grid, note, options, popup } = props;
   const request = useSteady(wanted);
   const pane = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const rendering = useRenderer(canvas, createWasmFlatRenderer, FlatController);
   const { controller } = rendering;
   const failure = useFlatScene(controller, request);
-  const { onDoubleClick, hint: hintHere, ...pointing } = useFlatTool(controller, { request, has, around, withParts, tool });
+  const { onDoubleClick, hint: hintHere, ...pointing } = useFlatTool(controller, { request, has, withParts, tool });
   const navigation = useFlatNavigation(pane, controller, pointing);
   const hint = hintHere ?? tool.hint ?? emptyHint;
   const sought = useItemSelection((state) => state.sought);

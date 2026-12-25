@@ -2,6 +2,7 @@
 
 /**
  * Something on a page by its name, such as `wire:<id>`, `label:<id>`, `supply:<id>`, `text:<id>` or
- * `unit:<component>:<unit>`. The reference of a component, such as `R1`, means all of its units.
+ * `unit:<component>:<unit>`. The reference of a component, such as `R1`, means all of its units. The texts that a unit
+ * shows are `reference:<component>:<unit>` and `value:<component>:<unit>`.
  */
 export type ItemName = string;

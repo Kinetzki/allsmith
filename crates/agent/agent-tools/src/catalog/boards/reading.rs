@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use allsmith_doc_model::BoardId;
 use allsmith_electronics_model::{
-    Area, AreaKind, BoardOutline, BoardText, NetName, Point, Region, Rules, same_reference,
+    Area, AreaKind, BoardOutline, Caption, LayerText, NetName, Point, Region, Rules, same_reference,
 };
 use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, Outline, PlacedFootprint};
 use allsmith_session::ProjectView;
@@ -36,7 +36,7 @@ pub struct GetBoard {
     board: BoardId,
     #[serde(default)]
     list: List,
-    /// Such as `R1` for components and pads, or `GND` for all others.
+    /// Such as `R1` for components, pads and texts, or `GND` for all others.
     of: Option<String>,
     #[serde(default)]
     start: usize,
@@ -53,7 +53,7 @@ pub fn get_board(view: &ProjectView<'_>, arguments: GetBoard) -> Outcome {
         List::Tracks => ("tracks", tracks(&state, of)?),
         List::Vias => ("vias", vias(&state, of)?),
         List::Areas => ("areas", areas(&state, of)?),
-        List::Texts => ("texts", state.board.texts.iter().map(|text| written(text)).collect()),
+        List::Texts => ("texts", texts(&state, of)),
         List::Drawings => ("drawings", drawings(&state, of)?),
         List::Outline => ("outline", outline(&state)),
     };
@@ -125,11 +125,12 @@ fn component(placed: &PlacedFootprint) -> Value {
 }
 
 /// Something without a reference, such as a mounting hole, is called by its item.
+fn name(placed: &PlacedFootprint) -> String {
+    if placed.reference.is_empty() { placed.owner.to_string() } else { placed.reference.clone() }
+}
+
 fn pad_name(placed: &PlacedFootprint, number: &str) -> String {
-    match placed.reference.as_str() {
-        "" => format!("{}.{number}", placed.owner),
-        reference => format!("{reference}.{number}"),
-    }
+    format!("{}.{number}", name(placed))
 }
 
 fn pads(placed: &PlacedFootprint) -> impl Iterator<Item = Value> {
@@ -229,13 +230,31 @@ fn filled(state: &BoardState, area: &Area) -> Map<String, Value> {
     layers.map(|filled| (filled.layer.to_string(), json!(surface(&filled.pieces)))).collect()
 }
 
+/// Those that stand for themselves, and then what components show.
+fn texts(state: &BoardState, of: Option<&str>) -> Vec<Value> {
+    let alone = state.board.texts.iter().filter(|_| of.is_none());
+    let alone = alone.map(|text| written(BoardItem::Text(text.id), &text.text, &text.text.text));
+    let placed = footprints(state, of).filter(|footprint| footprint.is_placed);
+    let captions = placed.flat_map(|footprint| Caption::ALL.map(|caption| captioned(footprint, caption)));
+    alone.chain(captions).collect()
+}
+
+/// In the words of `place_text`.
+fn captioned(placed: &PlacedFootprint, caption: Caption) -> Value {
+    let text = placed.caption(caption);
+    let words = text.words(&placed.reference, &placed.value);
+    let mut shown = written(BoardItem::Caption { caption, owner: placed.owner }, &text, &words);
+    shown["component"] = json!(name(placed));
+    shown["which"] = json!(caption);
+    shown
+}
+
 /// In the words of `add_text`.
-fn written(text: &BoardText) -> Value {
-    let (item, text) = (BoardItem::Text(text.id), &text.text);
+fn written(item: BoardItem, text: &LayerText, words: &str) -> Value {
     let style = &text.place.style;
-    json!({
+    let mut shown = json!({
         "item": item.to_string(),
-        "text": text.text,
+        "text": words,
         "layer": text.layer,
         "at": text.place.at,
         "angle": text.place.angle,
@@ -243,7 +262,11 @@ fn written(text: &BoardText) -> Value {
         "pen": style.pen,
         "horizontal": style.horizontal,
         "vertical": style.vertical,
-    })
+    });
+    if text.place.hidden {
+        shown["hidden"] = json!(true);
+    }
+    shown
 }
 
 /// In the words of `add_drawing`.

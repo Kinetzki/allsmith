@@ -28,6 +28,7 @@ pub fn state_with(scene: &Scene, areas: Vec<Arc<FilledArea>>) -> (BoardState, Co
         footprints: scene.footprints.clone(),
         open_connections: copper.open_connections(),
         areas,
+        bare_vias: copper.bare_vias().clone(),
         problems: Vec::new(),
         is_settled: false,
     };

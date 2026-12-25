@@ -26,6 +26,11 @@ impl Delete {
                 BoardItem::Text(id) => texts.push(id),
                 BoardItem::Drawing(id) => drawings.push(id),
                 BoardItem::Footprint(FootprintOwner::Loose(id)) => loose.push(id),
+                BoardItem::Caption { .. } => {
+                    return Err(errors::invalid(format!(
+                        "items: {name} belongs to a component. Hide it with place_text instead"
+                    )));
+                }
                 BoardItem::Footprint(FootprintOwner::Component(_)) | BoardItem::Pad { .. } => {
                     return Err(errors::invalid(format!(
                         "items: {name} belongs to a component. Take that off the board, or delete it in the schematic"

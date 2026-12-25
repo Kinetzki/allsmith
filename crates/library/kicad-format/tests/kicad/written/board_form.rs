@@ -86,6 +86,7 @@ fn track(track: &Track) -> Value {
 }
 
 fn via(via: &Via) -> Value {
-    let Via { id: _, net, at, diameter, hole, from, to } = via;
-    json!({ "net": net, "at": at, "diameter": diameter, "hole": hole, "from": from.min(to), "to": from.max(to) })
+    let Via { id: _, net, at, diameter, hole, from, to, rings } = via;
+    let ends = [from.min(to), from.max(to)];
+    json!({ "net": net, "at": at, "diameter": diameter, "hole": hole, "ends": ends, "rings": rings })
 }

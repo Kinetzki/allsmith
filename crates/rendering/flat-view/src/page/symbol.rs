@@ -3,8 +3,8 @@
 use std::collections::HashSet;
 
 use allsmith_electronics_model::{
-    Angle, Bounds, Component, Frame, Length, Patch, PinUse, Point, Shape, Supply, Symbol, SymbolDrawing, SymbolFill,
-    SymbolText, SymbolUnit, TextPlace, TextStyle, Turn, UnitPlace,
+    Angle, Bounds, Caption, Component, Frame, Length, Patch, PinUse, Point, Shape, Supply, Symbol, SymbolDrawing,
+    SymbolFill, SymbolText, SymbolUnit, TextPlace, TextStyle, Turn, UnitPlace,
 };
 use allsmith_electronics_state::PageItem;
 
@@ -12,7 +12,6 @@ use super::{
     MIL, PEN,
     pin::{self, PlacedPin},
     sheet::{Figure, Kind, Sheet},
-    text::readable,
 };
 
 /// How a symbol stands on the page.
@@ -35,10 +34,11 @@ pub fn draw_unit(sheet: &mut Sheet, component: &Component, place: &UnitPlace, sy
         reference.push_str(&if unit.name.is_empty() { letters(place.unit) } else { unit.name.clone() });
     }
     stand.draw(sheet, &item, unit);
-    let value_text = place.value_text.as_ref().unwrap_or(&symbol.value_text);
-    stand.write(sheet, Kind::Values, &item, value_text, &component.value);
-    let reference_text = place.reference_text.as_ref().unwrap_or(&symbol.reference_text);
-    stand.write(sheet, Kind::References, &item, reference_text, &reference);
+    for (caption, words) in [(Caption::Value, &component.value), (Caption::Reference, &reference)] {
+        let item = PageItem::Caption { caption, component: component.id, unit: place.unit };
+        let kind = caption.of(Kind::References, Kind::Values);
+        stand.write(sheet, kind, &item, place.caption(caption, symbol), words);
+    }
 
     let frame = stand.frame();
     let pins = unit.pins.iter().map(|pin| {
@@ -85,7 +85,7 @@ pub fn draw_supply(sheet: &mut Sheet, supply: &Supply, symbol: Option<&Symbol>) 
     stand.draw(sheet, &item, unit);
     // A mark such as PWR_FLAG names no net, so it shows its own name.
     let name = symbol.naming_pin().map_or(symbol.value.as_str(), |_| supply.net.as_str());
-    stand.write(sheet, Kind::Values, &item, &symbol.value_text, name);
+    stand.write(sheet, Kind::Values, &item, symbol.value_text, name);
     let frame = stand.frame();
     let pins: Vec<PlacedPin> = unit.pins.iter().map(|pin| PlacedPin::new(item.clone(), pin, &frame)).collect();
     pin::draw(sheet, &pins, symbol.pin_labels, true);
@@ -137,17 +137,17 @@ impl Stand {
 
     fn texts(self, unit: &SymbolUnit) -> impl Iterator<Item = (TextPlace, &str)> {
         let shown = unit.texts.iter().filter(|text| !text.place.hidden);
-        shown.map(move |text| (self.readable(&text.place), text.text.as_str()))
+        shown.map(move |text| (self.readable(text.place), text.text.as_str()))
     }
 
-    fn write(self, sheet: &mut Sheet, kind: Kind, item: &PageItem, place: &TextPlace, text: &str) {
+    fn write(self, sheet: &mut Sheet, kind: Kind, item: &PageItem, place: TextPlace, text: &str) {
         if !place.hidden {
             sheet.put_for(self.is_fitted, kind, Figure::written(item, &self.readable(place), text));
         }
     }
 
-    fn readable(self, place: &TextPlace) -> TextPlace {
-        readable(place, self.at, self.turn, self.mirrored)
+    fn readable(self, place: TextPlace) -> TextPlace {
+        place.on_page(&self.frame(), self.turn).upright()
     }
 
     /// A box with a name, where the project lacks the symbol (A168). It has the size of KiCad's own stand-in.

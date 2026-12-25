@@ -1,5 +1,6 @@
 import type { PageItem } from "../model/items";
 import type { OpenPage } from "../model/open";
+import { CaptionDetails } from "./CaptionDetails";
 import { ComponentDetails } from "./ComponentDetails";
 import { LabelDetails } from "./LabelDetails";
 import { PinDetails } from "./PinDetails";
@@ -18,7 +19,9 @@ interface ItemDetailsProps {
 export function ItemDetails({ open, name, item }: ItemDetailsProps) {
   switch (item.type) {
     case "unit":
-      return <ComponentDetails open={open} component={item.component} />;
+      return <ComponentDetails open={open} component={item.component} place={item.place} />;
+    case "caption":
+      return <CaptionDetails open={open} item={item} />;
     case "pin":
       return <PinDetails open={open} name={name} component={item.component} pin={item.pin} />;
     case "supply":

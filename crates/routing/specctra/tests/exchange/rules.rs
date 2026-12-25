@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use allsmith_copper_geometry::testing::{NET, long, mm, round, surface_pad};
-use allsmith_electronics_model::{NetClass, Side};
+use allsmith_electronics_model::{NetClass, Side, ViaRings};
 
-use crate::support::{board, file};
+use crate::support::{board, file, input};
 
 #[test]
 fn t_dsn_01_every_net_has_the_width_the_distance_and_the_vias_of_its_class() {
@@ -70,6 +70,21 @@ fn t_dsn_01_laid_tracks_and_vias_are_fixed() {
     for piece in [wire, via] {
         assert_eq!((piece.one("net").word(1), piece.one("type").word(1)), ("N1", "fix"));
         assert_eq!(file.apart(piece.distance(), piece.distance()), long(0.2));
+    }
+}
+
+/// A track that it joins to such a via gives that a ring, which has to have its place.
+#[test]
+fn t_dsn_01_the_router_sees_every_ring_that_a_via_can_get() {
+    let mut scene = board(4);
+    scene.track("F.Cu", [0.0, 0.0], [5.0, 1.5]);
+    scene.via([5.0, 1.5], "F.Cu", "B.Cu");
+    for nets in [&[NET][..], &["GND"]] {
+        let files = [ViaRings::All, ViaRings::JoinedAndEnds, ViaRings::Joined].map(|rings| {
+            scene.with_rings(rings);
+            input(&scene, nets).file
+        });
+        assert!(files.iter().all(|file| *file == files[0]), "{nets:?}");
     }
 }
 

@@ -146,6 +146,19 @@ fn texts_on_the_back_read_from_there() {
 }
 
 #[test]
+fn its_reference_and_value_are_things_of_their_own_once_it_has_a_place() {
+    let mut footprint = placed(chip("R_0603"), 0, Side::Front);
+    let further = footprint.footprint.reference_text.clone();
+    Arc::make_mut(&mut footprint.footprint).texts = vec![further];
+    let items = |footprint: &PlacedFootprint| footprint.written().map(|(item, _)| item).collect::<Vec<_>>();
+    let owner = footprint.owner;
+    let [reference, value] = Caption::ALL.map(|caption| BoardItem::Caption { caption, owner });
+    assert_eq!(items(&footprint), [reference, value, BoardItem::Footprint(owner)]);
+    footprint.is_placed = false;
+    assert_eq!(items(&footprint), [BoardItem::Footprint(owner); 3]);
+}
+
+#[test]
 fn a_moved_text_replaces_the_place_of_the_footprint() {
     let hidden = TextPlace { hidden: true, ..chip("R_0603").value_text.place };
     let above = TextPlace { at: Point::um(0, 10_000), ..chip("R_0603").reference_text.place };

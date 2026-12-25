@@ -7,8 +7,8 @@ import type { Box } from "./box";
 import { IDLE, type Move, type Selecting, selectingTool, type Subjects, withoutLost } from "./selecting";
 import type { FlatTool, Spot } from "./tool";
 
-/** Two things on a grid of 1 mm, of which `a` has a handle that moves along with it. */
-const PLACES: Record<string, Vec2> = { a: [10, 10], b: [20, 14] };
+/** Things on a grid of 1 mm. The handle of `a` only moves along with it, and its text beside the grid also without it. */
+const PLACES: Record<string, Vec2> = { a: [10, 10], b: [20, 14], "a-text": [10.3, 11.4] };
 const NOTHING = Promise.resolve(undefined);
 
 let state: Selecting;
@@ -19,7 +19,10 @@ let openings: number;
 
 const subjects: Subjects = {
   grid: 1,
-  movable: (items) => [...new Set(items.map((item) => (item === "a-handle" ? "a" : item)))].filter((item) => item in PLACES),
+  movable: (items) => {
+    const moved = new Set(items.map((item) => (item === "a-handle" ? "a" : item)));
+    return [...moved].filter((item) => item in PLACES && !(item === "a-text" && moved.has("a")));
+  },
   withParts: (items) => items.flatMap((item) => (item === "a" ? ["a", "a-handle"] : item)),
   anchorOf: (item) => PLACES[item],
   middleOf: (items) => (items.length === 2 ? [15, 12] : PLACES[items[0] ?? ""]),
@@ -39,7 +42,8 @@ const subjects: Subjects = {
   open: () => (openings += 1),
 };
 
-const tool = (): FlatTool => selectingTool(state, (next) => (state = next), subjects);
+const toolFor = (known: Subjects): FlatTool => selectingTool(state, (next) => (state = next), known);
+const tool = (): FlatTool => toolFor(subjects);
 const at = (x: number, y: number, item?: string): Spot => ({ at: [x, y], item, perPixel: 0.1 });
 const select = (...selected: string[]) => itemSelection.set({ selected });
 const selected = () => itemSelection.get().selected;
@@ -67,6 +71,21 @@ describe("a click", () => {
   it("shows before what it is meant for", () => {
     expect(tool().look(at(10, 10, "a"))).toEqual({ hovered: "a" });
     expect(tool().look(undefined)).toEqual({ hovered: undefined });
+  });
+
+  it("goes by what it is meant for where that is not what is drawn", () => {
+    const covered = () => toolFor({ ...subjects, meantAt: ({ item }) => (item === "copper" ? "a" : item) });
+    expect(covered().look(at(10, 10, "copper"))).toEqual({ hovered: "a" });
+    expect(covered().look(undefined)).toEqual({ hovered: undefined });
+    covered().click?.(at(10, 10, "copper"), false);
+    expect(selected()).toEqual(["a"]);
+    // With the pointer on it, it is held where it was taken, so that it does not jump.
+    void covered().keys?.m?.(at(10.4, 10.4, "copper"));
+    expect(carried(at(10.4, 10.4))).toMatchObject({ what: ["a", "a-handle"], by: [0, 0] });
+    state = IDLE;
+    select();
+    covered().grab?.(at(10.2, 9.9, "copper"));
+    expect([selected(), carried(at(13.2, 9.9))?.by]).toEqual([["a"], [3, 0]]);
   });
 
   it("opens the details when it is a double one, as long as something is there", () => {
@@ -103,11 +122,23 @@ describe("a drag", () => {
     expect(carried(at(9, 12))).toMatchObject({ what: ["a", "a-handle", "b"], by: [-1, 2], around: [15, 12] });
   });
 
+  it("moves everything that is selected also by a text that goes along with one of them", () => {
+    select("a-text", "a", "b");
+    tool().grab?.(at(10.3, 11.4, "a-text"));
+    expect(selected()).toEqual(["a-text", "a", "b"]);
+    expect(carried(at(12.3, 11.4))).toMatchObject({ what: ["a", "a-handle", "b"], by: [2, 0] });
+  });
+
+  it("moves a text alone when only the thing that it belongs to is selected", () => {
+    select("a");
+    tool().grab?.(at(10.3, 11.4, "a-text"));
+    expect(selected()).toEqual(["a-text"]);
+    expect(carried(at(12.3, 11.4))?.what).toEqual(["a-text"]);
+  });
+
   it("brings what lies beside the grid onto it", () => {
-    PLACES.c = [4.3, 4.4];
-    tool().grab?.(at(4.3, 4.4, "c"));
-    expect(carried(at(5.3, 4.4))?.by).toEqual([0.7, -0.4]);
-    delete PLACES.c;
+    tool().grab?.(at(10.3, 11.4, "a-text"));
+    expect(carried(at(11.3, 11.4))?.by).toEqual([0.7, -0.4]);
   });
 
   it("changes nothing when everything is back where it was", () => {
@@ -162,6 +193,12 @@ describe("the keys", () => {
     expect(state).toEqual(IDLE);
   });
 
+  it("pick it up where a text of it is that is selected as well", () => {
+    select("a", "a-text");
+    press("m", at(10.3, 11.4, "a-text"));
+    expect(carried(at(12.3, 11.4))).toMatchObject({ what: ["a", "a-handle"], by: [2, 0] });
+  });
+
   it("bring what is picked up from afar to the pointer", () => {
     select("a");
     press("m", at(40, 40));
@@ -177,6 +214,12 @@ describe("the keys", () => {
     press(key);
     // Around (15, 12), the place of `a` stays on the grid, so that nothing has to move as well.
     expect(moves).toEqual([[{ items: ["a", "b"], by: [0, 0], hold, around: [15, 12] }, label]]);
+  });
+
+  it("turn what lies beside the grid without moving it", () => {
+    select("a-text");
+    press("r");
+    expect(moves[0]?.[0]).toEqual({ items: ["a-text"], by: [0, 0], hold: { degrees: 90, mirrored: false }, around: [10.3, 11.4] });
   });
 
   it("move by one step of the grid", () => {

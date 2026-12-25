@@ -81,6 +81,7 @@ impl Bench {
             footprints: self.scene.footprints.clone(),
             open_connections: Vec::new(),
             areas: Vec::new(),
+            bare_vias: Default::default(),
             problems: Vec::new(),
             is_settled: true,
         }

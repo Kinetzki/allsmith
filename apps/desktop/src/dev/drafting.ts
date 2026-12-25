@@ -10,8 +10,10 @@ import type {
   Turn,
   Wire,
 } from "../shared/contract";
+import { placedAt } from "../shared/model/captions";
 import { emptyPage } from "../shared/model/emptyPage";
 import { newId } from "../shared/model/ids";
+import { captionOf, captionsAmong, fromPage, placeText } from "./captions";
 import { withBoards } from "./electronics";
 import { footprintFrom, symbolFrom } from "./library";
 import { find, without } from "./lists";
@@ -50,7 +52,9 @@ function take(project: Project, circuit: Circuit, step: CircuitStep): void {
     case "place":
       return placeUnit(circuit, step);
     case "move":
-      return move(circuit, step);
+      return move(project, circuit, step);
+    case "place_text":
+      return placeText(project, componentOf(circuit, step.component), step);
     case "connect":
       for (const [component, number] of pinsOf(circuit, step.pins)) {
         component.pins[number] = { type: "net", net: step.net, length: 2.54 };
@@ -101,7 +105,7 @@ function take(project: Project, circuit: Circuit, step: CircuitStep): void {
       page?.texts.push(...step.texts.map(({ text, at, turn, size }) => ({ id: newId(), text, place: textAt(at, turn, size) })));
       return;
     case "delete":
-      return remove(circuit, step);
+      return remove(project, circuit, step);
   }
 }
 
@@ -115,8 +119,8 @@ function placeUnit(circuit: Circuit, { component: name, unit, page, at, turn, mi
     at: at ?? before?.at ?? [0, 0],
     turn: turn ?? before?.turn ?? 0,
     mirrored: mirrored ?? before?.mirrored ?? false,
-    reference_text: null,
-    value_text: null,
+    reference_text: before?.reference_text ?? null,
+    value_text: before?.value_text ?? null,
   };
   component.units = [...others, next];
 }
@@ -166,7 +170,7 @@ function changeComponent(project: Project, circuit: Circuit, step: Step<"change_
   }
 }
 
-function move(circuit: Circuit, { items, by, turn, mirrored, around }: Step<"move">): void {
+function move(project: Project, circuit: Circuit, { items, by, turn, mirrored, around }: Step<"move">): void {
   const at = around ?? [0, 0];
   const to = (place: Point) =>
     placed({ at: [at[0] + by[0], at[1] + by[1]], turn, mirrored }, [place[0] - at[0], place[1] - at[1]]);
@@ -177,6 +181,11 @@ function move(circuit: Circuit, { items, by, turn, mirrored, around }: Step<"mov
       turn: ((one.turn + (one.mirrored ? -turn : turn)) + 360) % 360,
       mirrored: one.mirrored !== mirrored,
     });
+  for (const { component, unit, caption } of captionsAmong(circuit, items)) {
+    const text = captionOf(project, component, unit, caption);
+    const angle = (text.angle + (unit.mirrored ? -turn : turn) + 360) % 360;
+    Object.assign(unit, placedAt(caption, { ...text, at: fromPage(unit, to(placed(unit, text.at))), angle }));
+  }
   for (const { id, units } of circuit.components) {
     for (const place of units) if (isMeant("unit", `${id}:${place.unit}`)) stand(place);
   }
@@ -188,8 +197,11 @@ function move(circuit: Circuit, { items, by, turn, mirrored, around }: Step<"mov
   }
 }
 
-function remove(circuit: Circuit, { items }: Step<"delete">): void {
+function remove(project: Project, circuit: Circuit, { items }: Step<"delete">): void {
   const isKept = (type: string) => ({ id }: { id: string }) => !items.includes(`${type}:${id}`);
+  for (const { component, unit, caption } of captionsAmong(circuit, items)) {
+    Object.assign(unit, placedAt(caption, { ...captionOf(project, component, unit, caption), hidden: true }));
+  }
   for (const component of circuit.components) {
     component.units = component.units.filter(({ unit }) => !items.includes(`unit:${component.id}:${unit}`));
   }

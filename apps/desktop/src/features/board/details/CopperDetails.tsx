@@ -1,7 +1,8 @@
 import type { Track, Via } from "../../../shared/contract";
 import { commonTo } from "../../../shared/model/commonTo";
-import { type Fact, Facts, LengthProperty } from "../../../shared/ui";
+import { type Fact, Facts, LengthProperty, SelectProperty } from "../../../shared/ui";
 import { correct } from "../corrections";
+import { RINGS } from "../model/details";
 import type { OpenBoard } from "../model/open";
 import { NetProperty } from "./NetProperty";
 
@@ -18,7 +19,7 @@ export function CopperDetails({ open, tracks, vias, facts }: CopperDetailsProps)
   const { units } = open.project;
   const lay = (changed: { tracks?: Track[]; vias?: Via[] }, label: string) =>
     correct(open.board.id, [{ type: "lay", tracks: [], vias: [], ...changed }], label);
-  const setVias = (changed: Partial<Via>) => lay({ vias: withChange(vias, changed) }, "Change via size");
+  const setVias = (changed: Partial<Via>, label = "Change via size") => lay({ vias: withChange(vias, changed) }, label);
   return (
     <div className="fl-form">
       {tracks.length > 0 && (
@@ -42,6 +43,13 @@ export function CopperDetails({ open, tracks, vias, facts }: CopperDetailsProps)
             units={units}
             value={commonTo(vias.map(({ hole }) => hole))}
             send={(hole) => setVias({ hole })}
+          />
+          <SelectProperty
+            label="Rings"
+            value={commonTo(vias.map(({ rings }) => rings))}
+            options={RINGS}
+            hint="Where a via has none, other nets may come nearer to it."
+            send={(rings) => setVias({ rings }, "Change via rings")}
           />
         </>
       )}

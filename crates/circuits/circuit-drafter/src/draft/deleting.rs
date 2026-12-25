@@ -18,7 +18,9 @@ impl<P: Parts> Draft<'_, P> {
     }
 
     pub(super) fn delete_items(&mut self, path: &str, names: &[ItemName]) -> Result<(), DocError> {
-        let picked = self.picked(path, names)?;
+        let mut picked = self.picked(path, names)?;
+        let captions = picked.take_captions();
+        self.hide_captions(captions)?;
         self.delete(picked)
     }
 
@@ -57,7 +59,7 @@ impl<P: Parts> Draft<'_, P> {
             }
         }
         self.loosen(&picked);
-        let Picked { components, units: _, wires, labels, supplies, texts } = picked;
+        let Picked { components, units: _, captions: _, wires, labels, supplies, texts } = picked;
         self.edit(CircuitEdit::Delete {
             components: components.into_iter().collect(),
             wires: wires.into_iter().collect(),

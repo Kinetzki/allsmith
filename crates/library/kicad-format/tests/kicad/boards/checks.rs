@@ -164,7 +164,7 @@ impl Sheet<'_> {
                 let pad = footprint.pad(index).unwrap();
                 format!("pad {} {} {}", footprint.reference, pad.pad.number, self.at(pad.at))
             }
-            BoardItem::Drawing(_) | BoardItem::Text(_) => "something drawn".to_owned(),
+            BoardItem::Drawing(_) | BoardItem::Text(_) | BoardItem::Caption { .. } => "something drawn".to_owned(),
         }
     }
 

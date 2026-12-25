@@ -77,11 +77,14 @@ impl<'a> Piece<'a> {
 
     fn of_via(ground: &Ground, via: &'a Via) -> Option<Self> {
         let stack = CopperLayer::stack(ground.state.board.copper_layers);
-        let layers = stack.filter(|layer| via.reaches(*layer)).map(Layer::Copper).collect();
+        let layers: LayerSet = stack.filter(|layer| via.reaches(*layer)).map(Layer::Copper).collect();
         let patch = Patch::disc(via.at, via.diameter.nm() / 2);
-        let shape = shape(ground, BoardItem::Via(via.id), via.net.as_ref(), layers, patch)?;
+        let item = BoardItem::Via(via.id);
+        // One that is not on the board yet has all rings until something shows that it does not need them.
+        let ringed = layers.without(ground.copper.bare_layers(item));
+        let shape = shape(ground, item, via.net.as_ref(), ringed, patch)?;
         let hole = Hole {
-            item: shape.item,
+            item,
             net: via.net.clone(),
             patch: Patch::disc(via.at, via.hole.nm() / 2),
             is_plated: true,
@@ -110,7 +113,11 @@ impl Surroundings<'_, '_> {
         if let Some(small) = &piece.too_small {
             return Some((small.rule, small.finding(ground)));
         }
-        if let Some(keepout) = self.keepouts.iter().find(|keepout| keepout.is_broken_by(shape)) {
+        let is_broken = |keepout: &&Keepout| {
+            let mut holes = piece.hole.iter();
+            keepout.is_broken_by(shape) || holes.any(|hole| keepout.is_broken_by_hole(ground, hole))
+        };
+        if let Some(keepout) = self.keepouts.iter().find(is_broken) {
             return Some((BoardRule::ItemsNotAllowed, keepout.finding(ground, shape)));
         }
         if let Some(clash) = self.clashes(piece).min_by(by_order) {

@@ -1,10 +1,10 @@
 //! Moving things on a board.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use allsmith_doc_model::Command;
-use allsmith_electronics_model::{BoardEdit, ComponentId, Motion, Placement};
-use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, UnknownItem};
+use allsmith_electronics_model::{BoardEdit, Caption, ComponentId, LooseFootprint, Motion, Placement, TextPlace};
+use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, PlacedFootprint, UnknownItem};
 
 use crate::{
     ChangeOutcome, ErrorCode, MoveRequest, Session, SessionError, labels::MOVE_ON_BOARD, session::logged,
@@ -28,25 +28,47 @@ impl Session {
     }
 }
 
-/// Each of them once, in the same order.
+fn refused(reason: impl Into<String>) -> SessionError {
+    SessionError::new(ErrorCode::InvalidArgs, reason)
+}
+
+/// Each of them once, in the same order. The texts of a footprint that is named as well go along with it.
 pub(crate) fn movable(names: &[String]) -> Result<Vec<BoardItem>, SessionError> {
-    let refused = |reason: String| SessionError::new(ErrorCode::InvalidArgs, reason);
     let mut known = HashSet::new();
     let mut items = Vec::new();
     for name in names {
         let item: BoardItem = name.parse().map_err(|unknown: UnknownItem| refused(unknown.to_string()))?;
         match item {
-            BoardItem::Pad { .. } => return Err(refused("a pad moves only together with its footprint".into())),
+            BoardItem::Pad { .. } => return Err(refused("a pad moves only together with its footprint")),
             BoardItem::Track(_) | BoardItem::Via(_) => {
-                return Err(refused("laid tracks and vias are not moved, but deleted and laid again".into()));
+                return Err(refused("laid tracks and vias are not moved, but deleted and laid again"));
             }
-            BoardItem::Footprint(_) | BoardItem::Area(_) | BoardItem::Text(_) | BoardItem::Drawing(_) => {}
+            BoardItem::Footprint(_)
+            | BoardItem::Caption { .. }
+            | BoardItem::Area(_)
+            | BoardItem::Text(_)
+            | BoardItem::Drawing(_) => {}
         }
         if known.insert(item) {
             items.push(item);
         }
     }
+    let goes_along = |item: &BoardItem| match item {
+        BoardItem::Caption { owner, .. } => known.contains(&BoardItem::Footprint(*owner)),
+        _ => false,
+    };
+    items.retain(|item| !goes_along(item));
     Ok(items)
+}
+
+/// The footprint of a text that is to be moved without it.
+pub(crate) fn captioned(state: &BoardState, owner: FootprintOwner) -> Result<&PlacedFootprint, SessionError> {
+    let footprint = state.footprint(owner).ok_or_else(|| gone(BoardItem::Footprint(owner)))?;
+    if footprint.is_placed {
+        return Ok(footprint);
+    }
+    let reference = &footprint.reference;
+    Err(refused(format!("the texts of {reference} move only with it as long as it has no place on the board")))
 }
 
 pub(crate) fn gone(item: BoardItem) -> SessionError {
@@ -56,6 +78,7 @@ pub(crate) fn gone(item: BoardItem) -> SessionError {
 fn moved(state: &BoardState, items: &[BoardItem], motion: &Motion) -> Result<Vec<BoardEdit>, SessionError> {
     let (board, layers) = (&state.board, state.board.copper_layers);
     let (mut areas, mut texts, mut drawings, mut loose) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut captions: BTreeMap<FootprintOwner, Vec<Caption>> = BTreeMap::new();
     let mut edits = Vec::new();
     for item in items {
         let missing = || gone(*item);
@@ -68,6 +91,10 @@ fn moved(state: &BoardState, items: &[BoardItem], motion: &Motion) -> Result<Vec
                 let before = board.loose.iter().find(|loose| loose.id == id).ok_or_else(missing)?;
                 loose.push(motion.loose(before));
             }
+            BoardItem::Caption { .. } if motion.flipped => {
+                return Err(refused("the reference or value of a component changes its side only together with it"));
+            }
+            BoardItem::Caption { caption, owner } => captions.entry(owner).or_default().push(caption),
             BoardItem::Area(id) => {
                 let before = board.areas.iter().find(|area| area.id == id).ok_or_else(missing)?;
                 areas.push(motion.area(before, layers));
@@ -83,10 +110,35 @@ fn moved(state: &BoardState, items: &[BoardItem], motion: &Motion) -> Result<Vec
             BoardItem::Pad { .. } | BoardItem::Track(_) | BoardItem::Via(_) => return Err(missing()),
         }
     }
+    for (owner, captions) in captions {
+        let missing = || gone(BoardItem::Footprint(owner));
+        let [reference_text, value_text] = with_moved(captioned(state, owner)?, &captions, motion);
+        match owner {
+            FootprintOwner::Component(id) => {
+                let before = board.placement(id).ok_or_else(missing)?;
+                edits.push(BoardEdit::Place { placement: Placement { reference_text, value_text, ..**before } });
+            }
+            FootprintOwner::Loose(id) => {
+                let before = board.loose.iter().find(|loose| loose.id == id).ok_or_else(missing)?;
+                loose.push(LooseFootprint { reference_text, value_text, ..LooseFootprint::clone(before) });
+            }
+        }
+    }
     if !(areas.is_empty() && texts.is_empty() && drawings.is_empty() && loose.is_empty()) {
         edits.push(BoardEdit::Draw { areas, texts, drawings, loose });
     }
     Ok(edits)
+}
+
+/// The places of its reference and its value, as seen from the footprint, after some of them have moved alone.
+fn with_moved(footprint: &PlacedFootprint, captions: &[Caption], motion: &Motion) -> [Option<TextPlace>; 2] {
+    let (mut reference, mut value) = (footprint.reference_place, footprint.value_place);
+    for caption in captions {
+        let own = footprint.caption_place(*caption);
+        let moved = motion.caption(own, &footprint.frame(), footprint.angle);
+        *caption.of(&mut reference, &mut value) = Some(moved);
+    }
+    [reference, value]
 }
 
 /// One that waits beside the board starts from where it is shown there (A129).

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use allsmith_board_checker::check_new;
 use allsmith_copper_geometry::testing::{NET, Scene, long, mm, rectangle, round, surface_pad};
-use allsmith_electronics_model::{AreaKind, CopperLayer, Forbidden, Point, Side, Track, TrackId, Via, ViaId};
+use allsmith_electronics_model::{AreaKind, CopperLayer, Forbidden, Point, Side, Track, TrackId, Via, ViaId, ViaRings};
 use allsmith_electronics_state::{BoardItem, BoardProblem, BoardRule, Severity, Sizes};
 
 use crate::support::{at, bare_hole, board, rules, sizes, state};
@@ -17,7 +17,16 @@ fn track(net: &str, from: [f64; 2], to: [f64; 2]) -> Track {
 fn via(net: &str, at: [f64; 2]) -> Via {
     let (from, to) = (CopperLayer::FRONT, CopperLayer::BACK);
     let (diameter, hole) = (long(0.6), long(0.3));
-    Via { id: ViaId::new(), net: Some(net.into()), at: mm(at[0], at[1]), diameter, hole, from, to }
+    Via {
+        id: ViaId::new(),
+        net: Some(net.into()),
+        at: mm(at[0], at[1]),
+        diameter,
+        hole,
+        from,
+        to,
+        rings: ViaRings::All,
+    }
 }
 
 fn first_problems(scene: &Scene, tracks: &[Track], vias: &[Via]) -> Vec<BoardProblem> {

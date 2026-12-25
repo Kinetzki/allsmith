@@ -201,6 +201,21 @@ pub struct Via {
     pub from: CopperLayer,
     #[serde(default = "back")]
     pub to: CopperLayer,
+    #[serde(default)]
+    pub rings: ViaRings,
+}
+
+/// On which of the layers that a via goes through it has a ring of copper. Without one, other copper may come nearer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ViaRings {
+    #[default]
+    All,
+    /// Only where a track, a pad, another via or an area of its net is joined to it.
+    Joined,
+    /// Those, and its first and last layer.
+    JoinedAndEnds,
 }
 
 fn front() -> CopperLayer {

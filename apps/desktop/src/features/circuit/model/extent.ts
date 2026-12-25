@@ -1,12 +1,16 @@
 import type { Label } from "../../../shared/contract";
-import { type Box, boxAround, grown, isCrossing, isInside, isTouching } from "../../../shared/flat/box";
+import { smallestAround, type Surrounding } from "../../../shared/flat/around";
+import { type Box, boxAround, boxCorners, grown, isCrossing, isInside, isTouching } from "../../../shared/flat/box";
 import { sum } from "../../../shared/flat/grid";
 import { turned } from "../../../shared/flat/hold";
 import { pointsOf } from "../../../shared/flat/shapes";
-import { extentOfText, LETTER_WIDTH } from "../../../shared/flat/textExtent";
+import { cornersOfText, LETTER_WIDTH } from "../../../shared/flat/textExtent";
+import type { Spot } from "../../../shared/flat/tool";
 import type { Vec2 } from "../../../shared/geometry/vector";
-import type { OpenPage } from "./open";
+import { CAPTIONS } from "../../../shared/model/captions";
+import { captionOf, nameOfUnit } from "./items";
 import { LETTER_HEIGHT } from "./looks";
+import type { OpenPage } from "./open";
 import { onPage, type Standing, standingOn } from "./standing";
 
 /** From the middle of the box that is drawn for a missing symbol to its sides. */
@@ -26,8 +30,33 @@ export function itemsIn(open: OpenPage, box: Box, takesTouched: boolean): string
       takesTouched ? isCrossing(from, to, box) : isMeant(boxAround([from, to])),
     )),
     ...named("label", labels.filter((label) => isMeant(extentOfLabel(label)))),
-    ...named("text", texts.filter(({ text, place }) => isMeant(extentOfText(text, place)))),
+    ...named("text", texts.filter(({ text, place }) => isMeant(boxAround(cornersOfText(text, place))))),
   ];
+}
+
+/** What a click is meant for. Where nothing is drawn, that is the smallest text around the place (A257). */
+export const meantAt = (open: OpenPage, { at, item }: Spot): string | undefined =>
+  item ?? smallestAround(open, textsOn, at);
+
+function textsOn({ project, circuit, page }: OpenPage): Surrounding[] {
+  const captions = circuit.components.flatMap((component) =>
+    component.units.flatMap((unit) => {
+      if (unit.page !== page.id) return [];
+      return CAPTIONS.flatMap((caption) => {
+        const place = captionOf(project, component, unit, caption);
+        if (!place || place.hidden) return [];
+        const words = caption === "reference" ? nameOfUnit(project, component, unit.unit) : component.value;
+        const corners = cornersOfText(words, place).map((corner) => onPage(unit, corner));
+        return { item: `${caption}:${component.id}:${unit.unit}`, corners };
+      });
+    }),
+  );
+  const labels = page.labels.flatMap((label) => {
+    const extent = extentOfLabel(label);
+    return extent ? { item: `label:${label.id}`, corners: boxCorners(extent) } : [];
+  });
+  const texts = page.texts.map(({ id, text, place }) => ({ item: `text:${id}`, corners: cornersOfText(text, place) }));
+  return [...captions, ...labels, ...texts];
 }
 
 /** Of the drawing and the pins, without reference and value, which can stand far away. */

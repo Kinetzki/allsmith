@@ -40,6 +40,9 @@ export const ITEMS = {
   missing: id(599),
 };
 
+/** What the picture calls the texts of a unit such as `<id>:1`, or of a footprint such as `component:<id>`. */
+export const captionsOf = (owner: string) => [`reference:${owner}`, `value:${owner}`];
+
 export const CIRCUIT = { type: "circuit", id: ITEMS.circuit } as const;
 export const BOARD = { type: "board", id: ITEMS.board } as const;
 
@@ -263,7 +266,7 @@ const blinkerBoard = (): Board =>
     placements: [placement(ITEMS.r1, 12.7, 25.4, { angle: 90, side: "back", locked: true })],
     loose: [loose(ITEMS.hole, "H1", { value: "M3" })],
     tracks: [{ id: ITEMS.track, net: "LED", layer: "F.Cu", width: 0.25, from: [10, 10], to: [13, 14] }],
-    vias: [{ id: ITEMS.via, net: null, at: [20, 10], diameter: 0.8, hole: 0.4, from: "F.Cu", to: "B.Cu" }],
+    vias: [{ id: ITEMS.via, net: null, at: [20, 10], diameter: 0.8, hole: 0.4, from: "F.Cu", to: "B.Cu", rings: "all" }],
     texts: [{ id: ITEMS.title, text: { layer: "F.SilkS", text: "Blinker 1.0", place: text(25, 28) } }],
     drawings: [{ id: ITEMS.arrow, drawing: { ...line("Dwgs.User"), shape: { type: "circle", center: [5, 5], radius: 2 } }, net: null }],
   });

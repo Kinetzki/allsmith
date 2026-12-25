@@ -1,4 +1,5 @@
 mod board_edits;
+mod captions;
 mod circuit_edits;
 mod corrections;
 mod curves;

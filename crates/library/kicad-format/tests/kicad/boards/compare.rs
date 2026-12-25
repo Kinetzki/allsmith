@@ -1,6 +1,9 @@
 //! Names everything in which a board that we have read differs from what KiCad finds on it.
 
-use std::{collections::BTreeSet, fmt::Debug};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Debug,
+};
 
 use super::measured::{
     At, Count, Edges, MeasuredArea, MeasuredBoard, MeasuredFootprint, MeasuredPad, TrackLength, surface,
@@ -16,7 +19,7 @@ const LENGTH_ERROR: f64 = 0.0001;
 const SURFACE_ERROR: f64 = 1e12;
 
 pub fn differences(kicad: &MeasuredBoard, ours: &MeasuredBoard) -> Vec<String> {
-    let mut found = Differences::default();
+    let mut found = Differences { found: Vec::new(), shared_nets: shared_nets(kicad) };
     found.compare("the number of copper layers", &kicad.copper_layers, &ours.copper_layers);
     found.compare("the thickness", &kicad.thickness, &ours.thickness);
     found.compare_places(
@@ -33,9 +36,9 @@ pub fn differences(kicad: &MeasuredBoard, ours: &MeasuredBoard) -> Vec<String> {
     }
     if found.compare("the number of vias", &kicad.vias.len(), &ours.vias.len()) {
         for (kicad, ours) in kicad.vias.iter().zip(&ours.vias) {
-            let net = net_of_ours(&kicad.net);
-            let is_same = (&kicad.at, kicad.diameter, kicad.hole, &kicad.layers, net.as_str())
-                == (&ours.at, ours.diameter, ours.hole, &ours.layers, ours.net.as_str());
+            let net = found.net_of_ours(&kicad.net);
+            let is_same = (&kicad.at, kicad.diameter, kicad.hole, &kicad.layers, &kicad.rings, net.as_str())
+                == (&ours.at, ours.diameter, ours.hole, &ours.layers, &ours.rings, ours.net.as_str());
             found.expect(is_same, "a via", kicad, ours);
         }
     }
@@ -43,24 +46,43 @@ pub fn differences(kicad: &MeasuredBoard, ours: &MeasuredBoard) -> Vec<String> {
     found.compare_areas(&kicad.areas, &ours.areas);
     found.compare_counts("texts on the board", &kicad.texts, &ours.texts);
     found.compare_counts("drawings on the board", &kicad.drawings, &ours.drawings);
-    found.0
+    found.found
+}
+
+/// Those at pads with different numbers.
+fn shared_nets(kicad: &MeasuredBoard) -> BTreeSet<String> {
+    let mut pads: BTreeMap<&str, BTreeSet<(usize, &str)>> = BTreeMap::new();
+    for (index, footprint) in kicad.footprints.iter().enumerate() {
+        for pad in &footprint.pads {
+            pads.entry(&pad.net).or_default().insert((index, &pad.number));
+        }
+    }
+    pads.into_iter().filter(|(_, pads)| pads.len() > 1).map(|(net, _)| net.to_owned()).collect()
 }
 
 /// What allsmith calls a net of KiCad's: nothing for one that leads nowhere, and without the `/` of the top sheet.
 pub fn net_of_ours(name: &str) -> String {
-    if name.starts_with("unconnected-(") {
-        return String::new();
-    }
+    if name.starts_with("unconnected-(") { String::new() } else { name_of_ours(name) }
+}
+
+fn name_of_ours(name: &str) -> String {
     let is_on_top_sheet = name.matches('/').count() == 1;
     let name = name.strip_prefix('/').filter(|_| is_on_top_sheet).unwrap_or(name);
     let escapes = [("{slash}", "/"), ("{backslash}", "\\"), ("{space}", " "), ("{lt}", "<"), ("{gt}", ">")];
     escapes.iter().fold(name.to_owned(), |name, (escape, letter)| name.replace(escape, letter))
 }
 
-#[derive(Default)]
-struct Differences(Vec<String>);
+struct Differences {
+    found: Vec<String>,
+    /// Of KiCad's. One of them leads somewhere even if KiCad calls it unconnected.
+    shared_nets: BTreeSet<String>,
+}
 
 impl Differences {
+    fn net_of_ours(&self, name: &str) -> String {
+        if self.shared_nets.contains(name) { name_of_ours(name) } else { net_of_ours(name) }
+    }
+
     /// Says whether both are the same.
     fn compare<T: Debug + PartialEq + ?Sized>(&mut self, what: &str, kicad: &T, ours: &T) -> bool {
         self.expect(kicad == ours, what, kicad, ours)
@@ -78,7 +100,7 @@ impl Differences {
 
     fn expect(&mut self, is_right: bool, what: &str, kicad: impl Debug, ours: impl Debug) -> bool {
         if !is_right {
-            self.0.push(format!("{what}: KiCad has {kicad:?}, we have {ours:?}"));
+            self.found.push(format!("{what}: KiCad has {kicad:?}, we have {ours:?}"));
         }
         is_right
     }
@@ -131,14 +153,14 @@ impl Differences {
                     left.retain(|other| !std::ptr::eq(*other, ours));
                     self.compare_pads(&format!("{name}: pad {}", pad.number), pad, ours);
                 }
-                None => self.0.push(format!("{name}: a pad that only KiCad has: {pad:?}")),
+                None => self.found.push(format!("{name}: a pad that only KiCad has: {pad:?}")),
             }
         }
-        self.0.extend(left.into_iter().map(|pad| format!("{name}: a pad that only we have: {pad:?}")));
+        self.found.extend(left.into_iter().map(|pad| format!("{name}: a pad that only we have: {pad:?}")));
     }
 
     fn compare_pads(&mut self, name: &str, kicad: &MeasuredPad, ours: &MeasuredPad) {
-        self.compare(&format!("{name}: net"), &net_of_ours(&kicad.net), &ours.net);
+        self.compare(&format!("{name}: net"), &self.net_of_ours(&kicad.net), &ours.net);
         self.compare_angles(&format!("{name}: angle"), kicad.angle, ours.angle);
         let is_same_hole = match (kicad.hole, ours.hole) {
             // A slot can be named from either end.
@@ -156,7 +178,7 @@ impl Differences {
 
     fn compare_tracks(&mut self, kicad: &MeasuredBoard, ours: &MeasuredBoard) {
         let by_place = |board: &MeasuredBoard, net_name: &dyn Fn(&str) -> String| {
-            let mut lengths = std::collections::BTreeMap::new();
+            let mut lengths = BTreeMap::new();
             for (net, layers) in &board.tracks {
                 for (layer, length) in layers {
                     let TrackLength(whole, missing) = lengths.entry((net_name(net), layer.clone())).or_default();
@@ -166,7 +188,7 @@ impl Differences {
             }
             lengths
         };
-        let (kicad, ours) = (by_place(kicad, &net_of_ours), by_place(ours, &str::to_owned));
+        let (kicad, ours) = (by_place(kicad, &|net| self.net_of_ours(net)), by_place(ours, &str::to_owned));
         let places: BTreeSet<_> = kicad.keys().chain(ours.keys()).collect();
         for place in places {
             let (kicad, ours) = (kicad.get(place), ours.get(place));
@@ -183,10 +205,10 @@ impl Differences {
         for area in kicad {
             match left.iter().position(|ours| is_same_area(area, ours)) {
                 Some(index) => drop(left.swap_remove(index)),
-                None => self.0.push(format!("an area that only KiCad has: {area:?}")),
+                None => self.found.push(format!("an area that only KiCad has: {area:?}")),
             }
         }
-        self.0.extend(left.into_iter().map(|area| format!("an area that only we have: {area:?}")));
+        self.found.extend(left.into_iter().map(|area| format!("an area that only we have: {area:?}")));
     }
 
     fn compare_counts(&mut self, what: &str, kicad: &Count, ours: &Count) {

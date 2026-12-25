@@ -34,7 +34,7 @@ Changes a board by a list of `edits`, applied in order as one change or not at a
 pointing up, seen from the front, also for the back.
 
 - `place` puts a component somewhere, called by its reference. `at` is the origin of its footprint, `angle` counts \
-degrees counterclockwise, `side` is front or back.
+degrees counterclockwise, `side` is front or back. `place_text` does it with its reference or value, or hides them.
 - `add_track` lays copper straight through all `points`. F.Cu is the front, B.Cu the back, In1.Cu and so on lie \
 between. Begin and end in the middle of a pad, get_board lists them. `add_via` joins the layers at a point.
 - `add_area` fills an outline or the whole board, for ground and supplies. It makes way for everything else by itself.
@@ -71,11 +71,11 @@ that are not `placed` yet lie beside the board. Footprints without a component h
 - nets: the pads of each, and its net class if it has one. The classes stand among the rules.
 - open: the connections that still need copper, from point to point.
 - tracks, vias, areas, texts, drawings: each with the `item` that `delete` takes. For an area, `filled` gives the \
-square millimetres of copper on each layer.
+square millimetres of copper on each layer. The texts with `which` belong to components, `place_text` moves them.
 - outline: the shapes of the edge and the cutouts.
 
-`of` narrows components and pads to one reference, the others to one net. A long list goes on with `start` set to the \
-`next_start` of the reply. What is wrong with a board is told by get_problems.
+`of` narrows components, pads and texts to one reference, the others to one net. A long list goes on with `start` set \
+to the `next_start` of the reply. What is wrong with a board is told by get_problems.
 
 Example: get_board {board: \"<uuid>\", list: \"pads\", of: \"R1\"}";
 

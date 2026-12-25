@@ -1,8 +1,9 @@
 import type { Board, Pad, PadShape, Project } from "../../../shared/contract";
 import { difference, sum } from "../../../shared/flat/grid";
+import { turnedBy } from "../../../shared/flat/hold";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { layersIn } from "../layers/stack";
-import { fromBoard, padName, type Standing, standingOn, turnedBy, turnedOver } from "./standing";
+import { fromBoard, padName, type Standing, standingOn, turnedOver } from "./standing";
 
 /** A pad on the board, with the layers on which it has copper or an opening there. */
 export interface StandingPad {

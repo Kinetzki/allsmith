@@ -74,6 +74,14 @@ impl Motion {
         }
     }
 
+    /// A text of a footprint that stays where it is. Both places are as seen from the footprint, and `angle` is that of
+    /// the footprint. Such a text cannot change its side.
+    pub fn caption(&self, own: TextPlace, footprint: &Frame, angle: Angle) -> TextPlace {
+        let shown = own.on_board(footprint, angle);
+        let moved = TextPlace { at: self.point(shown.at), angle: shown.angle + self.turn, ..shown };
+        moved.off_board(footprint, angle)
+    }
+
     pub fn text(&self, written: &BoardText, copper_layers: u8) -> BoardText {
         let LayerText { layer, place, .. } = &written.text;
         let angle = place.angle + self.turn;

@@ -21,6 +21,7 @@ const via = (id: string, at: Vec2, content: Partial<Via> = {}): Via => ({
   at,
   diameter: 0.6,
   hole: 0.3,
+  rings: "all",
   from: "F.Cu",
   to: "B.Cu",
   ...content,

@@ -1,13 +1,16 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use allsmith_electronics_model::{Board, Bounds, CopperLayer, Layer, LayerSet, Minimums, NetName, Patch, Point};
+use allsmith_electronics_model::{Board, Bounds, CopperLayer, Layer, LayerSet, Minimums, NetName, Patch, Point, ViaId};
 use allsmith_electronics_state::{BoardItem, FilledArea, PlacedFootprint};
 use rstar::{
     AABB, RTree,
     primitives::{GeomWithData, Rectangle},
 };
 
-use crate::{Clearance, Hole, areas::AreaCopper, clearance::ClassClearances, collect::shapes_on, holes::holes_on};
+use crate::{
+    Clearance, Hole, areas::AreaCopper, clearance::ClassClearances, collect::shapes_on, holes::holes_on,
+    rings::bare_vias,
+};
 
 /// Everything on a board that conducts, and the holes in it.
 #[derive(Debug, Clone)]
@@ -27,6 +30,7 @@ struct Laid {
     nets: BTreeMap<NetName, Vec<usize>>,
     holes: Vec<Hole>,
     hole_places: Places,
+    bare_vias: BTreeMap<ViaId, LayerSet>,
     classes: ClassClearances,
     minimum: Minimums,
 }
@@ -36,7 +40,7 @@ struct Laid {
 pub struct CopperShape {
     pub item: BoardItem,
     pub net: Option<NetName>,
-    /// Only copper layers.
+    /// Only copper layers. Of a via those with a ring.
     pub layers: LayerSet,
     /// The same on each of the layers.
     pub patches: Vec<Patch>,
@@ -52,7 +56,8 @@ impl Copper {
     /// Without filled areas.
     pub fn new(board: &Board, footprints: &[Arc<PlacedFootprint>]) -> Self {
         let classes = ClassClearances::new(&board.rules);
-        let (shapes, middles): (Vec<CopperShape>, Vec<_>) = shapes_on(board, footprints, &classes).into_iter().unzip();
+        let (mut shapes, middles): (Vec<CopperShape>, Vec<_>) =
+            shapes_on(board, footprints, &classes).into_iter().unzip();
         let mut nets: BTreeMap<NetName, Vec<usize>> = BTreeMap::new();
         for (index, shape) in shapes.iter().enumerate() {
             if let Some(net) = &shape.net {
@@ -60,10 +65,14 @@ impl Copper {
             }
         }
         let places = Places::new(shapes.iter().map(|shape| Some(shape.bounds)));
+        let bare_vias = bare_vias(board, &shapes, |bounds| places.within(bounds));
+        for shape in &mut shapes {
+            shape.layers = shape.layers.without(bare_layers(&bare_vias, shape.item));
+        }
         let holes = holes_on(board, footprints, &classes);
         let hole_places = Places::new(holes.iter().map(|hole| hole.patch.bounds()));
         let minimum = board.rules.minimum;
-        let laid = Laid { shapes, middles, places, nets, holes, hole_places, classes, minimum };
+        let laid = Laid { shapes, middles, places, nets, holes, hole_places, bare_vias, classes, minimum };
         Self { laid: Arc::new(laid), areas: Vec::new() }
     }
 
@@ -103,6 +112,16 @@ impl Copper {
     /// Those whose bounds overlap or touch this rectangle, in the order of the board.
     pub fn holes_near(&self, bounds: Bounds) -> impl Iterator<Item = &Hole> {
         self.laid.hole_places.within(bounds).into_iter().map(|index| &self.laid.holes[index])
+    }
+
+    /// The copper layers that vias go through without a ring. Only of those that leave some out (A254).
+    pub fn bare_vias(&self) -> &BTreeMap<ViaId, LayerSet> {
+        &self.laid.bare_vias
+    }
+
+    /// Those that the item goes through without a ring. Only a via can have any.
+    pub fn bare_layers(&self, item: BoardItem) -> LayerSet {
+        bare_layers(&self.laid.bare_vias, item)
     }
 
     /// Every net that something other than an area belongs to.
@@ -154,6 +173,13 @@ impl Copper {
 
     pub(crate) fn within(&self, bounds: Bounds) -> Vec<usize> {
         self.laid.places.within(bounds)
+    }
+}
+
+fn bare_layers(vias: &BTreeMap<ViaId, LayerSet>, item: BoardItem) -> LayerSet {
+    match item {
+        BoardItem::Via(id) => vias.get(&id).copied().unwrap_or_default(),
+        _ => LayerSet::default(),
     }
 }
 

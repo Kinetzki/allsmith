@@ -146,5 +146,6 @@ pub fn via(net: &str, at: Point) -> Arc<Via> {
         hole: Length::from_um(300),
         from: CopperLayer::FRONT,
         to: CopperLayer::BACK,
+        rings: ViaRings::All,
     })
 }

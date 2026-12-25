@@ -8,9 +8,11 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 
 **What was built:** schematics and circuit boards in the same project, the same app and the same agent access as parts, from the circuit idea to the files a manufacturer needs. The board can be put into its case, and KiCad projects can be opened and saved.
 
-**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56).
+**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), and four (B30 to B33) close the gaps that were left after building (D57).
 
-**Decided:** D34 to D54 in three rounds of questions, D55 and D56 after building (section 7).
+**Waiting for the owner:** five new defaults, A253 to A257 (section 8).
+
+**Decided:** D34 to D54 in three rounds of questions, D55 to D57 after building (section 7).
 
 **Accepted defaults:** A115 to A252, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
 
@@ -350,10 +352,19 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 | D54 | After a thin first slice, KiCad boards in the case come first | B13 and B14 come before the editors |
 | D55 | "Part" alone means a 3D part. What stands for a component is an electronic part: a symbol, a footprint, or both | The agents' tools are called `define_electronic_part` and `edit_electronic_part`, next to `add_part` |
 | D56 | Once release 2 is committed, the structure is made easier to keep up, in this order: a quick test run; folders in an order that a test checks; stand-ins apart from what they stand in for, and one rule for curves; reading apart from changing in Session; the documents | B25 to B29. None of them changes what the app does |
+| D57 | Four gaps that were left after building are closed: updates that keep files of an older router, areas whose outline crosses itself, vias without rings, names and values that cannot be moved | B30 to B33 |
 
 ## 8. Assumptions
 
-None is open. The owner has accepted A115 to A252; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+The owner has accepted A115 to A252; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+
+| ID | Default | State |
+|---|---|---|
+| A253 | A copper area whose outline crosses itself is filled as in KiCad: a part that the outline goes around the other way round than the larger part stays empty, and the window says so. A cut-out counts once, so where the outline goes around twice, it changes nothing. A208 stays | ASSUMED |
+| A254 | A via has a ring on every layer that it goes through, or only where something is joined to it, or there and on its first and last layer. Something is joined where a track, via or pad of its net reaches its hole, and where the area that goes first at its hole is of its net, as in KiCad. Where it has no ring, distances are measured from its hole. New vias have all rings, vias of a KiCad board keep their setting, and it can be changed in their details. KiCad's "start and end only" counts as the last kind, and pads always have all rings; both are listed when a board is opened | ASSUMED |
+| A255 | The name and the value of a component are things to point at by themselves. Alone they can be moved and turned, also those of a locked component, and from then on they keep that place to their component. Delete hides them. The details of the component show them again. Their own details put them back to the place that the symbol or footprint has for them, and change what they say, on a board only for a footprint without a component. A rectangle selects components, not their texts. A text changes the side of the board only with its component, and as long as that lies beside the board, both are one thing | ASSUMED |
+| A256 | The installer removes the router of an earlier version as a whole before it brings its own. It does so only in a folder that holds a router of allsmith, and not before a running allsmith is closed. Nothing else in the folder is touched | ASSUMED |
+| A257 | Where nothing but a copper area or a keep-out is drawn on a board, a click is meant for the smallest thing around that place: a text between its letters, a footprint between its pads, or the area. So both can be taken hold of on a board that is covered with copper. On a page, the place between the letters belongs to the text where nothing is drawn. Everything else stays as in A192, and a tool that asks what lies there, such as for the net of a new area, sees only what is drawn | ASSUMED |
 
 ## 9. Build plan
 
@@ -371,10 +382,10 @@ None is open. The owner has accepted A115 to A252; they stand in [pcb-foundation
 | B12 | Walking skeleton: without the app, an agent takes two resistors from the library, connects them, places them on a board, lays the tracks and exports factory files; the app shows both sheets | ElectronicsModel, DocModel, Netlister, CircuitDrafter (place, connect), ElectronicsBuilder (update), CopperGeometry (groups), KicadFormat (symbols, footprints), PartLibrary (search, item), FabricationWriter (copper, holes, outline), FlatView, Renderer (flat scenes), ProjectStore (new files), Session, AgentTools, McpServer (library), AppShell, PanelsUI (tree), CircuitUI (view), BoardUI (view) | P7 | T-DOC-09, T-DOC-10, T-ELEC-01, T-NET-02, T-DRAFT-01, T-DRAFT-03, T-COPPER-03, T-COPPER-04, T-LIB-01, T-LIB-02, T-FAB-01, T-FLAT-01, T-FLAT-02, T-SESSION-27, T-PANEL-05, T-SEAM-29, T-SEAM-30, T-SEAM-31, T-SEAM-32, T-SEAM-33, T-SEAM-34, T-E2E-08 |
 | B13 | Open a KiCad project and look at it, also a large one | KicadFormat (read projects), Netlister, BoardSync (names), ElectronicsModel, DocModel, CopperGeometry, FlatView, Renderer, ProjectStore (KiCad folders, journal), Session (openKicad), AppShell, PanelsUI (open), AgentTools (import, read, pictures) | B12 | T-KICAD-01, T-KICAD-02, T-KICAD-03, T-KICAD-06, T-KICAD-07, T-KICAD-08, T-KICAD-09, T-KICAD-10, T-KICAD-11, T-KICAD-12, T-KICAD-13, T-SYNC-01, T-NET-01, T-NET-03, T-NET-04, T-NET-05, T-DOC-11, T-DOC-12, T-ELEC-03, T-ELEC-09, T-COPPER-02, T-FLAT-03, T-RENDER-07, T-RENDER-09, T-RENDER-10, T-STORE-12, T-SHELL-06, T-SESSION-26, T-SESSION-29, T-SESSION-32, T-PANEL-09, T-TOOLS-10, T-TOOLS-12, T-TOOLS-14, T-SEAM-35 |
 | B14 | KiCad boards in the case: 3D, joints, interference, outline from a sketch | BoardSolid, SketchOutline, ElectronicsModel (height), KernelWorker, OcctBridge, ElectronicsBuilder (outline), AssemblySolver, DrawingEngine, Renderer (repeated bodies), PartLibrary (shapes), ProjectStore (prepared shapes), Session, AgentTools (boards in assemblies), PanelsUI, ViewportUI | B13, P5 | T-SOLID-*, T-OUTLINE-*, T-ELBUILD-02, T-ELBUILD-03, T-WORKER-09, T-WORKER-10, T-WORKER-11, T-OCCT-03, T-JOINT-05, T-DRAW-07, T-LIB-05, T-STORE-13, T-RENDER-08, T-SESSION-28, T-SESSION-30, T-SESSION-33, T-SESSION-34, T-TOOLS-15, T-PANEL-06, T-VIEW-04, T-SEAM-36, T-SEAM-37, T-E2E-09 |
-| B15 | Copper areas | CopperFiller, CopperGeometry (distances), ElectronicsBuilder (settle), Session | B13, P6 | T-FILL-*, T-COPPER-01, T-ELBUILD-01, T-ELBUILD-06, T-SESSION-25 |
-| B16 | Board check, rules, accepted violations, complete factory files behind the gate | BoardChecker, ElectronicsBuilder (check), FabricationWriter (all files), Session (gate), PanelsUI (problems), BoardUI (accept, export) | B15 | T-DRC-*, T-ELBUILD-05, T-FAB-02, T-FAB-03, T-FAB-04, T-FAB-05, T-FAB-06, T-SESSION-22, T-SESSION-23, T-SESSION-24, T-PANEL-07, T-PANEL-08, T-BOARDUI-05, T-BOARDUI-06, T-SEAM-38 |
+| B15 | Copper areas | CopperFiller, CopperGeometry (distances), ElectronicsBuilder (settle), Session | B13, P6 | T-FILL-01, T-FILL-02, T-FILL-03, T-FILL-04, T-FILL-05, T-FILL-06, T-COPPER-01, T-ELBUILD-01, T-ELBUILD-06, T-SESSION-25 |
+| B16 | Board check, rules, accepted violations, complete factory files behind the gate | BoardChecker, ElectronicsBuilder (check), FabricationWriter (all files), Session (gate), PanelsUI (problems), BoardUI (accept, export) | B15 | T-DRC-01, T-DRC-02, T-DRC-03, T-DRC-04, T-DRC-05, T-DRC-06, T-DRC-07, T-DRC-08, T-ELBUILD-05, T-FAB-02, T-FAB-03, T-FAB-04, T-FAB-05, T-FAB-06, T-SESSION-22, T-SESSION-23, T-SESSION-24, T-PANEL-07, T-PANEL-08, T-BOARDUI-05, T-BOARDUI-06, T-SEAM-38 |
 | B17 | Whole circuits by agent; check of the schematic; the board follows | CircuitChecker, BoardSync, CircuitDrafter, ElectronicsModel, ElectronicsBuilder, Session, AgentTools | B14, B16 | T-ERC-*, T-SYNC-02, T-SYNC-03, T-SYNC-04, T-DRAFT-02, T-DRAFT-04, T-ELEC-02, T-ELEC-04, T-ELEC-05, T-ELEC-07, T-ELEC-08, T-ELEC-11, T-SESSION-20, T-SESSION-21, T-SESSION-31, T-TOOLS-08, T-TOOLS-09, T-TOOLS-13, T-SEAM-39, T-E2E-10 |
-| B18 | Draw schematics by mouse, with the library window | CircuitUI, LibraryUI (search, place), AppShell, Renderer | B17 | T-CIRCUITUI-*, T-LIBRARYUI-01, T-SEAM-46, T-SEAM-47 |
+| B18 | Draw schematics by mouse, with the library window | CircuitUI, LibraryUI (search, place), AppShell, Renderer | B17 | T-CIRCUITUI-01, T-CIRCUITUI-02, T-CIRCUITUI-03, T-LIBRARYUI-01, T-SEAM-46, T-SEAM-47 |
 | B19 | Place components and draw tracks by mouse | BoardUI, TrackTool, ElectronicsModel, Session (previewTrack) | B18 | T-TRACK-*, T-BOARDUI-01, T-BOARDUI-02, T-BOARDUI-04, T-ELEC-06, T-ELBUILD-04, T-SEAM-40, T-SEAM-48, T-E2E-12 |
 | B20 | Save as KiCad project; schematic as PDF | KicadFormat (write), FlatView (PDF), ProjectStore (KiCad folders), Session, AgentTools, PanelsUI (save, export) | B17 | T-KICAD-04, T-KICAD-05, T-FLAT-04, T-STORE-11, T-PANEL-10 |
 | B21 | Router | Specctra, RouterClient, RoutingJobs, Session (reserve), AgentTools, McpServer, AppShell, BoardUI | B19, B20 | T-DSN-*, T-ROUTER-*, T-ROUTE-*, T-BOARDUI-03, T-TOOLS-11, T-MCP-06, T-SHELL-07, T-SEAM-41, T-SEAM-42, T-SEAM-44, T-SEAM-45, T-E2E-13 |
@@ -386,6 +397,10 @@ None is open. The owner has accepted A115 to A252; they stand in [pcb-foundation
 | B27 | Stand-ins apart from what they stand in for; one rule for curves; the real window tested with the real app | Session, Rebuilder, ElectronicsModel, SketchOutline, CopperFiller, FlatView, Specctra, AppShell | B26 | T-ARCH-04, T-CURVE-01, T-E2E-15 |
 | B28 | Reading apart from changing | Session | B27 | T-SESSION-35 |
 | B29 | Code map for release 1; cards, key flows and accepted defaults of both releases in files of their own | Documents | B28 | T-ARCH-05 |
+| B30 | An update keeps nothing of an older router | AppShell (installer) | B29 | T-SHELL-08 |
+| B31 | Areas whose outline crosses itself are filled | CopperGeometry, CopperFiller, BoardChecker, Specctra, BoardUI | B30 | T-FILL-07 |
+| B32 | Vias without rings where nothing is joined to them | ElectronicsModel, CopperGeometry, BoardChecker, TrackTool, Specctra, ElectronicsBuilder, FabricationWriter, FlatView, KicadFormat, AgentTools, BoardUI | B31 | T-COPPER-05, T-DRC-09, T-FAB-07, T-KICAD-14 |
+| B33 | Names and values of components are moved by hand | ElectronicsModel, CircuitDrafter, FlatView, Session, AgentTools, CircuitUI, BoardUI | B32 | T-ELEC-12, T-DRAFT-05, T-FLAT-05, T-SESSION-36, T-TOOLS-16, T-CIRCUITUI-04, T-BOARDUI-07, T-BOARDUI-08 |
 
 After every slice there is a portable build to try (D33). It brings the library along from B12 and the router from B21, each with its notice.
 
@@ -407,7 +422,7 @@ After every slice there is a portable build to try (D33). It brings the library 
 
 ## 11. Test plan and verification
 
-217 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 147 unit, 52 integration, 10 contract, 8 end to end. All 166 of release 1 keep passing.
+231 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 159 unit, 53 integration, 11 contract, 8 end to end. All 166 of release 1 keep passing.
 
 - `cargo test --tests -p <crate>` while working on one crate: nothing that depends on it is compiled.
 - `cargo quick` when the crate is finished: it takes less than a minute, and nothing else has to be installed.
@@ -430,6 +445,6 @@ Contract tests need KiCad 10 on the computer. Its demo projects are the test mat
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A115 to A170 on 2026-12-23, and A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243). Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
+The owner confirmed the design and A115 to A170 on 2026-12-23, and A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243). A253 to A257 are open. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
 
 All slices are built, and every row of the test specification has a test.

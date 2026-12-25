@@ -23,6 +23,7 @@ fn t_kicad_03_unknown_contents_of_boards_are_listed() {
     let pad = |number: &str, net: &str| {
         format!("(pad \"{number}\" smd rect (at 0 0) (size 1 1) (layers \"F.Cu\") (net \"{net}\"))")
     };
+    let four_layers = "(layers (0 \"F.Cu\" signal) (4 \"In1.Cu\" signal) (6 \"In2.Cu\" signal) (2 \"B.Cu\" signal))";
     let cases = [
         (zone("(attr (teardrop (type padvia)))"), "teardrops"),
         (via("(teardrops (enabled yes))"), "teardrops"),
@@ -63,7 +64,7 @@ fn t_kicad_03_unknown_contents_of_boards_are_listed() {
         (via("(filling yes)"), "filling of single vias"),
         (via("micro"), "marks for microvias"),
         (via("(free yes)"), "marks for vias that keep their net"),
-        (via("(remove_unused_layers yes)"), "via rings left out on unused layers"),
+        (four_layers.to_owned() + &via("(start_end_only yes)"), "vias without rings where inner layers are joined"),
         (via("(padstack (mode front_inner_back) (layer \"B.Cu\" (size 1)))"), "vias that differ from layer to layer"),
         (via("(backdrill (size 0.4) (layers \"B.Cu\" \"F.Cu\"))"), "holes drilled a second time"),
         (via("(front_post_machining countersink (size 1) (angle 90))"), "countersunk holes"),
@@ -172,7 +173,8 @@ fn t_kicad_03_what_changes_nothing_is_not_listed() {
         (via (at 110 110) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (tenting none) (remove_unused_layers no)
             (free no) (zone_layer_connections) (net "GND") (uuid "00000000-0000-4000-8000-000000000001"))
         (via (at 112 110) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (tenting (front none) (back yes))
-            (remove_unused_layers yes) (keep_end_layers yes) (net "GND"))
+            (remove_unused_layers yes) (keep_end_layers yes) (zone_layer_connections "F.Cu" "B.Cu") (net "GND"))
+        (via (at 114 110) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (start_end_only yes) (net "GND"))
         (segment (start 110 110) (end 120 110) (width 0.2) (locked no) (layer "F.Cu") (net "GND")
             (uuid "00000000-0000-4000-8000-000000000002"))
         (zone (net "GND") (net_name "GND") (layers "F.Cu" "B.Cu") (uuid "00000000-0000-4000-8000-000000000003")

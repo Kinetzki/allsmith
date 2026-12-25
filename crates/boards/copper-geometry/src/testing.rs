@@ -132,8 +132,14 @@ impl Scene {
             hole: long(0.3),
             from: from.parse().unwrap(),
             to: to.parse().unwrap(),
+            rings: ViaRings::All,
         }));
         BoardItem::Via(id)
+    }
+
+    /// Of the via that was laid last.
+    pub fn with_rings(&mut self, rings: ViaRings) {
+        Arc::make_mut(self.board.vias.last_mut().unwrap()).rings = rings;
     }
 
     pub fn drawing(&mut self, layer: &str, shape: Shape, width: f64, filled: bool) -> BoardItem {

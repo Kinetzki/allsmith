@@ -6,7 +6,7 @@ use allsmith_copper_geometry::testing::{
     NET, Scene, footprint, layers, long, mm, pad, placed, rectangle, round, surface_pad,
 };
 use allsmith_electronics_model::{
-    AreaId, CopperLayer, LayerSet, NamedClass, NetClass, NetName, PadKind, Point, Region, Side,
+    AreaId, CopperLayer, LayerSet, NamedClass, NetClass, NetName, PadKind, Point, Region, Side, ViaRings,
 };
 use allsmith_electronics_state::{BoardItem, BoardRule, BoardState, FilledArea, PlacedFootprint};
 use allsmith_track_tool::{Bend, LaidTrack, TrackRequest, lay};
@@ -48,6 +48,7 @@ fn laid_with(scene: &Scene, areas: &[Arc<FilledArea>], request: &TrackRequest) -
         footprints: scene.footprints.clone(),
         open_connections: Vec::new(),
         areas: areas.to_vec(),
+        bare_vias: copper.bare_vias().clone(),
         problems: Vec::new(),
         is_settled: true,
     };
@@ -131,6 +132,21 @@ fn t_track_02_it_ends_exactly_on_what_is_under_the_pointer() {
         assert_eq!(laid.problems, [], "{name}");
     }
     assert_ne!(Some(on_the_back), Some(track));
+}
+
+#[test]
+fn t_track_02_a_via_without_a_ring_is_there_with_its_hole() {
+    let (mut scene, _) = board();
+    let via = scene.via([20.0, 10.0], "F.Cu", "B.Cu");
+    scene.with_rings(ViaRings::Joined);
+    let into_hole = laid(&scene, &TrackRequest { next_layer: Some(CopperLayer::BACK), ..to(20.2, 10.2) });
+    assert_eq!((into_hole.end.at, into_hole.end.item), (mm(20.0, 10.0), Some(via)));
+    assert_eq!((into_hole.via, into_hole.problems), (None, vec![]), "it leads to the other layer");
+    let beside = laid(&scene, &to(20.4, 10.2));
+    assert_eq!((beside.end.at, beside.end.item), (mm(20.4, 10.2), None), "its ring would be here");
+    let from_there = TrackRequest { start: Some(mm(20.0, 10.0)), layer: CopperLayer::BACK, ..to(25.0, 10.0) };
+    let from_there = laid(&scene, &from_there);
+    assert_eq!((from_there.start.item, from_there.net), (Some(via), net(NET)));
 }
 
 #[test]

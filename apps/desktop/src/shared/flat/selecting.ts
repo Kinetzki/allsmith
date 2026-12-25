@@ -68,6 +68,8 @@ export interface Move {
 export interface Subjects {
   /** Distance of the points on which everything lies, in millimetres. */
   grid: number;
+  /** What a click there is meant for. Without it, that is always what is drawn on top. */
+  meantAt?(spot: Spot): string | undefined;
   /** What moves when these are moved, each once. For a pin that is its component. */
   movable(items: string[]): string[];
   /** The other way around: these, and what the picture has names of its own for, although it goes with them. */
@@ -135,6 +137,7 @@ function idle(become: Become, subjects: Subjects): FlatTool {
   const removable = subjects.removable(selected);
   const { reach, flip = MIRROR } = subjects;
   const isMovable = reach ? items.length > 0 : around !== undefined;
+  const meantAt = (spot: Spot) => (subjects.meantAt ? subjects.meantAt(spot) : spot.item);
 
   const pickUp = (carried: string[], held: string | undefined, from: Vec2 | undefined, isDragged: boolean) => {
     if (reach) return reach({ items: heldFirst(carried, held), from, hold: UPRIGHT, isDragged });
@@ -145,25 +148,36 @@ function idle(become: Become, subjects: Subjects): FlatTool {
     become({ type: "carrying", load, hold: UPRIGHT, isDragged });
   };
 
+  /** The one of them that the pointer takes hold of. A text is not among them when its component goes along as well. */
+  const heldAt = (item: string | undefined): string | undefined => {
+    const own = item ? subjects.movable([item]) : [];
+    return own.find((one) => items.includes(one)) ?? (item && selected.includes(item) ? items[0] : undefined);
+  };
+
   const changeInPlace = (hold: Hold, label: string): Answer | false | void => {
     // The same thing would be done twice if the key counted again while the first change is still on its way.
     if (isChanging()) return false;
     if (reach) return reach({ items, from: undefined, hold, isDragged: false, inPlace: label });
     const anchor = items[0] && subjects.anchorOf(items[0]);
     if (!anchor || !around) return false;
-    const by = distance({ from: anchor, anchor, around }, hold, anchor, subjects.grid);
+    // What lay beside the grid before, as most texts of components do, has no reason to move.
+    const isOnGrid = isSamePlace(anchor, snapped(anchor, subjects.grid));
+    const by: Vec2 = isOnGrid ? distance({ from: anchor, anchor, around }, hold, anchor, subjects.grid) : [0, 0];
     return subjects.move({ items, by, hold, around }, label);
   };
 
   return {
-    look: (pointer) => ({ hovered: pointer?.item }),
-    click: ({ item }, extend) => clickItem(item, extend),
-    grab: ({ item, at }) => {
+    look: (pointer) => ({ hovered: pointer && meantAt(pointer) }),
+    click: (spot, extend) => clickItem(meantAt(spot), extend),
+    grab: (spot) => {
+      const { at } = spot;
+      const item = meantAt(spot);
       if (!item || subjects.canGrab?.(item) === false) return become({ type: "framing", from: at });
+      const held = heldAt(item);
+      if (held) return pickUp(items, held, at, true);
       const own = subjects.movable([item]);
-      const carried = own.some((one) => items.includes(one)) ? items : own;
-      if (carried !== items) select(carried);
-      pickUp(carried, own[0], at, true);
+      select(own);
+      pickUp(own, own[0], at, true);
     },
     open: () => {
       if (itemSelection.get().selected.length > 0) subjects.open();
@@ -175,8 +189,8 @@ function idle(become: Become, subjects: Subjects): FlatTool {
     keys: {
       ...(isMovable && {
         m: (pointer) => {
-          const held = pointer?.item && subjects.movable([pointer.item]).find((item) => items.includes(item));
-          pickUp(items, held || items[0], held ? pointer?.at : undefined, false);
+          const held = heldAt(pointer && meantAt(pointer));
+          pickUp(items, held ?? items[0], held ? pointer?.at : undefined, false);
         },
         r: () => changeInPlace(turnedOn(UPRIGHT), "Turn"),
         [flip.key]: () => changeInPlace(flipped(UPRIGHT), flip.label),

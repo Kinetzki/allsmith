@@ -1,16 +1,9 @@
 //! Vias.
 
-use allsmith_electronics_model::{CopperLayer, Layer, LayerSet, Length, Point, Via, ViaId};
+use allsmith_electronics_model::{CopperLayer, Layer, LayerSet, Length, Point, Via, ViaId, ViaRings};
 
 use super::common::{Common, LOCKS};
 use crate::{KicadError, footprint::pad, left_out::LeftOuts, reader::List};
-
-/// On which of its layers a via has no ring because nothing is joined to it there.
-#[derive(Default)]
-struct Rings {
-    is_unused_removed: bool,
-    is_end_kept: bool,
-}
 
 pub fn read(list: &mut List<'_, '_>, common: &mut Common) -> Result<Via, KicadError> {
     let Common { setup, copper_layers, nets, left_out, .. } = common;
@@ -22,10 +15,11 @@ pub fn read(list: &mut List<'_, '_>, common: &mut Common) -> Result<Via, KicadEr
         hole: Length::ZERO,
         from: CopperLayer::FRONT,
         to: CopperLayer::BACK,
+        rings: ViaRings::All,
     };
     let mut is_through = true;
     let mut layers = LayerSet::default();
-    let mut rings = Rings::default();
+    let [mut is_unused_removed, mut is_end_kept, mut has_only_ends] = [false; 3];
     let mut closing = setup.closing;
     while let Some(mut item) = list.next_list()? {
         if closing.takes(&mut item, &setup.closing)? {
@@ -46,13 +40,9 @@ pub fn read(list: &mut List<'_, '_>, common: &mut Common) -> Result<Via, KicadEr
                 via.diameter = via.diameter.max(largest(&mut item, left_out)?);
                 left_out.add("vias that differ from layer to layer", &item);
             }
-            "remove_unused_layers" => rings.is_unused_removed |= item.yes()?,
-            "keep_end_layers" => rings.is_end_kept |= item.yes()?,
-            "start_end_only" => {
-                if item.yes()? {
-                    rings = Rings { is_unused_removed: true, is_end_kept: true };
-                }
-            }
+            "remove_unused_layers" => is_unused_removed |= item.yes()?,
+            "keep_end_layers" => is_end_kept |= item.yes()?,
+            "start_end_only" => has_only_ends |= item.yes()?,
             "teardrops" => pad::note_teardrops(&mut item, left_out)?,
             "backdrill" | "tertiary_drill" => left_out.add("holes drilled a second time", &item),
             "front_post_machining" | "back_post_machining" => left_out.add("countersunk holes", &item),
@@ -68,9 +58,14 @@ pub fn read(list: &mut List<'_, '_>, common: &mut Common) -> Result<Via, KicadEr
         via.from = copper.next().unwrap_or(via.from);
         via.to = copper.last().unwrap_or(via.from);
     }
-    let has_inner_rings = CopperLayer::stack(*copper_layers).filter(|layer| via.reaches(*layer)).count() > 2;
-    if rings.is_unused_removed && (has_inner_rings || !rings.is_end_kept) {
-        left_out.add("via rings left out on unused layers", list);
+    via.rings = match (is_unused_removed, is_end_kept) {
+        _ if has_only_ends => ViaRings::JoinedAndEnds,
+        (false, _) => ViaRings::All,
+        (true, false) => ViaRings::Joined,
+        (true, true) => ViaRings::JoinedAndEnds,
+    };
+    if has_only_ends && CopperLayer::stack(*copper_layers).filter(|layer| via.reaches(*layer)).count() > 2 {
+        left_out.add("vias without rings where inner layers are joined", list);
     }
     closing.note(&setup.closing, "single vias", list, left_out);
     Ok(via)

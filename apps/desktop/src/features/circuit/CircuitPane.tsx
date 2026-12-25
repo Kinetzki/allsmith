@@ -5,6 +5,7 @@ import { FlatPane } from "../../shared/flat/FlatPane";
 import { useRoutedBoard } from "../../shared/state/routing";
 import { chooseTool, leavePage, letGoOfLost, resetEditor, SELECT, stepBack, useEditor } from "./editor";
 import { JoinDialog } from "./JoinDialog";
+import { withCaptions } from "./model/anchors";
 import { isEmpty, itemOf } from "./model/items";
 import { GRID, type OpenPage, requestFor } from "./model/open";
 import { optionsOf } from "./options";
@@ -18,6 +19,7 @@ export function CircuitPane({ project, circuit }: { project: Project; circuit: C
   const page = useOpenPage(circuit);
   const open = useMemo((): OpenPage | undefined => page && { project, circuit, page }, [project, circuit, page]);
   const has = useCallback((item: string) => open !== undefined && itemOf(open, item) !== undefined, [open]);
+  const marked = useCallback((items: string[]) => (open ? withCaptions(open, items) : items), [open]);
   const { tool: chosen, note, questions } = useEditor((state) => state);
   const tool = useCircuitTool(open, useSymbolPicture(symbolInHand(chosen, open)));
   const [question] = questions;
@@ -38,6 +40,7 @@ export function CircuitPane({ project, circuit }: { project: Project; circuit: C
         request={requestFor({ circuit, page })}
         label={`Page ${page.name}`}
         has={has}
+        withParts={marked}
         emptyHint={isEmpty(circuit, page) ? "There is nothing on this page yet." : undefined}
         tool={tool}
         grid={GRID}

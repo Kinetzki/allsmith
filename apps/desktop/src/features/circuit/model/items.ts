@@ -1,4 +1,5 @@
 import type {
+  Caption,
   Circuit,
   CircuitSymbol,
   Component,
@@ -9,14 +10,19 @@ import type {
   Project,
   Supply,
   SymbolId,
+  TextPlace,
   UnitPlace,
   Wire,
 } from "../../../shared/contract";
+import { PLACE_OF } from "../../../shared/model/captions";
+import { unitName } from "../../../shared/model/symbolUnits";
 import type { OpenPage } from "./open";
 
 /** What can be pointed at on a page. */
 export type PageItem =
   | { type: "unit"; component: Component; place: UnitPlace }
+  /** The reference or value that a unit shows. The text is seen from the symbol. */
+  | { type: "caption"; caption: Caption; component: Component; place: UnitPlace; text: TextPlace }
   | { type: "pin"; component: Component; place: UnitPlace; pin: Pin }
   | { type: "supply"; supply: Supply }
   | { type: "wire"; wire: Wire }
@@ -30,8 +36,15 @@ export function itemOf({ project, circuit, page }: OpenPage, name: string): Page
   switch (type) {
     case "unit": {
       const component = circuit.components.find(isMeant);
-      const place = component?.units.find(({ page: other, unit }) => other === page.id && String(unit) === rest[0]);
+      const place = unitOn(page, component, rest[0]);
       return component && place && { type, component, place };
+    }
+    case "reference":
+    case "value": {
+      const component = circuit.components.find(isMeant);
+      const place = unitOn(page, component, rest[0]);
+      const text = component && place && captionOf(project, component, place, type);
+      return text && !text.hidden ? { type: "caption", caption: type, component, place, text } : undefined;
     }
     case "pin": {
       const component = circuit.components.find(isMeant);
@@ -66,6 +79,19 @@ export const isEmpty = ({ components }: Circuit, { id, wires, labels, supplies, 
 
 export const symbolOf = ({ symbols }: Project, id: SymbolId): CircuitSymbol | undefined =>
   symbols.find((symbol) => symbol.id === id);
+
+const unitOn = ({ id }: Page, component: Component | undefined, number: string | undefined): UnitPlace | undefined =>
+  component?.units.find(({ page, unit }) => page === id && String(unit) === number);
+
+/** Where a unit has its reference or value, seen from the symbol, also when it is hidden. */
+export const captionOf = (project: Project, { symbol }: Component, place: UnitPlace, caption: Caption): TextPlace | undefined =>
+  place[PLACE_OF[caption]] ?? symbolOf(project, symbol)?.[PLACE_OF[caption]];
+
+/** The reference as a unit shows it, such as `U1B`, or `R1` when the symbol has only one. */
+export function nameOfUnit(project: Project, { reference, symbol }: Component, unit: number): string {
+  const copy = symbolOf(project, symbol);
+  return copy && copy.units.length > 1 ? `${reference}${unitName(copy, unit)}` : reference;
+}
 
 function pinOn(project: Project, page: Page, component: Component, number: string): PageItem | undefined {
   const symbol = symbolOf(project, component.symbol);

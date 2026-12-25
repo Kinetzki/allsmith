@@ -1,7 +1,7 @@
 //! Short ways to write the steps.
 
 use allsmith_circuit_drafter::{CircuitStep, ItemName, NewComponent, PinName};
-use allsmith_electronics_model::Turn;
+use allsmith_electronics_model::{Caption, Turn};
 
 use super::{At, point};
 
@@ -42,6 +42,12 @@ pub fn leave_open(pins: &[&str]) -> CircuitStep {
 
 fn names(pins: &[&str]) -> Vec<PinName> {
     pins.iter().map(|pin| PinName((*pin).to_owned())).collect()
+}
+
+/// Changes nothing about the text of the first unit yet.
+pub fn place_text(component: &str, which: Caption) -> CircuitStep {
+    let component = component.to_owned();
+    CircuitStep::PlaceText { component, unit: 1, which, at: None, turn: None, hidden: None, reset: false }
 }
 
 pub fn delete(items: &[&str]) -> CircuitStep {

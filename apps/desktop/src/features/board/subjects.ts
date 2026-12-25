@@ -6,8 +6,8 @@ import { change, move } from "./changes";
 import { editor } from "./editor";
 import { ringsOf } from "./model/areas";
 import { connectedCopper } from "./model/connected";
-import { itemsIn } from "./model/extent";
-import { middleOf, movable, removable, withPads } from "./model/handling";
+import { itemsIn, meantAt } from "./model/extent";
+import { middleOf, movable, removable, withParts } from "./model/handling";
 import { itemOf } from "./model/items";
 import { areLocked, lockEdits } from "./model/locking";
 import type { OpenBoard } from "./model/open";
@@ -25,8 +25,9 @@ export function subjectsOf(open: OpenBoard): BoardSubjects {
   const hasCopper = selected.some((item) => /^(track|via):/.test(item));
   const subjects: BoardSubjects = {
     grid,
+    meantAt: (spot) => meantAt(open, spot),
     movable: (items) => movable(project, board, items),
-    withParts: (items) => withPads(project, board, items),
+    withParts: (items) => withParts(project, board, items),
     anchorOf: (item) => placeOfItem(project, board, item),
     middleOf: (items) => middleOf(project, board, items),
     inside: (box, isTouching) => itemsIn(open, box, isTouching),
@@ -34,7 +35,7 @@ export function subjectsOf(open: OpenBoard): BoardSubjects {
       move(board.id, items, { around, turn: turnOf(hold), flipped: hold.mirrored, by }, label),
     removable: (items) => removable(project, board, items),
     remove: (items) => {
-      const { edits, label } = removal(items);
+      const { edits, label } = removal(project, board, items);
       return change(board.id, edits, label);
     },
     open: openDetails,

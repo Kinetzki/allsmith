@@ -1,8 +1,8 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { piecesOf } from "../../../test/support/boardPage";
-import { BOARD, board, component, ITEMS, loose, placement } from "../../../test/support/electronics";
+import { piecesBeside, piecesOf } from "../../../test/support/boardPage";
+import { BOARD, board, captionsOf, component, ITEMS, loose, placement } from "../../../test/support/electronics";
 import { click, facts, fields, listed, open, picture } from "../../../test/support/flat";
 import { press, submit } from "../../../test/support/form";
 import { changeAs } from "../../../test/support/open";
@@ -110,13 +110,14 @@ describe("the details of what is selected on a board", () => {
   });
 
   const IS_R1 = [["Reference", "R1"], ["Value", "10k"], ["Symbol", "Resistor"], ["Footprint", "R_0603"]];
+  const SHOWN: [string, boolean][] = [["Show reference", true], ["Show value", true]];
 
   it.each<[string, string, string[][], [string, string | boolean][]]>([
     [
       `component:${ITEMS.r1}`,
       "Component",
       IS_R1,
-      [["X", "12.7"], ["Y", "25.4"], ["Angle", "90"], ["Side", "Back"], ["Locked", true]],
+      [["X", "12.7"], ["Y", "25.4"], ["Angle", "90"], ["Side", "Back"], ["Locked", true], ...SHOWN],
     ],
     [
       `component:${ITEMS.r2}`,
@@ -142,6 +143,7 @@ describe("the details of what is selected on a board", () => {
         ["Angle", "0"],
         ["Side", "Front"],
         ["Locked", false],
+        ...SHOWN,
       ],
     ],
     [`pad:component:${ITEMS.r1}:1`, "Pad", [["Number", "2"], ["Component", "R1"], ["Net", "None"]], []],
@@ -156,7 +158,7 @@ describe("the details of what is selected on a board", () => {
       `via:${ITEMS.via}`,
       "Via",
       [["Layers", "Front copper to Back copper"]],
-      [["Diameter", "0.8"], ["Hole", "0.4"], ["Net", ""]],
+      [["Diameter", "0.8"], ["Hole", "0.4"], ["Rings", "On every layer"], ["Net", ""]],
     ],
     [
       `area:${ITEMS.area}`,
@@ -247,7 +249,7 @@ describe("the details of what is selected on a board", () => {
     };
     await changeAs(fake, "agent", [place]);
     expect(facts()).toHaveLength(4);
-    expect(fields()).toEqual([["X", "5"], ["Y", "6"], ["Angle", "0"], ["Side", "Front"], ["Locked", false]]);
+    expect(fields()).toEqual([["X", "5"], ["Y", "6"], ["Angle", "0"], ["Side", "Front"], ["Locked", false], ...SHOWN]);
   });
 
   it.each([
@@ -279,8 +281,8 @@ describe("the components on a board", () => {
 
   it.each([
     ["R1 10k", piecesOf(`component:${ITEMS.r1}`), [12.7, 25.4, 5]],
-    ["H1 M3", [`loose:${ITEMS.hole}`, `pad:loose:${ITEMS.hole}:0`], [3, 4, 5]],
-  ])("are selected with their pads and brought into view at a click on %s", async (row, pieces, place) => {
+    ["H1 M3", [`loose:${ITEMS.hole}`, `pad:loose:${ITEMS.hole}:0`, ...captionsOf(`loose:${ITEMS.hole}`)], [3, 4, 5]],
+  ])("are selected with their pads and texts and brought into view at a click on %s", async (row, pieces, place) => {
     const { renderer } = await open(BOARD);
     await submit(row);
     expect(renderer.last("show")).toEqual([...place, false]);
@@ -291,7 +293,7 @@ describe("the components on a board", () => {
     const { renderer } = await open(BOARD);
     await submit("R10 1k");
     expect([renderer.count("fit"), renderer.count("show")]).toEqual([1, 0]);
-    expect(renderer.last("setHighlight")?.[1]).toEqual(piecesOf(`component:${ITEMS.r10}`));
+    expect(renderer.last("setHighlight")?.[1]).toEqual(piecesBeside(`component:${ITEMS.r10}`));
     press("Clear the selection");
     await submit("R10 1k");
     expect(renderer.count("fit")).toBe(2);

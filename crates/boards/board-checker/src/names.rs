@@ -14,6 +14,7 @@ impl Ground<'_> {
         let of_net = || net.map_or_else(|| " without a net".to_owned(), |net| format!(" of {net}"));
         match item {
             BoardItem::Footprint(owner) => self.component(owner),
+            BoardItem::Caption { caption, owner } => format!("the {caption} of {}", self.component(owner)),
             BoardItem::Pad { owner, .. } => {
                 let number = self.pad(item).map_or("", |pad| pad.number.as_str());
                 let pad = if number.is_empty() { "a pad".to_owned() } else { format!("pad {number}") };

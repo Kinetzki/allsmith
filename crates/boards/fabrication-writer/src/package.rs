@@ -28,7 +28,7 @@ pub fn package(board: &BoardState, circuit: Option<&CircuitState>) -> Result<Vec
     };
     let on_board: Vec<&PlacedFootprint> =
         board.footprints.iter().map(AsRef::as_ref).filter(|footprint| footprint.is_placed).collect();
-    let mut files = layers::files(&board.board, &on_board, &board.areas);
+    let mut files = layers::files(board, &on_board);
     files.push(layers::profile(edge, cutouts));
     files.extend(holes::files(&board.board, &on_board));
     files.push(placements::file(&on_board));

@@ -79,6 +79,27 @@ fn nets_with_numbers_have_the_names_of_the_list() {
     assert_eq!(read_file(&board(&via("(net 3)"))).err(), Some(missing));
 }
 
+/// Wires can also join pins that are meant to lead nowhere. KiCad then names their net as it does for a single pin.
+#[test]
+fn t_kicad_08_pads_that_lead_nowhere_together_are_on_one_net() {
+    let pad = |number: &str, net: &str| {
+        format!("(pad \"{number}\" smd rect (at 0 0) (size 1 1) (layers \"F.Cu\") (net \"unconnected-({net})\"))")
+    };
+    let first = pad("1", "U1-A-Pad1") + &pad("2", "U1-A-Pad1") + &pad("3", "U1-B-Pad3") + &pad("4", "U1-C-Pad4");
+    let read = read(&format!(
+        "(footprint \"F\" (at 110 110) {first}) (footprint \"F\" (at 120 110) {}) {}",
+        pad("1", "U1-C-Pad4"),
+        ["U1-A-Pad1", "U1-B-Pad3", "U1-C-Pad4"].map(|net| via(&format!("(net \"unconnected-({net})\")"))).concat()
+    ));
+    let nets = |index: usize| -> Vec<_> {
+        read.board.loose[index].pads.iter().map(|(number, net)| (number.as_str(), net.as_str())).collect()
+    };
+    let [two, three] = ["unconnected-(U1-A-Pad1)", "unconnected-(U1-C-Pad4)"];
+    assert_eq!(nets(0), [("1", two), ("2", two), ("4", three)]);
+    assert_eq!(nets(1), [("1", three)]);
+    assert_eq!(nets_of_vias(&read), [two, "", three]);
+}
+
 /// KiCad 10 has no list any more, so a name in quotes stands for itself.
 #[test]
 fn a_name_can_be_a_number() {

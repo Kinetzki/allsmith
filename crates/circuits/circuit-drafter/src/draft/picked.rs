@@ -6,7 +6,7 @@ use allsmith_doc_model::DocError;
 use allsmith_electronics_model::{ComponentId, LabelId, MarkId, SupplyId, WireId};
 use allsmith_electronics_state::PageItem;
 
-use super::{Draft, items};
+use super::{Draft, captions::Written, items};
 use crate::{ItemName, Parts, error::invalid};
 
 #[derive(Default)]
@@ -15,13 +15,34 @@ pub struct Picked {
     pub components: BTreeSet<ComponentId>,
     /// Those that are named one by one. They stand on a page.
     pub units: BTreeSet<(ComponentId, u16)>,
+    pub captions: BTreeSet<Written>,
     pub wires: BTreeSet<WireId>,
     pub labels: BTreeSet<LabelId>,
     pub supplies: BTreeSet<SupplyId>,
     pub texts: BTreeSet<MarkId>,
 }
 
+impl Picked {
+    /// The references and values that are named without their unit or component. The others go where that goes.
+    pub fn take_captions(&mut self) -> BTreeSet<Written> {
+        let mut captions = std::mem::take(&mut self.captions);
+        captions.retain(|(component, unit, _)| {
+            !self.components.contains(component) && !self.units.contains(&(*component, *unit))
+        });
+        captions
+    }
+}
+
 impl<P: Parts> Draft<'_, P> {
+    /// Fails if the unit stands on no page.
+    pub(super) fn standing(&self, path: &str, component: &str, unit: u16) -> Result<(ComponentId, u16), DocError> {
+        let component = self.component(component)?;
+        if component.units.iter().any(|place| place.unit == unit) {
+            return Ok((component.id, unit));
+        }
+        Err(invalid(path, format!("unit {unit} of {} stands on no page", component.reference)))
+    }
+
     pub(super) fn picked(&self, path: &str, names: &[ItemName]) -> Result<Picked, DocError> {
         let mut picked = Picked::default();
         for (path, ItemName(name)) in items(format!("{path}.items"), names)? {
@@ -31,12 +52,11 @@ impl<P: Parts> Draft<'_, P> {
             }
             match name.parse() {
                 Ok(PageItem::Unit { component, unit }) => {
-                    let component = self.component(&component.to_string())?;
-                    if !component.units.iter().any(|place| place.unit == unit) {
-                        let reason = format!("unit {unit} of {} stands on no page", component.reference);
-                        return Err(invalid(path, reason));
-                    }
-                    picked.units.insert((component.id, unit));
+                    picked.units.insert(self.standing(&path, &component.to_string(), unit)?);
+                }
+                Ok(PageItem::Caption { caption, component, unit }) => {
+                    let (component, unit) = self.standing(&path, &component.to_string(), unit)?;
+                    picked.captions.insert((component, unit, caption));
                 }
                 Ok(PageItem::Pin { .. }) => {
                     return Err(invalid(path, "is a pin, which goes with its symbol and never on its own"));

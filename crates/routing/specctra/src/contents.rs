@@ -1,6 +1,6 @@
 //! Tells the router about everything on the board that is in its way.
 
-use std::slice;
+use std::{borrow::Cow, slice};
 
 use allsmith_copper_geometry::{Clearance, CopperShape};
 use allsmith_electronics_model::{AreaKind, Bounds, Layer, LayerSet, Patch, Point};
@@ -52,6 +52,12 @@ impl<'a> Contents<'a> {
             if !ground.has(shape.item, shape.bounds) {
                 continue;
             }
+            // A via gets the rings that it lacks as soon as the router joins a track to it.
+            let bare = ground.copper.bare_layers(shape.item);
+            let shape = &*match bare.is_empty() {
+                true => Cow::Borrowed(shape),
+                false => Cow::Owned(CopperShape { layers: shape.layers.and(bare), ..shape.clone() }),
+            };
             let nets = nets.of(index);
             let distance = self.distances.class(Need::Copper(shape.clearance));
             if nets.is_empty() && !matches!(shape.item, BoardItem::Pad { .. }) {
@@ -100,13 +106,9 @@ impl<'a> Contents<'a> {
 
     fn add_pin(&mut self, shape: &CopperShape, nets: &[usize], distance: Label) {
         let Some(at) = self.ground.middle(shape) else { return };
-        let footprint = match shape.item {
-            BoardItem::Pad { owner, .. } | BoardItem::Footprint(owner) => Some(owner),
-            _ => None,
-        };
         let padstack = self.padstacks.name(self.ground, shape, at);
         let pin = Pin { padstack, at: spot(at, self.ground.origin), distance, nets: nets.to_vec() };
-        self.components.add(footprint, pin);
+        self.components.add(shape.item.owner(), pin);
     }
 
     /// The router only knows holes with copper around them.

@@ -1,6 +1,6 @@
 //! Draws a single footprint, such as one in a library.
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_electronics_model::{Angle, Board, BoardId, CopperLayer, Footprint, Layer, LooseId, Point, Side};
 use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, Outline, PlacedFootprint};
@@ -42,6 +42,7 @@ pub fn draw(footprint: &Footprint) -> FlatScene {
         footprints: vec![placed.clone()],
         open_connections: Vec::new(),
         areas: Vec::new(),
+        bare_vias: BTreeMap::new(),
         problems: Vec::new(),
         is_settled: true,
     };

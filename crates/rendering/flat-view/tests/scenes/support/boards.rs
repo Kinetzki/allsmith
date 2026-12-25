@@ -54,6 +54,7 @@ pub fn empty_state() -> BoardState {
         footprints: Vec::new(),
         open_connections: Vec::new(),
         areas: Vec::new(),
+        bare_vias: Default::default(),
         problems: Vec::new(),
         is_settled: true,
     }

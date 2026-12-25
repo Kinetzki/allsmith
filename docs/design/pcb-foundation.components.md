@@ -20,8 +20,8 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ### ElectronicsModel (new) · Pure
 - **Interface:** `validate`, `apply(command)` → changed documents, INVALID_ARGS, NOT_FOUND, REFERENCE_TAKEN, LOCKED, IN_USE, LIMIT_REACHED; `read(text)` → document, CORRUPT_FILE; `write`.
 - **Data:**
-  - Circuit{pages, components, accepted problems}. Page{name, size, wires, labels, supply symbols, texts}. Component{reference, value, symbol, footprint, page and place of each unit, net names at pins (D40), pins marked as unused, fitted or not, on the board, in the bill of materials and in the placement list or not (A176), further fields}.
-  - Board{its circuit or none, outline (own or a sketch of a part), thickness, copper layers, rules with net classes and their nets (A181), openings in solder mask and paste (A178), placement of each component with lock and moved texts, footprints without a component and the nets of their pads, tracks, vias with the layers they join, areas, texts, accepted violations}.
+  - Circuit{pages, components, accepted problems}. Page{name, size, wires, labels, supply symbols, texts}. Component{reference, value, symbol, footprint, page and place of each unit with moved texts, net names at pins (D40), pins marked as unused, fitted or not, on the board, in the bill of materials and in the placement list or not (A176), further fields}.
+  - Board{its circuit or none, outline (own or a sketch of a part), thickness, copper layers, rules with net classes and their nets (A181), openings in solder mask and paste (A178), placement of each component with lock and moved texts, footprints without a component and the nets of their pads, tracks, vias with the layers they join and those on which they have rings (A254), areas, texts, accepted violations}.
   - Symbol{pins with number, name, kind and place; graphics}. Footprint{pads, pads joined on purpose, graphics by layer, courtyard, height, 3D shape}. Both are the project's copies (A147). They are corrected by small edits, not replaced: one pin, the texts of a symbol, one pad, height or description of a footprint. Everything that uses the copy follows.
 - Lengths are whole nanometres and y points up; tools and fields speak mm.
 - Pure: no I/O.
@@ -54,7 +54,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 |---|---|
 | change, now also with names to resolve (a library part, pins to connect, a part description) | those of ElectronicsModel, ElectronicsBuilder and CircuitDrafter; BOARD_BUSY; NOT_ALLOWED for an agent that accepts a violation |
 | previewTrack(board, start, pointer, width, layer) | NOT_FOUND; changes nothing |
-| lift(board, items), which gives what the window shows while they move; moveOnBoard(items, how) | LOCKED with the reference, NOT_FOUND, INVALID_ARGS for tracks, vias and pads (A221) |
+| lift(board, items), which gives what the window shows while they move; moveOnBoard(items, how) | LOCKED with the reference, NOT_FOUND, INVALID_ARGS for tracks, vias and pads (A221), and for the name or value of a component that would change the side alone (A255) |
 | arrange(board, components) | as change |
 | scene(page, board or library part), problems(document), netOf(item) | NOT_FOUND |
 | openKicad(folder), importPart(KiCad file with one symbol or footprint) | KICAD_UNREADABLE, KICAD_VERSION, LIMIT_REACHED |
@@ -90,13 +90,13 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Pure: no I/O.
 
 ### CircuitDrafter (new) · Pure
-- **Interface:** `place(components)`, `connect(net, pins)`, `disconnect(pins)` → commands, or NOT_FOUND, AMBIGUOUS_PIN(numbers), INVALID_ARGS.
+- **Interface:** `place(components)`, `placeText(component, name or value)`, `connect(net, pins)`, `disconnect(pins)` → commands, or NOT_FOUND, AMBIGUOUS_PIN(numbers), INVALID_ARGS.
 - Pure: no I/O.
 
 ## Boards
 
 ### CopperGeometry (new) · Pure
-- **Interface:** `shapes(board)`, `near(place, radius)`, `distance(a, b)`, `groups(net)`, `openConnections(net)`. Works on whole numbers; polygons with `i_overlay`, search with `rstar` (MIT or Apache-2.0).
+- **Interface:** `shapes(board)`, `near(place, radius)`, `distance(a, b)`, `groups(net)`, `openConnections(net)`. It finds out on which layers a via has a ring (A254), and all that check, fill, draw or write a board go by that. Works on whole numbers; polygons with `i_overlay`, search with `rstar` (MIT or Apache-2.0).
 - Pure: no I/O.
 
 ### CopperFiller (new) · Pure
@@ -212,7 +212,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ## Rendering
 
 ### FlatView (new) · Pure
-- **Interface:** `page(circuit, page)`, `board(state, layers)` → a scene in pieces, one per layer and kind, each with a mark of its content, so that only changed pieces are sent on; `pdf(circuit)`.
+- **Interface:** `page(circuit, page)`, `board(state, layers)` → a scene in pieces, one per layer and kind, each with a mark of its content, so that only changed pieces are sent on; `pdf(circuit)`. The name and the value of a component have ids of their own (A255).
 - Pure: no I/O.
 
 ### Renderer (modified) · Full
@@ -264,17 +264,17 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ## Desktop
 
 ### AppShell (modified) · Compact
-- Sends changed documents and changed pieces of a scene instead of the whole project; the event `job` carries progress; settings for the own library and KiCad's folder. **Failure behavior:** as in release 1.
+- Sends changed documents and changed pieces of a scene instead of the whole project; the event `job` carries progress; settings for the own library and KiCad's folder. The installer takes the router of an earlier version away before it brings its own (A256). **Failure behavior:** as in release 1.
 - Depends on: RoutingJobs, PartLibrary
 
 ### CircuitUI (new) · Compact
-- **Interface:** place, move, turn, mirror, delete; wires, names, supply symbols, unused pins; pages; values and footprints; export as PDF.
+- **Interface:** place, move, turn, mirror, delete, also the name or value of a component alone; wires, names, supply symbols, unused pins; pages; values and footprints; export as PDF. What a click is meant for is decided as in BoardUI (A257).
 - **Failure behavior:** a refused change leaves the page as the session reports it, with the reason; for NETS_WOULD_JOIN it asks which name stays.
 - **Security:** names are shown as text, never as HTML.
 - Depends on: AppShell, Renderer
 
 ### BoardUI (new) · Compact
-- **Interface:** move, turn, flip, lock; tracks and vias; areas; outline, layers, rules, texts; router, suggested placement, factory export. One folder with a group of files for each tool.
+- **Interface:** move, turn, flip, lock, and move the name or value of a component alone; tracks and vias; areas; outline, layers, rules, texts; router, suggested placement, factory export. One folder with a group of files for each tool. The Renderer tells what is drawn at a place; what a click there is meant for is decided here, only for selecting (A257).
 - **Failure behavior:** as CircuitUI. While the router works, editing is off and Stop is shown.
 - **Security:** input is validated again by ElectronicsModel; export paths come from the system's file dialog.
 - Depends on: AppShell, Renderer

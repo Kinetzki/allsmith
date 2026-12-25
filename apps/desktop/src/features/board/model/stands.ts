@@ -1,4 +1,4 @@
-import type { Board, BoardEdit, LooseFootprint, Placement, Side } from "../../../shared/contract";
+import type { Board, BoardEdit, LooseFootprint, Placement, Side, TextPlace } from "../../../shared/contract";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { draw } from "./edits";
 
@@ -8,7 +8,13 @@ export interface Stance {
   angle: number;
   side: Side;
   locked: boolean;
+  /** Where they stand once someone has moved them. */
+  reference_text: TextPlace | null;
+  value_text: TextPlace | null;
 }
+
+/** What the board keeps of a footprint that has a place on it. */
+export type Footing = Placement | LooseFootprint;
 
 /** Footprints that have a place on the board. */
 export interface Standings {
@@ -24,14 +30,14 @@ export const standingsAmong = ({ placements, loose }: Board, names: string[]): S
   };
 };
 
-export const stancesOf = ({ placements, loose }: Standings): Stance[] => [...placements, ...loose];
+export const footingsOf = ({ placements, loose }: Standings): Footing[] => [...placements, ...loose];
 
 /** Gives each of them what is wanted. Those that have it already are left alone. */
-export function standEdits({ placements, loose }: Standings, wanted: (stance: Stance) => Partial<Stance>): BoardEdit[] {
-  const changed = <T extends Stance>(stances: T[]): T[] =>
-    stances.flatMap((stance) => {
-      const next = { ...stance, ...wanted(stance) };
-      return isSameStance(stance, next) ? [] : next;
+export function standEdits({ placements, loose }: Standings, wanted: (footing: Footing) => Partial<Stance>): BoardEdit[] {
+  const changed = <T extends Footing>(footings: T[]): T[] =>
+    footings.flatMap((footing) => {
+      const next = { ...footing, ...wanted(footing) };
+      return isSameStance(footing, next) ? [] : next;
     });
   const drawn = changed(loose);
   return [
@@ -41,7 +47,13 @@ export function standEdits({ placements, loose }: Standings, wanted: (stance: St
 }
 
 const isSameStance = (a: Stance, b: Stance): boolean =>
-  a.at[0] === b.at[0] && a.at[1] === b.at[1] && a.angle === b.angle && a.side === b.side && a.locked === b.locked;
+  a.at[0] === b.at[0] &&
+  a.at[1] === b.at[1] &&
+  a.angle === b.angle &&
+  a.side === b.side &&
+  a.locked === b.locked &&
+  a.reference_text === b.reference_text &&
+  a.value_text === b.value_text;
 
 /** Turned over left to right where it lies, as the app does it for F. */
 export const turnedOnto = (side: Side) => (stance: Stance): Partial<Stance> =>

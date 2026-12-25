@@ -2,7 +2,7 @@
 
 use std::{cell::OnceCell, collections::BTreeSet};
 
-use allsmith_copper_geometry::{Piece, RegionMap};
+use allsmith_copper_geometry::{Piece, RegionMap, covered};
 use allsmith_electronics_model::{Area, AreaKind, Bounds, CopperLayer, Layer, NetName, Patch, Point, Region};
 use allsmith_electronics_state::{BoardItem, BoardRule, FilledArea};
 
@@ -27,6 +27,7 @@ struct Claim<'a> {
     net: Option<&'a NetName>,
     priority: u32,
     bounds: Bounds,
+    covered: Vec<Region>,
     map: OnceCell<RegionMap>,
 }
 
@@ -35,7 +36,8 @@ fn check_overlaps(ground: &Ground, findings: &mut Findings) {
     let claims = ground.state.board.areas.iter().filter_map(|area| {
         let AreaKind::Copper { net, priority, .. } = &area.kind else { return None };
         let bounds = Bounds::of(area.outline.iter().copied())?;
-        Some(Claim { area, net: net.as_ref(), priority: *priority, bounds, map: OnceCell::new() })
+        let covered = covered(area);
+        Some(Claim { area, net: net.as_ref(), priority: *priority, bounds, covered, map: OnceCell::new() })
     });
     let claims: Vec<_> = claims.collect();
     let mut count = 0;
@@ -78,8 +80,7 @@ impl Claim<'_> {
 
     /// The first side of this one that touches the other or lies in it.
     fn meets(&self, other: &Self) -> Option<Line> {
-        let region = || Region { outline: other.area.outline.clone(), holes: other.area.cutouts.clone() };
-        let map = other.map.get_or_init(|| RegionMap::new(&[region()]));
+        let map = other.map.get_or_init(|| RegionMap::new(&other.covered));
         self.sides().find(|side| !map.touched_by(side, 0).is_empty())
     }
 
@@ -89,7 +90,7 @@ impl Claim<'_> {
     }
 
     fn sides(&self) -> impl Iterator<Item = Line> + Clone {
-        std::iter::once(&self.area.outline).chain(&self.area.cutouts).flat_map(|ring| lines(ring))
+        self.covered.iter().flat_map(Region::rings).flat_map(lines)
     }
 }
 

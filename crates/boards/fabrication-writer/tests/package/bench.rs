@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_electronics_model::{testing::chip, *};
 use allsmith_electronics_state::{BoardState, FilledArea, FootprintOwner, Outline, PlacedFootprint};
@@ -74,6 +74,7 @@ pub struct Bench {
     pub outline: Outline,
     pub footprints: Vec<PlacedFootprint>,
     pub areas: Vec<Arc<FilledArea>>,
+    pub bare_vias: BTreeMap<ViaId, LayerSet>,
 }
 
 impl Bench {
@@ -84,6 +85,7 @@ impl Bench {
             outline: Outline::Closed { edge, cutouts: Vec::new() },
             footprints: Vec::new(),
             areas: Vec::new(),
+            bare_vias: BTreeMap::new(),
         }
     }
 
@@ -121,6 +123,7 @@ impl Bench {
             footprints: self.footprints.iter().cloned().map(Arc::new).collect(),
             open_connections: Vec::new(),
             areas: self.areas.clone(),
+            bare_vias: self.bare_vias.clone(),
             problems: Vec::new(),
             is_settled: true,
         }

@@ -17,13 +17,13 @@ interface Passage {
 }
 
 /**
- * Whether an outline encircles anything twice, or some of it the other way round. The app fills no such area. An
- * outline that only touches itself is none.
+ * Whether an outline runs around some places one way, and around others the other way. The app fills only the larger
+ * part, as KiCad does. An outline that only touches itself is none.
  *
  * Between the heights of two corners that follow each other, all sides are straight. Two of them that cross there have
  * another order at the top of this strip than at its bottom, so that it is enough to look at both.
  */
-export function crossesItself(outline: Vec2[]): boolean {
+export function runsBothWays(outline: Vec2[]): boolean {
   const corners = outline.map(([x, y]): Vec2 => [Math.round(x * NANOMETRES), Math.round(y * NANOMETRES)]);
   const sides = sidesOf(corners);
   const heights = [...new Set(corners.map(([, y]) => y))].toSorted((a, b) => a - b);
@@ -38,12 +38,11 @@ export function crossesItself(outline: Vec2[]): boolean {
       most = Math.max(most, times);
     }
   });
-  return most - least > 1;
+  return least < 0 && most > 0;
 }
 
-/** The app takes such an area, but fills it with nothing. */
 export const warnOfCrossing = (outline: Vec2[]): string | undefined =>
-  crossesItself(outline) ? "The outline crosses itself. Like this the area stays empty." : undefined;
+  runsBothWays(outline) ? "The outline crosses itself. Like this a part of the area stays empty." : undefined;
 
 const sidesOf = (corners: Vec2[]): Side[] =>
   corners.flatMap((from, index): Side[] => {

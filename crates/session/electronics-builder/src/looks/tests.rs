@@ -17,6 +17,7 @@ fn board_state(board: Board, footprints: Vec<Arc<PlacedFootprint>>) -> BoardStat
         footprints,
         open_connections: Vec::new(),
         areas: Vec::new(),
+        bare_vias: Default::default(),
         problems: Vec::new(),
         is_settled: true,
     }
@@ -29,6 +30,8 @@ fn copper_is_known_by_its_place_size_and_net() {
     assert_eq!(of_via(&via("GND", Point::nm(1, -2))), "1,-2 600000 300000 F.Cu B.Cu GND");
     let without_net = Via { net: None, ..Via::clone(&via("GND", Point::ORIGIN)) };
     assert_eq!(of_via(&without_net), "0,0 600000 300000 F.Cu B.Cu ");
+    let with_fewer_rings = Via { rings: ViaRings::JoinedAndEnds, ..Via::clone(&via("GND", Point::ORIGIN)) };
+    assert_eq!(of_via(&with_fewer_rings), "0,0 600000 300000 F.Cu B.Cu GND joined and ends");
 }
 
 #[test]

@@ -2,6 +2,7 @@ import type { Page, Project } from "../../../shared/contract";
 import type { Details } from "../../../shared/flat/DetailsPanel";
 import { componentFacts, nameIn, statusFact } from "../../../shared/flat/facts";
 import { distance2 } from "../../../shared/geometry/vector";
+import { TITLES } from "../../../shared/model/captions";
 import type { Fact } from "../../../shared/ui";
 import { formatLengthWithUnit } from "../../../shared/units/length";
 import type { PageItem } from "./items";
@@ -30,6 +31,13 @@ export function detailsOf(project: Project, page: Page, item: PageItem): Details
           ["Component", component.reference],
           ...statusFact(use?.type === "unused" && "not connected on purpose"),
         ],
+      };
+    }
+    case "caption": {
+      const { caption, component } = item;
+      return {
+        title: TITLES[caption],
+        facts: [["Text", component[caption] || "None"], ["Component", component.reference], where],
       };
     }
     case "supply": {

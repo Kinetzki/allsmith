@@ -63,6 +63,21 @@ fn every_step_is_read_as_it_is_written() {
             CircuitStep::Place { component: "R1".into(), unit: 1, page: None, at: None, turn: None, mirrored: None },
         ),
         (
+            r#""place_text", "component": "R1", "unit": 2, "which": "value", "at": [50.8, 101.6], "turn": 90, "hidden": false,
+            "reset": true"#
+                .into(),
+            CircuitStep::PlaceText {
+                component: "R1".into(),
+                unit: 2,
+                which: Caption::Value,
+                at: Some(at),
+                turn: Some(Turn::Quarter),
+                hidden: Some(false),
+                reset: true,
+            },
+        ),
+        (r#""place_text", "component": "R1", "which": "reference""#.into(), place_text("R1", Caption::Reference)),
+        (
             r#""move", "items": ["R1"], "by": [0, 1.27], "turn": 0, "mirrored": false, "around": null"#.into(),
             move_by(&["R1"], (0, 1_270)),
         ),
@@ -138,7 +153,7 @@ fn agents_see_every_step_with_its_fields() {
     let schema = serde_json::to_value(schemars::schema_for!(CircuitStep)).unwrap();
     let steps = schema["oneOf"].as_array().expect("one schema for each step");
     let names: Vec<&str> = steps.iter().filter_map(|step| step["properties"]["type"]["const"].as_str()).collect();
-    assert_eq!(names.len(), 17, "{names:?}");
+    assert_eq!(names.len(), 18, "{names:?}");
     let change = steps.iter().find(|step| step["properties"]["type"]["const"] == "change_component").unwrap();
     assert!(change["properties"]["fields"].is_object(), "its fields stand beside its name: {change}");
 }

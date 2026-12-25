@@ -132,6 +132,7 @@
    "diameter": 600000,
    "hole": 300000,
    "layers": ["F.Cu", "B.Cu"],
+   "rings": ["F.Cu", "B.Cu"],
    "net": "/LED"
   }
  ],

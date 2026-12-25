@@ -105,6 +105,7 @@ def via(item, copper):
         "diameter": max(item.GetWidth(layer) for layer in copper if item.IsOnLayer(layer)),
         "hole": item.GetDrillValue(),
         "layers": [pcbnew.LSET.Name(layer) for layer in layers],
+        "rings": [pcbnew.LSET.Name(layer) for layer in copper if item.IsOnLayer(layer) and item.FlashLayer(layer)],
         "net": item.GetNetname(),
     }
 

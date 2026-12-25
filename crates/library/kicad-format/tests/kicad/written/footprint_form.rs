@@ -40,8 +40,7 @@ pub fn sorted<T: Serialize>(items: impl Iterator<Item = T>) -> Vec<Value> {
 
 /// Every text covers the same area in two ways, of which KiCad knows only the one that is not on its head.
 pub fn place(place: &TextPlace) -> TextPlace {
-    let place = if place.angle.degrees() >= 180.0 { place.turned_around() } else { *place };
-    TextPlace { style: style(&place.style), ..place }
+    TextPlace { style: style(&place.style), ..*place }.upright()
 }
 
 /// With a pen that KiCad has.

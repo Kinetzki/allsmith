@@ -61,7 +61,7 @@ For Codex, use `codex mcp add` instead of `claude mcp add`. The agent now works 
 |---|---|---|
 | project folder | `cargo test --tests -p allsmith-session` | Tests one crate. The fastest check while working on it, because nothing that depends on it is compiled |
 | project folder | `cargo quick` | Runs the Rust tests that need next to no time, with the real geometry library |
-| project folder | `cargo full` | Runs all Rust tests. Some of them need KiCad 10, Microsoft Edge or the result of `npm run portable` |
+| project folder | `cargo full` | Runs all Rust tests. Some of them need KiCad 10, Microsoft Edge, the result of `npm run portable` or NSIS, which `npm run bundle` downloads |
 | `apps/desktop` | `npm test` | Runs the interface tests |
 | `apps/desktop` | `npm run test:window` | Moves a component in the window of the built app, without showing it. Needs the result of `npm run portable` |
 | `apps/desktop` | `npm run tauri dev` | Starts the app and reloads the interface when you change it |

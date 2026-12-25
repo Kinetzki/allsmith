@@ -10,7 +10,7 @@ use allsmith_flat_view::page;
 
 use crate::support::{
     assert_near, counted, mm, names,
-    pages::{PEN, component, pen_strokes, state},
+    pages::{PEN, caption, component, pen_strokes, state},
     piece, strokes,
 };
 
@@ -57,6 +57,7 @@ fn t_flat_01_everything_on_a_page_is_drawn_once_with_its_name() {
     let pin = |reference: &str, number: &str| {
         PageItem::Pin { component: sample.id_of(reference), number: number.into() }.to_string()
     };
+    let written = |kind: Caption, reference: &str| caption(&sample, kind, reference, 1);
     let supply = PageItem::Supply(supply.id).to_string();
     let nothing = String::new;
     let mut expected = vec![
@@ -77,12 +78,12 @@ fn t_flat_01_everything_on_a_page_is_drawn_once_with_its_name() {
         ("pins/wires", pin("U1", "3"), (1, 0)),
         ("pins/nets", pin("U1", "3"), (pen_strokes("SDA"), 0)),
         ("pins/unused", pin("U1", "4"), (2, 0)),
-        ("symbols/references", unit("R1"), (pen_strokes("R1"), 0)),
-        ("symbols/references", unit("U1"), (pen_strokes("U1"), 0)),
-        ("symbols/references (not fitted)", unit("C1"), (pen_strokes("C1"), 0)),
-        ("symbols/values", unit("R1"), (pen_strokes("10k"), 0)),
+        ("symbols/references", written(Caption::Reference, "R1"), (pen_strokes("R1"), 0)),
+        ("symbols/references", written(Caption::Reference, "U1"), (pen_strokes("U1"), 0)),
+        ("symbols/references (not fitted)", written(Caption::Reference, "C1"), (pen_strokes("C1"), 0)),
+        ("symbols/values", written(Caption::Value, "R1"), (pen_strokes("10k"), 0)),
         ("symbols/values", supply.clone(), (pen_strokes("GND"), 0)),
-        ("symbols/values (not fitted)", unit("C1"), (pen_strokes("100n"), 0)),
+        ("symbols/values (not fitted)", written(Caption::Value, "C1"), (pen_strokes("100n"), 0)),
         ("pins/lines", supply.clone(), (1, 0)),
         ("pins/names", supply.clone(), (pen_strokes("GND"), 0)),
         ("pins/numbers", supply, (pen_strokes("1"), 0)),

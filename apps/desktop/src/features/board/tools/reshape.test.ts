@@ -34,7 +34,7 @@ beforeEach(() => {
   session.set({ pending: 0 });
 });
 
-const CROSSED = "The outline crosses itself. Like this the area stays empty.";
+const CROSSED = "The outline crosses itself. Like this a part of the area stays empty.";
 
 describe("the corners of a selected area", () => {
   it.each<[string, Vec2, Vec2, number, Vec2[], string]>([

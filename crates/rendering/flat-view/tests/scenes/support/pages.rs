@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use allsmith_electronics_model::{Component, Symbol, TextStyle, testing::Sample};
-use allsmith_electronics_state::{CircuitState, Netlist};
+use allsmith_electronics_model::{Caption, Component, Symbol, TextStyle, testing::Sample};
+use allsmith_electronics_state::{CircuitState, Netlist, PageItem};
 use allsmith_flat_scene::FlatScene;
 use allsmith_flat_view::page;
 
@@ -27,6 +27,11 @@ pub fn first_page(sample: &Sample) -> FlatScene {
 pub fn component<'a>(sample: &'a mut Sample, reference: &str) -> &'a mut Component {
     let mut components = sample.circuit.components.iter_mut();
     Arc::make_mut(components.find(|component| component.reference == reference).expect("the component is there"))
+}
+
+/// The name of its reference or value in the picture.
+pub fn caption(sample: &Sample, caption: Caption, reference: &str, unit: u16) -> String {
+    PageItem::Caption { caption, component: sample.id_of(reference), unit }.to_string()
 }
 
 pub fn symbol<'a>(sample: &'a mut Sample, name: &str) -> &'a mut Symbol {

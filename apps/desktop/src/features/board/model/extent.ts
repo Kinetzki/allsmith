@@ -1,12 +1,18 @@
 import type { Shape } from "../../../shared/contract";
-import { areaOf, type Box, boxAround, grown, isCrossing, isInside, isTouching } from "../../../shared/flat/box";
+import { smallestAround, type Surrounding } from "../../../shared/flat/around";
+import { type Box, boxAround, boxCorners, grown, isCrossing, isInside, isTouching } from "../../../shared/flat/box";
+import { sizeOf } from "../../../shared/flat/ring";
 import { pointsOf } from "../../../shared/flat/shapes";
-import { extentOfText } from "../../../shared/flat/textExtent";
+import { cornersOfText } from "../../../shared/flat/textExtent";
+import type { Spot } from "../../../shared/flat/tool";
 import type { Vec2 } from "../../../shared/geometry/vector";
+import { CAPTIONS } from "../../../shared/model/captions";
 import { layersIn } from "../layers/stack";
+import { captionOf } from "./captions";
+import { isOnBack } from "./marks";
 import type { OpenBoard } from "./open";
 import { cornersOf } from "./pads";
-import { fromBoard, onBoard, type Standing, standingOn, turnedOver } from "./standing";
+import { onBoard, type Stand, type Standing, standingOn, turnedOver } from "./standing";
 
 /** What lies in a box completely, or everything that it touches. Only what can be seen counts. */
 export function itemsIn(open: OpenBoard, box: Box, takesTouched: boolean): string[] {
@@ -28,7 +34,7 @@ export function itemsIn(open: OpenBoard, box: Box, takesTouched: boolean): strin
     )),
     ...named("area", board.areas.filter(({ layers, outline }) => isShown(...layers) && isMet(outline, true))),
     ...named("text", board.texts.filter(({ text: { layer, text, place } }) =>
-      isShown(layer) && isMeant(extentOfText(text, place)),
+      isShown(layer) && isMeant(boxAround(cornersOfText(text, place, isOnBack(layer)))),
     )),
     ...named("drawing", board.drawings.filter(({ drawing: { layer, shape } }) =>
       isShown(layer) && (hasLines(shape) ? isMet(shape.points, shape.type === "polygon") : isMeant(boxAround(pointsOf(shape)))),
@@ -36,15 +42,44 @@ export function itemsIn(open: OpenBoard, box: Box, takesTouched: boolean): strin
   ];
 }
 
-/** The footprint that lies around a place, such as between its pads. The smallest when there are several. */
-export function footprintAround(open: OpenBoard, place: Vec2): string | undefined {
+/**
+ * What a click is meant for. Where nothing is drawn, or only an area, that is the smallest thing around the place, such
+ * as a text between its letters or a footprint between its pads (A257).
+ */
+export function meantAt(open: OpenBoard, { at, item }: Spot): string | undefined {
+  const area = open.board.areas.find(({ id }) => item === `area:${id}`);
+  if (item !== undefined && !area) return item;
+  return smallestAround(open, surroundingsOn, at, area && sizeOf(area.outline)) ?? item;
+}
+
+function surroundingsOn(open: OpenBoard): Surrounding[] {
+  const { project, board } = open;
   const isShown = shownIn(open);
-  const around = standingOn(open.project, open.board).flatMap((standing) => {
-    const extent = boxAround(seenOf(standing, isShown));
-    const at = fromBoard(standing.stand, place);
-    return extent && isInside({ min: at, max: at }, extent) ? { item: standing.item, size: areaOf(extent) } : [];
+  // A board can have hundreds of the same footprint.
+  const extents = new Map<string, Box | undefined>();
+  const extentOf = (standing: Standing) => {
+    const kind = `${standing.stand.side} ${standing.footprint?.id}`;
+    if (!extents.has(kind)) extents.set(kind, boxAround(seenOf(standing, isShown)));
+    return extents.get(kind);
+  };
+  const footprints = standingOn(project, board).flatMap((standing) => {
+    const { item, of, stand, footprint } = standing;
+    const placed = (corners: Vec2[]) => corners.map((corner) => onBoard(stand, corner));
+    const extent = extentOf(standing);
+    const captions = CAPTIONS.flatMap((caption) => {
+      const text = captionOf(footprint, stand, caption);
+      if (!text || text.place.hidden || !isShown(asSeen(stand, text.layer))) return [];
+      const corners = placed(cornersOfText(of[caption], text.place, isOnBack(text.layer)));
+      return { item: `${caption}:${item}`, corners };
+    });
+    return extent ? [{ item, corners: placed(boxCorners(extent)) }, ...captions] : captions;
   });
-  return around.sort((a, b) => a.size - b.size)[0]?.item;
+  const texts = board.texts.flatMap(({ id, text: { layer, text, place } }) =>
+    isShown(layer) && !place.hidden
+      ? { item: `text:${id}`, corners: cornersOfText(text, place, isOnBack(layer)) }
+      : [],
+  );
+  return [...footprints, ...texts];
 }
 
 type IsShown = (...layers: string[]) => boolean;
@@ -54,12 +89,15 @@ const shownIn = ({ board, view }: OpenBoard): IsShown => (...layers) =>
 
 /** What a footprint reaches to on the layers that are shown, as it has it itself. Without reference and value. */
 function seenOf({ stand, footprint }: Standing, isShown: IsShown): Vec2[] {
-  const isSeen = (layers: string[]) => isShown(...(stand.side === "front" ? layers : layers.map(turnedOver)));
+  const isSeen = (layers: string[]) => isShown(...layers.map((layer) => asSeen(stand, layer)));
   return [
     ...(footprint?.pads ?? []).filter(({ layers }) => isSeen(layers)).flatMap(cornersOf),
     ...(footprint?.drawings ?? []).filter(({ layer }) => isSeen([layer])).flatMap(({ shape }) => pointsOf(shape)),
   ];
 }
+
+/** The layer of the board on which something of a footprint lies. */
+const asSeen = ({ side }: Stand, layer: string): string => (side === "front" ? layer : turnedOver(layer));
 
 const hasLines = (shape: Shape): shape is Extract<Shape, { type: "lines" | "polygon" }> =>
   shape.type === "lines" || shape.type === "polygon";

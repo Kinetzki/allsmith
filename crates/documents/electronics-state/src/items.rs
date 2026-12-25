@@ -2,13 +2,21 @@
 
 use std::{fmt, str::FromStr};
 
-use allsmith_electronics_model::{AreaId, ComponentId, LabelId, LooseId, MarkId, SupplyId, TrackId, ViaId, WireId};
+use allsmith_electronics_model::{
+    AreaId, Caption, ComponentId, LabelId, LooseId, MarkId, SupplyId, TrackId, ViaId, WireId,
+};
 use thiserror::Error;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PageItem {
     /// `unit` counts from 1.
     Unit {
+        component: ComponentId,
+        unit: u16,
+    },
+    /// Of a unit. It can be moved on its own.
+    Caption {
+        caption: Caption,
         component: ComponentId,
         unit: u16,
     },
@@ -26,6 +34,7 @@ impl fmt::Display for PageItem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unit { component, unit } => write!(f, "unit:{component}:{unit}"),
+            Self::Caption { caption, component, unit } => write!(f, "{caption}:{component}:{unit}"),
             Self::Pin { component, number } => write!(f, "pin:{component}:{number}"),
             Self::Supply(id) => write!(f, "supply:{id}"),
             Self::Wire(id) => write!(f, "wire:{id}"),
@@ -55,6 +64,11 @@ impl fmt::Display for FootprintOwner {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum BoardItem {
     Footprint(FootprintOwner),
+    /// Of a footprint with a place on the board. It can be moved on its own.
+    Caption {
+        caption: Caption,
+        owner: FootprintOwner,
+    },
     /// `index` counts the pads of the footprint from 0, because several can share a number.
     Pad {
         owner: FootprintOwner,
@@ -67,10 +81,21 @@ pub enum BoardItem {
     Drawing(MarkId),
 }
 
+impl BoardItem {
+    /// The footprint that it is or belongs to.
+    pub fn owner(self) -> Option<FootprintOwner> {
+        match self {
+            Self::Footprint(owner) | Self::Caption { owner, .. } | Self::Pad { owner, .. } => Some(owner),
+            Self::Track(_) | Self::Via(_) | Self::Area(_) | Self::Text(_) | Self::Drawing(_) => None,
+        }
+    }
+}
+
 impl fmt::Display for BoardItem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Footprint(owner) => owner.fmt(f),
+            Self::Caption { caption, owner } => write!(f, "{caption}:{owner}"),
             Self::Pad { owner, index } => write!(f, "pad:{owner}:{index}"),
             Self::Track(id) => write!(f, "track:{id}"),
             Self::Via(id) => write!(f, "via:{id}"),
@@ -106,10 +131,18 @@ impl FromStr for BoardItem {
 
 fn on_page(name: &str) -> Option<PageItem> {
     let (kind, id) = name.split_once(':')?;
+    let unit = || {
+        let (component, unit) = id.split_once(':')?;
+        Some((component.parse().ok()?, unit.parse().ok()?))
+    };
+    if let Some(caption) = caption(kind) {
+        let (component, unit) = unit()?;
+        return Some(PageItem::Caption { caption, component, unit });
+    }
     Some(match kind {
         "unit" => {
-            let (component, unit) = id.split_once(':')?;
-            PageItem::Unit { component: component.parse().ok()?, unit: unit.parse().ok()? }
+            let (component, unit) = unit()?;
+            PageItem::Unit { component, unit }
         }
         "pin" => {
             let (component, number) = id.split_once(':')?;
@@ -125,12 +158,14 @@ fn on_page(name: &str) -> Option<PageItem> {
 
 fn on_board(name: &str) -> Option<BoardItem> {
     let (kind, id) = name.split_once(':')?;
+    if let Some(caption) = caption(kind) {
+        return Some(BoardItem::Caption { caption, owner: owner(id)? });
+    }
     Some(match kind {
-        "component" | "loose" => BoardItem::Footprint(owner(kind, id)?),
+        "component" | "loose" => BoardItem::Footprint(owner(name)?),
         "pad" => {
-            let (owner_name, index) = id.rsplit_once(':')?;
-            let (kind, id) = owner_name.split_once(':')?;
-            BoardItem::Pad { owner: owner(kind, id)?, index: index.parse().ok()? }
+            let (footprint, index) = id.rsplit_once(':')?;
+            BoardItem::Pad { owner: owner(footprint)?, index: index.parse().ok()? }
         }
         "track" => BoardItem::Track(id.parse().ok()?),
         "via" => BoardItem::Via(id.parse().ok()?),
@@ -141,7 +176,12 @@ fn on_board(name: &str) -> Option<BoardItem> {
     })
 }
 
-fn owner(kind: &str, id: &str) -> Option<FootprintOwner> {
+fn caption(kind: &str) -> Option<Caption> {
+    Caption::ALL.into_iter().find(|caption| caption.of("reference", "value") == kind)
+}
+
+fn owner(name: &str) -> Option<FootprintOwner> {
+    let (kind, id) = name.split_once(':')?;
     match kind {
         "component" => id.parse().ok().map(FootprintOwner::Component),
         "loose" => id.parse().ok().map(FootprintOwner::Loose),

@@ -91,9 +91,18 @@ impl TextPlace {
         self.style.patches(text).iter().map(|patch| patch.placed(frame)).collect()
     }
 
-    /// Covers the same area, but reads the other way.
-    pub fn turned_around(self) -> Self {
+    /// The same, but never upside down: it reads to the right or upwards.
+    pub fn upright(self) -> Self {
+        if !self.angle.is_on_its_head() {
+            return self;
+        }
         let (horizontal, vertical) = (self.style.horizontal.opposite(), self.style.vertical.opposite());
         Self { angle: self.angle + HALF_TURN, style: TextStyle { horizontal, vertical, ..self.style }, ..self }
+    }
+
+    /// Covers what its mirror image left to right would cover, but can still be read.
+    pub fn mirrored(self) -> Self {
+        let style = TextStyle { vertical: self.style.vertical.opposite(), ..self.style };
+        Self { angle: HALF_TURN - self.angle, style, ..self }
     }
 }

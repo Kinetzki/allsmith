@@ -97,7 +97,7 @@ fn graphics(footprint: &PlacedFootprint) -> impl Iterator<Item = CopperShape> {
     let item = BoardItem::Footprint(footprint.owner);
     let drawings = drawings.filter_map(move |(layer, patches)| shape(item, None, only(layer.copper()?), patches));
     let texts = footprint.written();
-    drawings.chain(texts.filter_map(move |text| written(item, &text, &footprint.reference, &footprint.value)))
+    drawings.chain(texts.filter_map(move |(_, text)| written(item, &text, &footprint.reference, &footprint.value)))
 }
 
 fn tracks(board: &Board) -> impl Iterator<Item = CopperShape> {

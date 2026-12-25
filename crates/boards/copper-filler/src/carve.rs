@@ -7,7 +7,6 @@ use i_overlay::{
         fill_rule::FillRule,
         overlay::{IntOverlayOptions, Overlay, ShapeType},
         overlay_rule::OverlayRule,
-        simplify::Simplify,
     },
     i_float::int::angle::Angle,
     i_shape::int::shape::{IntContour, IntShapes},
@@ -18,7 +17,7 @@ use i_overlay::{
 };
 
 use crate::{
-    contours::{around, counterclockwise, path, region, twice_the_area},
+    contours::{around, counterclockwise, path, region},
     job::{Job, MARGIN, Surface},
     spokes::Spoke,
 };
@@ -26,20 +25,20 @@ use crate::{
 /// How far corners may lie inside of a round edge that others are measured from. Less than the margin on every distance.
 const FINE: f64 = 0.8 * MARGIN as f64;
 
-/// In an order that depends on nothing but the job. None when the area's outline crosses itself or has no room.
+/// In an order that depends on nothing but the job. None when the area has no room.
 pub fn carve(job: &Job) -> Vec<Region> {
-    let own = counterclockwise(job.outline);
-    if crosses_itself(job.outline) {
-        return Vec::new();
-    }
+    let borders = || job.covered.iter().flat_map(Region::rings);
+    let own: Vec<_> = borders().map(path).collect();
     let mut knife = Knife(Overlay::new_custom(0, IntOverlayOptions::ogc(), Default::default()));
     let allowed = match job.board {
-        Some(edge) => knife.cut(OverlayRule::Intersect, [&own], [&counterclockwise(edge)]),
-        None => vec![vec![own]],
+        Some(edge) => knife.cut(OverlayRule::Intersect, &own, [&counterclockwise(edge)]),
+        None => vec![own],
     };
     let mut taken = Vec::new();
-    for (from, to) in job.outline.iter().zip(job.outline.iter().cycle().skip(1)) {
-        around(&[*from, *to], job.half, &mut taken);
+    for border in borders() {
+        for (from, to) in border.iter().zip(border.iter().cycle().skip(1)) {
+            around(&[*from, *to], job.half, &mut taken);
+        }
     }
     for obstacle in &job.obstacles {
         around(&obstacle.core, obstacle.radius, &mut taken);
@@ -108,13 +107,6 @@ fn round(by: i64, deviation: f64) -> IntOutlineStyle<i64> {
     let step = Angle::from_radians(turn_inside(by as f64, deviation)).unwrap_or_default();
     let options = ArcOptions { max_step: step, ..ArcOptions::default() };
     IntOutlineStyle::new(by).line_join(IntLineJoin::Round(options))
-}
-
-/// Then parts of it are encircled twice or the other way round, and the sizes differ by more than rounding does.
-fn crosses_itself(outline: &[Point]) -> bool {
-    let united = path(outline).simplify(FillRule::NonZero, IntOverlayOptions::ogc());
-    let size: f64 = united.into_iter().map(|shape| region(shape).area() * 1e12).sum();
-    (size - twice_the_area(outline).unsigned_abs() as f64 / 2.0).abs() > length(outline)
 }
 
 fn length(ring: &[Point]) -> f64 {

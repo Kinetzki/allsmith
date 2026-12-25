@@ -16,6 +16,7 @@ testing = ["allsmith-electronics-model/testing"]
 [dependencies]
 allsmith-electronics-model.workspace = true
 allsmith-electronics-state.workspace = true
+i_overlay = "9.4"
 rstar = "0.14"
 
 [dev-dependencies]

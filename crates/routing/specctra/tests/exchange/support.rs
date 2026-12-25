@@ -19,6 +19,7 @@ pub fn state(scene: &Scene, areas: Vec<Arc<FilledArea>>) -> BoardState {
         footprints: scene.footprints.clone(),
         open_connections: Vec::new(),
         areas,
+        bare_vias: scene.copper().bare_vias().clone(),
         problems: Vec::new(),
         is_settled: true,
     }

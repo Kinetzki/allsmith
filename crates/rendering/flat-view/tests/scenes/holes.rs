@@ -70,6 +70,21 @@ fn holes_look_as_in_kicad() {
 }
 
 #[test]
+fn t_fab_07_a_layer_without_the_ring_of_a_via_shows_its_hole() {
+    let mut state = empty_state();
+    Arc::make_mut(&mut state.board).vias = vec![via("SDA", mm(10.0, 5.0))];
+    let id = state.board.vias[0].id;
+    state.bare_vias = [(id, layers(&["In1.Cu"]))].into();
+    for (shown, width) in [("F.Cu", 0.6), ("In1.Cu", 0.3), ("In2.Cu", 0.6)] {
+        let scene = board(&state, &showing(&[shown]));
+        // Below the hole lies what a click on it finds.
+        let copper = piece(&scene, &format!("{shown}/vias"));
+        assert_near(&strokes(copper, &BoardItem::Via(id).to_string()), &[[10.0, 5.0, 10.0, 5.0, width]]);
+        assert_near(&strokes(piece(&scene, "holes/vias"), ""), &[[10.0, 5.0, 10.0, 5.0, 0.3]]);
+    }
+}
+
+#[test]
 fn a_thin_ring_leaves_no_room_for_a_whole_wall() {
     let mut state = with_pad(|pad| {
         pad.kind = PadKind::Through;

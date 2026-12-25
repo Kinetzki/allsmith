@@ -303,6 +303,10 @@ impl LayerSet {
         Self(self.0 | other.0)
     }
 
+    pub fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
+    }
+
     pub fn iter(self) -> impl Iterator<Item = Layer> {
         (0..COUNT).filter(move |index| self.0 & (1 << index) != 0).map(Layer::at)
     }

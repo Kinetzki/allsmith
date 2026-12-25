@@ -78,6 +78,7 @@ fn a_step_can_name_only_what_stands_on_a_page() {
     let cases = [
         (format!("pin:{r1}:1"), refusal(pin)),
         (format!("unit:{r1}:2"), refusal("unit 2 of R1 stands on no page")),
+        (format!("value:{r1}:2"), refusal("unit 2 of R1 stands on no page")),
         ("wire:1".to_owned(), refusal("`wire:1` names nothing on a page")),
         (format!("wire:{wire}"), missing("wire", wire.to_string())),
         ("R7".to_owned(), missing("component", "R7".into())),

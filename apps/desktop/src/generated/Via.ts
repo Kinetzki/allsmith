@@ -4,9 +4,10 @@ import type { Length } from "./Length";
 import type { NetName } from "./NetName";
 import type { Point } from "./Point";
 import type { ViaId } from "./ViaId";
+import type { ViaRings } from "./ViaRings";
 
 export type Via = { id: ViaId, net: NetName | null, at: Point, diameter: Length, hole: Length, 
 /**
  * The outermost layers it joins.
  */
-from: CopperLayer, to: CopperLayer, };
+from: CopperLayer, to: CopperLayer, rings: ViaRings, };

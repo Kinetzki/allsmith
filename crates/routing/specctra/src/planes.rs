@@ -2,6 +2,7 @@
 
 use std::cmp::Reverse;
 
+use allsmith_copper_geometry::covered;
 use allsmith_electronics_model::{Area, AreaKind, NetName};
 use i_triangle::i_overlay::i_shape::int::shape::IntShapes;
 
@@ -34,7 +35,10 @@ pub fn write_planes(ground: &Ground, nets: &[NetName], structure: &mut Lists) {
 }
 
 fn inside(area: &Area, ground: &Ground) -> IntShapes<i64> {
-    region(&area.outline, &area.cutouts, ground.origin)
+    if let AreaKind::Keepout { .. } = area.kind {
+        return region(&area.outline, &area.cutouts, ground.origin);
+    }
+    covered(area).iter().flat_map(|piece| region(&piece.outline, &piece.holes, ground.origin)).collect()
 }
 
 fn comes_first(area: &Area, other: &Area) -> bool {

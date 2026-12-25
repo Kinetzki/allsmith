@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use allsmith_electronics_model::{
-    Angle, BoardEdit, FootprintEdit, Length, LibraryRef, LooseFootprint, LooseId, NetName, Placement, Point, Side,
+    Angle, BoardEdit, Caption, Footprint, FootprintEdit, Frame, Length, LibraryRef, LooseFootprint, LooseId, NetName,
+    Placement, Point, Side, TextPlace,
 };
 use allsmith_electronics_state::FootprintOwner;
 use schemars::JsonSchema;
@@ -60,6 +61,67 @@ impl Place {
             ..before
         };
         Ok(BoardEdit::Place { placement })
+    }
+}
+
+/// Moves, turns, hides or shows the reference or the value of a component. It still goes along with the component. What
+/// you leave out stays as it was.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(inline)]
+pub struct PlaceText {
+    /// Such as `R1`. A footprint without a component also by its `item`, such as `loose:<uuid>`.
+    component: String,
+    which: Caption,
+    at: Option<Point>,
+    /// Where it reads to. A text that would stand on its head is turned around.
+    angle: Option<Angle>,
+    hidden: Option<bool>,
+    /// Puts it back to the place that the footprint has for it, before all else.
+    #[serde(default)]
+    reset: bool,
+}
+
+impl PlaceText {
+    pub fn resolve(self, desk: &Desk) -> Outcome<BoardEdit> {
+        let owner = desk.owner(&self.component)?;
+        let footprint = desk.footprint(owner)?;
+        match owner {
+            FootprintOwner::Component(id) => {
+                let waits = || {
+                    let name = &self.component;
+                    errors::invalid(format!(
+                        "{name} has no place on the board yet, so its texts lie beside it. Place it first"
+                    ))
+                };
+                let mut placement = Placement::clone(desk.board().placement(id).ok_or_else(waits)?);
+                let (frame, angle) = (placement.frame(), placement.angle);
+                let text = self.which.of(&mut placement.reference_text, &mut placement.value_text);
+                *text = self.placed(*text, &footprint, &frame, angle);
+                Ok(BoardEdit::Place { placement })
+            }
+            FootprintOwner::Loose(id) => {
+                let mut loose = desk.loose(id)?.clone();
+                let (frame, angle) = (loose.frame(), loose.angle);
+                let text = self.which.of(&mut loose.reference_text, &mut loose.value_text);
+                *text = self.placed(*text, &footprint, &frame, angle);
+                Ok(draw(loose))
+            }
+        }
+    }
+
+    /// `moved` is where it stands instead of where its footprint has it.
+    fn placed(&self, moved: Option<TextPlace>, own: &Footprint, frame: &Frame, angle: Angle) -> Option<TextPlace> {
+        let moved = moved.filter(|_| !self.reset);
+        if self.at.is_none() && self.angle.is_none() && self.hidden.is_none() {
+            return moved;
+        }
+        let place = moved.unwrap_or(self.which.of(&own.reference_text, &own.value_text).place);
+        let mut stands = place.on_board(frame, angle).upright();
+        stands.at = self.at.unwrap_or(stands.at);
+        stands.angle = self.angle.unwrap_or(stands.angle);
+        stands.hidden = self.hidden.unwrap_or(stands.hidden);
+        Some(stands.off_board(frame, angle))
     }
 }
 

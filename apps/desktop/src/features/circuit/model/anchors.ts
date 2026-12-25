@@ -2,6 +2,7 @@ import type { SymbolId } from "../../../shared/contract";
 import { boxAround } from "../../../shared/flat/box";
 import { snapped } from "../../../shared/flat/grid";
 import { middle2, type Vec2 } from "../../../shared/geometry/vector";
+import { CAPTIONS } from "../../../shared/model/captions";
 import { itemOf, type PageItem, symbolOf } from "./items";
 import { GRID, type OpenPage } from "./open";
 import { onPage, type Stand } from "./standing";
@@ -43,6 +44,8 @@ function originOf(item: Exclude<PageItem, { type: "wire" }>): Vec2 {
       return item.place.at;
     case "supply":
       return item.supply.at;
+    case "caption":
+      return onPage(item.place, item.text.at);
     case "label":
       return item.label.at;
     case "text":
@@ -57,16 +60,31 @@ export function movable(open: OpenPage, names: string[]): string[] {
     if (item?.type !== "pin") return item ? [name] : [];
     return [`unit:${item.component.id}:${item.place.unit}`];
   });
-  return [...new Set(moved)];
+  return withoutFollowing(open, [...new Set(moved)]);
 }
 
-/** Each unit with its pins, which have names of their own in the picture. */
-export function withPins(open: OpenPage, names: string[]): string[] {
-  return names.flatMap((name) => {
+/** Without the texts of units that are named as well, because they go where these go. */
+export const withoutFollowing = (open: OpenPage, names: string[]): string[] =>
+  names.filter((name) => {
+    const item = itemOf(open, name);
+    return item?.type !== "caption" || !names.includes(`unit:${item.component.id}:${item.place.unit}`);
+  });
+
+/** Each unit with its texts, which have names of their own in the picture. */
+export const withCaptions = (open: OpenPage, names: string[]): string[] =>
+  names.flatMap((name) => {
+    const item = itemOf(open, name);
+    if (item?.type !== "unit") return [name];
+    const captions = CAPTIONS.map((caption) => `${caption}:${item.component.id}:${item.place.unit}`);
+    return [name, ...captions.filter((caption) => itemOf(open, caption) !== undefined)];
+  });
+
+/** The same with its pins, which have names as well. */
+export const withParts = (open: OpenPage, names: string[]): string[] =>
+  withCaptions(open, names).flatMap((name) => {
     const item = itemOf(open, name);
     if (item?.type !== "unit") return [name];
     const { component, place } = item;
     const pins = symbolOf(open.project, component.symbol)?.units[place.unit - 1]?.pins ?? [];
     return [name, ...pins.map(({ number }) => `pin:${component.id}:${number}`)];
   });
-}

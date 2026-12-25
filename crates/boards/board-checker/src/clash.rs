@@ -8,7 +8,7 @@ use allsmith_electronics_state::{BoardItem, BoardRule};
 
 use crate::{
     findings::{Finding, sizes},
-    ground::{Ground, SNAP, TOLERANCE, can_have_net, is_pad, owner},
+    ground::{Ground, SNAP, TOLERANCE, can_have_net, is_pad},
     lines::meeting,
     names::{about, mm},
     nearest::Nearest,
@@ -67,7 +67,7 @@ impl<'a> Clash<'a> {
         let (gap, _) = closest(&copper.patches, slice::from_ref(&hole.patch))?;
         let layer = shared_layer(copper.layers, hole.layers)?;
         // What a footprint draws may cover the holes of the pads that it joins, but another of its pads may not.
-        let may_be_joined = hole.net.is_some() && !(is_pad(copper.item) && owner(copper.item) == owner(hole.item));
+        let may_be_joined = hole.net.is_some() && !(is_pad(copper.item) && copper.item.owner() == hole.item.owner());
         if !is_broken(gap, needed)
             || !ground.is_on_board(hole.item)
             || are_one_pad(ground, copper.item, hole.item)
@@ -75,6 +75,13 @@ impl<'a> Clash<'a> {
         {
             return None;
         }
+        // Where a via has no ring, its wall is the copper that everything else has to stay away from.
+        let as_copper = ground.copper.needed(copper.clearance, hole.clearance);
+        let (rule, needed, layer) = match shared_layer(copper.layers, ground.copper.bare_layers(hole.item)) {
+            Some(layer) if gap == 0.0 && can_have_net(copper.item) => (BoardRule::ShortingItems, as_copper, layer),
+            Some(layer) if is_broken(gap, as_copper) => (BoardRule::Clearance, as_copper, layer),
+            _ => (rule, needed, layer),
+        };
         Some(Self { rule, copper, other: Other::Hole(hole), layer, gap, needed })
     }
 
@@ -202,7 +209,7 @@ fn do_cross(a: &CopperShape, b: &CopperShape) -> bool {
 
 /// By their footprint (A176).
 fn are_joined_on_purpose(ground: &Ground, a: &CopperShape, b: &CopperShape) -> bool {
-    let is_within_footprint = owner(a.item).is_some() && owner(a.item) == owner(b.item);
+    let is_within_footprint = a.item.owner().is_some() && a.item.owner() == b.item.owner();
     let leads_to = |tied: &CopperShape, other: &CopperShape| {
         other.net.as_ref().is_some_and(|net| tied.tied.contains(net))
             && (is_within_footprint || can_have_net(tied.item) != can_have_net(other.item))
@@ -213,21 +220,21 @@ fn are_joined_on_purpose(ground: &Ground, a: &CopperShape, b: &CopperShape) -> b
 fn are_one_pad(ground: &Ground, a: BoardItem, b: BoardItem) -> bool {
     let (one, other) = (ground.pad(a), ground.pad(b));
     let is_same = one.zip(other).is_some_and(|(a, b)| !a.number.is_empty() && a.number == b.number);
-    is_same && owner(a) == owner(b)
+    is_same && a.owner() == b.owner()
 }
 
 fn are_in_one_tie(ground: &Ground, a: BoardItem, b: BoardItem) -> bool {
-    let footprint = owner(a).filter(|own| Some(*own) == owner(b)).and_then(|owner| ground.footprint(owner));
+    let footprint = a.owner().filter(|own| Some(*own) == b.owner()).and_then(|owner| ground.footprint(owner));
     let Some(((footprint, a), b)) = footprint.zip(ground.pad(a)).zip(ground.pad(b)) else { return false };
     footprint.footprint.net_ties.iter().any(|group| group.contains(&a.number) && group.contains(&b.number))
 }
 
 /// Copper may enter a pad of its own net that another footprint joins with others, however near these are.
 fn is_let_in(ground: &Ground, copper: &CopperShape, other: &CopperShape, layer: CopperLayer) -> bool {
-    if owner(copper.item) == owner(other.item) {
+    if copper.item.owner() == other.item.owner() {
         return false;
     }
-    let has_ties = owner(other.item).and_then(|owner| ground.footprint(owner));
+    let has_ties = other.item.owner().and_then(|owner| ground.footprint(owner));
     if has_ties.is_none_or(|footprint| footprint.footprint.net_ties.is_empty()) || !can_have_net(copper.item) {
         return false;
     }
@@ -239,7 +246,7 @@ fn is_let_in(ground: &Ground, copper: &CopperShape, other: &CopperShape, layer: 
 
 /// Whether the point lies on a pad of this net that the footprint of `item` joins with others.
 fn is_on_tie_pad(ground: &Ground, at: Point, net: Option<&NetName>, item: BoardItem, layer: CopperLayer) -> bool {
-    let Some(footprint) = owner(item).and_then(|owner| ground.footprint(owner)) else { return false };
+    let Some(footprint) = item.owner().and_then(|owner| ground.footprint(owner)) else { return false };
     let ties = &footprint.footprint.net_ties;
     if ties.is_empty() {
         return false;

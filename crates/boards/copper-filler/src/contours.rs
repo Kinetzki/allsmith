@@ -41,7 +41,7 @@ pub fn counterclockwise(corners: &[Point]) -> IntContour<i64> {
 }
 
 /// In square nanometres, above zero when the corners run counterclockwise.
-pub fn twice_the_area(corners: &[Point]) -> i128 {
+fn twice_the_area(corners: &[Point]) -> i128 {
     corners.iter().zip(corners.iter().cycle().skip(1)).map(|(a, b)| cross(*a, *b)).sum()
 }
 

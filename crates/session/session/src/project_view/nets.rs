@@ -40,7 +40,7 @@ fn on_page(state: &CircuitState, item: &PageItem) -> Option<NetName> {
             state.symbols.get(&supply.symbol)?.naming_pin()?;
             Some(net_called(state, &supply.net))
         }
-        PageItem::Unit { .. } | PageItem::Text(_) => None,
+        PageItem::Unit { .. } | PageItem::Caption { .. } | PageItem::Text(_) => None,
     }
 }
 
@@ -58,6 +58,6 @@ fn on_board(state: &BoardState, item: BoardItem) -> Option<NetName> {
         BoardItem::Via(id) => board.vias.iter().find(|via| via.id == id)?.net.clone(),
         BoardItem::Area(id) => board.areas.iter().find(|area| area.id == id)?.kind.net().cloned(),
         BoardItem::Drawing(id) => board.drawings.iter().find(|drawing| drawing.id == id)?.net.clone(),
-        BoardItem::Footprint(_) | BoardItem::Text(_) => None,
+        BoardItem::Footprint(_) | BoardItem::Caption { .. } | BoardItem::Text(_) => None,
     }
 }

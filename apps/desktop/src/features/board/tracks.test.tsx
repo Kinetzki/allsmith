@@ -356,7 +356,7 @@ describe("the via tool", () => {
     expect(copper(renderer).map(({ from, width }) => [from, width])).toEqual([[[13, 14], 0.6], [[13, 14], 0.3]]);
     await mouse.click([13.1, 14.1]);
     expect(readable(sentBoardEdits(fake))).toEqual([
-      lay([], [{ id: "#1", net: "LED", at: [13, 14], diameter: 0.6, hole: 0.3, from: "F.Cu", to: "B.Cu" }]),
+      lay([], [{ id: "#1", net: "LED", at: [13, 14], diameter: 0.6, hole: 0.3, from: "F.Cu", to: "B.Cu", rings: "all" }]),
     ]);
     expect(sentBoardLabels(fake)).toEqual(["Place via"]);
     expect(hint()).toBe("Copper leads through the board here already.");

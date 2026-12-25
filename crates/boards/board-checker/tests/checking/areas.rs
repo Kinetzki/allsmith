@@ -66,6 +66,21 @@ fn areas_of_one_net_must_not_overlap_unless_one_goes_first() {
 }
 
 #[test]
+fn areas_overlap_only_where_an_outline_that_crosses_itself_covers_something() {
+    let overlaps = |outline: &[[f64; 2]], [x, y]: [f64; 2]| {
+        let mut scene = board();
+        scene.area(&["F.Cu"], outline);
+        scene.area(&["F.Cu"], &rectangle([x - 0.5, y - 0.5], [x + 0.5, y + 0.5]));
+        !of_rule(&scene, BoardRule::ZonesIntersect).is_empty()
+    };
+    // Around its middle twice, and with a loop at a corner that runs the other way round.
+    let spiral = [[1.0, 1.0], [9.0, 1.0], [9.0, 9.0], [2.0, 9.0], [2.0, 2.0], [8.0, 2.0], [8.0, 8.0], [1.0, 8.0]];
+    let corner = [[1.0, 1.0], [9.0, 1.0], [9.0, 0.0], [7.0, 0.0], [7.0, 7.0], [1.0, 7.0]].map(|[x, y]| [x, y + 1.0]);
+    assert!(overlaps(&spiral, [5.0, 5.0]));
+    assert!(overlaps(&corner, [4.0, 5.0]) && !overlaps(&corner, [8.0, 1.5]));
+}
+
+#[test]
 fn a_piece_that_leads_to_no_pad_is_a_warning() {
     let mut scene = board();
     scene.pad(surface_pad(round(1.0)), [15.0, 15.0], Side::Front);

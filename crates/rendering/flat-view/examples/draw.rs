@@ -117,6 +117,7 @@ fn draw_board(footprints: &[Arc<Footprint>], model: Board, view: &BoardView) -> 
         footprints,
         open_connections: Vec::new(),
         areas,
+        bare_vias: copper.bare_vias().clone(),
         problems: Vec::new(),
         is_settled: true,
     };

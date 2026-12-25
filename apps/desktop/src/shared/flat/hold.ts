@@ -23,6 +23,12 @@ const QUARTERS: Record<Turn, (point: Vec2) => Vec2> = {
 /** Counterclockwise around (0, 0). */
 export const turned = (point: Vec2, turn: Turn): Vec2 => QUARTERS[turn](point);
 
+/** The same by any angle. */
+export function turnedBy([x, y]: Vec2, degrees: number): Vec2 {
+  const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  return [x * cos - y * sin, x * sin + y * cos];
+}
+
 const toTurn = (degrees: number): Turn => (((degrees % 360) + 360) % 360) as Turn;
 
 /** A quarter further, counterclockwise as it is seen. */

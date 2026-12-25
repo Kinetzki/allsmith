@@ -73,7 +73,10 @@ pub struct MeasuredVia {
     pub at: At,
     pub diameter: i64,
     pub hole: i64,
+    /// Where it begins and ends.
     pub layers: Vec<String>,
+    /// The layers on which it has a ring of copper.
+    pub rings: Vec<String>,
     pub net: String,
 }
 

@@ -12,6 +12,7 @@ pub mod testing;
 
 mod accepted;
 mod board;
+mod captions;
 mod circuit;
 mod corrections;
 mod edits;
@@ -33,6 +34,7 @@ pub use accepted::AcceptedProblem;
 pub use allsmith_ids::*;
 pub use allsmith_stroke_font::{Horizontal, Vertical};
 pub use board::*;
+pub use captions::Caption;
 pub use circuit::*;
 pub use corrections::{FootprintEdit, PadRow, PinRow, SymbolEdit};
 pub use edits::{BoardEdit, CircuitEdit, CopperIds, LoosePad};

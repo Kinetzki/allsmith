@@ -4,14 +4,16 @@ use allsmith_electronics_model::{
     testing::{Sample, every_board_item, every_circuit_item, track, via},
     *,
 };
-use allsmith_electronics_state::{BoardItem, BoardState, FilledArea, OpenConnection, Outline, PlacedFootprint};
+use allsmith_electronics_state::{
+    BoardItem, BoardState, FilledArea, FootprintOwner, OpenConnection, Outline, PlacedFootprint,
+};
 use allsmith_flat_scene::{Mark, View};
 use allsmith_flat_view::{BoardView, board};
 
 use crate::support::{
     area, around, assert_near,
     boards::{copper_area, empty_state, everything, filled, keepout_area, lay, rectangle, showing, with_footprints},
-    mm, names, piece, strokes,
+    items, mm, names, piece, strokes,
 };
 
 #[test]
@@ -27,6 +29,9 @@ fn t_flat_02_only_the_chosen_layers_are_drawn_in_order() {
         [0, 1].map(|index| BoardItem::Pad { owner: footprint.owner, index }.to_string()).to_vec()
     };
     let whole = |footprint: &PlacedFootprint| vec![BoardItem::Footprint(footprint.owner).to_string()];
+    let reference = |footprint: &PlacedFootprint| {
+        vec![BoardItem::Caption { caption: Caption::Reference, owner: footprint.owner }.to_string()]
+    };
 
     let inner = CopperLayer::inner(1).unwrap();
     let mut board_model = Board::clone(&empty_state().board);
@@ -86,7 +91,7 @@ fn t_flat_02_only_the_chosen_layers_are_drawn_in_order() {
             front(Layer::Copper(CopperLayer::FRONT)),
             vec![
                 ("Edge.Cuts/outline", none()),
-                ("F.SilkS/texts", [text, whole(&on_front), whole(&through), whole(&beside)].concat()),
+                ("F.SilkS/texts", [text, reference(&on_front), reference(&through), whole(&beside)].concat()),
                 ("F.Mask/openings", [pads(&on_front), pads(&through), pads(&beside)].concat()),
                 (front_copper.as_str(), ground.clone()),
                 ("F.Cu/area outlines", ground.clone()),
@@ -101,7 +106,7 @@ fn t_flat_02_only_the_chosen_layers_are_drawn_in_order() {
             back(Layer::Copper(CopperLayer::BACK)),
             vec![
                 ("Edge.Cuts/outline", none()),
-                ("B.SilkS/texts", whole(&on_back)),
+                ("B.SilkS/texts", reference(&on_back)),
                 ("B.Mask/openings", [pads(&through), pads(&on_back)].concat()),
                 (back_copper.as_str(), ground.clone()),
                 ("B.Cu/area outlines", ground.clone()),
@@ -136,6 +141,25 @@ fn t_flat_02_only_the_chosen_layers_are_drawn_in_order() {
     let first_pad = &pads(&beside)[0];
     let [left, bottom, right, top] = around(&strokes(piece(&scene, "F.Cu/pads"), first_pad));
     assert_near(&[[left, bottom, right, top]], &[[58.775, 14.525, 59.575, 15.475]]);
+}
+
+#[test]
+fn t_flat_05_the_reference_and_the_value_of_a_footprint_have_names_of_their_own() {
+    let chip = Footprint::clone(Sample::new().footprint("R_0603"));
+    let further = LayerText { text: "+".into(), ..chip.reference_text.clone() };
+    let of_component = lay(Footprint { texts: vec![further], ..chip.clone() }, mm(10.0, 15.0));
+    let alone = PlacedFootprint { owner: FootprintOwner::Loose(LooseId::new()), ..lay(chip.clone(), mm(20.0, 15.0)) };
+    let hidden = Some(TextPlace { hidden: true, ..chip.reference_text.place });
+    let nameless = PlacedFootprint { reference_place: hidden, ..lay(chip, mm(30.0, 15.0)) };
+    let caption = |caption, of: &PlacedFootprint| BoardItem::Caption { caption, owner: of.owner }.to_string();
+    let whole = BoardItem::Footprint(of_component.owner).to_string();
+    let references = [&of_component, &alone].map(|of| caption(Caption::Reference, of));
+    let values = [&of_component, &alone, &nameless].map(|of| caption(Caption::Value, of));
+
+    let state = with_footprints([of_component, alone, nameless]);
+    let scene = board(&state, &showing(&["F.SilkS", "F.Fab"]));
+    assert_eq!(items(piece(&scene, "F.SilkS/texts")), [&references[0], &whole, &references[1]]);
+    assert_eq!(items(piece(&scene, "F.Fab/texts")), values);
 }
 
 #[test]

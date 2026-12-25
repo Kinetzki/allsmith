@@ -8,5 +8,6 @@ mod loose_ends;
 mod names;
 mod nets;
 mod new_pieces;
+mod rings;
 mod support;
 mod ties;

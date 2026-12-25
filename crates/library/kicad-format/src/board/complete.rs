@@ -18,7 +18,7 @@ const NAMELESS: &str = "Board";
 pub fn complete(contents: Contents<'_>, settings: &Settings, file: &str) -> Reading<BoardFile> {
     let Contents { common: Common { setup, copper_layers, nets, left_out, .. }, mut items, .. } = contents;
     items.move_to_origin(setup.origin);
-    let names = nets.new_names();
+    let names = nets.new_names(items.nets_at_pads());
     items.rename_nets(&names);
 
     let mut refusals = Refusals::new(file);

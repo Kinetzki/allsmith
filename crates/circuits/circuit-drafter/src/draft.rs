@@ -1,5 +1,6 @@
 //! Carries out steps on a copy of a circuit.
 
+mod captions;
 mod components;
 mod connect;
 mod deleting;
@@ -81,6 +82,10 @@ impl<'a, P: Parts> Draft<'a, P> {
             }
             CircuitStep::Move { items, by, turn, mirrored, around } => {
                 self.move_items(path, items, moves::shift(path, *by, *turn, *mirrored, *around)?)?;
+            }
+            CircuitStep::PlaceText { component, unit, which, at, turn, hidden, reset } => {
+                let to = captions::Place { at: *at, turn: *turn, hidden: *hidden, reset: *reset };
+                self.place_text(path, component, *unit, *which, &to)?;
             }
             CircuitStep::Connect { net, pins } => {
                 let net_path = format!("{path}.net");

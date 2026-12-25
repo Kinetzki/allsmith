@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use allsmith_electronics_model::{Length, LibraryRef, NetName, PageId, Point, Size, Turn};
+use allsmith_electronics_model::{Caption, Length, LibraryRef, NetName, PageId, Point, Size, Turn};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -54,6 +54,31 @@ pub enum CircuitStep {
         /// Needed for turning and mirroring.
         #[serde(default)]
         around: Option<Point>,
+    },
+    /// Moves, turns, hides or shows the reference or the value of a component. It still goes along with its symbol.
+    /// What is left out stays as it is.
+    PlaceText {
+        /// Its reference, such as `R1`, or its id.
+        component: String,
+        /// Counted from 1.
+        #[serde(default = "first")]
+        unit: u16,
+        which: Caption,
+        /// On the page.
+        #[serde(default)]
+        #[ts(optional)]
+        at: Option<Point>,
+        /// Where it reads to. A text that would stand on its head is turned around.
+        #[serde(default)]
+        #[ts(optional)]
+        turn: Option<Turn>,
+        #[serde(default)]
+        #[ts(optional)]
+        hidden: Option<bool>,
+        /// Puts it back to the place that the symbol has for it, before all else.
+        #[serde(default)]
+        #[ts(optional, as = "Option<bool>")]
+        reset: bool,
     },
     /// Writes the net's name at each of the pins, whatever stood there before.
     Connect {
@@ -117,7 +142,7 @@ pub enum CircuitStep {
         page: PageId,
         texts: Vec<NewText>,
     },
-    /// Whatever stands on a page. A component goes when its last unit goes.
+    /// Whatever stands on a page. A component goes when its last unit goes. Its reference and its value are only hidden.
     Delete {
         items: Vec<ItemName>,
     },
@@ -246,7 +271,8 @@ pub struct NewText {
 pub struct PinName(pub String);
 
 /// Something on a page by its name, such as `wire:<id>`, `label:<id>`, `supply:<id>`, `text:<id>` or
-/// `unit:<component>:<unit>`. The reference of a component, such as `R1`, means all of its units.
+/// `unit:<component>:<unit>`. The reference of a component, such as `R1`, means all of its units. The texts that a unit
+/// shows are `reference:<component>:<unit>` and `value:<component>:<unit>`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(transparent)]
 #[ts(export)]

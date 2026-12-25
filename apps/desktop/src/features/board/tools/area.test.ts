@@ -59,10 +59,10 @@ describe("the tool for areas", () => {
     expect(close.mock.calls).toEqual([[[[0, 0], [9, 0], [9, 9]]]]);
   });
 
-  it("warns of copper that would stay empty, and not of a keep-out", () => {
+  it("warns of a part without copper, and not of a keep-out", () => {
     const crossed = () => tool().look({ at: [0, 9], item: undefined, perPixel: 0.1 }).hint;
     state = { ...state, corners: [[0, 0], [9, 9], [9, 0]] };
-    expect(crossed()).toBe("The outline crosses itself. Like this the area stays empty.");
+    expect(crossed()).toBe("The outline crosses itself. Like this a part of the area stays empty.");
     state = { ...state, use: "keepout" };
     expect(crossed()).toBeUndefined();
   });

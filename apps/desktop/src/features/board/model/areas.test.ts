@@ -26,7 +26,7 @@ describe("the rectangle around a whole board", () => {
       "tracks and vias in their width",
       {
         tracks: [{ id: ITEMS.track, net: null, layer: "F.Cu", width: 0.5, from: [10, 10], to: [30, 10] }],
-        vias: [{ id: ITEMS.via, net: null, at: [20, 20], diameter: 0.8, hole: 0.4, from: "F.Cu", to: "B.Cu" }],
+        vias: [{ id: ITEMS.via, net: null, at: [20, 20], diameter: 0.8, hole: 0.4, from: "F.Cu", to: "B.Cu", rings: "all" }],
       },
       [[9.75, 9.75], [30.25, 9.75], [30.25, 20.4], [9.75, 20.4]],
     ],

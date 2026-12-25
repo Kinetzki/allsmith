@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { BOARD, CIRCUIT, circuit, component, ITEMS, onPage, page, pin, symbol } from "../../../test/support/electronics";
+import { BOARD, CIRCUIT, captionsOf, circuit, component, ITEMS, onPage, page, pin, symbol } from "../../../test/support/electronics";
 import { click, facts, fields, listed, open, picture } from "../../../test/support/flat";
 import { fill, press, submit } from "../../../test/support/form";
 import { changeAs, settle } from "../../../test/support/open";
@@ -92,18 +92,19 @@ describe("the pages of a circuit", () => {
 
 describe("the details of what is selected on a page", () => {
   const everywhere = [["Fitted", true], ["On the board", true], ["In the bill of materials", true], ["In the placement list", true]];
+  const SHOWN = [["Show reference", true], ["Show value", true]];
 
   it.each<[string, string, unknown[][], string[][]]>([
     [
       `unit:${ITEMS.r1}:1`,
       "Component",
-      [["Reference", "R1"], ["Value", "10k"], ["Footprint", "Library:R_0603"], ...everywhere],
+      [["Reference", "R1"], ["Value", "10k"], ["Footprint", "Library:R_0603"], ...everywhere, ...SHOWN],
       [["Symbol", "Resistor"]],
     ],
     [
       `unit:${ITEMS.r2}:1`,
       "Component",
-      [["Reference", "R2"], ["Value", "330"], ["Footprint", ""], ["Fitted", false], ...everywhere.slice(1)],
+      [["Reference", "R2"], ["Value", "330"], ["Footprint", ""], ["Fitted", false], ...everywhere.slice(1), ...SHOWN],
       [["Symbol", "Resistor"]],
     ],
     [
@@ -278,7 +279,7 @@ describe("the list of components", () => {
     fill("Filter the components", "R1");
     await submit("R1 10k");
     expect(renderer.last("show")).toEqual([100, 100, 20, false]);
-    expect(renderer.last("setHighlight")?.[1]).toEqual([`unit:${ITEMS.r1}:1`]);
+    expect(renderer.last("setHighlight")?.[1]).toEqual([`unit:${ITEMS.r1}:1`, ...captionsOf(`${ITEMS.r1}:1`)]);
     expect(fields()[0]).toEqual(["Reference", "R1"]);
     press("Clear the selection");
     expect(listed()).toEqual(["R1 10k", "R10 1k"]);
@@ -298,7 +299,7 @@ describe("the list of components", () => {
     const steps = renderer.names().filter((name) => ["clear", "show", "update"].includes(name));
     expect(steps).toEqual(["clear", "update", "clear", "show", "update"]);
     expect(renderer.last("show")).toEqual([50, 60, 20, false]);
-    expect(renderer.last("setHighlight")?.[1]).toEqual([`unit:${ITEMS.r10}:1`]);
+    expect(renderer.last("setHighlight")?.[1]).toEqual([`unit:${ITEMS.r10}:1`, ...captionsOf(`${ITEMS.r10}:1`)]);
   });
 
   it("stays on the open page when a unit of the component stands there", async () => {

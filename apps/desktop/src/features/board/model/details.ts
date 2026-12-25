@@ -9,16 +9,19 @@ import type {
   Shape,
   Track,
   Via,
+  ViaRings,
 } from "../../../shared/contract";
 import type { Details } from "../../../shared/flat/DetailsPanel";
 import { componentFacts, nameIn, statusFact } from "../../../shared/flat/facts";
 import { distance2 } from "../../../shared/geometry/vector";
-import type { Fact } from "../../../shared/ui";
+import { TITLES } from "../../../shared/model/captions";
+import type { Fact, Option } from "../../../shared/ui";
 import { formatAngle } from "../../../shared/units/angle";
 import { formatLengthWithUnit, formatPosition } from "../../../shared/units/length";
 import { plainName } from "../layers/names";
 import { layersIn } from "../layers/stack";
-import type { BoardItem } from "./items";
+import type { BoardItem, CaptionItem } from "./items";
+import { turnedOver } from "./standing";
 
 const SHAPES: Record<Shape["type"], string> = {
   lines: "Line",
@@ -28,6 +31,13 @@ const SHAPES: Record<Shape["type"], string> = {
   arc: "Arc",
   curve: "Curve",
 };
+
+/** The layers on which a via has copper around its hole. */
+export const RINGS: Option<ViaRings>[] = [
+  { value: "all", label: "On every layer" },
+  { value: "joined_and_ends", label: "Where joined, and at both ends" },
+  { value: "joined", label: "Only where joined" },
+];
 
 const netFact = (net: string | null | undefined): Fact => ["Net", net ?? "None"];
 
@@ -52,6 +62,10 @@ export function detailsOf(project: Project, board: Board, item: BoardItem): Deta
     }
     case "loose":
       return { title: "Footprint", facts: looseFacts(project, item.loose) };
+    case "caption": {
+      const { caption, of } = item;
+      return { title: TITLES[caption], facts: [["Text", of[caption] || "None"], ...captionFacts(project, item)] };
+    }
     case "pad":
       return { title: "Pad", facts: [["Number", item.pad.number || "None"], ["Component", item.component.reference]] };
     case "loose_pad": {
@@ -131,6 +145,12 @@ const viaFacts = (via: Via, units: DisplayUnits): Fact[] => [
 export const reachFact = ({ from, to }: Via): Fact => ["Layers", `${plainName(from)} to ${plainName(to)}`];
 
 export const shapeFact = ({ shape }: LayerDrawing): Fact => ["Shape", SHAPES[shape.type]];
+
+/** Where the reference or value of a footprint is, and whose it is. */
+export const captionFacts = ({ footprints }: Project, { of, footing, text }: CaptionItem): Fact[] => [
+  ["Layer", plainName(footing.side === "front" ? text.layer : turnedOver(text.layer))],
+  "pads" in of ? ["Footprint", of.reference || nameIn(footprints, of.footprint)] : ["Component", of.reference],
+];
 
 const areaFacts = ({ name, kind, layers }: Area, board: Board): Fact[] => [
   ["Name", name || "None"],

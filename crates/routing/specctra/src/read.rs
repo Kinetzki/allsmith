@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use allsmith_electronics_model::{
-    CopperLayer, Length, Point, Track, TrackId, Via, ViaId,
+    CopperLayer, Length, Point, Track, TrackId, Via, ViaId, ViaRings,
     limits::{MAX_DISTANCE, MAX_TRACKS, MAX_VIAS},
 };
 use thiserror::Error;
@@ -229,6 +229,7 @@ impl<'a> Laid<'a> {
                 hole: Length::from_nm(kind.hole),
                 from: CopperLayer::FRONT,
                 to: CopperLayer::BACK,
+                rings: ViaRings::All,
             })
         });
         Routed { tracks: tracks.collect(), vias: vias.collect() }

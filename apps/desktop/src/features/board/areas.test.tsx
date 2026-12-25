@@ -1,7 +1,16 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { guides, openBoard, R1, sentBoardEdits, sentBoardLabels, shownBoard, withoutEdge } from "../../../test/support/boardPage";
+import {
+  AT_R1,
+  guides,
+  openBoard,
+  R1,
+  sentBoardEdits,
+  sentBoardLabels,
+  shownBoard,
+  withoutEdge,
+} from "../../../test/support/boardPage";
 import { openTool } from "../../../test/support/circuitPage";
 import { ITEMS } from "../../../test/support/electronics";
 import { fill, holdBack, holdBackChanges, submit } from "../../../test/support/form";
@@ -133,7 +142,7 @@ describe("T-BOARDUI-04: drawing areas", () => {
 
   it("says so while the outline crosses itself, and makes the area all the same", async () => {
     const { fake, mouse } = await openDrawing();
-    const crossed = "The outline crosses itself. Like this the area stays empty.";
+    const crossed = "The outline crosses itself. Like this a part of the area stays empty.";
     for (const corner of [[0, 0], [20, 20], [20, 0]] as Vec2[]) await mouse.click(corner);
     mouse.move([30, -5]);
     await settle();
@@ -145,6 +154,14 @@ describe("T-BOARDUI-04: drawing areas", () => {
     await key("Enter");
     expect(sentBoardEdits(fake)).toEqual([draw({ outline: [[0, 0], [20, 20], [20, 0], [0, 20]] })]);
     expect(hint()).toMatch(/^Click the corners/);
+  });
+
+  it("T-BOARDUI-08 takes the net of the copper below also where the first corner lies inside a footprint", async () => {
+    const { mouse } = await openDrawing(({ boards }) =>
+      boards[0]?.areas.push({ id: ITEMS.area, name: "", layers: ["B.Cu"], outline: SQUARE, cutouts: [], kind: copper("GND") }),
+    );
+    await mouse.click(AT_R1, AREA);
+    expect(net().value).toBe("GND");
   });
 
   it("goes without a net where the first corner lies on nothing", async () => {
@@ -209,7 +226,7 @@ describe("T-BOARDUI-04: the corners of an area", () => {
     expect(hint()).toMatch(/^The outline crosses itself/);
     await mouse.release([10, 25]);
     await settle();
-    expect([outline()?.[1], hint()]).toEqual([[10, 25], "The outline crosses itself. Like this the area stays empty."]);
+    expect([outline()?.[1], hint()]).toEqual([[10, 25], "The outline crosses itself. Like this a part of the area stays empty."]);
   });
 
   it("belong to the whole area again when something else is selected as well", async () => {

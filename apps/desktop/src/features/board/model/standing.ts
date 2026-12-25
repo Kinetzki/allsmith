@@ -1,8 +1,19 @@
-import type { Board, Footprint, FootprintId, Pad, Placement, Project } from "../../../shared/contract";
+import type {
+  Board,
+  Component,
+  Footprint,
+  FootprintId,
+  LooseFootprint,
+  Pad,
+  Placement,
+  Project,
+} from "../../../shared/contract";
 import { difference, sum } from "../../../shared/flat/grid";
+import { turnedBy } from "../../../shared/flat/hold";
 import { compareNames } from "../../../shared/flat/listing";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { componentsOn, footprintOf } from "./lookup";
+import type { Footing } from "./stands";
 
 /** Where a footprint stands on a board, and how. */
 export type Stand = Pick<Placement, "at" | "angle" | "side">;
@@ -10,7 +21,9 @@ export type Stand = Pick<Placement, "at" | "angle" | "side">;
 /** That of a component with a place, or one that belongs to no component. */
 export interface Standing {
   item: string;
-  stand: Stand;
+  /** Has the reference and the value. */
+  of: Component | LooseFootprint;
+  stand: Footing;
   /** Missing when the project has lost it. */
   footprint: Footprint | undefined;
 }
@@ -25,9 +38,14 @@ export function standingOn(project: Project, board: Board): Standing[] {
     ...board.placements.flatMap((stand) => {
       const component = components.get(stand.component);
       const footprint = component?.footprint ? shapes.get(component.footprint) : undefined;
-      return component ? [{ item: `component:${component.id}`, stand, footprint }] : [];
+      return component ? [{ item: `component:${component.id}`, of: component, stand, footprint }] : [];
     }),
-    ...board.loose.map((stand) => ({ item: `loose:${stand.id}`, stand, footprint: shapes.get(stand.footprint) })),
+    ...board.loose.map((stand) => ({
+      item: `loose:${stand.id}`,
+      of: stand,
+      stand,
+      footprint: shapes.get(stand.footprint),
+    })),
   ];
 }
 
@@ -39,12 +57,6 @@ export const onBoard = ({ at, angle, side }: Stand, [x, y]: Vec2): Vec2 =>
 export function fromBoard({ at, angle, side }: Stand, place: Vec2): Vec2 {
   const [x, y] = turnedBy(difference(place, at), -angle);
   return [x, side === "front" ? y : -y];
-}
-
-/** Counterclockwise around (0, 0). */
-export function turnedBy([x, y]: Vec2, degrees: number): Vec2 {
-  const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
-  return [x * cos - y * sin, x * sin + y * cos];
 }
 
 export const turnedOver = (layer: string): string => layer.replace(/^[FB](?=\.)/, (side) => (side === "F" ? "B" : "F"));

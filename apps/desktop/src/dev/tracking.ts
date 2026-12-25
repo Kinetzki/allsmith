@@ -62,7 +62,8 @@ export function trackTo(project: Project, id: string, request: TrackRequest): Tr
   const { track_width, via_diameter: diameter, via_hole: hole } = classOf(board.rules, net);
   const track: Track = { id: newId(), net, layer, width: request.width ?? track_width, from: request.start, to: end.at };
   const isViaNeeded = request.next_layer !== null && request.next_layer !== layer && !thing?.layers.includes(request.next_layer);
-  const via = isViaNeeded ? { id: newId(), net, at: end.at, diameter, hole, from: "F.Cu", to: "B.Cu" } : null;
+  const through = { from: "F.Cu", to: "B.Cu", rings: "all" } as const;
+  const via = isViaNeeded ? { id: newId(), net, at: end.at, diameter, hole, ...through } : null;
   const tracks = isSamePlace(track.from, track.to) ? [] : [track];
   const pieces = [...tracks.map((one) => `track:${one.id}`), ...(via ? [`via:${via.id}`] : [])];
   return {

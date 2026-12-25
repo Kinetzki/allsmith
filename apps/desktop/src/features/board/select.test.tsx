@@ -8,6 +8,7 @@ import {
   HOLE,
   motion,
   openBoard,
+  piecesBeside,
   piecesOf,
   place,
   R1,
@@ -21,20 +22,23 @@ import {
   TRACK,
   VIA,
 } from "../../../test/support/boardPage";
-import { BOARD, ITEMS } from "../../../test/support/electronics";
+import { BOARD, captionsOf, ITEMS } from "../../../test/support/electronics";
 import { click, facts, fields, picture } from "../../../test/support/flat";
 import { fill, holdBack, press, submit } from "../../../test/support/form";
 import { key } from "../../../test/support/mouse";
 import { changeAs, settle } from "../../../test/support/open";
+import type { Project } from "../../shared/contract";
+import type { Vec2 } from "../../shared/geometry/vector";
 import { itemSelection } from "../../shared/state/itemSelection";
 import { undo } from "../../shared/state/session";
+import { copperOn } from "./model/areas";
 
 const selected = () => itemSelection.get().selected;
 const r1 = () => shownBoard().placements.find(({ component }) => component === ITEMS.r1);
 const note = () => screen.queryByRole("alert")?.textContent;
 
 describe("T-BOARDUI-01: moving with the pointer", () => {
-  it("lifts a component with its pads, takes it along on the grid, and is one change with one undo step", async () => {
+  it("lifts a component with its pads and texts, takes it along on the grid, and is one change with one undo step", async () => {
     const { fake, renderer, mouse } = await openBoard();
     mouse.press(AT_R1, R1);
     mouse.pull([12.33, 20.02]);
@@ -170,6 +174,44 @@ describe("T-BOARDUI-01: moving with the pointer", () => {
   });
 });
 
+describe("T-BOARDUI-08: a board that is covered with copper", () => {
+  const COPPER = `area:${ITEMS.area}`;
+  const [REFERENCE = ""] = captionsOf(R1);
+  /** Between the letters of R1, which stand 1.5 mm above it. */
+  const BETWEEN: Vec2 = [10, 21.5];
+  const covered = ({ boards }: Project) => {
+    const outline: Vec2[] = [[0, 0], [50, 0], [50, 30], [0, 30]];
+    boards[0]?.areas.push({ id: ITEMS.area, name: "", layers: ["B.Cu"], outline, cutouts: [], kind: copperOn("GND") });
+  };
+
+  it.each<[string, Vec2, string]>([
+    ["a text between its letters", BETWEEN, REFERENCE],
+    ["a component between its pads", AT_R1, R1],
+  ])("T-BOARDUI-08 lets %s be marked, taken along and turned", async (_, at, meant) => {
+    const { fake, renderer, mouse } = await openBoard(covered);
+    mouse.move(at, COPPER);
+    expect(renderer.last("setHighlight")).toEqual([meant, []]);
+    await mouse.drag(at, [at[0] + 2, at[1]], COPPER);
+    expect(selected()).toEqual([meant]);
+    mouse.move([at[0] + 2, at[1]], COPPER);
+    await key("r");
+    expect(sentMoves(fake)).toMatchObject([
+      { items: [meant], motion: { by: [2, 0], turn: 0 }, label: "Move" },
+      { items: [meant], motion: { by: [0, 0], turn: 90 }, label: "Turn" },
+    ]);
+  });
+
+  it("T-BOARDUI-08 leaves everything else to the area, where a drag pulls up a rectangle", async () => {
+    const { fake, mouse } = await openBoard(covered);
+    await mouse.click([15, 25], COPPER);
+    expect(selected()).toEqual([COPPER]);
+    itemSelection.set({ selected: [] });
+    await mouse.drag([15, 25], [1, 1], COPPER);
+    expect(sentMoves(fake)).toEqual([]);
+    expect(selected()).toEqual(expect.arrayContaining([R1, HOLE, TRACK]));
+  });
+});
+
 describe("T-BOARDUI-01: turning, flipping and locking", () => {
   it.each([
     ["r", { turn: 90, flipped: false }, "Turn", { angle: 90, side: "front" }],
@@ -272,7 +314,7 @@ describe("T-BOARDUI-01: components beside the board", () => {
         await key(way);
       }
       mouse.move([18, 15]);
-      expect(renderer.preview).toEqual(piecesOf(R10));
+      expect(renderer.preview).toEqual(piecesBeside(R10));
       await mouse.click([20, 15]);
     }
     expect(sentMoves(fake)).toEqual([

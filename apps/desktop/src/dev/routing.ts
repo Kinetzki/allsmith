@@ -105,5 +105,6 @@ const holes = (project: Project, board: BoardId, amount: number): Via[] => {
     hole,
     from: "F.Cu",
     to: "B.Cu",
+    rings: "all",
   }));
 };

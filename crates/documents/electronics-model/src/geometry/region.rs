@@ -10,7 +10,7 @@ pub struct Region {
 }
 
 impl Region {
-    pub fn rings(&self) -> impl Iterator<Item = &[Point]> {
+    pub fn rings(&self) -> impl Iterator<Item = &[Point]> + Clone {
         std::iter::once(&self.outline).chain(&self.holes).map(Vec::as_slice)
     }
 

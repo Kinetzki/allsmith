@@ -8,7 +8,7 @@ use allsmith_electronics_state::{BoardItem, BoardRule, Outline};
 
 use crate::{
     findings::{Finding, Findings, sizes},
-    ground::{Ground, is_pad, owner},
+    ground::{Ground, is_pad},
     names::{about, mm},
     off_limits::OffLimits,
 };
@@ -71,7 +71,7 @@ fn check_components(ground: &Ground, outside: &OffLimits, findings: &mut Finding
             continue;
         }
         pads.insert(item);
-        if let Some(owner) = owner(item).filter(|owner| components.insert(*owner)) {
+        if let Some(owner) = item.owner().filter(|owner| components.insert(*owner)) {
             findings.add(BoardRule::OutsideBoard, || Finding {
                 items: vec![BoardItem::Footprint(owner)],
                 at: place(outside, patch),

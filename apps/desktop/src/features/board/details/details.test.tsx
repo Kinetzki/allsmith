@@ -84,7 +84,7 @@ const drawn = (content: Partial<Extract<BoardEdit, { type: "draw" }>>): unknown 
 const r1 = placement(ITEMS.r1, 10, 20);
 const hole = loose(ITEMS.hole, "H1", { value: "M3" });
 const track = { id: ITEMS.track, net: "LED", layer: "F.Cu", width: 0.25, from: [10, 10], to: [13, 14] };
-const via = { id: ITEMS.via, net: null, at: [20, 10], diameter: 0.8, hole: 0.4, from: "F.Cu", to: "B.Cu" };
+const via = { id: ITEMS.via, net: null, at: [20, 10], diameter: 0.8, hole: 0.4, from: "F.Cu", to: "B.Cu", rings: "all" };
 
 const placed = (content: object) => ({ type: "place", placement: { ...r1, ...content } });
 const laid = (tracks: object[], vias: object[] = []) => ({ type: "lay", tracks, vias });
@@ -119,6 +119,7 @@ describe("T-BOARDUI-04: the details of one thing", () => {
     [VIA, "Diameter", '0.04"', laid([], [{ ...via, diameter: 1.016 }]), "Change via size"],
     [VIA, "Hole", "0.5mm", laid([], [{ ...via, hole: 0.5 }]), "Change via size"],
     [VIA, "Net", "LED", laid([], [{ ...via, net: "LED" }]), "Change net"],
+    [VIA, "Rings", "Only where joined", laid([], [{ ...via, rings: "joined" }]), "Change via rings"],
     [AREA, "Name", "Ground", drawn({ areas: [{ ...area, name: "Ground" }] }), "Rename area"],
     [AREA, "Net", "LED", poured({ net: "LED" }), "Change area"],
     [AREA, "Priority", "3", poured({ priority: 3 }), "Change area"],

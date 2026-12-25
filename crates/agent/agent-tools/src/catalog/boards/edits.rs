@@ -29,7 +29,7 @@ use copper::{AddArea, AddKeepout, AddTrack, AddVia};
 use delete::Delete;
 use desk::Desk;
 use marks::{AddDrawing, AddText};
-use places::{AddFootprint, Place, SetHeight, TakeOff};
+use places::{AddFootprint, Place, PlaceText, SetHeight, TakeOff};
 use rules::{DeleteClass, SetClass, SetLayers, SetMinimums, SetOpenings};
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -51,6 +51,7 @@ enum Edit {
     DeleteClass(DeleteClass),
     SetOpenings(SetOpenings),
     Place(Place),
+    PlaceText(PlaceText),
     TakeOff(TakeOff),
     AddFootprint(AddFootprint),
     SetHeight(SetHeight),
@@ -94,7 +95,7 @@ fn resolve(view: &ProjectView<'_>, board: BoardId, edits: Vec<Edit>) -> Outcome<
     let mut desk = Desk::new(&snapshot.project, &state, &parts);
     let (mut resolved, mut footprints, mut made) = (Vec::new(), Vec::new(), Made::default());
     for (index, edit) in edits.into_iter().enumerate() {
-        let only_moves = matches!(edit, Edit::Place(_));
+        let only_moves = matches!(edit, Edit::Place(_) | Edit::PlaceText(_));
         let edit = match edit.resolve(&mut desk).map_err(|refused| in_edit(index, refused))? {
             Resolved::Board(edit) => edit,
             Resolved::Footprint(footprint, edit) => {
@@ -134,6 +135,7 @@ impl Edit {
             Self::DeleteClass(edit) => edit.resolve(desk),
             Self::SetOpenings(edit) => Ok(edit.resolve(desk)),
             Self::Place(edit) => edit.resolve(desk),
+            Self::PlaceText(edit) => edit.resolve(desk),
             Self::TakeOff(edit) => edit.resolve(desk),
             Self::AddFootprint(edit) => edit.resolve(desk),
             Self::AddTrack(edit) => edit.resolve(desk),

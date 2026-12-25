@@ -89,6 +89,7 @@ impl BoardVersion {
             footprints: footprints.clone(),
             open_connections: copper.open_connections(),
             areas,
+            bare_vias: copper.bare_vias().clone(),
             problems: self.broken_links.clone(),
             is_settled: true,
         };

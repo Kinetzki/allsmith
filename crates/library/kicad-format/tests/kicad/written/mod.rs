@@ -11,5 +11,6 @@ mod everything;
 mod footprint_form;
 mod footprints;
 mod in_kicad;
+mod rings;
 mod samples;
 mod support;
