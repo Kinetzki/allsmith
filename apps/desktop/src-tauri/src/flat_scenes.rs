@@ -29,5 +29,5 @@ pub async fn flat_scene_changes(
     known: BTreeMap<String, Mark>,
 ) -> Result<Response, SessionError> {
     let session = desktop.projects.session()?;
-    background::run(move || encoded(&session.scene(&request)?, &known).map(Response::new)).await
+    background::run(move || encoded(&session.view().scene(&request)?, &known).map(Response::new)).await
 }

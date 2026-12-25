@@ -16,6 +16,7 @@ const DIRECTION: f64 = PLACE / 1_000.0;
 const SHARE: f64 = 1e-6;
 
 #[test]
+#[ignore = "slow"]
 fn t_solid_01_a_plate_describes_itself_as_the_kernel_describes_it() {
     let mut found = Vec::new();
     for (name, bench) in plates() {

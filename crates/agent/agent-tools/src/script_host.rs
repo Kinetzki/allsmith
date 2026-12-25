@@ -7,7 +7,6 @@ use serde_json::{Value, json};
 use crate::{
     ToolError, arguments, errors,
     tool::{Action, Tool},
-    workspace::Workspace,
 };
 
 pub struct ScriptHost<'a, 's> {
@@ -30,7 +29,7 @@ impl<'a, 's> ScriptHost<'a, 's> {
             return Err(errors::error("UNKNOWN_TOOL", format!("scripts cannot use {name}")));
         };
         if !read_only {
-            fill_base_revision(&mut arguments, Workspace::snapshot(self.transaction).revision)?;
+            fill_base_revision(&mut arguments, self.transaction.view().revision())?;
         }
         arguments::check_size(&arguments)?;
         run(self.transaction, arguments)

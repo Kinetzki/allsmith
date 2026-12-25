@@ -1,7 +1,7 @@
 //! Cuts everything out of an area that it keeps away from.
 
 use allsmith_copper_geometry::RegionMap;
-use allsmith_electronics_model::{Bounds, Point, Region};
+use allsmith_electronics_model::{Bounds, MAX_DEVIATION, Point, Region, turn_inside};
 use i_overlay::{
     core::{
         fill_rule::FillRule,
@@ -18,7 +18,7 @@ use i_overlay::{
 };
 
 use crate::{
-    contours::{DEVIATION, around, counterclockwise, path, region, twice_the_area},
+    contours::{around, counterclockwise, path, region, twice_the_area},
     job::{Job, MARGIN, Surface},
     spokes::Spoke,
 };
@@ -56,7 +56,7 @@ pub fn carve(job: &Job) -> Vec<Region> {
     let spokes: Vec<_> = joined(&job.spokes, &narrow, job.half).map(|spoke| counterclockwise(&spoke.narrow)).collect();
     narrow.extend(knife.cut(OverlayRule::Intersect, &spokes, free.iter().flatten()));
 
-    let wide = knife.0.outline(&narrow, &round(job.half, DEVIATION)).into_iter().map(region);
+    let wide = knife.0.outline(&narrow, &round(job.half, MAX_DEVIATION)).into_iter().map(region);
     let is_large = |piece: &Region| {
         let bounds = Bounds::of(piece.outline.iter().copied());
         bounds.is_some_and(|bounds| bounds.width().max(bounds.height()) - 2 * job.half >= job.min_width)
@@ -78,7 +78,7 @@ pub fn carve(job: &Job) -> Vec<Region> {
 /// Where the edges of two areas run along each other. As in KiCad, a speck does not count either.
 fn is_left_by_rounding(piece: &Region) -> bool {
     let along: f64 = piece.rings().map(length).sum();
-    piece.area() * 1e12 < (DEVIATION * DEVIATION).max(along / 2.0 * MARGIN as f64)
+    piece.area() * 1e12 < (MAX_DEVIATION * MAX_DEVIATION).max(along / 2.0 * MARGIN as f64)
 }
 
 struct Knife(Overlay<i64>);
@@ -105,8 +105,8 @@ impl Knife {
 
 /// Moves the edges of a surface outwards and rounds its corners.
 fn round(by: i64, deviation: f64) -> IntOutlineStyle<i64> {
-    let step = 2.0 * (1.0 - deviation / by as f64).max(0.0).acos();
-    let options = ArcOptions { max_step: Angle::from_radians(step).unwrap_or_default(), ..ArcOptions::default() };
+    let step = Angle::from_radians(turn_inside(by as f64, deviation)).unwrap_or_default();
+    let options = ArcOptions { max_step: step, ..ArcOptions::default() };
     IntOutlineStyle::new(by).line_join(IntLineJoin::Round(options))
 }
 
@@ -133,6 +133,6 @@ fn joined<'j>(spokes: &'j [Spoke], narrow: &IntShapes<i64>, half: i64) -> impl I
         let near = &sorted[sorted.partition_point(|other| other.tip.x < x - longest)..];
         near.iter().take_while(|other| other.tip.x <= x + longest).any(|other| *other != spoke && other.meets(spoke))
     };
-    let slack = DEVIATION as i64;
+    let slack = MAX_DEVIATION as i64;
     spokes.iter().filter(move |spoke| !copper.touched_by(&[spoke.tip], half + slack).is_empty() || meets_another(spoke))
 }

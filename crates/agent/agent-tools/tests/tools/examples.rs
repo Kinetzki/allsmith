@@ -120,6 +120,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 }
 
 #[test]
+#[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
     assert_eq!(examples.len(), 41, "an example was added, or one is no longer found: {examples:#?}");

@@ -78,7 +78,7 @@ fn main() -> Outcome<()> {
 }
 
 fn drawn(agent: &Agent, request: &SceneRequest) -> Outcome<String> {
-    Ok(STANDARD.encode(agent.session.scene(request)?.update_for(&BTreeMap::new()).encode()?))
+    Ok(STANDARD.encode(agent.session.view().scene(request)?.update_for(&BTreeMap::new()).encode()?))
 }
 
 fn draw_circuit(agent: &Agent) -> Outcome<Value> {

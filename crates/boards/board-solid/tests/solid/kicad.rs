@@ -167,6 +167,7 @@ fn sorted(mut solids: Vec<BodyTopology>) -> (BodyTopology, Vec<BodyTopology>) {
 }
 
 #[test]
+#[ignore = "needs KiCad 10"]
 fn t_solid_02_components_stand_where_kicad_puts_them() {
     let file = board_file();
     let bench = bench(&file);
@@ -200,6 +201,7 @@ fn t_solid_02_components_stand_where_kicad_puts_them() {
 
 /// Two pins, a screw and the two ends of a slot. The via has none (A139).
 #[test]
+#[ignore = "needs KiCad 10"]
 fn t_solid_01_the_plate_has_the_holes_that_kicads_has() {
     let file = board_file();
     let bench = bench(&file);

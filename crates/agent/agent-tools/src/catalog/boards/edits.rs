@@ -12,12 +12,19 @@ use std::sync::Arc;
 use allsmith_doc_model::{BoardId, Command, DocError, FeatureId, PartId};
 use allsmith_electronics_model::{BoardEdit, BoardOutline, FootprintEdit, FootprintId, Shape};
 use allsmith_electronics_state::{BoardItem, FootprintOwner};
-use allsmith_session::{CheckedItem, SessionError};
+use allsmith_session::{CheckedItem, ProjectView, SessionError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{ToolError, changes, checks::Earlier, errors::in_edit, pages, tool::Outcome, workspace::Workspace};
+use crate::{
+    ToolError, changes,
+    checks::Earlier,
+    errors::in_edit,
+    pages,
+    tool::Outcome,
+    workspace::{self, Workspace},
+};
 use copper::{AddArea, AddKeepout, AddTrack, AddVia};
 use delete::Delete;
 use desk::Desk;
@@ -67,21 +74,23 @@ pub struct EditBoard {
 
 pub fn edit_board(workspace: &mut dyn Workspace, arguments: EditBoard) -> Outcome {
     let EditBoard { base_revision, board, edits } = arguments;
-    let earlier = Earlier::around(workspace, CheckedItem::Board(board))?;
-    let (commands, made) = resolve(workspace, board, edits)?;
+    let before = workspace.view();
+    let earlier = Earlier::around(&before, CheckedItem::Board(board))?;
+    let (commands, made) = resolve(&before, board, edits)?;
     let outcome = workspace.apply(base_revision, commands).map_err(|refused| made.name_edits(refused.into()))?;
-    let mut reply = changes::describe(&workspace.snapshot(), &outcome, Vec::new())?;
+    let after = workspace.view();
+    let mut reply = changes::describe(&after.snapshot(), &outcome, Vec::new())?;
     if !made.0.is_empty() {
         reply["created"] = pages::first_of(&made.0.iter().map(|(name, _)| name).collect::<Vec<_>>())?;
     }
-    reply["open_connections"] = json!(workspace.board(board)?.open_connections.len());
-    earlier.compare(workspace, &outcome, &mut reply)?;
+    reply["open_connections"] = json!(workspace::board(&after, board)?.open_connections.len());
+    earlier.compare(&after, &outcome, &mut reply)?;
     Ok(reply)
 }
 
-fn resolve(workspace: &dyn Workspace, board: BoardId, edits: Vec<Edit>) -> Outcome<(Vec<Command>, Made)> {
-    let (snapshot, state) = (workspace.snapshot(), workspace.board(board)?);
-    let parts = workspace.electronic_parts();
+fn resolve(view: &ProjectView<'_>, board: BoardId, edits: Vec<Edit>) -> Outcome<(Vec<Command>, Made)> {
+    let (snapshot, state) = (view.snapshot(), workspace::board(view, board)?);
+    let parts = view.electronic_parts();
     let mut desk = Desk::new(&snapshot.project, &state, &parts);
     let (mut resolved, mut footprints, mut made) = (Vec::new(), Vec::new(), Made::default());
     for (index, edit) in edits.into_iter().enumerate() {

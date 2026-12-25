@@ -1,7 +1,7 @@
 use allsmith_doc_model::{BoardId, CircuitId, PageId};
 use allsmith_electronics_model::{CopperLayer, Layer, LayerSet, Point, Side};
 use allsmith_flat_scene::View;
-use allsmith_session::{BoardView, SceneRequest, Session};
+use allsmith_session::{BoardView, ProjectView, SceneRequest};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -66,7 +66,8 @@ pub fn tool() -> Tool {
 
 fn render_sheet(tools: &AgentTools, arguments: RenderSheet) -> Outcome<ToolOutput> {
     let area = arguments.area.map(view).transpose()?;
-    let mut scene = tools.session().settled_scene(&request(tools.session(), arguments.sheet)?)?;
+    let project = tools.session().view();
+    let mut scene = project.settled_scene(&request(&project, arguments.sheet)?)?;
     scene.view = area.unwrap_or(scene.view);
     let (width, height) = size(arguments.width, arguments.height);
     let png = tools.renderer().render_flat_png(&scene, width, height).map_err(errors::from_render)?;
@@ -81,10 +82,10 @@ fn view(Area { min, max }: Area) -> Outcome<View> {
     }
 }
 
-fn request(session: &Session, sheet: Sheet) -> Outcome<SceneRequest> {
+fn request(project: &ProjectView<'_>, sheet: Sheet) -> Outcome<SceneRequest> {
     Ok(match sheet {
         Sheet::Circuit { id, page } => {
-            let state = session.circuit(id)?;
+            let state = project.circuit(id)?;
             let first = || state.circuit.pages.first().map(|page| page.id);
             let page = page.or_else(first).ok_or_else(|| errors::error("NOT_FOUND", "the schematic has no page"))?;
             SceneRequest::Page { circuit: id, page }

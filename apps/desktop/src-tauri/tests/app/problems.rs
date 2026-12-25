@@ -27,7 +27,7 @@ impl Board {
     /// Of the current version.
     fn problems(&self) -> Vec<Value> {
         let id = serde_json::from_value(self.board.clone()).unwrap();
-        self.rig.window.session().settled_problems(id).unwrap();
+        self.rig.window.session().view().settled_problems(id).unwrap();
         let answer = self.rig.window.call("query_problems", json!({ "item": self.board }));
         assert_eq!(answer["is_settled"], true);
         answer["problems"].as_array().unwrap().clone()

@@ -1,4 +1,4 @@
-//! What only the crate itself can see. `tests/schematics` has everything else.
+//! What only the crate itself can see. `tests/kicad/schematics` has everything else.
 
 use allsmith_electronics_model::{Angle, Horizontal, Point, TextPlace};
 

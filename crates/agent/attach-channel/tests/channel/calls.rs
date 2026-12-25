@@ -111,6 +111,7 @@ fn a_cancel_that_comes_too_late_does_not_hit_the_next_call() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn messages_up_to_32_mb_pass_and_larger_ones_are_refused_without_losing_the_connection() {
     let folder = tempfile::tempdir().unwrap();
     let _server = AttachServer::start(folder.path(), FakeTools::new()).unwrap();

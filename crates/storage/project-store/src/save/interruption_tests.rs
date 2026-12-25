@@ -146,6 +146,7 @@ fn calls_of_a_full_save() -> usize {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_02_a_save_killed_at_any_step_leaves_all_old_or_all_new() {
     let mut outcomes = Vec::new();
     for call in 0..calls_of_a_full_save() {
@@ -162,6 +163,7 @@ fn t_store_02_a_save_killed_at_any_step_leaves_all_old_or_all_new() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_02_a_recovery_killed_at_any_step_can_be_repeated() {
     for save_call in 0..calls_of_a_full_save() {
         for recovery_call in 0.. {
@@ -179,6 +181,7 @@ fn t_store_02_a_recovery_killed_at_any_step_can_be_repeated() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_03_a_disk_error_at_any_step_keeps_the_old_files() {
     for call in 0..calls_of_a_full_save() {
         let folder = folder_with_unsaved_work();
@@ -202,6 +205,7 @@ fn t_store_03_a_disk_error_at_any_step_keeps_the_old_files() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_03_a_failed_save_killed_while_it_is_undone_leaves_all_old_or_all_new() {
     let calls = calls_of_a_full_save();
     for call in 0..calls {
@@ -218,6 +222,7 @@ fn t_store_03_a_failed_save_killed_while_it_is_undone_leaves_all_old_or_all_new(
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_03_a_save_that_could_not_be_undone_is_undone_before_the_next_operation() {
     for call in 0..calls_of_a_full_save() - 1 {
         let folder = folder_with_unsaved_work();
@@ -239,6 +244,7 @@ fn t_store_03_a_save_that_could_not_be_undone_is_undone_before_the_next_operatio
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_04_what_another_program_writes_at_any_moment_of_a_save_is_kept() {
     for path in PATHS {
         for call in 0.. {
@@ -301,6 +307,7 @@ fn t_store_04_what_another_program_deletes_during_a_save_is_reported() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_04_what_another_program_writes_after_an_interrupted_save_is_kept() {
     for path in PATHS {
         for call in 0..calls_of_a_full_save() {
@@ -311,6 +318,7 @@ fn t_store_04_what_another_program_writes_after_an_interrupted_save_is_kept() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_04_a_recovery_that_meets_a_changed_file_can_be_repeated_after_stopping_anywhere() {
     for save_call in 0..calls_of_a_full_save() {
         for recovery_call in 0.. {

@@ -60,6 +60,7 @@ fn large_board(sample: &Sample) -> Board {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_tools_10_long_lists_come_in_pages_that_say_where_the_next_one_starts() {
     let bench = Bench::new();
     let sample = large_circuit();

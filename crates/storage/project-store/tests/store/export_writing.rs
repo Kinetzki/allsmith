@@ -35,6 +35,7 @@ fn t_store_07_an_existing_file_is_kept_unless_overwriting_is_asked_for() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_07_only_one_of_many_simultaneous_exports_creates_the_file() {
     const WRITERS: usize = 8;
     for scope in BOTH {

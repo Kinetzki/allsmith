@@ -1,0 +1,15 @@
+mod any_move;
+mod blocked_moves;
+mod common;
+mod components;
+mod connecting;
+mod copies;
+mod disconnecting;
+mod drawing;
+mod filling_pages;
+mod large;
+mod moving;
+mod placing;
+mod staying_connected;
+mod steps;
+mod wording;

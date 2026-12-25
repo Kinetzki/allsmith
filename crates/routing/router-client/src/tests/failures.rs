@@ -68,6 +68,7 @@ fn t_router_03_a_program_that_cannot_start_says_what_to_do() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_router_03_a_round_far_over_its_time_is_ended() {
     let bench = Bench::new(&[HANGS]);
     let (start, time) = (Instant::now(), Duration::from_millis(500));

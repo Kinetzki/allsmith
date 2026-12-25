@@ -1,10 +1,11 @@
 use allsmith_doc_model::{Command, Dimension, DimensionId, DrawingId, DrawingView, Sheet, TitleBlock, ViewId};
+use allsmith_session::ProjectView;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
-    changes,
+    changes::{self, to_json},
     labels::{self, Labels},
     schema,
     tool::{Outcome, Tool},
@@ -112,7 +113,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::prepared("edit_drawing", EDIT_DRAWING, |arguments| labels::resolve(arguments, &LINKS), edit_drawing)
             .with_schema(with_labels),
-        Tool::design("get_drawing", GET_DRAWING, get_drawing).read_only(),
+        Tool::reading("get_drawing", GET_DRAWING, get_drawing),
     ]
 }
 
@@ -122,10 +123,9 @@ fn edit_drawing(workspace: &mut dyn Workspace, arguments: EditDrawing, labels: L
     changes::apply_edits(workspace, base_revision, commands, &labels)
 }
 
-fn get_drawing(workspace: &mut dyn Workspace, arguments: GetDrawing) -> Outcome {
-    let revision = workspace.snapshot().revision;
-    let mut rendered = workspace.render_drawing(arguments.drawing)?;
-    rendered["revision"] = json!(revision);
+fn get_drawing(view: &ProjectView<'_>, arguments: GetDrawing) -> Outcome {
+    let mut rendered = to_json(&view.render_drawing(arguments.drawing)?)?;
+    rendered["revision"] = json!(view.revision());
     drop_lines(&mut rendered);
     Ok(rendered)
 }

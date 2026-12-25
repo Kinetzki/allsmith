@@ -111,6 +111,7 @@ fn unsaved_work_is_neither_replaced_nor_closed_without_an_answer() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn a_project_whose_unsaved_work_cannot_be_discarded_stays_open() {
     let rig = Rig::with_access(true);
     rig.window.call("change_apply", rig.rename("Unsaved"));

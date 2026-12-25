@@ -1,0 +1,55 @@
+[package]
+name = "allsmith-session"
+description = "Owns the open project and applies every change as one undoable transaction."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Stand-ins for the geometry worker, the project folder and the library, all in memory.
+testing = [
+    "allsmith-doc-model/testing",
+    "allsmith-kernel-proto/testing",
+    "allsmith-part-library/testing",
+    "allsmith-project-store/testing",
+]
+
+[dependencies]
+allsmith-assembly-solver.workspace = true
+allsmith-board-solid.workspace = true
+allsmith-circuit-drafter.workspace = true
+allsmith-doc-model.workspace = true
+allsmith-drawing-engine.workspace = true
+allsmith-drawing-exporter.workspace = true
+allsmith-electronics-builder.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+allsmith-fabrication-writer.workspace = true
+allsmith-flat-scene.workspace = true
+allsmith-flat-view.workspace = true
+allsmith-kernel-proto.workspace = true
+allsmith-kicad-format.workspace = true
+allsmith-mesh-data.workspace = true
+allsmith-part-library.workspace = true
+allsmith-placer.workspace = true
+allsmith-project-store.workspace = true
+allsmith-rebuilder.workspace = true
+allsmith-sheet-model.workspace = true
+allsmith-track-tool.workspace = true
+glam.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-kicad-format = { workspace = true, features = ["testing"] }
+allsmith-session = { path = ".", features = ["testing"] }
+tempfile.workspace = true

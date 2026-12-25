@@ -8,13 +8,13 @@ use std::{
 
 use allsmith_copper_geometry::{Clearance, CopperShape, RegionMap};
 use allsmith_electronics_model::{
-    Area, AreaFill, AreaJoin, AreaKind, Bounds, CopperLayer, Layer, LayerSet, NetName, PadKind, Patch, Point, Region,
+    Area, AreaFill, AreaJoin, AreaKind, Bounds, CopperLayer, Layer, LayerSet, MAX_DEVIATION, NetName, PadKind, Patch,
+    Point, Region,
 };
 use allsmith_electronics_state::{BoardItem, FilledArea, Outline, PlacedPad};
 
 use crate::{
     Ground,
-    contours::DEVIATION,
     spokes::{Spoke, spokes},
 };
 
@@ -267,11 +267,11 @@ impl<'a> CopperArea<'a> {
 
     fn is_near(&self, core: &[Point], radius: i64) -> bool {
         let bounds = Bounds::of(core.iter().copied());
-        bounds.is_some_and(|bounds| bounds.grown(radius + DEVIATION as i64).overlaps(&self.bounds))
+        bounds.is_some_and(|bounds| bounds.grown(radius + MAX_DEVIATION as i64).overlaps(&self.bounds))
     }
 
     fn within_reach(&self, ground: &Ground) -> Bounds {
-        self.bounds.grown(ground.copper.reach().max(self.clearance.usual) + MARGIN + self.half + DEVIATION as i64)
+        self.bounds.grown(ground.copper.reach().max(self.clearance.usual) + MARGIN + self.half + MAX_DEVIATION as i64)
     }
 }
 

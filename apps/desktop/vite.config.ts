@@ -8,7 +8,7 @@ export default defineConfig({
   build: { target: "chrome120", assetsInlineLimit: 0 },
   test: {
     environment: "jsdom",
-    include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}", "test/*.test.ts"],
     setupFiles: ["test/setup.ts"],
     restoreMocks: true,
     unstubGlobals: true,

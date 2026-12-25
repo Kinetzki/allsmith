@@ -79,8 +79,8 @@ pub fn tool() -> Tool {
 fn render_view(tools: &AgentTools, arguments: RenderView) -> Outcome<ToolOutput> {
     let view = view(&arguments)?;
     let scene = match arguments.model {
-        ModelRef::Part(id) => tools.session().part_scene(id)?,
-        ModelRef::Assembly(id) => tools.session().loaded_assembly_scene(id)?,
+        ModelRef::Part(id) => tools.session().view().part_scene(id)?,
+        ModelRef::Assembly(id) => tools.session().view().loaded_assembly_scene(id)?,
     };
     let (width, height) = size(arguments.width, arguments.height);
     let png = tools.renderer().render_png(&scene, &view, width, height).map_err(errors::from_render)?;

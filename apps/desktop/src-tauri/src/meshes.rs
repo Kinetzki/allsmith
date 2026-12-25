@@ -17,7 +17,7 @@ use serde::Serialize;
 use tauri::{State, ipc::Response};
 use ts_rs::TS;
 
-use crate::{background, queries::at_one_revision, state::Desktop};
+use crate::{background, state::Desktop};
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "desktop/")]
@@ -48,11 +48,12 @@ pub fn scene_update(
     model: ModelRef,
     known: &HashMap<String, String>,
 ) -> Result<SceneUpdate, SessionError> {
-    let (revision, scene) = at_one_revision(session, || match model {
-        ModelRef::Part(part) => session.part_scene(part),
-        ModelRef::Assembly(assembly) => session.assembly_scene(assembly),
-    })?;
-    Ok(changed_since(revision, scene, known))
+    let view = session.view();
+    let scene = match model {
+        ModelRef::Part(part) => view.part_scene(part)?,
+        ModelRef::Assembly(assembly) => view.assembly_scene(assembly)?,
+    };
+    Ok(changed_since(view.revision(), scene, known))
 }
 
 pub fn changed_since(revision: u64, scene: Vec<SceneBody>, known: &HashMap<String, String>) -> SceneUpdate {

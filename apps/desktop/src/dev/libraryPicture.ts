@@ -1,8 +1,8 @@
-import { sizeOf } from "../features/library/project/rows";
 import type { CircuitSymbol, Footprint, LibraryItem, Point, Turn } from "../shared/contract";
 import { pack } from "./messagePack";
 import { placed } from "./nets";
 import { refusal } from "./refusal";
+import { sizeOf } from "./standing";
 
 interface Line {
   from: Point;

@@ -71,7 +71,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::design("add_circuit", ADD_CIRCUIT, add_circuit).additive(),
         Tool::design("edit_circuit", EDIT_CIRCUIT, edit_circuit),
-        Tool::design("get_circuit", reading::GET_CIRCUIT, reading::get_circuit).read_only(),
+        Tool::reading("get_circuit", reading::GET_CIRCUIT, reading::get_circuit),
     ]
 }
 
@@ -87,14 +87,16 @@ fn add_circuit(workspace: &mut dyn Workspace, arguments: AddCircuit) -> Outcome 
 
 fn edit_circuit(workspace: &mut dyn Workspace, arguments: EditCircuit) -> Outcome {
     let EditCircuit { base_revision, circuit, edits } = arguments;
-    let before = workspace.circuit(circuit)?;
-    let known: BTreeSet<ComponentId> = before.circuit.components.iter().map(|component| component.id).collect();
-    let earlier = Earlier::around(workspace, CheckedItem::Circuit(circuit))?;
+    let before = workspace.view();
+    let components = &before.circuit(circuit)?.circuit.components;
+    let known: BTreeSet<ComponentId> = components.iter().map(|component| component.id).collect();
+    let earlier = Earlier::around(&before, CheckedItem::Circuit(circuit))?;
     let outcome = workspace.draft(base_revision, circuit, edits)?;
-    let (snapshot, state) = (workspace.snapshot(), workspace.circuit(circuit)?);
+    let after = workspace.view();
+    let (snapshot, state) = (after.snapshot(), after.circuit(circuit)?);
     let sheet = Sheet { project: &snapshot.project, state: &state };
     let mut reply = changes::describe(&snapshot, &outcome, Vec::new())?;
-    earlier.compare(workspace, &outcome, &mut reply)?;
+    earlier.compare(&after, &outcome, &mut reply)?;
     let new = state.circuit.components.iter().filter(|component| !known.contains(&component.id));
     let new: Vec<Value> = new.map(|component| sheet.component(component)).collect();
     if !new.is_empty() {

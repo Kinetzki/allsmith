@@ -431,6 +431,7 @@ version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-mesh-data",
+ "glam",
  "rmp-serde",
  "schemars 1.2.3",
  "serde",
@@ -558,7 +559,6 @@ dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
  "allsmith-mesh-data",
- "allsmith-session",
  "allsmith-sketch-solver",
  "serde",
  "serde_json",
@@ -704,6 +704,7 @@ name = "allsmith-sketch-outline"
 version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
+ "allsmith-electronics-model",
  "thiserror 2.0.21",
 ]
 

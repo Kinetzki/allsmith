@@ -1,8 +1,6 @@
-import { edgeOf } from "../features/board/model/edge";
-import { inOwnShapes } from "../features/board/model/sketchEdge";
 import type { Area, BoardOutline, NetClass, Openings, Point, Project, Rules, SessionError } from "../shared/contract";
+import { figuresOf } from "./boardOutline";
 import { find } from "./lists";
-import { partStateOf } from "./partState";
 
 type Refuse = (field: string, reason: string) => SessionError;
 
@@ -69,10 +67,10 @@ export function checkOutline(outline: BoardOutline, refuse: Refuse, project: Pro
 function checkFollowed(outline: Extract<BoardOutline, { type: "sketch" }>, refuse: Refuse, project: Project): void {
   const part = find(project.parts, outline.part);
   if (find(part.features, outline.sketch).kind.type !== "sketch") throw refuse("outline.sketch", "must be a sketch");
-  const edge = edgeOf(inOwnShapes(outline, { project, parts: { [part.id]: partStateOf(part, new Map()) } }));
+  const [edge, ...others] = figuresOf(outline, project);
   if (!edge) throw refuse("outline", "the sketch has no closed outline");
   const { min, max } = edge.extent;
-  const beside = edge.cutouts.find(({ extent }) => extent.min[0] >= max[0] || extent.max[0] <= min[0]);
+  const beside = others.find(({ extent }) => extent.min[0] >= max[0] || extent.max[0] <= min[0]);
   if (!beside) return;
   const [x, y] = beside.extent.min.map((value) => value.toFixed(3));
   throw refuse("outline", `the sketch has more than one outline; another one is at (${x}, ${y})`);

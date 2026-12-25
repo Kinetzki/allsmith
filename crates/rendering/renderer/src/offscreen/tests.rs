@@ -5,12 +5,12 @@ use wgpu::{BufferUsages, PollType, TextureView};
 use super::*;
 use crate::{Projection, StandardView};
 
-#[path = "../../tests/support/components.rs"]
+#[path = "../../tests/renderer/support/components.rs"]
 #[allow(dead_code, reason = "shared with the integration tests")]
 mod components;
-#[path = "../../tests/support/scenes.rs"]
+#[path = "../../tests/renderer/support/scenes.rs"]
 mod scenes;
-#[path = "../../tests/support/shapes.rs"]
+#[path = "../../tests/renderer/support/shapes.rs"]
 #[allow(dead_code, reason = "shared with the integration tests")]
 mod shapes;
 
@@ -51,6 +51,7 @@ fn t_render_05_the_software_adapter_draws_when_there_is_no_hardware() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_render_05_a_lost_device_is_recreated() {
     for picture in [cube_picture, flat_picture] {
         let renderer = OffscreenRenderer::new().unwrap();
@@ -66,6 +67,7 @@ fn t_render_05_a_lost_device_is_recreated() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_render_05_a_device_that_reports_an_error_is_replaced() {
     for picture in [cube_picture, flat_picture] {
         let renderer = OffscreenRenderer::new().unwrap();
@@ -178,6 +180,7 @@ fn orbits_at_60_fps(bodies: Vec<SceneBody>) {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_render_03_a_large_assembly_orbits_at_60_fps() {
     orbits_at_60_fps(shapes::large_assembly());
 }

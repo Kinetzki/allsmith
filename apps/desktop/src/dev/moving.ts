@@ -1,12 +1,12 @@
-import { placeOfShape } from "../features/board/model/places";
-import { type Stand, turnedOver } from "../features/board/model/standing";
 import type { Board, ChangedItem, Lifted, LooseLine, Motion, Point, Project, Shape } from "../shared/contract";
+import { pointsOf } from "../shared/flat/shapes";
 import { distance2 } from "../shared/geometry/vector";
 import { isLocked, nameOf, referenceOf } from "./boardEdits";
 import { find } from "./lists";
 import { placed, rounded } from "./nets";
 import { padsOn, standOf } from "./pads";
 import { refusal } from "./refusal";
+import { onOtherSide, type Stand } from "./standing";
 
 /** Moves things on a board as the app does: turned around a place, then turned over there, then moved. */
 export function moveOnBoard(project: Project, id: string, items: string[], motion: Motion): ChangedItem[] {
@@ -50,8 +50,10 @@ function placeOf(project: Project, board: Board, item: string): Point {
       return find(board.areas, id).outline[0] ?? [0, 0];
     case "text":
       return find(board.texts, id).text.place.at;
-    case "drawing":
-      return placeOfShape(find(board.drawings, id).drawing.shape) ?? [0, 0];
+    case "drawing": {
+      const { shape } = find(board.drawings, id).drawing;
+      return shape.type === "circle" ? shape.center : (pointsOf(shape)[0] ?? [0, 0]);
+    }
     default:
       throw refusal("INVALID_ARGS", `${type} cannot be moved`);
   }
@@ -62,7 +64,7 @@ function move(project: Project, board: Board, item: string, motion: Motion): voi
   const { turn, flipped } = motion;
   const isMeant = (one: { id: string }) => one.id === id;
   const to = (point: Point) => moved(motion, point);
-  const side = (layer: string) => (flipped ? turnedOver(layer) : layer);
+  const side = (layer: string) => (flipped ? onOtherSide(layer) : layer);
   const stand = ({ at, angle, side }: Stand): Stand => ({
     at: to(at),
     angle: toAngle(flipped ? 180 - angle - turn : angle + turn),

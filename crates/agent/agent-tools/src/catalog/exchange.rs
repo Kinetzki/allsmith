@@ -17,7 +17,6 @@ use crate::{
     checks::Earlier,
     pages,
     tool::{Outcome, Tool},
-    workspace::Live,
 };
 
 const IMPORT_STEP: &str = "\
@@ -160,8 +159,9 @@ fn import_kicad(tools: &AgentTools, arguments: ImportKicad) -> Outcome<ToolOutpu
         ("left_out", pages::first_of(&left_out)?),
         ("differences", pages::first_of(&differences)?),
     ];
-    let mut value = changes::describe(&session.snapshot(), &outcome, more)?;
-    Earlier::default().compare(&Live(session), &outcome, &mut value)?;
+    let view = session.view();
+    let mut value = changes::describe(&view.snapshot(), &outcome, more)?;
+    Earlier::default().compare(&view, &outcome, &mut value)?;
     Ok(ToolOutput::Json { value })
 }
 

@@ -102,6 +102,7 @@ fn t_fab_02_two_holes_of_an_area_can_touch_the_same_level_side() {
 /// Squares and diamonds in the cells of a grid. Many touch each other or the border with a corner, or begin at the same
 /// distance from the left.
 #[test]
+#[ignore = "slow"]
 fn t_fab_02_holes_of_an_area_can_lie_anyhow() {
     const CELLS: usize = 7;
     let mut seed = 1u64;

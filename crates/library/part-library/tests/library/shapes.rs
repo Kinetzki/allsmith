@@ -199,6 +199,7 @@ fn t_lib_05_a_file_can_have_200_megabytes() {
 }
 
 #[test]
+#[ignore = "needs KiCad 10"]
 fn t_lib_05_shapes_come_from_the_kicad_that_is_installed_here() {
     let resistor = KicadShapes::installed().step("Resistor_SMD.3dshapes/R_0603_1608Metric.wrl");
     let resistor = resistor.expect("this test reads a 3D shape of KiCad, which has to be installed");

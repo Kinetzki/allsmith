@@ -1,8 +1,9 @@
-import type { Board, BoardEdit, Circuit, LooseFootprint, Project } from "../shared/contract";
+import type { Board, BoardEdit, LooseFootprint, Project } from "../shared/contract";
 import { checkArea, checkOpenings, checkOutline, checkRules, checkSize } from "./boardChecks";
 import { withAll, without } from "./lists";
 import { decide } from "./problems";
 import { refusal } from "./refusal";
+import { circuitOf } from "./standing";
 
 type Of<T extends BoardEdit["type"]> = Extract<BoardEdit, { type: T }>;
 
@@ -68,9 +69,6 @@ export const isLocked = (reference: string) => refusal("LOCKED", `${reference} i
 
 /** What the app calls a footprint that belongs to no component. */
 export const nameOf = ({ reference }: LooseFootprint): string => reference || "the footprint";
-
-export const circuitOf = ({ circuits }: Project, board: Board): Circuit | undefined =>
-  circuits.find(({ id }) => id === board.circuit);
 
 export const referenceOf = (project: Project, board: Board, component: string): string =>
   circuitOf(project, board)?.components.find(({ id }) => id === component)?.reference ?? "the component";

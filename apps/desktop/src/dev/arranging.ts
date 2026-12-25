@@ -1,9 +1,8 @@
-import { unplacedOn } from "../features/board/model/components";
-import { componentsOn } from "../features/board/model/lookup";
 import type { Board, ComponentId, Placement, Point, Project } from "../shared/contract";
 import { pointsOf } from "../shared/flat/shapes";
 import { distance2 } from "../shared/geometry/vector";
 import { refusal } from "./refusal";
+import { componentsOn, unplacedOn } from "./standing";
 
 /** From one place to the next, and from the edge of the board to the first. */
 const STEP = 5;

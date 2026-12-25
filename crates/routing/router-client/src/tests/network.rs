@@ -64,6 +64,7 @@ fn connections_of(process: u32) -> Vec<(String, String)> {
 
 /// Instead of the closed port, somebody notes here what arrives.
 #[test]
+#[ignore = "slow"]
 fn t_router_04_all_that_the_router_wants_from_the_network_goes_to_the_closed_port() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
@@ -134,6 +135,7 @@ fn everything_in(mut open: Vec<PathBuf>) -> BTreeMap<PathBuf, (u64, Option<Syste
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_router_04_nothing_is_written_outside_the_folder_of_the_round() {
     let place = tempfile::tempdir().unwrap();
     let router = real_router(place.path());

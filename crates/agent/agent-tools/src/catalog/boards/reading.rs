@@ -7,11 +7,12 @@ use allsmith_electronics_model::{
     Area, AreaKind, BoardOutline, BoardText, NetName, Point, Region, Rules, same_reference,
 };
 use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, Outline, PlacedFootprint};
+use allsmith_session::ProjectView;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{catalog::circuits::shown_name, changes::to_json, pages, tool::Outcome, workspace::Workspace};
+use crate::{catalog::circuits::shown_name, changes::to_json, pages, tool::Outcome, workspace};
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -41,10 +42,8 @@ pub struct GetBoard {
     start: usize,
 }
 
-pub fn get_board(workspace: &mut dyn Workspace, arguments: GetBoard) -> Outcome {
-    // Read first: after a change in between, the revision must look too old and never too new.
-    let revision = workspace.snapshot().revision;
-    let state = workspace.board(arguments.board)?;
+pub fn get_board(view: &ProjectView<'_>, arguments: GetBoard) -> Outcome {
+    let state = workspace::board(view, arguments.board)?;
     let of = arguments.of.as_deref();
     let (name, items) = match arguments.list {
         List::Components => ("components", footprints(&state, of).map(component).collect()),
@@ -59,7 +58,7 @@ pub fn get_board(workspace: &mut dyn Workspace, arguments: GetBoard) -> Outcome 
         List::Outline => ("outline", outline(&state)),
     };
     let mut reply = overview(&state);
-    reply["revision"] = json!(revision);
+    reply["revision"] = json!(view.revision());
     pages::add(&mut reply, name, items, arguments.start);
     Ok(reply)
 }

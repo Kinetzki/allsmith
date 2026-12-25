@@ -38,7 +38,11 @@ if (!existsSync(join(router, "freerouting.jar"))) {
 }
 
 const flags = PROFILE === "release" ? ["--release"] : [];
-execFileSync("cargo", ["build", ...flags, ...PROGRAMS.flatMap((name) => ["--package", name])], { cwd: root, stdio: "inherit" });
+// Cargo chooses the features of what they share for all the packages it is given. The build of the app in package.json
+// names the same ones, so it finds nearly all crates ready instead of compiling them again.
+const packages = [...PROGRAMS, "allsmith-desktop"].flatMap((name) => ["--package", name]);
+const wanted = PROGRAMS.flatMap((name) => ["--bin", name]);
+execFileSync("cargo", ["build", ...flags, ...packages, ...wanted], { cwd: root, stdio: "inherit" });
 
 const triple = ask("rustc", "--print", "host-tuple");
 const { target_directory } = JSON.parse(ask("cargo", "metadata", "--format-version", "1", "--no-deps"));

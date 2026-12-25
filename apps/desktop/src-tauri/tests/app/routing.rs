@@ -136,7 +136,7 @@ fn t_shell_07_a_project_that_is_read_again_gives_up_its_router() {
     let desk = Desk::routing();
     desk.window.call("project_reload", json!({}));
     assert_eq!(desk.window.call("routing_report", json!({})), Value::Null);
-    let state = desk.window.session().board(desk.board).unwrap();
+    let state = desk.window.session().view().board(desk.board).unwrap();
     assert!(state.board.tracks.is_empty());
     let motion = json!({ "around": [0.0, 0.0], "by": [1.0, 0.0] });
     let item = format!("component:{}", state.board.placements[0].component);

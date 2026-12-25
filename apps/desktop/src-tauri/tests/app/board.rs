@@ -35,7 +35,7 @@ impl Layout {
 
     fn open_connections(&self) -> usize {
         let item = serde_json::from_value(json!({ "type": "board", "id": self.board })).unwrap();
-        let problems = self.rig.window.session().settled_problems(item).unwrap().problems;
+        let problems = self.rig.window.session().view().settled_problems(item).unwrap().problems;
         problems.iter().filter(|problem| problem.rule == "unconnected_items").count()
     }
 }
@@ -73,7 +73,8 @@ fn t_seam_48_board_lines_and_problems_follow_a_dragged_component() {
 #[test]
 fn the_nets_of_several_things_come_in_their_order() {
     let layout = Layout::new();
-    let state = layout.rig.window.session().board(serde_json::from_value(layout.board.clone()).unwrap()).unwrap();
+    let state =
+        layout.rig.window.session().view().board(serde_json::from_value(layout.board.clone()).unwrap()).unwrap();
     let track = format!("track:{}", state.board.tracks[0].id);
     let ask = |items: Value| json!({ "request": layout.view(), "items": items });
     let nets = layout.rig.window.call("query_nets", ask(json!([track, layout.r2, track])));

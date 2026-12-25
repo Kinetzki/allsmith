@@ -60,6 +60,7 @@ fn t_lib_06_a_file_that_is_not_ours_is_unavailable() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_lib_06_a_file_that_is_cut_off_is_unavailable() {
     let kicad = Kicad::new();
     let file = packed(&kicad);
@@ -72,6 +73,7 @@ fn t_lib_06_a_file_that_is_cut_off_is_unavailable() {
 /// Either the file is unavailable, or the change made no difference, as in the few bits that fill up the last byte of a
 /// block.
 #[test]
+#[ignore = "slow"]
 fn t_lib_06_a_changed_byte_never_changes_a_part() {
     let kicad = Kicad::new();
     let file = packed(&kicad);

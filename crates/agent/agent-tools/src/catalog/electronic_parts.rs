@@ -117,14 +117,14 @@ fn define_electronic_part(workspace: &mut dyn Workspace, arguments: DefineElectr
     let DefineElectronicPart { base_revision, part } = arguments;
     let (symbol, footprint) = allsmith_part_maker::make(&part).map_err(SessionError::from)?;
     let name = json!(symbol.source);
-    let commands = new_own_parts(&workspace.snapshot().project, vec![symbol], vec![footprint])?;
+    let commands = new_own_parts(&workspace.view().snapshot().project, vec![symbol], vec![footprint])?;
     let outcome = workspace.apply(base_revision, commands)?;
-    changes::describe(&workspace.snapshot(), &outcome, vec![("symbol", name.clone()), ("footprint", name)])
+    changes::describe(&workspace.view().snapshot(), &outcome, vec![("symbol", name.clone()), ("footprint", name)])
 }
 
 fn edit_electronic_part(workspace: &mut dyn Workspace, arguments: EditElectronicPart) -> Outcome {
     let EditElectronicPart { base_revision, kind, name, edits } = arguments;
-    let project = Arc::clone(&workspace.snapshot().project);
+    let project = Arc::clone(&workspace.view().snapshot().project);
     let (command, used_by): (Command, Vec<String>) = match kind {
         PartKind::Symbol => {
             let symbol = the_one(&project.symbols, &name, |symbol| (symbol.source.as_ref(), &symbol.name))?;
@@ -141,7 +141,7 @@ fn edit_electronic_part(workspace: &mut dyn Workspace, arguments: EditElectronic
         }
     };
     let outcome = workspace.apply(base_revision, vec![command])?;
-    changes::describe(&workspace.snapshot(), &outcome, vec![("used_by", pages::first_of(&used_by)?)])
+    changes::describe(&workspace.view().snapshot(), &outcome, vec![("used_by", pages::first_of(&used_by)?)])
 }
 
 /// The project's copy that is called so. The number of a second copy belongs to its name in the project only (A174).

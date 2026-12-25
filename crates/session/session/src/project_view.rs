@@ -1,0 +1,147 @@
+//! Everything that only reads the project. What changes it belongs to `Session` and `Transaction`.
+
+mod electronics;
+mod interference;
+mod lifting;
+mod nets;
+mod problems;
+mod scene;
+mod shapes;
+mod sheets;
+mod tracks;
+
+use std::sync::Arc;
+
+use allsmith_doc_model::{AssemblyId, BoardId};
+pub use lifting::{Lifted, LooseLine};
+pub use tracks::{TrackEnd, TrackPreview};
+
+use crate::{
+    Actor, Session, SessionError, Snapshot, Transaction,
+    live_kernel::LiveKernel,
+    model::Model,
+    published::Published,
+    shape_loader::{Counted, ShapeLoader},
+};
+
+/// One version of the project. It goes on answering from that version while the project changes. Only copper areas and
+/// 3D shapes that are still being worked out appear in the answers as soon as they are there.
+pub struct ProjectView<'a> {
+    session: &'a Session,
+    version: Version<'a>,
+}
+
+enum Version<'a> {
+    /// The one that everybody saw when the view was taken.
+    Published(Arc<Published>),
+    /// What a running transaction has changed so far.
+    Uncommitted(&'a Transaction<'a>),
+}
+
+impl Session {
+    /// The project as it is now, for everything that only asks.
+    pub fn view(&self) -> ProjectView<'_> {
+        ProjectView { session: self, version: Version::Published(self.current.read()) }
+    }
+}
+
+impl Transaction<'_> {
+    /// With what the transaction has changed so far.
+    pub fn view(&self) -> ProjectView<'_> {
+        ProjectView { session: self.session, version: Version::Uncommitted(self) }
+    }
+}
+
+impl ProjectView<'_> {
+    pub fn snapshot(&self) -> Arc<Snapshot> {
+        match &self.version {
+            Version::Published(published) => Arc::clone(&published.snapshot),
+            Version::Uncommitted(transaction) => transaction.snapshot(),
+        }
+    }
+
+    pub fn revision(&self) -> u64 {
+        match &self.version {
+            Version::Published(published) => published.snapshot.revision,
+            Version::Uncommitted(transaction) => transaction.base_revision(),
+        }
+    }
+
+    /// Whether this is the view of a running transaction, which nobody else can see.
+    pub fn is_uncommitted(&self) -> bool {
+        matches!(self.version, Version::Uncommitted(_))
+    }
+
+    pub(crate) fn model(&self) -> &Model {
+        match &self.version {
+            Version::Published(published) => &published.model,
+            Version::Uncommitted(transaction) => transaction.model(),
+        }
+    }
+
+    /// Before and during whatever takes long, because a transaction can be cancelled or run out of time.
+    fn check_may_go_on(&self) -> Result<(), SessionError> {
+        match &self.version {
+            Version::Published(_) => Ok(()),
+            Version::Uncommitted(transaction) => transaction.check_may_go_on(),
+        }
+    }
+
+    /// Waits until the copper areas of the board belong to this version.
+    fn settle(&self, board: BoardId) -> Result<(), SessionError> {
+        self.model().settle(board, &|| self.check_may_go_on().is_ok())?;
+        self.check_may_go_on()
+    }
+
+    /// With the 3D shapes that are loaded by now.
+    fn shown_model(&self) -> Model {
+        self.session.workshop.with_loaded_shapes(self.model())
+    }
+
+    /// Answers with the 3D shapes in these assemblies, after waiting for them, but for 45 seconds at most (A180).
+    pub(crate) fn with_shapes<R>(
+        &self,
+        assemblies: &[AssemblyId],
+        answer: impl FnOnce(&Model) -> Result<R, SessionError>,
+    ) -> Result<R, SessionError> {
+        self.check_may_go_on()?;
+        let _question = self.own_question();
+        let is_enough = || {
+            let model = self.shown_model();
+            !assemblies.iter().any(|assembly| model.is_waiting_for_shapes(*assembly))
+        };
+        let may_go_on = || match &self.version {
+            Version::Published(_) => self.session.admission().check(Actor::User),
+            Version::Uncommitted(transaction) => transaction.check_may_go_on(),
+        };
+        self.session.workshop.loader.wait(&is_enough, &may_go_on)?;
+        answer(&self.shown_model())
+    }
+
+    /// The geometry worker, which builds again whatever it has lost of the model.
+    pub(crate) fn kernel<'m>(&'m self, model: &'m Model) -> LiveKernel<'m> {
+        LiveKernel { workshop: &self.session.workshop, model }
+    }
+
+    fn own_question(&self) -> Option<OwnQuestion<'_>> {
+        let Version::Uncommitted(transaction) = &self.version else { return None };
+        let loader = &self.session.workshop.loader;
+        let counted = loader.own_question();
+        loader.want(transaction.model());
+        Some(OwnQuestion { loader, base: transaction.base_model(), _counted: counted })
+    }
+}
+
+/// While a transaction asks for something, the shapes that its own version needs are loaded, and then again those of
+/// the version that everybody sees.
+struct OwnQuestion<'a> {
+    loader: &'a ShapeLoader,
+    base: &'a Model,
+    _counted: Counted<'a>,
+}
+
+impl Drop for OwnQuestion<'_> {
+    fn drop(&mut self) {
+        self.loader.want(self.base);
+    }
+}

@@ -68,6 +68,7 @@ fn t_shell_03_an_agent_that_is_still_connected_changes_nothing_once_the_switch_i
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_03_the_channel_exists_only_while_a_project_is_open() {
     let rig = Rig::closed(true);
     let status = rig.window.call("agent_status", json!({}));

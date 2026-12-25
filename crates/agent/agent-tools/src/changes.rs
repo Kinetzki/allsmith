@@ -16,7 +16,7 @@ pub fn apply(
     more: impl FnOnce(&Snapshot) -> Vec<(&'static str, Value)>,
 ) -> Outcome {
     let outcome = workspace.apply(base_revision, commands)?;
-    let snapshot = workspace.snapshot();
+    let snapshot = workspace.view().snapshot();
     let more = more(&snapshot);
     describe(&snapshot, &outcome, more)
 }
@@ -30,7 +30,7 @@ pub fn apply_edits(
 ) -> Outcome {
     let applied = apply(workspace, base_revision, commands.clone(), |_| vec![("ids", json!(labels))]);
     applied.map_err(|refused| {
-        let snapshot = workspace.snapshot();
+        let snapshot = workspace.view().snapshot();
         let is_about_an_edit = matches!(refused.code.as_str(), "INVALID_ARGS" | "NOT_FOUND");
         if !is_about_an_edit || snapshot.revision != base_revision {
             return refused;

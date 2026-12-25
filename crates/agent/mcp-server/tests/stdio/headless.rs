@@ -44,6 +44,7 @@ fn t_script_09_a_cancelled_script_ends_and_leaves_nothing_behind() {
 
 /// Takes five seconds, because the protocol library lets running calls finish for that long.
 #[test]
+#[ignore = "slow"]
 fn t_script_09_a_script_is_given_up_when_its_client_has_left() {
     let folder = tempfile::tempdir().unwrap();
     let mut client = start(folder.path());

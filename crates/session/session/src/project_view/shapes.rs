@@ -1,0 +1,90 @@
+//! Parts and assemblies in space.
+
+use std::sync::Arc;
+
+use allsmith_doc_model::{AssemblyId, Command, Member, PartId, Transform, apply};
+use allsmith_kernel_proto::Topology;
+use allsmith_mesh_data::SceneBody;
+use allsmith_rebuilder::{BuiltPart, Edit, ShownBody, solve_sketch};
+
+use super::{ProjectView, scene};
+use crate::{
+    BomRow, BoxedComponent, ErrorCode, PartState, SessionError,
+    model::{Model, Shown, part_state},
+    workshop::placed_by,
+};
+
+impl ProjectView<'_> {
+    /// Of a part or of the plate of a board that stands in an assembly.
+    pub fn topology(&self, of: impl Into<Member>) -> Result<Arc<Topology>, SessionError> {
+        self.model().topology(of.into())
+    }
+
+    pub fn bodies(&self, part: PartId) -> Result<Arc<Vec<ShownBody>>, SessionError> {
+        self.model().bodies(part)
+    }
+
+    /// Bodies ready to draw.
+    pub fn part_scene(&self, part: PartId) -> Result<Vec<SceneBody>, SessionError> {
+        let bodies = self.bodies(part)?;
+        Ok(bodies.iter().map(|body| scene::of_part(None, body, &Transform::IDENTITY)).collect())
+    }
+
+    /// Components whose 3D shapes are still loading are boxes, and `ShapesLoaded` says when to look again.
+    pub fn assembly_scene(&self, assembly: AssemblyId) -> Result<Vec<SceneBody>, SessionError> {
+        assembly_scene(&self.shown_model(), assembly)
+    }
+
+    /// The same after waiting for 3D shapes, but for 45 seconds at most.
+    pub fn loaded_assembly_scene(&self, assembly: AssemblyId) -> Result<Vec<SceneBody>, SessionError> {
+        self.with_shapes(&[assembly], |model| assembly_scene(model, assembly))
+    }
+
+    /// The components of its boards that a box stands in for.
+    pub fn boxed_components(&self, assembly: AssemblyId) -> Result<Vec<BoxedComponent>, SessionError> {
+        self.shown_model().boxed_components(assembly)
+    }
+
+    /// One row per part or board, in the order in which they first appear. Deleted ones are left out.
+    pub fn bill_of_materials(&self, assembly: AssemblyId) -> Result<Vec<BomRow>, SessionError> {
+        self.model().bill_of_materials(assembly)
+    }
+
+    /// The part with its sketches as they would be after `commands`. Leaves everything built on the sketches as it is,
+    /// so it can keep up with a drag.
+    pub fn preview_sketches(&self, part: PartId, commands: &[Command]) -> Result<PartState, SessionError> {
+        let model = self.model();
+        let mut built = BuiltPart::clone(model.built_part(part)?);
+        let mut project = Arc::clone(&model.project);
+        for command in commands {
+            let sketch = match command {
+                Command::EditSketch { part: target, sketch, .. } if *target == part => *sketch,
+                _ => {
+                    let message = "a preview takes only edits of the part's sketches";
+                    return Err(SessionError::new(ErrorCode::InvalidArgs, message));
+                }
+            };
+            project = Arc::new(apply(&project, command)?);
+            if let Some(part) = project.part(part) {
+                let placed = placed_by(command);
+                solve_sketch(part, Edit { feature: sketch, placed: &placed }, &mut built)?;
+            }
+        }
+        Ok(part_state(&built))
+    }
+}
+
+fn assembly_scene(model: &Model, assembly: AssemblyId) -> Result<Vec<SceneBody>, SessionError> {
+    let mut scene = Vec::new();
+    for placed in model.placed(model.assembly(assembly)?) {
+        let instance = placed.instance.id;
+        match placed.shown {
+            Shown::Part(built) => {
+                let bodies = built.bodies.iter();
+                scene.extend(bodies.map(|body| scene::of_part(Some(instance), body, &placed.transform)));
+            }
+            Shown::Board(board) => scene.extend(scene::of_board(instance, board, &placed.transform)),
+        }
+    }
+    Ok(scene)
+}

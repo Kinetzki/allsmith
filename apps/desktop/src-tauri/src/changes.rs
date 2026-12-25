@@ -70,7 +70,7 @@ pub async fn change_preview(
     commands: Vec<Command>,
 ) -> Result<PartState, SessionError> {
     let session = desktop.projects.session()?;
-    background::run(move || session.preview_sketches(part, &commands)).await
+    background::run(move || session.view().preview_sketches(part, &commands)).await
 }
 
 #[tauri::command]

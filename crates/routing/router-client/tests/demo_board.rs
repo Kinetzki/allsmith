@@ -38,6 +38,7 @@ fn mixer() -> Arc<BoardVersion> {
 }
 
 #[test]
+#[ignore = "needs KiCad 10"]
 fn t_router_01_the_second_round_goes_on_from_the_first() {
     let mixer = mixer();
     let (state, copper) = (mixer.state(), mixer.copper());

@@ -9,9 +9,14 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# A kernel that answers from memory with boxes.
+testing = ["dep:glam"]
+
 [dependencies]
 allsmith-doc-model.workspace = true
 allsmith-mesh-data.workspace = true
+glam = { workspace = true, optional = true }
 rmp-serde.workspace = true
 schemars.workspace = true
 serde.workspace = true

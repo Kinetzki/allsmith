@@ -1,13 +1,9 @@
-import { edgeOf } from "../features/board/model/edge";
-import { itemOf } from "../features/board/model/items";
-import { cornersOf } from "../features/board/model/pads";
-import { inOwnShapes } from "../features/board/model/sketchEdge";
-import { onBoard, standingOn } from "../features/board/model/standing";
 import type { Board, BoxedComponent, ComponentName, Footprint, Project } from "../shared/contract";
 import { boxAround, boxCorners, grown } from "../shared/flat/box";
 import type { Vec2 } from "../shared/geometry/vector";
-import { partStateOf } from "./partState";
+import { figuresOf } from "./boardOutline";
 import { type Hole, plate, type Solid } from "./solids";
+import { cornersOf, onBoard, standingOn } from "./standing";
 
 export type Color = [number, number, number, number];
 
@@ -53,16 +49,12 @@ export function bodiesOfBoard(project: Project, board: Board, loading: ReadonlyS
   return [{ name, solid, color: PLATE, component: null }, ...componentsOf(project, board, loading)];
 }
 
-const edgeIn = (project: Project, board: Board) => {
-  const parts = Object.fromEntries(project.parts.map((part) => [part.id, partStateOf(part, new Map())]));
-  return edgeOf(inOwnShapes(board.outline, { project, parts }));
-};
-
-const extentOf = (project: Project, board: Board) => edgeIn(project, board)?.extent;
+const extentOf = (project: Project, board: Board) => figuresOf(board.outline, project)[0]?.extent;
 
 /** Only round ones, and of those that lie above each other only the first: the plate is built in columns. */
 function holesIn(project: Project, board: Board): Hole[] {
-  const rounds = (edgeIn(project, board)?.cutouts ?? []).flatMap(({ shapes }) =>
+  const [, ...cutouts] = figuresOf(board.outline, project);
+  const rounds = cutouts.flatMap(({ shapes }) =>
     shapes.flatMap((shape) => (shape.type === "circle" ? [{ at: shape.center, radius: shape.radius }] : [])),
   );
   return rounds
@@ -71,27 +63,20 @@ function holesIn(project: Project, board: Board): Hole[] {
 }
 
 function componentsOf(project: Project, board: Board, loading: ReadonlySet<string>): BoardBody[] {
-  return standingOn(project, board).flatMap(({ item, stand, footprint }): BoardBody[] => {
+  return standingOn(project, board).flatMap(({ name, owner, stand, footprint }): BoardBody[] => {
     const corners = footprint ? outlineOf(footprint).map((corner) => onBoard(stand, corner)) : [];
-    const user = userOf(project, board, item);
-    if (!footprint || corners.length === 0 || !user?.fitted) return [];
+    if (!footprint || corners.length === 0 || !owner.fitted) return [];
     const box = boxOf(footprint, loading);
-    const isListed = user.presence.in_bill || user.presence.in_placement;
+    const isListed = owner.presence.in_bill || owner.presence.in_placement;
     const isComponent = knownHeight(footprint) !== undefined || (isListed && footprint.height === null);
     if (footprint.models.length === 0 && !isComponent) return [];
     const height = box ? (knownHeight(footprint) ?? GUESSED_HEIGHT) : SHAPE_HEIGHT;
     const bottom = stand.side === "front" ? board.thickness + GAP : -GAP - height;
     const color = !box ? SHAPE : box.is_height_known ? BOX : GUESS;
-    const component = { item, reference: user.reference };
-    const solid = raised(plate(item, corners, height, []), bottom);
-    return [{ name: `${item}:0`, solid, color, component, ...(box ? { box } : {}) }];
+    const component = { item: name, reference: owner.reference };
+    const solid = raised(plate(name, corners, height, []), bottom);
+    return [{ name: `${name}:0`, solid, color, component, ...(box ? { box } : {}) }];
   });
-}
-
-function userOf(project: Project, board: Board, name: string) {
-  const item = itemOf(project, board, name);
-  if (item?.type === "component") return item.component;
-  return item?.type === "loose" ? item.loose : undefined;
 }
 
 const knownHeight = ({ height }: Footprint): number | undefined =>

@@ -1,7 +1,7 @@
-import { sizeOf } from "../features/library/project/rows";
 import type { CircuitSymbol, Footprint, FootprintEdit, Pad, PadRow, PadShape, PinRow, Size, SymbolEdit } from "../shared/contract";
 import { checkZeroOrMore } from "./boardChecks";
 import { refusal } from "./refusal";
+import { sizeOf } from "./standing";
 
 const invalid = (field: string, reason: string) =>
   refusal("INVALID_ARGS", `invalid value for ${field}: ${reason}`, { field });

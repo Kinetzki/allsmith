@@ -1,5 +1,6 @@
 //! What a tool is made of.
 
+use allsmith_session::ProjectView;
 use schemars::JsonSchema;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -38,6 +39,16 @@ impl Tool {
         run: fn(&mut dyn Workspace, A) -> Outcome,
     ) -> Self {
         Self::prepared(name, description, |_| Ok(()), move |workspace, arguments, ()| run(workspace, arguments))
+    }
+
+    /// For a tool that changes nothing. It gets nothing to change the project with.
+    pub fn reading<A: Arguments + 'static>(
+        name: &'static str,
+        description: &'static str,
+        run: fn(&ProjectView<'_>, A) -> Outcome,
+    ) -> Self {
+        let run = move |workspace: &mut dyn Workspace, arguments, ()| run(&workspace.view(), arguments);
+        Self::prepared(name, description, |_| Ok(()), run).read_only()
     }
 
     /// `prepare` rewrites the raw arguments before they are parsed. What it returns reaches `run`.

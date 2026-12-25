@@ -6,7 +6,7 @@ use std::{
     fmt::{Display, Write},
 };
 
-use allsmith_electronics_model::{Patch, Point};
+use allsmith_electronics_model::{MAX_DEVIATION, Patch, Point, turn_outside};
 use i_triangle::{i_overlay::i_shape::int::shape::IntShapes, int::triangulatable::IntTriangulatable};
 
 use crate::{
@@ -14,8 +14,8 @@ use crate::{
     regions::{region, twice_the_area},
 };
 
-/// By how much a round edge may lie too far outside, in steps. As in KiCad, that is 5 µm.
-const DEVIATION: f64 = 50.0;
+/// By how much a round edge may lie too far outside, in steps.
+const DEVIATION: f64 = MAX_DEVIATION / STEP as f64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Surface {
@@ -131,7 +131,7 @@ fn widened(corners: &[Spot], radius: f64) -> Vec<Spot> {
     if radius <= 0.0 {
         return corners.to_vec();
     }
-    let widest = 2.0 * (radius / (radius + DEVIATION)).acos();
+    let widest = turn_outside(radius, DEVIATION);
     let count = corners.len();
     let way = |index: usize| {
         let (from, to) = (corners[index % count], corners[(index + 1) % count]);

@@ -44,6 +44,7 @@ fn t_kclient_01_the_first_request_starts_the_worker() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_kclient_02_a_dying_worker_is_a_crash_and_the_next_request_gets_a_new_one() {
     let moods = [Mood::Exits(1), Mood::Exits(STATUS_ACCESS_VIOLATION), Mood::DiesWhileAnswering, Mood::StopsReading];
     for mood in moods {

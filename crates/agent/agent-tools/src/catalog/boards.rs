@@ -97,7 +97,7 @@ pub fn tools() -> Vec<Tool> {
         Tool::design("add_board", ADD_BOARD, add_board).additive(),
         Tool::design("edit_board", EDIT_BOARD, edits::edit_board),
         Tool::design("arrange_board", ARRANGE_BOARD, arrange::arrange_board),
-        Tool::design("get_board", GET_BOARD, reading::get_board).read_only(),
+        Tool::reading("get_board", GET_BOARD, reading::get_board),
     ]
 }
 
@@ -110,11 +110,12 @@ fn add_board(workspace: &mut dyn Workspace, arguments: AddBoard) -> Outcome {
     }
     board.copper_layers = copper_layers.unwrap_or(board.copper_layers);
     let earlier = match circuit {
-        Some(circuit) => Earlier::around(workspace, CheckedItem::Circuit(circuit))?,
+        Some(circuit) => Earlier::around(&workspace.view(), CheckedItem::Circuit(circuit))?,
         None => Earlier::default(),
     };
     let outcome = workspace.apply(base_revision, vec![Command::AddBoard { board: Arc::new(board) }])?;
-    let mut reply = changes::describe(&workspace.snapshot(), &outcome, vec![("board", json!(id))])?;
-    earlier.compare(workspace, &outcome, &mut reply)?;
+    let after = workspace.view();
+    let mut reply = changes::describe(&after.snapshot(), &outcome, vec![("board", json!(id))])?;
+    earlier.compare(&after, &outcome, &mut reply)?;
     Ok(reply)
 }

@@ -6,7 +6,8 @@ Desktop CAD for Windows that AI agents drive over MCP: parametric parts, assembl
 
 ## Read before changing anything
 
-- [Design of release 1](docs/design/cad-foundation.md) and [of release 2](docs/design/pcb-foundation.md): requirements, components, seams, decisions (D), assumptions (A), build plan (B). Numbers go on from one to the other.
+- [Design of release 1](docs/design/cad-foundation.md) and [of release 2](docs/design/pcb-foundation.md): requirements, components and where they live, seams, decisions (D), build plan (B). Numbers go on from one to the other.
+- Before working on a component: its card, and the accepted assumptions (A), [of release 1](docs/design/cad-foundation.components.md) and [of release 2](docs/design/pcb-foundation.components.md).
 - [Test spec of release 1](docs/design/cad-foundation.tests.md) and [of release 2](docs/design/pcb-foundation.tests.md): the cases each slice must pass.
 
 ## Stack
@@ -15,7 +16,8 @@ Tauri 2, Rust, React + TypeScript (npm), wgpu (WASM in the web view, native for 
 
 ## Layout
 
-- `crates/<subsystem>/<component>`: one crate per component. `shared/` holds plain data only.
+- `crates/<subsystem>/<component>`: one crate per component. `shared/` holds plain data and pure helpers.
+- The folders under `crates` have levels, `FOLDERS` in `tests/architecture`. A crate uses its own folder and those of lower levels.
 - `apps/desktop/src-tauri`: Tauri shell. `apps/desktop/src/features/<name>`: one folder per UI feature, tests beside the code.
 - `apps/desktop/src/generated`: TypeScript exported from Rust types by `cargo test`. Never edit by hand.
 - `tests/architecture` lists the allowed crate dependencies. A new edge needs a row in the design's Seams table first.
@@ -41,6 +43,7 @@ Tauri 2, Rust, React + TypeScript (npm), wgpu (WASM in the web view, native for 
 
 - New work gets a slice in the build plan first. A slice is done when the test IDs in its "Done when" pass. After every slice comes a portable build (D33).
 - Test names carry the spec ID. Pending Rust tests use `#[ignore = "pending: T-..."]`.
+- A Rust test that takes about a second or more gets `#[ignore = "slow"]`, one that needs another program `#[ignore = "needs ..."]`. Test one crate while working on it, run `cargo quick` when it is finished and `cargo full` before a slice is done.
 - Behaviour not covered by a D or A entry is a question for the owner, not a guess. Record the answer in the design doc.
 - Entries marked ASSUMED in section 8 of the design are unconfirmed. Ask before building on one that would be costly to reverse.
 - Check third-party APIs against the installed crate source before using them.
@@ -49,7 +52,9 @@ Tauri 2, Rust, React + TypeScript (npm), wgpu (WASM in the web view, native for 
 
 ## Commands
 
-- `cargo test --workspace`
-- `npm test` in `apps/desktop`
+- `cargo test --tests -p allsmith-session` tests one crate. After a change that takes seconds, because nothing that depends on the crate is compiled. Only its first run can take two minutes.
+- `cargo quick` runs the Rust tests that take no time and need nothing installed. `cargo quick -- t_session` picks those of one component.
+- `cargo full` runs all of them. It needs KiCad 10, Edge and the portable build.
+- `npm test` in `apps/desktop` runs the window's tests on a backend that is played. `npm run test:window` drives the portable build in its real window, out of sight.
 - `npm run portable` in `apps/desktop` builds the app into `target/release/bundle/portable/allsmith`, a folder that runs without being installed (D33).
 - `npm run bundle` in `apps/desktop` builds the installer into `target/release/bundle/nsis`. A release also needs the archives from `scripts/fetch-sources.ps1` (D26).

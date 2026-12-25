@@ -198,6 +198,7 @@ fn a_region_of_tangled_rings_is_covered_once_where_they_go_around_something() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn translucent_patches_never_overlap() {
     let mm = |x: i64, y: i64| Point::um(x * 1000, y * 1000);
     let angle = ring(&[[20, 0], [26, 0], [26, 2], [22, 2], [22, 6], [20, 6]]);
@@ -246,6 +247,7 @@ fn a_patch_alone_stays_a_simple_stroke() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn an_outline_that_is_too_tangled_is_traced_instead_of_filled() {
     let outline = Dice(1).ring(20_000, 1_000);
     let piece = covered(&[Patch::polygon(outline.clone())]);

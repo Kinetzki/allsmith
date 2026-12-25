@@ -2,6 +2,7 @@
 
 use allsmith_doc_model::{BoardId, BodyId, Member, PartId, Point3, ShapeKind};
 use allsmith_kernel_proto::{BodyTopology, CurveKind, EdgeInfo, FaceInfo, SurfaceKind};
+use allsmith_session::ProjectView;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -10,7 +11,6 @@ use crate::{
     changes::to_json,
     errors,
     tool::{Outcome, Tool},
-    workspace::Workspace,
 };
 
 const GET_TOPOLOGY: &str = "\
@@ -59,7 +59,7 @@ struct GetTopology {
 }
 
 pub fn tools() -> Vec<Tool> {
-    vec![Tool::design("get_topology", GET_TOPOLOGY, get_topology).read_only()]
+    vec![Tool::reading("get_topology", GET_TOPOLOGY, get_topology)]
 }
 
 enum Shape<'a> {
@@ -67,7 +67,7 @@ enum Shape<'a> {
     Edge(&'a EdgeInfo),
 }
 
-fn get_topology(workspace: &mut dyn Workspace, arguments: GetTopology) -> Outcome {
+fn get_topology(view: &ProjectView<'_>, arguments: GetTopology) -> Outcome {
     let of = match (arguments.part, arguments.board) {
         (Some(part), None) => Member::Part(part),
         (None, Some(board)) => Member::Board(board),
@@ -78,9 +78,7 @@ fn get_topology(workspace: &mut dyn Workspace, arguments: GetTopology) -> Outcom
         return Err(errors::invalid(format!("limit: must be between 1 and {MAX_LIMIT}")));
     }
     let direction = arguments.direction.map(unit).transpose()?;
-    // Read first, so a change in between can only make this revision too old, never too new.
-    let revision = workspace.snapshot().revision;
-    let topology = workspace.topology(of)?;
+    let topology = view.topology(of)?;
 
     let is_wanted_body = |body: &&BodyTopology| arguments.body.is_none_or(|wanted| wanted == body.body);
     let bodies: Vec<_> = topology.bodies.iter().filter(is_wanted_body).collect();
@@ -107,7 +105,7 @@ fn get_topology(workspace: &mut dyn Workspace, arguments: GetTopology) -> Outcom
         })
     });
     let mut reply = json!({
-        "revision": revision,
+        "revision": view.revision(),
         "bodies": bodies.collect::<Vec<_>>(),
         "matches": found.len(),
         "shapes": shapes,

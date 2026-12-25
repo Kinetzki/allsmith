@@ -21,6 +21,8 @@ mod prepared_shapes;
 mod read;
 mod repository;
 mod save;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 pub use error::StoreError;
 pub use folder_repository::FolderRepository;

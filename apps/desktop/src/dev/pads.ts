@@ -1,10 +1,7 @@
-import { layersIn } from "../features/board/layers/stack";
-import { itemOf } from "../features/board/model/items";
-import { componentsOn } from "../features/board/model/lookup";
-import { onBoard, padName, padsOf, type Stand, turnedOver } from "../features/board/model/standing";
 import type { Board, Point, Project } from "../shared/contract";
 import { pointsOf } from "../shared/flat/shapes";
 import { refusal } from "./refusal";
+import { componentsOn, footprintOf, layersOn, onBoard, onOtherSide, type Stand } from "./standing";
 
 /** From the board to the components that lie beside it, and from one of them to the next. */
 const BESIDE = 5;
@@ -34,35 +31,40 @@ export interface ConnectedPad {
 export const padsOn = (project: Project, board: Board): ConnectedPad[] =>
   componentsOn(project, board).flatMap(({ id, pins, footprint }) => {
     const [stand, owner] = [standOf(project, board, id), `component:${id}`];
-    return padsOf(project, footprint).map(({ number, at, layers }, index) => {
+    return (footprintOf(project, footprint)?.pads ?? []).map(({ number, at, layers }, index) => {
       const use = pins[number];
-      const own = layersIn(layers, board);
+      const own = layersOn(board, layers);
       return {
         owner,
-        item: padName(owner, index),
+        item: `pad:${owner}:${index}`,
         net: use?.type === "net" ? use.net : null,
         at: onBoard(stand, at),
-        layers: stand.side === "front" ? own : own.map(turnedOver),
+        layers: stand.side === "front" ? own : own.map(onOtherSide),
       };
     });
   });
 
 /** The net of what the picture of a board calls by this name. */
 export function netOnBoard(project: Project, board: Board, name: string): string | null {
-  const item = itemOf(project, board, name);
-  switch (item?.type) {
-    case "pad":
-      return padsOn(project, board).find((pad) => pad.item === name)?.net ?? null;
-    case "loose_pad":
-      return item.loose.pads[item.pad.number] ?? null;
+  const [type, id, owner, index] = name.split(":");
+  const isMeant = (item: { id: string }) => item.id === id;
+  switch (type) {
+    case "pad": {
+      if (id === "component") return padsOn(project, board).find((pad) => pad.item === name)?.net ?? null;
+      const loose = board.loose.find((one) => one.id === owner);
+      const pad = loose && footprintOf(project, loose.footprint)?.pads[Number(index)];
+      return pad ? (loose.pads[pad.number] ?? null) : null;
+    }
     case "track":
-      return item.track.net;
+      return board.tracks.find(isMeant)?.net ?? null;
     case "via":
-      return item.via.net;
-    case "area":
-      return item.area.kind.type === "copper" ? item.area.kind.net : null;
+      return board.vias.find(isMeant)?.net ?? null;
+    case "area": {
+      const kind = board.areas.find(isMeant)?.kind;
+      return kind?.type === "copper" ? kind.net : null;
+    }
     case "drawing":
-      return item.drawing.net;
+      return board.drawings.find(isMeant)?.net ?? null;
     default:
       return null;
   }

@@ -9,6 +9,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# A project folder that exists only in memory.
+testing = []
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true

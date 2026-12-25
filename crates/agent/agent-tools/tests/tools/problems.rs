@@ -101,7 +101,7 @@ fn t_tools_08_accepted_problems_are_told_apart() {
     let bench = Bench::new();
     let TwoResistors { board, .. } = two_resistors(&bench);
     let id: CheckedItem = serde_json::from_value(item("board", &board)).unwrap();
-    let known = bench.session.settled_problems(id).unwrap().problems;
+    let known = bench.session.view().settled_problems(id).unwrap().problems;
     let one = known.iter().find(|problem| problem.rule == "not_placed").unwrap();
     bench.session.accept_problem(id, &one.rule, &one.items, "Later".to_owned()).unwrap();
 

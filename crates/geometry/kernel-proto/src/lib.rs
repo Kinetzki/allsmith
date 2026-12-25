@@ -3,6 +3,8 @@
 mod error;
 mod frame;
 mod message;
+#[cfg(feature = "testing")]
+pub mod testing;
 mod topology;
 mod view;
 

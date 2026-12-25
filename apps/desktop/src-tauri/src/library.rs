@@ -22,7 +22,7 @@ pub enum LibraryItem {
 #[tauri::command]
 pub async fn library_search(desktop: State<'_, Arc<Desktop>>, query: Query) -> Result<SearchPage, SessionError> {
     let session = desktop.projects.session()?;
-    background::run(move || Ok(session.electronic_parts().search(&query)?)).await
+    background::run(move || Ok(session.view().electronic_parts().search(&query)?)).await
 }
 
 #[tauri::command]
@@ -33,7 +33,7 @@ pub async fn library_item(
 ) -> Result<LibraryItem, SessionError> {
     let session = desktop.projects.session()?;
     background::run(move || {
-        let parts = session.electronic_parts();
+        let parts = session.view().electronic_parts();
         Ok(match kind {
             PartKind::Symbol => LibraryItem::Symbol { symbol: Box::new(parts.symbol(&name)?) },
             PartKind::Footprint => LibraryItem::Footprint { footprint: Box::new(parts.footprint(&name)?) },
@@ -64,7 +64,7 @@ pub async fn library_scene(
         PartKind::Symbol => PartPicture::Symbol { unit, turn, mirrored },
         PartKind::Footprint => PartPicture::Footprint,
     };
-    background::run(move || flat_scenes::whole(&session.library_scene(&name, picture)?).map(Response::new)).await
+    background::run(move || flat_scenes::whole(&session.view().library_scene(&name, picture)?).map(Response::new)).await
 }
 
 /// The same for a part as the project has it. `unit` counts from 1 and means nothing for a footprint.
@@ -75,7 +75,8 @@ pub async fn library_part_scene(
     unit: u16,
 ) -> Result<Response, SessionError> {
     let session = desktop.projects.session()?;
-    background::run(move || flat_scenes::whole(&session.project_part_scene(part, unit)?).map(Response::new)).await
+    background::run(move || flat_scenes::whole(&session.view().project_part_scene(part, unit)?).map(Response::new))
+        .await
 }
 
 /// Copies a part of the project into the user's own library, a symbol together with its own footprint. Returns the

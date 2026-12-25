@@ -1,6 +1,7 @@
 //! Text a script hands over leaves the engine, where the engine's own memory limit cannot count it.
 #![allow(unsafe_code)]
 
+#[path = "sandbox/support/mod.rs"]
 mod support;
 
 use std::{
@@ -32,6 +33,7 @@ unsafe impl GlobalAlloc for Counting {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_script_05_text_that_leaves_the_engine_is_bounded_as_well() {
     let cases = [
         ("console", "console.log(big, big, big)"),

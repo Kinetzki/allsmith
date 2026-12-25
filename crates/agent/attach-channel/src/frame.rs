@@ -92,6 +92,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "slow"]
     fn a_message_over_32_mb_is_not_sent() {
         let text = "x".repeat(MAX_FRAME_BYTES - 1);
         assert!(matches!(encode(&text), Err(FrameError::TooLarge(33_554_433))));

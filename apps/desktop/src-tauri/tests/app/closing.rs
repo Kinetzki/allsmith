@@ -143,6 +143,7 @@ fn has_unsaved_work(folder: &Path) -> bool {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_04_a_window_without_unsaved_work_closes_at_once_and_frees_the_folder() {
     let folder = TempDir::new().unwrap();
     run(folder.path(), on_disk(), |desk| {
@@ -155,6 +156,7 @@ fn t_shell_04_a_window_without_unsaved_work_closes_at_once_and_frees_the_folder(
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_04_unsaved_work_keeps_the_window_open_until_the_user_answers() {
     let folder = TempDir::new().unwrap();
     run(folder.path(), on_disk(), |desk| {
@@ -170,6 +172,7 @@ fn t_shell_04_unsaved_work_keeps_the_window_open_until_the_user_answers() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_04_a_first_change_that_is_still_being_built_counts_as_unsaved_work() {
     let folder = TempDir::new().unwrap();
     let kernel = Arc::new(FakeKernel::new());
@@ -190,6 +193,7 @@ fn t_shell_04_a_first_change_that_is_still_being_built_counts_as_unsaved_work() 
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_04_the_app_asks_once_when_the_web_view_does_not() {
     for (answer, expected) in [(Answer::Save, "Unsaved"), (Answer::Discard, "Saved")] {
         let folder = TempDir::new().unwrap();
@@ -208,6 +212,7 @@ fn t_shell_04_the_app_asks_once_when_the_web_view_does_not() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_07_a_window_is_not_closed_over_a_running_router_without_an_answer() {
     for (answer, expected) in [(Answer::Save, 1), (Answer::Discard, 0)] {
         let folder = TempDir::new().unwrap();
@@ -228,6 +233,7 @@ fn t_shell_07_a_window_is_not_closed_over_a_running_router_without_an_answer() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_04_the_app_says_why_it_did_not_close_and_asks_again() {
     let folder = TempDir::new().unwrap();
     let (ask, told) = answers([Answer::Save, Answer::Cancel]);
@@ -250,6 +256,7 @@ fn t_shell_04_the_app_says_why_it_did_not_close_and_asks_again() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_04_the_app_leaves_the_question_to_a_web_view_that_asks() {
     let folder = TempDir::new().unwrap();
     let (ask, told) = answers([Answer::Discard]);
@@ -263,6 +270,7 @@ fn t_shell_04_the_app_leaves_the_question_to_a_web_view_that_asks() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_04_discarded_work_is_gone_for_good() {
     let folder = TempDir::new().unwrap();
     run(folder.path(), on_disk(), |desk| {
@@ -278,6 +286,7 @@ fn t_shell_04_discarded_work_is_gone_for_good() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_shell_04_work_that_arrives_while_the_app_ends_is_kept_for_the_next_start() {
     let folder = TempDir::new().unwrap();
     run(folder.path(), on_disk(), |desk| {

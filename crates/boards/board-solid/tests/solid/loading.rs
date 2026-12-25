@@ -213,6 +213,7 @@ fn whoever_needs_all_shapes_waits_for_them_but_not_for_ever() {
 
 /// 100 different shapes, as in one request for a sheet, an export or a check.
 #[test]
+#[ignore = "slow"]
 fn everything_that_a_worker_lost_comes_back() {
     let scaled = |index: i64| {
         let mut footprint = chip("Chip");

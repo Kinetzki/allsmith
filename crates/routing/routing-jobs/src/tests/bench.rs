@@ -101,7 +101,7 @@ impl Bench {
 
     /// Tracks and vias.
     pub fn laid(&self) -> (usize, usize) {
-        let state = self.session.board(self.board).unwrap();
+        let state = self.session.view().board(self.board).unwrap();
         (state.board.tracks.len(), state.board.vias.len())
     }
 }

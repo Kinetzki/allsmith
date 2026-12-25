@@ -1,3 +1,4 @@
+use allsmith_session::ProjectView;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -5,7 +6,6 @@ use serde_json::json;
 use crate::{
     guide::GUIDE,
     tool::{Outcome, Tool},
-    workspace::Workspace,
 };
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -13,11 +13,11 @@ use crate::{
 struct ProjectInfo {}
 
 pub fn tools() -> Vec<Tool> {
-    vec![Tool::design("project_info", GUIDE, project_info).read_only()]
+    vec![Tool::reading("project_info", GUIDE, project_info)]
 }
 
-fn project_info(workspace: &mut dyn Workspace, _: ProjectInfo) -> Outcome {
-    let snapshot = workspace.snapshot();
+fn project_info(view: &ProjectView<'_>, _: ProjectInfo) -> Outcome {
+    let snapshot = view.snapshot();
     let project = &snapshot.project;
     Ok(json!({
         "name": project.name,

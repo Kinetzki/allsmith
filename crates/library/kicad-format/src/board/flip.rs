@@ -77,7 +77,7 @@ mod tests {
     use crate::{Source, board, settings::Settings};
 
     /// A footprint with one part of each kind, on a board with four layers.
-    const EVERYTHING: &str = include_str!("../../tests/boards/files/everything-on-the-front.kicad_pcb");
+    const EVERYTHING: &str = include_str!("../../tests/kicad/boards/files/everything-on-the-front.kicad_pcb");
 
     #[test]
     fn two_flips_give_back_what_was_there() {

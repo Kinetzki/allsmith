@@ -59,8 +59,11 @@ For Codex, use `codex mcp add` instead of `claude mcp add`. The agent now works 
 
 | Folder | Command | What it does |
 |---|---|---|
-| project folder | `cargo test --workspace` | Runs all Rust tests, with the real geometry library |
+| project folder | `cargo test --tests -p allsmith-session` | Tests one crate. The fastest check while working on it, because nothing that depends on it is compiled |
+| project folder | `cargo quick` | Runs the Rust tests that need next to no time, with the real geometry library |
+| project folder | `cargo full` | Runs all Rust tests. Some of them need KiCad 10, Microsoft Edge or the result of `npm run portable` |
 | `apps/desktop` | `npm test` | Runs the interface tests |
+| `apps/desktop` | `npm run test:window` | Moves a component in the window of the built app, without showing it. Needs the result of `npm run portable` |
 | `apps/desktop` | `npm run tauri dev` | Starts the app and reloads the interface when you change it |
 | `apps/desktop` | `npm run dev` | Serves the interface with a sample project to a browser, without the app |
 
@@ -68,10 +71,10 @@ Before the last two, run `npm run renderer` in `apps/desktop` and `cargo build -
 
 | Folder | Contents |
 |---|---|
-| `crates` | Modeling, circuits, boards, part library, routing, drawings, geometry, storage, rendering and agent access, one crate per component |
+| `crates` | Documents, modeling, circuits, boards, part library, routing, drawings, geometry, storage, rendering, session and agent access, one crate per component |
 | `apps/desktop` | The Tauri app: the Rust side in `src-tauri`, the React interface in `src` |
 | `tests` | Tests that span several components |
-| `docs/design` | The design of [mechanics](docs/design/cad-foundation.md) and [electronics](docs/design/pcb-foundation.md) with all requirements and decisions, and the cases that must pass |
+| `docs/design` | The design of [mechanics](docs/design/cad-foundation.md) and [electronics](docs/design/pcb-foundation.md) with all requirements and decisions, each component in detail, and the cases that must pass |
 
 ## License
 

@@ -110,11 +110,13 @@ fn problems_within(original: &BoardState) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "needs KiCad 10"]
 fn t_place_02_an_amplifier_of_kicad() {
     judge("ecc83", "ecc83-pp", 10);
 }
 
 #[test]
+#[ignore = "needs KiCad 10"]
 fn t_place_02_a_programmer_of_kicad() {
     judge("pic_programmer", "pic_programmer", 50);
 }

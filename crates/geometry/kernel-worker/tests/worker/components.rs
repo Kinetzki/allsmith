@@ -131,6 +131,7 @@ fn t_worker_09_every_face_has_its_own_colour_or_that_of_what_it_belongs_to() {
 }
 
 #[test]
+#[ignore = "needs KiCad 10"]
 fn t_worker_09_a_prepared_shape_is_the_same_and_loads_ten_times_faster() {
     let file = kicad_shape("Package_SO.3dshapes/TSSOP-56_6.1x12.5mm_P0.4mm.step");
     let kernels = [Kernel::default(), Kernel::default()];
@@ -163,6 +164,7 @@ fn t_worker_09_a_prepared_shape_is_the_same_and_loads_ten_times_faster() {
 /// apart from each other, because numbers in the file are rounded. Around the tips of six pins of
 /// the transformer, the lines are not closed.
 #[test]
+#[ignore = "needs KiCad 10"]
 fn solids_with_small_faults_are_repaired() {
     let pin = 2.28288;
     for (name, faces, volumes) in [

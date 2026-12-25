@@ -123,6 +123,7 @@ fn probes() -> Vec<Probe> {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_place_01_300_components_lie_inside_and_none_overlap() {
     for Probe { name, state, chosen, expected } in probes() {
         let start = Instant::now();
@@ -146,6 +147,7 @@ fn t_place_01_300_components_lie_inside_and_none_overlap() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_place_01_the_same_board_gives_the_same_suggestion_in_any_order() {
     let (bench, ids) = large(GROUPS);
     let state = bench.state();

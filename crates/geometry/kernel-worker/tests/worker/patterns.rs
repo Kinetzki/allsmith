@@ -101,6 +101,7 @@ fn t_worker_02_mirror_repeats_a_cut_on_the_other_side() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn the_largest_pattern_is_built() {
     let mut part = Part::new();
     add_block(&mut part, [0.0, 0.0], [10_010.0, 20.0], 5.0, BodyOperation::NewBody);

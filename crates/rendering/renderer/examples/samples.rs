@@ -8,12 +8,12 @@ use allsmith_renderer::{
     FlatViewport, Guide, OffscreenRenderer, Pick, PickKind, Pose, Projection, StandardView, ViewSpec, Viewport,
 };
 
-#[path = "../tests/support/boards.rs"]
+#[path = "../tests/renderer/support/boards.rs"]
 mod boards;
-#[path = "../tests/support/components.rs"]
+#[path = "../tests/renderer/support/components.rs"]
 #[allow(dead_code, reason = "the tests use the rest")]
 mod components;
-#[path = "../tests/support/shapes.rs"]
+#[path = "../tests/renderer/support/shapes.rs"]
 #[allow(dead_code, reason = "the tests use the rest")]
 mod shapes;
 

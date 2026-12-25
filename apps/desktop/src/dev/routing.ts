@@ -1,12 +1,12 @@
 import { emit } from "@tauri-apps/api/event";
 
-import { unplacedOn } from "../features/board/model/components";
 import type { Actor, BoardId, JobId, Project, RoutingReport, Track, Via } from "../shared/contract";
 import { newId } from "../shared/model/ids";
 import { isRouting } from "../shared/model/routing";
 import type { FakeSession } from "./fakeSession";
 import { find } from "./lists";
 import { refusal } from "./refusal";
+import { unplacedOn } from "./standing";
 
 type Done = Extract<RoutingReport, { state: "done" }>;
 

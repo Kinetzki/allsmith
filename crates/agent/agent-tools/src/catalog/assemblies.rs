@@ -1,5 +1,5 @@
 use allsmith_doc_model::{AssemblyId, Command, Instance, InstanceId, Joint, JointId, Transform};
-use allsmith_session::{BoxedComponent, ComponentName, Interference, InterferenceReport};
+use allsmith_session::{BoxedComponent, ComponentName, Interference, InterferenceReport, ProjectView};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -116,8 +116,8 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::prepared("edit_assembly", EDIT_ASSEMBLY, |arguments| labels::resolve(arguments, &LINKS), edit_assembly)
             .with_schema(with_labels),
-        Tool::design("check_interference", CHECK_INTERFERENCE, check_interference).read_only(),
-        Tool::design("get_bom", GET_BOM, get_bom).read_only(),
+        Tool::reading("check_interference", CHECK_INTERFERENCE, check_interference),
+        Tool::reading("get_bom", GET_BOM, get_bom),
     ]
 }
 
@@ -127,14 +127,13 @@ fn edit_assembly(workspace: &mut dyn Workspace, arguments: EditAssembly, labels:
     changes::apply_edits(workspace, base_revision, commands, &labels)
 }
 
-fn check_interference(workspace: &mut dyn Workspace, arguments: AssemblyQuery) -> Outcome {
-    let revision = workspace.snapshot().revision;
+fn check_interference(view: &ProjectView<'_>, arguments: AssemblyQuery) -> Outcome {
     let InterferenceReport { overlaps, unknown_heights, boxes, without_body } =
-        workspace.interference(arguments.assembly)?;
+        view.interference(arguments.assembly)?;
     let total = overlaps.len();
     let overlaps = pages::first_of(&overlaps.iter().map(overlap).collect::<Vec<_>>())?["first"].take();
     Ok(json!({
-        "revision": revision,
+        "revision": view.revision(),
         "overlaps": overlaps,
         "total": total,
         "unknown_heights": boxed(&unknown_heights),
@@ -172,8 +171,7 @@ pub fn boxed(components: &[BoxedComponent]) -> Vec<Value> {
     groups.into_iter().map(shown).collect()
 }
 
-fn get_bom(workspace: &mut dyn Workspace, arguments: AssemblyQuery) -> Outcome {
-    let revision = workspace.snapshot().revision;
-    let rows = workspace.bill_of_materials(arguments.assembly)?;
-    Ok(json!({ "revision": revision, "rows": to_json(&rows)? }))
+fn get_bom(view: &ProjectView<'_>, arguments: AssemblyQuery) -> Outcome {
+    let rows = view.bill_of_materials(arguments.assembly)?;
+    Ok(json!({ "revision": view.revision(), "rows": to_json(&rows)? }))
 }

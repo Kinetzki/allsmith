@@ -38,7 +38,7 @@ pub async fn exchange_export<R: Runtime>(
     background::run(move || {
         let name = target_name(&session.snapshot().project, target)?;
         if let (ExportTarget::Board(board), ExportFormat::Fabrication, false) = (target, format, despite_problems) {
-            session.check_factory_files(board)?;
+            session.view().check_factory_files(board)?;
         }
         let picked = match format {
             ExportFormat::Kicad => dialogs::pick_new_kicad_folder(&app, &name)?,

@@ -13,6 +13,7 @@ mod outlines;
 mod part;
 mod patterns;
 mod prepared;
+mod process;
 mod references;
 mod refusals;
 mod shapes;

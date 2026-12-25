@@ -1,6 +1,15 @@
-import { layersIn } from "../features/board/layers/stack";
-import { classOf } from "../features/board/model/netClasses";
-import type { Board, Point, Problem, Project, Track, TrackEnd, TrackPreview, TrackRequest } from "../shared/contract";
+import type {
+  Board,
+  NetClass,
+  Point,
+  Problem,
+  Project,
+  Rules,
+  Track,
+  TrackEnd,
+  TrackPreview,
+  TrackRequest,
+} from "../shared/contract";
 import type { Box } from "../shared/flat/box";
 import { isSamePlace, snapped } from "../shared/flat/grid";
 import { distance2 } from "../shared/geometry/vector";
@@ -8,6 +17,7 @@ import { newId } from "../shared/model/ids";
 import { find } from "./lists";
 import { padsOn } from "./pads";
 import { refusal } from "./refusal";
+import { layersOn } from "./standing";
 
 /** Copper that ends in here is too close to something. */
 export const FORBIDDEN: Box = { min: [30, 10], max: [36, 16] };
@@ -24,7 +34,7 @@ interface Thing extends Pick<TrackEnd, "at"> {
 /** A straight piece to the pointer, where the app would lead a track in steps of 45°. */
 export function trackTo(project: Project, id: string, request: TrackRequest): TrackPreview {
   const board = find(project.boards, id);
-  const copper = layersIn(["*.Cu"], board);
+  const copper = layersOn(board, ["*.Cu"]);
   const missing = [request.layer, request.next_layer].find((layer) => layer !== null && !copper.includes(layer));
   if (missing) throw refusal("INVALID_ARGS", `this board has no layer ${missing}`, { field: "layer" });
   const things = thingsOn(project, board);
@@ -36,7 +46,7 @@ export function trackTo(project: Project, id: string, request: TrackRequest): Tr
   const free = { at: snapped(pointer, grid), item: null, net: null };
 
   if (!request.start) {
-    const layers = [request.layer, ...copper.filter((layer) => request.shown.some((name) => layersIn([name], board).includes(layer)))];
+    const layers = [request.layer, ...copper.filter((layer) => layersOn(board, request.shown).includes(layer))];
     const layer = layers.find((candidate) => near(pointer, reach + SIZE, candidate).length > 0) ?? request.layer;
     const found = near(pointer, reach + SIZE, layer)[0] ?? free;
     const start = { at: found.at, item: found.item };
@@ -49,7 +59,7 @@ export function trackTo(project: Project, id: string, request: TrackRequest): Tr
   const thing = near(pointer, reach + SIZE, layer).find(isWanted);
   const end = thing ?? free;
   const net = from?.net ?? end.net;
-  const { track_width, via_diameter: diameter, via_hole: hole } = classOf(board.rules, net).values;
+  const { track_width, via_diameter: diameter, via_hole: hole } = classOf(board.rules, net);
   const track: Track = { id: newId(), net, layer, width: request.width ?? track_width, from: request.start, to: end.at };
   const isViaNeeded = request.next_layer !== null && request.next_layer !== layer && !thing?.layers.includes(request.next_layer);
   const via = isViaNeeded ? { id: newId(), net, at: end.at, diameter, hole, from: "F.Cu", to: "B.Cu" } : null;
@@ -65,6 +75,9 @@ export function trackTo(project: Project, id: string, request: TrackRequest): Tr
     problems: isForbidden(end.at) ? pieces.slice(0, 1).map((piece) => tooClose(piece, things, end.at, layer)) : [],
   };
 }
+
+const classOf = ({ classes, default: values }: Rules, net: string | null): NetClass =>
+  classes.find(({ nets }) => net !== null && nets.includes(net))?.class ?? values;
 
 const isForbidden = ([x, y]: Point): boolean => {
   const { min, max } = FORBIDDEN;
@@ -86,7 +99,7 @@ const tooClose = (piece: string, things: Thing[], at: Point, layer: string): Pro
 
 const thingsOn = (project: Project, board: Board): Thing[] => [
   ...padsOn(project, board),
-  ...board.vias.map(({ id, net, at }) => ({ item: `via:${id}`, net, at, layers: layersIn(["*.Cu"], board) })),
+  ...board.vias.map(({ id, net, at }) => ({ item: `via:${id}`, net, at, layers: layersOn(board, ["*.Cu"]) })),
   ...board.tracks.flatMap(({ id, net, layer, from, to }) =>
     [from, to].map((at) => ({ item: `track:${id}`, net, at, layers: [layer] })),
   ),

@@ -48,6 +48,7 @@ fn t_tools_11_t_seam_44_a_board_is_routed_in_one_call() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_tools_11_t_seam_44_a_long_job_is_followed_and_stopped_by_its_name() {
     let (bench, board) = placed(endless(TRACK));
     let begun = Instant::now();

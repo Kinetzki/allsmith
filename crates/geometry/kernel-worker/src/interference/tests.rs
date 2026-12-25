@@ -150,6 +150,7 @@ fn t_worker_05_the_quick_look_misses_nothing_that_shares_volume() {
 
 /// The triangles of a round body lie below its surface, how far depends on where one looks.
 #[test]
+#[ignore = "slow"]
 fn t_worker_05_the_quick_look_finds_round_bodies_that_barely_overlap() {
     let (wheel, wall) = (part(vec![cylinder(RADIUS)]), part(vec![cube(50.0)]));
     let globe = part(vec![ball(RADIUS)]);

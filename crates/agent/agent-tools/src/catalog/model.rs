@@ -1,7 +1,7 @@
 //! Reading the documents.
 
 use allsmith_doc_model::{Assembly, AssemblyId, Drawing, DrawingId, FeatureKind, Part, PartId};
-use allsmith_session::{PartState, Snapshot};
+use allsmith_session::{PartState, ProjectView, Snapshot};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -10,7 +10,6 @@ use crate::{
     changes::{problems, to_json},
     errors,
     tool::{Outcome, Tool},
-    workspace::Workspace,
 };
 
 const GET_MODEL: &str = "\
@@ -47,11 +46,11 @@ struct GetModel {
 }
 
 pub fn tools() -> Vec<Tool> {
-    vec![Tool::design("get_model", GET_MODEL, get_model).read_only()]
+    vec![Tool::reading("get_model", GET_MODEL, get_model)]
 }
 
-fn get_model(workspace: &mut dyn Workspace, arguments: GetModel) -> Outcome {
-    let snapshot = workspace.snapshot();
+fn get_model(view: &ProjectView<'_>, arguments: GetModel) -> Outcome {
+    let snapshot = view.snapshot();
     let missing = |what: &str| errors::error("NOT_FOUND", format!("this {what} does not exist"));
     let project = &snapshot.project;
     match arguments.item {

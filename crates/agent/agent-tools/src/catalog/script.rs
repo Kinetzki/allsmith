@@ -16,7 +16,6 @@ use crate::{
     errors,
     script_host::ScriptHost,
     tool::{Outcome, Tool},
-    workspace::Live,
 };
 
 const RUN_SCRIPT: &str = "\
@@ -71,7 +70,7 @@ pub fn tools() -> Vec<Tool> {
 fn run_script(tools: &AgentTools, cancel: &CancelFlag, arguments: RunScript, limits: Limits) -> Outcome<ToolOutput> {
     let RunScript { base_revision, code } = arguments;
     let session = tools.session();
-    let earlier = Earlier::of_project(session);
+    let earlier = Earlier::of_project(&session.view());
     let mut failure = None;
     let committed = session.transaction(Actor::Agent, Some(base_revision), LABEL, |transaction| {
         transaction.stop_at(Instant::now() + limits.time + EXTRA_CALL_TIME);
@@ -90,8 +89,9 @@ fn run_script(tools: &AgentTools, cancel: &CancelFlag, arguments: RunScript, lim
         (committed, None) => committed?,
     };
     let more = vec![("result", output.result), ("logs", json!(output.logs))];
-    let mut value = changes::describe(&session.snapshot(), &outcome, more)?;
-    earlier.compare(&Live(session), &outcome, &mut value)?;
+    let view = session.view();
+    let mut value = changes::describe(&view.snapshot(), &outcome, more)?;
+    earlier.compare(&view, &outcome, &mut value)?;
     Ok(ToolOutput::Json { value })
 }
 

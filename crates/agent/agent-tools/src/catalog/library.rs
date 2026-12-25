@@ -2,7 +2,7 @@
 
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
 use allsmith_part_library::{PartKind, PartSource, Query};
-use allsmith_session::SessionError;
+use allsmith_session::{ProjectView, SessionError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -11,7 +11,6 @@ use crate::{
     changes::to_json,
     pages,
     tool::{Outcome, Tool},
-    workspace::Workspace,
 };
 
 const SEARCH_LIBRARY: &str = "\
@@ -41,18 +40,18 @@ struct GetLibraryItem {
 
 pub fn tools() -> Vec<Tool> {
     vec![
-        Tool::design("search_library", SEARCH_LIBRARY, search_library).read_only(),
-        Tool::design("get_library_item", GET_LIBRARY_ITEM, get_library_item).read_only(),
+        Tool::reading("search_library", SEARCH_LIBRARY, search_library),
+        Tool::reading("get_library_item", GET_LIBRARY_ITEM, get_library_item),
     ]
 }
 
-fn search_library(workspace: &mut dyn Workspace, query: Query) -> Outcome {
-    to_json(&workspace.electronic_parts().search(&query).map_err(SessionError::from)?)
+fn search_library(view: &ProjectView<'_>, query: Query) -> Outcome {
+    to_json(&view.electronic_parts().search(&query).map_err(SessionError::from)?)
 }
 
-fn get_library_item(workspace: &mut dyn Workspace, arguments: GetLibraryItem) -> Outcome {
+fn get_library_item(view: &ProjectView<'_>, arguments: GetLibraryItem) -> Outcome {
     let GetLibraryItem { kind, name, start } = arguments;
-    let parts = workspace.electronic_parts();
+    let parts = view.electronic_parts();
     Ok(match kind {
         PartKind::Symbol => symbol(&parts.symbol(&name).map_err(SessionError::from)?, start),
         PartKind::Footprint => footprint(&parts.footprint(&name).map_err(SessionError::from)?, start),

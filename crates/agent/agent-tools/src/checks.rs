@@ -4,10 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use allsmith_doc_model::Project;
 use allsmith_electronics_state::Severity;
-use allsmith_session::{ChangeOutcome, ChangedItem, CheckedItem, Problem, Session};
+use allsmith_session::{ChangeOutcome, ChangedItem, CheckedItem, Problem, ProjectView};
 use serde_json::{Value, json};
 
-use crate::{changes::to_json, tool::Outcome, workspace::Workspace};
+use crate::{changes::to_json, tool::Outcome};
 
 /// So many new problems the reply to a change shows. get_problems has all of them.
 const MAX_SHOWN: usize = 10;
@@ -15,46 +15,46 @@ const MAX_SHOWN: usize = 10;
 /// The rule, and the items in a fixed order.
 type Key = (String, Vec<String>);
 
-/// The problems that counted before a change.
+/// The problems that counted before a change. Nothing is looked up inside a script, because it would wait for the checks
+/// after each of its changes (A134).
 #[derive(Default)]
 pub struct Earlier(BTreeMap<CheckedItem, BTreeSet<Key>>);
 
 impl Earlier {
     /// Those of a circuit and its board, or of a board and its circuit.
-    pub fn around(workspace: &dyn Workspace, item: CheckedItem) -> Outcome<Self> {
-        if !workspace.reports_checks() {
+    pub fn around(view: &ProjectView<'_>, item: CheckedItem) -> Outcome<Self> {
+        if view.is_uncommitted() {
             return Ok(Self::default());
         }
-        let related = related(&workspace.snapshot().project, item);
-        let keys = related.into_iter().map(|item| Ok((item, keys(&workspace.problems(item)?.problems))));
+        let related = related(&view.snapshot().project, item);
+        let keys = related.into_iter().map(|item| Ok((item, keys(&view.settled_problems(item)?.problems))));
         keys.collect::<Outcome<_>>().map(Self)
     }
 
     /// Those of the whole project, as far as they are known by now.
-    pub fn of_project(session: &Session) -> Self {
-        let project = &session.snapshot().project;
+    pub fn of_project(view: &ProjectView<'_>) -> Self {
+        let project = &view.snapshot().project;
         let circuits = project.circuits.iter().map(|circuit| CheckedItem::Circuit(circuit.id));
         let all = circuits.chain(project.boards.iter().map(|board| CheckedItem::Board(board.id)));
-        // One that is gone by now has nothing to compare with.
-        Self(all.filter_map(|item| Some((item, keys(&session.problems(item).ok()?.problems)))).collect())
+        Self(all.filter_map(|item| Some((item, keys(&view.problems(item).ok()?.problems)))).collect())
     }
 
     /// Adds what the checks say now about every circuit and board that the change has touched.
-    pub fn compare(&self, workspace: &dyn Workspace, outcome: &ChangeOutcome, reply: &mut Value) -> Outcome<()> {
-        if !workspace.reports_checks() {
+    pub fn compare(&self, view: &ProjectView<'_>, outcome: &ChangeOutcome, reply: &mut Value) -> Outcome<()> {
+        if view.is_uncommitted() {
             return Ok(());
         }
-        let project = &workspace.snapshot().project;
+        let project = &view.snapshot().project;
         let touched = outcome.changed.iter().filter_map(|changed| checked(project, *changed));
-        let checks = touched.map(|item| self.compare_one(workspace, item)).collect::<Outcome<Vec<_>>>()?;
+        let checks = touched.map(|item| self.compare_one(view, item)).collect::<Outcome<Vec<_>>>()?;
         if !checks.is_empty() {
             reply["checks"] = json!(checks);
         }
         Ok(())
     }
 
-    fn compare_one(&self, workspace: &dyn Workspace, item: CheckedItem) -> Outcome {
-        let problems = workspace.problems(item)?.problems;
+    fn compare_one(&self, view: &ProjectView<'_>, item: CheckedItem) -> Outcome {
+        let problems = view.settled_problems(item)?.problems;
         let earlier = self.0.get(&item);
         let is_new = |problem: &&Problem| {
             problem.note.is_none() && earlier.is_none_or(|earlier| !earlier.contains(&key(problem)))

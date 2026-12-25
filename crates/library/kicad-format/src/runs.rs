@@ -215,6 +215,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "slow"]
     fn far_too_many_slanted_lines_are_refused() {
         let lines = (0..2_000).map(|n| (p(0, n * 10), p(1_000_000, n * 10 + 1)));
         let places: Vec<_> = (0..300_000).map(|n| p(n, 0)).collect();

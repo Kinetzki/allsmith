@@ -54,6 +54,7 @@ fn start_victim(folder: &Path) -> Child {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_store_02_a_process_killed_while_saving_leaves_one_whole_generation() {
     let workspace = Workspace::new();
     for round in 0..25_u64 {

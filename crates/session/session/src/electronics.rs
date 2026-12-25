@@ -1,0 +1,86 @@
+//! Circuits and boards as a version of the project has them.
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use allsmith_doc_model::{BoardId, CircuitId};
+use allsmith_electronics_builder::BoardVersion;
+use allsmith_electronics_state::{BoardState, CircuitState, Outline};
+use allsmith_fabrication_writer::FabricationError;
+
+use crate::{
+    ChangedItem, SessionError,
+    model::{Model, not_found},
+    problems::check_can_be_made,
+};
+
+impl Model {
+    pub fn circuit(&self, id: CircuitId) -> Result<&Arc<CircuitState>, SessionError> {
+        self.built.electronics.circuits.get(&id).ok_or_else(|| not_found("circuit", id))
+    }
+
+    pub fn board(&self, id: BoardId) -> Result<&Arc<BoardState>, SessionError> {
+        Ok(self.board_version(id)?.state())
+    }
+
+    pub fn settled_board(&self, id: BoardId) -> Result<&Arc<BoardState>, SessionError> {
+        self.settle(id, &|| true)?;
+        self.board(id)
+    }
+
+    /// Works out what is missing, unless nobody wants it any longer.
+    pub fn settle(&self, id: BoardId, is_wanted: &(dyn Fn() -> bool + Sync)) -> Result<(), SessionError> {
+        self.board_version(id)?.settle(is_wanted);
+        Ok(())
+    }
+
+    pub fn board_version(&self, id: BoardId) -> Result<&BoardVersion, SessionError> {
+        let version = self.built.electronics.boards.get(&id).ok_or_else(|| not_found("board", id))?;
+        Ok(version)
+    }
+
+    /// The files that a manufacturer needs.
+    pub fn fabrication(&self, id: BoardId, despite_problems: bool) -> Result<Vec<u8>, SessionError> {
+        let (board, circuit) = self.board_to_make(id, despite_problems)?;
+        Ok(allsmith_fabrication_writer::package(board, circuit)?)
+    }
+
+    /// The board and its circuit, unless something speaks against making them.
+    pub fn board_to_make(
+        &self,
+        id: BoardId,
+        despite_problems: bool,
+    ) -> Result<(&BoardState, Option<&CircuitState>), SessionError> {
+        let board = self.settled_board(id)?;
+        let circuit = board.board.circuit.and_then(|id| self.built.electronics.circuits.get(&id)).map(AsRef::as_ref);
+        // Nobody can want such files, whatever else they accept.
+        if let Outline::Missing { reason } = &board.outline {
+            return Err(FabricationError::NoOutline { reason: reason.clone() }.into());
+        }
+        if !despite_problems {
+            check_can_be_made(board, circuit)?;
+        }
+        Ok((board, circuit))
+    }
+}
+
+/// What differs, including things that exist on one side only.
+pub(crate) fn changes(before: &Model, after: &Model) -> Vec<ChangedItem> {
+    let (old, new) = (&before.built.electronics, &after.built.electronics);
+    let circuits = differing(&old.circuits, &new.circuits).into_iter().map(ChangedItem::Circuit);
+    let boards = differing(&old.boards, &new.boards).into_iter().map(ChangedItem::Board);
+    let symbols = |model: &Model| by_id(&model.project.symbols, |symbol| symbol.id);
+    let symbols = differing(&symbols(before), &symbols(after)).into_iter().map(ChangedItem::Symbol);
+    let footprints = |model: &Model| by_id(&model.project.footprints, |footprint| footprint.id);
+    let footprints = differing(&footprints(before), &footprints(after)).into_iter().map(ChangedItem::Footprint);
+    circuits.chain(boards).chain(symbols).chain(footprints).collect()
+}
+
+fn by_id<K: Ord, T>(items: &[Arc<T>], id: impl Fn(&T) -> K) -> BTreeMap<K, Arc<T>> {
+    items.iter().map(|item| (id(item), Arc::clone(item))).collect()
+}
+
+/// Whatever a change leaves alone stays the same `Arc`.
+fn differing<K: Ord + Copy, T>(old: &BTreeMap<K, Arc<T>>, new: &BTreeMap<K, Arc<T>>) -> Vec<K> {
+    let is_same = |id: &K| matches!((old.get(id), new.get(id)), (Some(old), Some(new)) if Arc::ptr_eq(old, new));
+    old.keys().chain(new.keys()).filter(|id| !is_same(id)).copied().collect()
+}

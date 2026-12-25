@@ -21,4 +21,5 @@ tracing.workspace = true
 ts-rs.workspace = true
 
 [dev-dependencies]
-allsmith-session = { workspace = true, features = ["testing"] }
+allsmith-doc-model = { workspace = true, features = ["testing"] }
+allsmith-kernel-proto = { workspace = true, features = ["testing"] }

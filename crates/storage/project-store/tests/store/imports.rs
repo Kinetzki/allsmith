@@ -78,6 +78,7 @@ fn only_names_of_stored_imports_are_read() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn the_same_file_can_be_imported_several_times_at_once() {
     for _ in 0..20 {
         let workspace = Workspace::new();

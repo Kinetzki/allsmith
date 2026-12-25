@@ -257,6 +257,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SESSION-32 | a symbol or footprint with the same library name as one in the project | it is used | one copy when the content is the same, otherwise a second one with a number, and nothing that was there changes | library part; KiCad project | unit | R24, R25, A174 |
 | T-SESSION-33 | a board in an assembly whose 3D shapes are still loading | interference is checked; STEP is exported | both wait up to 45 s, then use boxes and name those components; boxes of unknown height are not in the file | loaded in time; not loaded; no height | integration | R26, D47, A180 |
 | T-SESSION-34 | a case around a board with 300 components | interference is checked | it finishes in several requests, none over 5 s, and an edit in between is not held up longer | | integration | R26, A179 |
+| T-SESSION-35 | a view of one version of the project | the project changes meanwhile | the view goes on answering from its version, and a new one shows the change | a change; undo; a slow question about shapes | unit | Q6, D56 |
 
 ## AssemblySolver
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -333,6 +334,16 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 |---|---|---|---|---|---|---|
 | T-VIEW-04 | a board in an assembly | a component is clicked | its reference and value are shown; boxes that stand in look different from shapes | | unit | R26, D47 |
 
+## Structure
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-ARCH-01 | the workspace | the dependencies of each crate are read | only those that the design allows, and each of these is in use | | unit | D56 |
+| T-ARCH-02 | the folders under `crates` in their order | the dependencies are read | a crate uses only its own folder and those below it | | unit | D56 |
+| T-ARCH-03 | tests that the quick run leaves out | their reasons are read | each says in an agreed form why it is left out | slow; needs a program; not a test; pending | unit | D56 |
+| T-ARCH-04 | the source files of the window | their imports are read | a feature is used through its index, and the app that is played uses nothing of the window | | unit | D56 |
+| T-ARCH-05 | the code maps of both designs | their paths are looked up | each of them exists, and no crate is missing | | unit | D56 |
+| T-CURVE-01 | a curve | cut into straight pieces by the one rule | they deviate by at most 5 µm, whether they lie inside the curve or around it | radius 1 µm; 0.1 mm; 500 mm; a full circle; a short piece | unit | A126, D56 |
+
 ## Cross-component
 | ID | Seam / flow | Given | When | Then | Level | Covers |
 |---|---|---|---|---|---|---|
@@ -364,3 +375,4 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-E2E-12 | user alone | an empty project | draws a small circuit, places it, lays tracks, checks, exports | the package is written without "anyway" | e2e | R15, R18, R19, R22, R23 |
 | T-E2E-13 | crash while routing | unsaved work and a running job | the app is killed and opened again | the work before the job is offered again, and no router is left running | e2e | Q1, Q9 |
 | T-E2E-14 | installed and portable version | a computer folder without the sources | T-E2E-08 is run from there | library, router and their licences are there and work | e2e | R24, A97 |
+| T-E2E-15 | the real window in the real app | a project is open | a component is moved in the window, then undone | the picture follows both times, and the console shows no error | e2e | R18, D56 |

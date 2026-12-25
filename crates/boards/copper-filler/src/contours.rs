@@ -2,15 +2,12 @@
 
 use std::f64::consts::{PI, TAU};
 
-use allsmith_electronics_model::{Point, Region};
+use allsmith_electronics_model::{MAX_DEVIATION, Point, Region, turn_outside};
 use i_overlay::{
     core::{fill_rule::FillRule, overlay::IntOverlayOptions, simplify::Simplify},
     i_float::int::point::IntPoint,
     i_shape::int::shape::{IntContour, IntShape},
 };
-
-/// How far a straight piece may stray from the round edge, as in KiCad.
-pub const DEVIATION: f64 = 5_000.0;
 
 /// Adds contours around everything within `radius` of a point, a line or a polygon. They may overlap. All of them
 /// run counterclockwise, so that none takes away what another one covers.
@@ -89,15 +86,13 @@ fn widened(corners: &[Point], radius: i64) -> IntContour<i64> {
     contour
 }
 
-/// Corners of an arc, outside of it by at most `DEVIATION`.
+/// Corners of an arc, outside of it by at most `MAX_DEVIATION`.
 fn arc(center: Point, radius: f64, from: f64, turn: f64, into: &mut IntContour<i64>) {
     if radius < 1.0 {
         into.push(IntPoint::new(center.x, center.y));
         return;
     }
-    // Half of the angle over which a straight piece that touches the circle in its middle strays that far.
-    let half = (radius / (radius + DEVIATION)).acos();
-    let pieces = (turn / half / 2.0).ceil().max(1.0);
+    let pieces = (turn / turn_outside(radius, MAX_DEVIATION)).ceil().max(1.0);
     let half = turn / pieces / 2.0;
     let mut put = |angle: f64, distance: f64| {
         let (sin, cos) = angle.sin_cos();

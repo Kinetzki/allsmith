@@ -67,7 +67,7 @@ fn t_route_04_what_is_open_is_counted_after_the_areas_are_filled() {
     let ring = "(wire (path L1 2000 -58250 0 -58250 -20000 -25000 -20000 -25000 20000 -58250 20000 -58250 0))";
     let answer = round(&[ring], &[], 0);
     let bench = Bench::with(sample, area, move |_, _| Ok(answer.clone()));
-    let before = bench.session.settled_board(bench.board).unwrap();
+    let before = bench.session.view().settled_board(bench.board).unwrap();
     assert_eq!(before.open_connections.len(), 2, "the area joins all pads of `B`: {:?}", before.open_connections);
     let (tracks, _, left_out, open) = result(&bench);
     assert_eq!((tracks, left_out, open), (5, 0, 3), "`A` is as open as before, and a pad of `B` lost its area");

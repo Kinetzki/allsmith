@@ -5,11 +5,12 @@ use std::sync::Arc;
 use allsmith_doc_model::{CircuitId, Project};
 use allsmith_electronics_model::{Component, LibraryRef, NetName, Page, Pin, PinUse, same_reference};
 use allsmith_electronics_state::{CircuitState, NetPin, PageItem};
+use allsmith_session::ProjectView;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{pages, tool::Outcome, workspace::Workspace};
+use crate::{pages, tool::Outcome};
 
 pub const GET_CIRCUIT: &str = "\
 Shows a schematic and the current `revision`. `list` selects what to show:
@@ -50,10 +51,8 @@ pub struct GetCircuit {
     start: usize,
 }
 
-pub fn get_circuit(workspace: &mut dyn Workspace, arguments: GetCircuit) -> Outcome {
-    // Read first: after a change in between, the revision must look too old and never too new.
-    let snapshot = workspace.snapshot();
-    let state = workspace.circuit(arguments.circuit)?;
+pub fn get_circuit(view: &ProjectView<'_>, arguments: GetCircuit) -> Outcome {
+    let (snapshot, state) = (view.snapshot(), view.circuit(arguments.circuit)?);
     let sheet = Sheet { project: &snapshot.project, state: &state };
     let circuit = &state.circuit;
     let pages = circuit.pages.iter().map(|page| json!({ "id": page.id, "name": page.name, "size": page.size }));

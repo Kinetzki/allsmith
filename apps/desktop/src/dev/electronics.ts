@@ -1,9 +1,9 @@
-import { standingOn } from "../features/board/model/standing";
 import type { ChangedItem, Command, Component, Project } from "../shared/contract";
 import { editBoard } from "./boardEdits";
 import { editCircuit } from "./circuitEdits";
 import { find, without } from "./lists";
 import { editFootprint, editSymbol } from "./partEdits";
+import { standingOn } from "./standing";
 
 type Of<T extends Command["type"]> = Extract<Command, { type: T }>;
 

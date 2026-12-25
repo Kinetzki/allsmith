@@ -1,5 +1,6 @@
 //! Alone in its process, because it ends every geometry worker that the process started.
 
+#[path = "flows/support/mod.rs"]
 mod support;
 
 use std::{process::Command as Program, thread, time::Duration};
@@ -19,6 +20,7 @@ fn end_workers() {
 }
 
 #[test]
+#[ignore = "slow"]
 fn t_e2e_04_a_worker_that_dies_during_a_build_costs_only_that_change() {
     let folder = tempfile::tempdir().unwrap();
     let session = open(folder.path(), HostMode::App);

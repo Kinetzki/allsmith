@@ -1,8 +1,8 @@
 //! Closed rings of corners. They do not repeat their first corner at the end.
 
-use std::{f64::consts::TAU, iter};
+use std::iter;
 
-use allsmith_electronics_model::{Length, MAX_DEVIATION, Patch, Point, Shape};
+use allsmith_electronics_model::{Length, MAX_DEVIATION, Patch, Point, Shape, turn_inside};
 
 /// The corners of a convex ring counterclockwise, without those that lie on a straight edge. Two are left of a ring
 /// without an inside. Nothing when the ring is not convex.
@@ -57,7 +57,7 @@ fn rounded(corners: &[Point], radius: i64) -> Vec<Point> {
         return Shape::Circle { center: *center, radius: Length::from_nm(radius) }.path();
     }
     let radius = radius as f64;
-    let largest_turn = if radius > MAX_DEVIATION { 2.0 * (1.0 - MAX_DEVIATION / radius).acos() } else { TAU / 8.0 };
+    let largest_turn = turn_inside(radius, MAX_DEVIATION);
     let mut ring = Vec::new();
     for (index, corner) in corners.iter().enumerate() {
         let arriving = *corner - corners[(index + corners.len() - 1) % corners.len()];

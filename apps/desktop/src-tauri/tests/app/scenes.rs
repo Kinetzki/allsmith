@@ -34,7 +34,7 @@ fn t_seam_23_meshes_arrive_as_the_bytes_the_session_holds() {
     let model = json!({ "type": "part", "id": rig.sample.part });
     let (header, bodies) = fetch(&rig, &model, &HashMap::new(), &[]);
     let session = rig.window.session();
-    assert_eq!(bodies, session.part_scene(rig.sample.part).unwrap());
+    assert_eq!(bodies, session.view().part_scene(rig.sample.part).unwrap());
     assert_eq!(bodies.len(), 1);
     assert_eq!(header["revision"], session.snapshot().revision);
     assert_eq!(header["bodies"][0]["id"], bodies[0].id);

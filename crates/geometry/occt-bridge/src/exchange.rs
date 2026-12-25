@@ -1,8 +1,18 @@
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use crate::{OcctError, PlacedShape, Shape, ffi::bridge};
+
+/// OCCT keeps the settings for STEP files in tables that all threads share, and fills them on first use without a
+/// lock. Two threads at that moment can end the process.
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    static TURN: Mutex<()> = Mutex::new(());
+    TURN.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// Writes one product, or an assembly when there are several items or the item is placed.
 pub fn write_step(items: &[PlacedShape]) -> Result<Vec<u8>, OcctError> {
     let named = |item: &PlacedShape| PlacedShape { name: step_text(&item.name), ..item.clone() };
+    let _turn = one_at_a_time();
     Ok(bridge::write_step(&PlacedShape::to_ffi(&items.iter().map(named).collect::<Vec<_>>()))?)
 }
 
@@ -32,6 +42,7 @@ pub struct StepContent {
 /// The bytes may come from anyone, but only an error is promised for bad ones, not that OCCT
 /// survives them: call this in the worker.
 pub fn read_step(bytes: &[u8]) -> Result<StepContent, OcctError> {
+    let _turn = one_at_a_time();
     let content = bridge::read_step(bytes)?;
     Ok(StepContent { solids: Shape::from_operands(content.solids), left_out: content.left_out })
 }
@@ -48,6 +59,7 @@ pub struct ColoredContent {
 /// Stretches the solids along the file's x, y and z. Other files that this one refers to are not
 /// opened. For bad bytes and bad numbers the same holds as in `read_step`.
 pub fn read_colored_step(bytes: &[u8], scale: [f64; 3]) -> Result<ColoredContent, OcctError> {
+    let _turn = one_at_a_time();
     let content = bridge::read_colored_step(bytes, &scale)?;
     Ok(ColoredContent {
         solids: Shape::from_operands(content.solids),

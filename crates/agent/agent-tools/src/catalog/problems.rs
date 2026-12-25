@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use allsmith_electronics_state::{BoardRule, CircuitRule};
-use allsmith_session::{CheckedItem, Problem};
+use allsmith_session::{CheckedItem, Problem, ProjectView};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -11,7 +11,6 @@ use serde_json::{Value, json};
 use crate::{
     checks, errors, pages,
     tool::{Outcome, Tool},
-    workspace::Workspace,
 };
 
 const GET_PROBLEMS: &str = "\
@@ -37,21 +36,19 @@ struct GetProblems {
 }
 
 pub fn tools() -> Vec<Tool> {
-    vec![Tool::design("get_problems", GET_PROBLEMS, get_problems).read_only()]
+    vec![Tool::reading("get_problems", GET_PROBLEMS, get_problems)]
 }
 
-fn get_problems(workspace: &mut dyn Workspace, arguments: GetProblems) -> Outcome {
+fn get_problems(view: &ProjectView<'_>, arguments: GetProblems) -> Outcome {
     let GetProblems { item, rule, start } = arguments;
     if let Some(rule) = &rule {
         check_rule(item, rule)?;
     }
-    // Read first: after a change in between, the revision must look too old and never too new.
-    let revision = workspace.snapshot().revision;
-    let problems = workspace.problems(item)?.problems;
+    let problems = view.settled_problems(item)?.problems;
     let wanted = problems.iter().filter(|problem| rule.as_ref().is_none_or(|rule| *rule == problem.rule));
     let shown = wanted.map(checks::shown).collect::<Outcome<Vec<_>>>()?;
     let mut reply = checks::counts(&problems);
-    reply["revision"] = json!(revision);
+    reply["revision"] = json!(view.revision());
     reply["rules"] = json!(rules(&problems));
     pages::add(&mut reply, "problems", shown, start);
     Ok(reply)
