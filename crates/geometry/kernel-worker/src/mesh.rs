@@ -14,9 +14,12 @@ pub fn bodies(bodies: &[Body], tolerance: Tolerance) -> Result<Vec<BodyMesh>> {
 pub fn mesh(body: &Body, Tolerance { linear, angular }: Tolerance) -> Result<Mesh> {
     positive("the mesh tolerance", linear)?;
     positive("the mesh angle", angular)?;
-    let data = body.solid.shape.tessellate(linear, angular).attempt("a body could not be tessellated")?;
+    Ok(from_data(body.solid.shape.tessellate(linear, angular).attempt("a body could not be tessellated")?))
+}
+
+pub fn from_data(data: MeshData) -> Mesh {
     let MeshData { positions, normals, indices, faces, edge_positions, edges } = data;
-    Ok(Mesh { positions, normals, indices, faces: ranges(&faces), edge_positions, edges: ranges(&edges) })
+    Mesh { positions, normals, indices, faces: ranges(&faces), edge_positions, edges: ranges(&edges) }
 }
 
 fn ranges(ranges: &[Range]) -> Vec<IndexRange> {

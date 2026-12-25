@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { clickShape, relocateShapes, useSelection } from "../../shared/state/selection";
+import { memberId } from "../../shared/model/members";
+import type { Pick } from "../../shared/renderer/types";
+import { clickShape, keepComponent, relocateShapes, selectComponent, useSelection } from "../../shared/state/selection";
 import { useStore } from "../../shared/state/store";
 import { topology } from "../../shared/state/topology";
 import type { DocumentRef } from "../../shared/state/workspace";
-import { describePick, findTargets, relocate, toPick } from "./pickedShapes";
-import type { Pick } from "./renderer/types";
+import { bodiesOf, describePick, findTargets, isStillThere, reachOf, relocate, toPick } from "./pickedShapes";
+import { isOnBoard } from "./scene/sceneBody";
 import type { ViewportController } from "./ViewportController";
 
 const isSamePick = (a: Pick | undefined, b: Pick | undefined) =>
@@ -20,32 +22,37 @@ interface PickingProps {
   isCovered: boolean;
 }
 
-/** Turns pointer positions into selected faces and edges, and highlights them. */
+/** Turns pointer positions into selected faces, edges and components on boards, and highlights them. */
 export function usePicking({ controller, document, updates, isCovered }: PickingProps) {
   const [hover, setHover] = useState<Pick>();
   const shapes = useSelection((state) => state.shapes);
+  const component = useSelection((state) => state.component);
   const request = useSelection((state) => state.request);
-  const topologies = useStore(topology, (state) => state.parts);
+  const topologies = useStore(topology, (state) => state.known);
   const accepts = request?.accepts;
   const isActive = !isCovered || request !== null;
   const chosen = request?.chosen;
 
   useEffect(() => {
-    if (document) relocateShapes((shape) => relocate(shape, document));
+    if (!document) return;
+    relocateShapes((shape) => relocate(shape, document));
+    keepComponent((one) => isStillThere(one, document));
   }, [document, topologies, updates]);
 
   useEffect(() => {
     if (!controller || !document) return;
     // Until picture and topology match again, the old highlight is still right for the old picture.
-    const parts = chosen ? Object.keys(topologies) : shapes.map(({ part }) => part);
-    if (!parts.every((part) => controller.matches(topologies[part]?.revision))) return;
-    controller.highlight(hover, chosen ? findTargets(chosen, document) : shapes.map(toPick));
-  }, [controller, document, hover, shapes, chosen, topologies, updates]);
+    const members = chosen ? Object.keys(topologies) : shapes.map(({ member }) => memberId(member));
+    if (!members.every((member) => controller.matches(topologies[member]?.revision))) return;
+    const selected = component ? bodiesOf(component, controller) : shapes.map(toPick);
+    controller.highlight(hover && reachOf(hover), chosen ? findTargets(chosen, document) : selected);
+  }, [controller, document, hover, shapes, component, chosen, topologies, updates]);
 
   const pickAt = useCallback(
     (x: number, y: number) => {
       const pick = isActive ? controller?.pick(x, y) : undefined;
-      return pick && (!accepts || accepts.includes(pick.kind)) ? pick : undefined;
+      const isOffered = pick && (!accepts || (accepts.includes(pick.kind) && !isOnBoard(pick.body)));
+      return isOffered ? pick : undefined;
     },
     [controller, accepts, isActive],
   );
@@ -59,9 +66,10 @@ export function usePicking({ controller, document, updates, isCovered }: Picking
     clickAt: (x: number, y: number, extend: boolean) => {
       if (!controller || !document || !isActive) return;
       const pick = pickAt(x, y);
-      const shape = pick && describePick(pick, document, controller);
-      if (pick && !shape) return;
-      clickShape(shape ?? null, extend);
+      const picked = pick && describePick(pick, document, controller);
+      if (pick && !picked) return;
+      if (picked && "item" in picked) selectComponent(picked);
+      else clickShape(picked ?? null, extend);
     },
   };
 }

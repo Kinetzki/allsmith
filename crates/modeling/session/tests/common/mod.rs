@@ -4,10 +4,11 @@
 use std::sync::{Arc, Mutex};
 
 use allsmith_doc_model::{Command, FeatureId, FeatureKind, PartId, PlaneRef, ShapeKind, ShapeRef};
+use allsmith_electronics_model::testing::Sample;
 use allsmith_session::{
     Actor, ChangeOutcome, ChangeRequest, ErrorCode, HostMode, Session, SessionDeps, SessionError, SessionEvent,
     testing::{
-        FakeKernel, MemoryRepository,
+        FakeKernel, MemoryLibrary, MemoryRepository,
         samples::{BoxPart, box_part, extrude, sketch},
     },
 };
@@ -15,7 +16,8 @@ use allsmith_session::{
 pub struct Rig {
     pub kernel: Arc<FakeKernel>,
     pub repository: Arc<MemoryRepository>,
-    pub session: Session,
+    pub library: Arc<MemoryLibrary>,
+    pub session: Arc<Session>,
 }
 
 impl Rig {
@@ -28,9 +30,9 @@ impl Rig {
     }
 
     pub fn reopen(host: HostMode, repository: Arc<MemoryRepository>) -> Result<Self, SessionError> {
-        let kernel = Arc::new(FakeKernel::new());
-        let deps = SessionDeps { kernel: kernel.clone(), repository: repository.clone() };
-        Ok(Self { session: Session::open(deps, host)?, kernel, repository })
+        let (kernel, library) = (Arc::new(FakeKernel::new()), library());
+        let deps = SessionDeps { kernel: kernel.clone(), repository: repository.clone(), library: library.clone() };
+        Ok(Self { session: Arc::new(Session::open(deps, host)?), kernel, repository, library })
     }
 
     pub fn user(&self, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {
@@ -79,6 +81,13 @@ impl Rig {
         self.session.subscribe(Box::new(move |event| seen.lock().unwrap().push(event.clone())));
         events
     }
+}
+
+/// Offers the parts of the sample circuit.
+pub fn library() -> Arc<MemoryLibrary> {
+    let Sample { symbols, footprints, .. } = Sample::new();
+    let symbols = symbols.into_iter().map(Arc::unwrap_or_clone);
+    Arc::new(MemoryLibrary::new(symbols, footprints.into_iter().map(Arc::unwrap_or_clone)))
 }
 
 pub fn add(part: PartId, feature: allsmith_doc_model::Feature) -> Command {

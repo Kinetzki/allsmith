@@ -1,8 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
-export type MenuEntry =
-  | { type: "item"; label: string; shortcut?: string; disabled?: boolean; checked?: boolean; run(): void }
-  | { type: "separator" };
+import { type MenuEntry, MenuList } from "./MenuList";
 
 interface MenuProps {
   label: ReactNode;
@@ -10,17 +8,17 @@ interface MenuProps {
   entries: MenuEntry[];
   className?: string;
   align?: "start" | "end";
+  opens?: "down" | "up";
 }
 
 /** A button that opens a list of commands. */
-export function Menu({ label, accessibleName, entries, className = "", align = "start" }: MenuProps) {
+export function Menu({ label, accessibleName, entries, className = "", align = "start", opens = "down" }: MenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    items(root.current)[0]?.focus();
     const closeOutside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -28,32 +26,14 @@ export function Menu({ label, accessibleName, entries, className = "", align = "
     return () => document.removeEventListener("pointerdown", closeOutside, true);
   }, [open]);
 
-  const close = () => {
-    setOpen(false);
-    trigger.current?.focus();
-  };
-
   const onKeyDown = (event: KeyboardEvent) => {
-    if (!open) {
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        setOpen(true);
-      }
-      return;
-    }
-    event.stopPropagation();
-    if (event.key === "Escape") return close();
-    if (event.key === "Tab") return setOpen(false);
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step === undefined) return;
+    if (event.key !== "ArrowDown") return;
     event.preventDefault();
-    const all = items(root.current);
-    const current = all.indexOf(document.activeElement as HTMLButtonElement);
-    all[(current + step + all.length) % all.length]?.focus();
+    setOpen(true);
   };
 
   return (
-    <div className={`ui-menu ${className}`} ref={root} onKeyDown={onKeyDown}>
+    <div className={`ui-menu ${className}`} ref={root}>
       <button
         type="button"
         ref={trigger}
@@ -62,37 +42,21 @@ export function Menu({ label, accessibleName, entries, className = "", align = "
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
+        onKeyDown={onKeyDown}
       >
         {label}
       </button>
       {open && (
-        <div role="menu" aria-label={accessibleName} className={`ui-menu-list ui-menu-${align}`}>
-          {entries.map((entry, index) =>
-            entry.type === "separator" ? (
-              <hr key={index} />
-            ) : (
-              <button
-                key={entry.label}
-                type="button"
-                role={entry.checked === undefined ? "menuitem" : "menuitemcheckbox"}
-                aria-checked={entry.checked}
-                disabled={entry.disabled}
-                onClick={() => {
-                  close();
-                  entry.run();
-                }}
-              >
-                <span>{entry.label}</span>
-                {entry.shortcut && <kbd>{entry.shortcut}</kbd>}
-              </button>
-            ),
-          )}
-        </div>
+        <MenuList
+          accessibleName={accessibleName}
+          entries={entries}
+          className={`ui-menu-${align} ui-menu-${opens}`}
+          onClose={(isLeaving) => {
+            setOpen(false);
+            if (!isLeaving) trigger.current?.focus();
+          }}
+        />
       )}
     </div>
   );
 }
-
-const items = (root: HTMLElement | null) => [
-  ...(root?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not(:disabled)") ?? []),
-];

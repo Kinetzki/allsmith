@@ -24,6 +24,11 @@ pub fn import(bytes: &[u8]) -> Result<Part, KernelError> {
     Ok(part)
 }
 
+/// A plain congruential sequence: random enough, and the same in every run.
+pub fn noise() -> Vec<u8> {
+    (0..100_000_u64).map(|i| (i.wrapping_mul(6_364_136_223_846_793_005) >> 56) as u8).collect()
+}
+
 /// Two bodies: a block with a round hole, and a small block beside it.
 fn two_bodies() -> (Part, f64) {
     let (mut part, _) = block();
@@ -60,7 +65,7 @@ fn t_worker_06_an_assembly_places_each_item_and_names_its_parts() {
 }
 
 /// The lowest corner of every body in thousandths of a millimetre, in a fixed order.
-fn corners(part: &Part) -> Vec<[i64; 3]> {
+pub fn corners(part: &Part) -> Vec<[i64; 3]> {
     let bodies = part.topology().bodies;
     let mut corners: Vec<[i64; 3]> =
         bodies.iter().map(|body| body.bounds_min.map(|at| (at * 1e3).round() as i64)).collect();
@@ -224,12 +229,10 @@ fn t_worker_07_hostile_step_files_fail_to_import() {
     let (part, _) = block();
     let good = export(&part, vec![part.placed("Block", [0.0; 3])], ExchangeFormat::Step);
     let header_only = b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n".to_vec();
-    // A plain congruential sequence: random enough, and the same in every run.
-    let noise: Vec<u8> = (0..100_000_u64).map(|i| (i.wrapping_mul(6_364_136_223_846_793_005) >> 56) as u8).collect();
     let mut cases: Vec<(String, Vec<u8>)> = vec![
         ("empty".into(), vec![]),
-        ("random".into(), noise.clone()),
-        ("random after a good start".into(), [b"ISO-10303-21;\nHEADER;\n".as_slice(), &noise].concat()),
+        ("random".into(), noise()),
+        ("random after a good start".into(), [b"ISO-10303-21;\nHEADER;\n".as_slice(), &noise()].concat()),
         ("no shapes".into(), header_only),
         ("over 200 MB".into(), vec![b' '; 200 * 1024 * 1024 + 1]),
     ];

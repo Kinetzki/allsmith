@@ -6,8 +6,8 @@ use wgpu::{
 };
 
 use crate::{
-    RenderError, Viewport,
-    gpu::{Gpu, Painter},
+    RenderError,
+    gpu::{Drawable, Gpu},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,16 +24,16 @@ pub enum Trouble {
     Failed(RenderError),
 }
 
-/// Draws viewports into a canvas.
-pub struct Screen {
+/// Draws views of one kind into a canvas.
+pub struct Screen<V: Drawable> {
     backend: Backend,
     surface: Surface<'static>,
     config: SurfaceConfiguration,
     gpu: Gpu,
-    painter: Painter,
+    painter: V::Painter,
 }
 
-impl Screen {
+impl<V: Drawable> Screen<V> {
     pub async fn open(canvas: &HtmlCanvasElement) -> Result<Self, RenderError> {
         let webgpu_error = match Self::open_with(canvas, Backend::WebGpu).await {
             Ok(screen) => return Ok(screen),
@@ -69,7 +69,7 @@ impl Screen {
             .map(|config| SurfaceConfiguration { format: config.format.remove_srgb_suffix(), ..config })
             .ok_or_else(|| RenderError::Unavailable("the canvas has no usable format".to_owned()))?;
         surface.configure(&gpu.device, &config);
-        let painter = Painter::new(&gpu, config.format);
+        let painter = V::new_painter(&gpu, config.format);
         gpu.take_error()?;
         Ok(Self { backend, surface, config, gpu, painter })
     }
@@ -85,12 +85,12 @@ impl Screen {
     }
 
     /// Draws one frame. Does nothing once the device is lost. WebGPU reports an error only later, as `trouble`.
-    pub fn draw(&mut self, viewport: &Viewport) -> Result<(), RenderError> {
+    pub fn draw(&mut self, view: &V) -> Result<(), RenderError> {
         if self.gpu.loss.is_raised() {
             return Ok(());
         }
         let limit = self.gpu.device.limits().max_texture_dimension_2d;
-        let (width, height) = viewport.pixel_size();
+        let (width, height) = view.pixel_size();
         let size = (width.min(limit), height.min(limit));
         if (self.config.width, self.config.height) != size {
             (self.config.width, self.config.height) = size;
@@ -98,8 +98,7 @@ impl Screen {
         }
         match self.surface.get_current_texture() {
             CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => {
-                let view = frame.texture.create_view(&Default::default());
-                self.painter.paint(&self.gpu, &viewport.picture(size), &view);
+                view.paint(&mut self.painter, &self.gpu, size, &frame.texture.create_view(&Default::default()));
                 self.gpu.queue.present(frame);
             }
             CurrentSurfaceTexture::Outdated | CurrentSurfaceTexture::Lost => {
@@ -113,7 +112,7 @@ impl Screen {
     }
 
     /// Resolves when the device is lost, or reports an error that no frame has returned.
-    pub fn trouble(&self) -> impl Future<Output = Trouble> + use<> {
+    pub fn trouble(&self) -> impl Future<Output = Trouble> + use<V> {
         let (loss, error) = (Arc::clone(&self.gpu.loss), Arc::clone(&self.gpu.error));
         poll_fn(move |context| match loss.poll_raised(context) {
             Poll::Ready(reason) => Poll::Ready(Trouble::Lost(reason)),
@@ -122,7 +121,7 @@ impl Screen {
     }
 
     /// Lets the host report a loss that only the canvas is told about.
-    pub fn loss_reporter(&self) -> impl Fn(String) + use<> {
+    pub fn loss_reporter(&self) -> impl Fn(String) + use<V> {
         let loss = Arc::clone(&self.gpu.loss);
         move |reason| loss.raise(reason)
     }

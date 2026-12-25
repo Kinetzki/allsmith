@@ -1,54 +1,115 @@
 //! Files in and out: STEP import, model and drawing export.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use allsmith_doc_model::{Command, Feature, FeatureId, FeatureKind, ModelRef, PartId, Transform, name_from};
+use allsmith_doc_model::{
+    AssemblyId, Command, Feature, FeatureId, FeatureKind, ModelRef, PartId, Transform, name_from,
+};
 use allsmith_kernel_proto::{ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, PlacedState};
-use allsmith_project_store::{ExportScope, StoredImport};
+use allsmith_kicad_format::LeftOut;
+use allsmith_project_store::{ExportScope, FolderFiles, StoredImport};
 use serde_json::json;
 
 use crate::{
-    Actor, ChangeOutcome, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Session, SessionError,
+    Actor, BoxedComponent, ChangeOutcome, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, Session,
+    SessionError,
+    bodies::AssemblyBodies,
     error_mapping::{while_importing, while_writing},
     live_kernel::LiveKernel,
     model::{Model, not_found},
-    queries::finished_drawing,
+    queries::{drawn_assemblies, finished_drawing},
     session::logged,
 };
 
+pub(crate) enum Data {
+    File(Vec<u8>),
+    Folder(FolderFiles),
+}
+
+impl Default for Data {
+    fn default() -> Self {
+        Self::File(Vec::new())
+    }
+}
+
+/// What is written, and what the user has to know about it.
+#[derive(Default)]
+pub(crate) struct Contents {
+    pub data: Data,
+    pub unknown_heights: Vec<BoxedComponent>,
+    pub boxes: Vec<BoxedComponent>,
+    pub left_out: Vec<LeftOut>,
+}
+
+impl From<Vec<u8>> for Contents {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self { data: Data::File(bytes), ..Self::default() }
+    }
+}
+
 impl Session {
-    /// Returns the path that was written.
-    pub fn export(&self, request: ExportRequest) -> Result<PathBuf, SessionError> {
-        let ExportRequest { actor, target, format, path, overwrite } = request;
+    /// Waits for the 3D shapes of an assembly that are still loading, but for 45 seconds at most (A180).
+    pub fn export(&self, request: ExportRequest) -> Result<Exported, SessionError> {
+        let ExportRequest { actor, target, format, path, overwrite, despite_problems } = request;
         if actor == Actor::Agent {
             check_ending(&path, format)?;
         }
-        let sheet = |drawing| finished_drawing(&self.workshop, &self.board.read().model, drawing);
-        let bytes = match (target, format) {
+        let sheet = |drawing| {
+            let shown = drawn_assemblies(&self.current.read().model, drawing);
+            finished_drawing(&self.workshop, &self.loaded_model(&shown)?, drawing)
+        };
+        let contents = match (target, format) {
             (ExportTarget::Model(model), ExportFormat::Step) => self.model_file(model, ExchangeFormat::Step)?,
             (ExportTarget::Model(model), ExportFormat::Stl) => self.model_file(model, ExchangeFormat::Stl)?,
-            (ExportTarget::Drawing(drawing), ExportFormat::Pdf) => allsmith_drawing_exporter::to_pdf(&sheet(drawing)?)?,
-            (ExportTarget::Drawing(drawing), ExportFormat::Dxf) => allsmith_drawing_exporter::to_dxf(&sheet(drawing)?)?,
-            _ => {
-                let message = "models export as step or stl, and drawings as pdf or dxf";
+            (ExportTarget::Drawing(drawing), ExportFormat::Pdf) => {
+                allsmith_drawing_exporter::to_pdf(&sheet(drawing)?)?.into()
+            }
+            (ExportTarget::Drawing(drawing), ExportFormat::Dxf) => {
+                allsmith_drawing_exporter::to_dxf(&sheet(drawing)?)?.into()
+            }
+            (ExportTarget::Board(board), ExportFormat::Fabrication) => {
+                self.current.read().model.fabrication(board, despite_problems)?.into()
+            }
+            (ExportTarget::Circuit(circuit), ExportFormat::Pdf) => {
+                allsmith_flat_view::pdf(self.current.read().model.circuit(circuit)?).into()
+            }
+            (ExportTarget::Circuit(circuit), ExportFormat::Kicad) => {
+                self.current.read().model.circuit_for_kicad(circuit, &path)?
+            }
+            (ExportTarget::Board(board), ExportFormat::Kicad) => {
+                self.current.read().model.board_for_kicad(board, &path)?
+            }
+            (_, _) => {
+                let message = "models export as step or stl, drawings as pdf or dxf, circuits as pdf or kicad, and \
+                               boards as fabrication files or kicad";
                 return Err(SessionError::new(ErrorCode::InvalidArgs, message));
             }
         };
         self.admission().check(actor)?;
-        self.repository.write_export(&path, &bytes, overwrite, scope(actor)).map_err(while_writing)
+        let Contents { data, unknown_heights, boxes, left_out } = contents;
+        let path = match data {
+            Data::File(bytes) => self.repository.write_export(&path, &bytes, overwrite, scope(actor)),
+            Data::Folder(files) => self.repository.write_export_folder(&path, &files, overwrite, scope(actor)),
+        };
+        Ok(Exported { path: path.map_err(while_writing)?, unknown_heights, boxes, left_out })
     }
 
-    fn model_file(&self, model: ModelRef, format: ExchangeFormat) -> Result<Vec<u8>, SessionError> {
-        let current = &self.board.read().model;
-        let items = items(current, model)?;
+    fn model_file(&self, model: ModelRef, format: ExchangeFormat) -> Result<Contents, SessionError> {
+        let shown: &[AssemblyId] = match &model {
+            ModelRef::Part(_) => &[],
+            ModelRef::Assembly(assembly) => std::slice::from_ref(assembly),
+        };
+        let current = &self.loaded_model(shown)?;
+        let (items, mut contents) = items(current, model)?;
         if items.is_empty() {
             return Err(SessionError::new(ErrorCode::InvalidArgs, "the model has no geometry to export"));
         }
         let kernel = LiveKernel { workshop: &self.workshop, model: current };
-        match kernel.call(KernelRequest::Export { items, format })? {
-            KernelResponse::File(bytes) => Ok(bytes),
-            _ => Err(KernelError::Crash.into()),
-        }
+        let KernelResponse::File(bytes) = kernel.call(KernelRequest::Export { items, format })? else {
+            return Err(KernelError::Crash.into());
+        };
+        contents.data = Data::File(bytes);
+        Ok(contents)
     }
 
     /// Adds the file's geometry as a fixed feature of `part`, or of a new part when left out.
@@ -102,6 +163,9 @@ fn check_ending(path: &Path, format: ExportFormat) -> Result<(), SessionError> {
         ExportFormat::Stl => &["stl"],
         ExportFormat::Pdf => &["pdf"],
         ExportFormat::Dxf => &["dxf"],
+        ExportFormat::Fabrication => &["zip"],
+        // A folder, whose files have the names that KiCad expects.
+        ExportFormat::Kicad => return Ok(()),
     };
     let ending = path.extension().unwrap_or_default();
     if endings.iter().any(|allowed| ending.eq_ignore_ascii_case(allowed)) {
@@ -111,22 +175,25 @@ fn check_ending(path: &Path, format: ExportFormat) -> Result<(), SessionError> {
     Err(SessionError::new(ErrorCode::InvalidArgs, message).with_details(json!({ "field": "path" })))
 }
 
-fn scope(actor: Actor) -> ExportScope {
+pub(crate) fn scope(actor: Actor) -> ExportScope {
     match actor {
         Actor::User => ExportScope::Anywhere,
         Actor::Agent => ExportScope::ProjectOnly,
     }
 }
 
-fn items(current: &Model, model: ModelRef) -> Result<Vec<PlacedState>, SessionError> {
+/// The bodies in a file, and what the user has to know about it.
+fn items(current: &Model, model: ModelRef) -> Result<(Vec<PlacedState>, Contents), SessionError> {
     match model {
         ModelRef::Part(id) => {
             let part = current.project.part(id).ok_or_else(|| not_found("part", id))?;
             let placed = |state| PlacedState { name: part.name.clone(), state, transform: Transform::IDENTITY };
-            Ok(current.built_part(id)?.final_state.map(placed).into_iter().collect())
+            Ok((current.built_part(id)?.final_state.map(placed).into_iter().collect(), Contents::default()))
         }
         ModelRef::Assembly(id) => {
-            Ok(current.placed(current.assembly(id)?).filter_map(|placed| placed.state()).collect())
+            let AssemblyBodies { bodies, unknown_heights, boxes } = current.assembly_bodies(id)?;
+            let contents = Contents { unknown_heights, boxes, ..Contents::default() };
+            Ok((bodies.into_iter().map(|body| body.placed).collect(), contents))
         }
     }
 }

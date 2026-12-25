@@ -2,15 +2,16 @@
 
 use std::sync::Arc;
 
-use allsmith_kernel_proto::{KernelRequest, KernelResponse, Tolerance};
+use allsmith_kernel_proto::{BodyMesh, KernelRequest, KernelResponse, Tolerance};
+use allsmith_mesh_data::SceneShape;
 
 use crate::{
     failure::{from_kernel, unexpected},
-    status::{BuiltPart, FeatureFailure},
+    status::{BuiltPart, FeatureFailure, ShownBody},
     worker::{Step, Worker},
 };
 
-/// Fills in the final state, meshes and topology for the last of `steps`, or changes nothing.
+/// Fills in the final state, bodies and topology for the last of `steps`, or changes nothing.
 pub(crate) fn show(
     worker: &Worker<'_>,
     steps: &[Step],
@@ -23,7 +24,7 @@ pub(crate) fn show(
         built.reuse.shown = Some(state);
         built.final_state = previous.final_state;
         built.topology = previous.topology.clone();
-        built.meshes = previous.meshes.clone();
+        built.bodies = previous.bodies.clone();
         return Ok(());
     }
     let topology = match worker.ask(&KernelRequest::Topology { state }, steps, id)? {
@@ -42,6 +43,10 @@ pub(crate) fn show(
     built.reuse.shown = Some(state);
     built.final_state = has_bodies.then_some(state);
     built.topology = Arc::new(topology);
-    built.meshes = Arc::new(meshes);
+    built.bodies = Arc::new(meshes.into_iter().map(shown).collect());
     Ok(())
+}
+
+fn shown(BodyMesh { body, mesh }: BodyMesh) -> ShownBody {
+    ShownBody { body, shape: Arc::new(SceneShape::new(mesh, Vec::new())) }
 }

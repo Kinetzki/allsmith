@@ -1,6 +1,6 @@
 mod common;
 
-use allsmith_doc_model::{FrameRef, JointMotion, Point3, Transform};
+use allsmith_doc_model::{FrameRef, JointMotion, Member, PartId, Point3, Transform};
 use common::{Fixture, QUARTER_TURN_Z, apply, assert_near, moved, on_edge, on_face};
 
 #[test]
@@ -162,7 +162,7 @@ fn t_joint_04_a_deleted_part_breaks_only_joints_on_its_shapes() {
     let base = fixture.instance(true, Transform::IDENTITY);
     let ghost = fixture.instance(false, moved([5.0, 0.0, 0.0]));
     let broken = fixture.joint((base, on_face("top")), (ghost, on_face("bottom")), true, JointMotion::Rigid);
-    fixture.assembly.instances[1].part = allsmith_doc_model::PartId::new();
+    fixture.assembly.instances[1].member = Member::Part(PartId::new());
     let solved = fixture.solve().unwrap();
     assert_eq!(solved.broken_joints[&broken], "child side: the part was deleted");
     assert_eq!(solved.placements[&ghost], moved([5.0, 0.0, 0.0]));

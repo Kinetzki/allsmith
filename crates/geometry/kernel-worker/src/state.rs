@@ -2,11 +2,12 @@ use std::{cell::OnceCell, collections::BTreeMap, rc::Rc};
 
 use allsmith_doc_model::{BodyId, BodyOperation, FeatureId, ShapeKind, ShapeRef, Sketch};
 use allsmith_kernel_proto::{KernelError, Topology};
-use allsmith_occt_bridge::Frame;
+use allsmith_occt_bridge::{Frame, Shape};
 use allsmith_shape_refs::{RefError, resolve};
 
 use crate::{
-    error::{Result, rejected},
+    error::{Attempt, Result, rejected},
+    look::Look,
     named::NamedShape,
     topology,
 };
@@ -15,6 +16,15 @@ use crate::{
 pub struct Body {
     pub id: BodyId,
     pub solid: NamedShape,
+}
+
+impl Body {
+    /// A solid out of a file. The file never changes, so its faces are numbered.
+    pub fn from_file(id: BodyId, shape: Shape) -> Self {
+        let BodyId { feature, index } = id;
+        let names = (0..shape.face_count()).map(|face| format!("{feature}/face/{index}/{face}")).collect();
+        Self { id, solid: NamedShape { shape, names } }
+    }
 }
 
 /// A solved sketch and where its plane lies.
@@ -41,6 +51,7 @@ pub struct PartState {
     /// What the user should know about the last feature although it could be built.
     pub remark: Option<String>,
     topology: OnceCell<Rc<Topology>>,
+    look: OnceCell<Rc<Look>>,
 }
 
 /// A face or edge of the state: its body's position, and its number there.
@@ -51,10 +62,15 @@ pub struct Found {
 }
 
 impl PartState {
+    pub fn from_file(bodies: Vec<Body>, look: Look) -> Self {
+        Self { bodies, look: OnceCell::from(Rc::new(look)), ..Self::default() }
+    }
+
     /// Must follow every change to the bodies: looking up a reference on the way may have
     /// described them as they were before.
-    pub fn forget_topology(&mut self) {
+    pub fn forget_descriptions(&mut self) {
         self.topology.take();
+        self.look.take();
     }
 
     pub fn sketch(&self, id: FeatureId) -> Result<&PlacedSketch> {
@@ -67,11 +83,11 @@ impl PartState {
     }
 
     pub fn topology(&self) -> Result<Rc<Topology>> {
-        if let Some(known) = self.topology.get() {
-            return Ok(known.clone());
-        }
-        let made = Rc::new(topology::describe(&self.bodies)?);
-        Ok(self.topology.get_or_init(|| made).clone())
+        once(&self.topology, || topology::describe(&self.bodies))
+    }
+
+    pub fn look(&self) -> Result<Rc<Look>> {
+        once(&self.look, || Look::at(&self.bodies).attempt("a body could not be meshed"))
     }
 
     pub fn find(&self, reference: &ShapeRef) -> Result<Found> {
@@ -91,4 +107,12 @@ impl PartState {
             Err(RefError::Ambiguous) => Err(KernelError::RefAmbiguous { reference: reference.clone() }),
         }
     }
+}
+
+fn once<T>(cell: &OnceCell<Rc<T>>, make: impl FnOnce() -> Result<T>) -> Result<Rc<T>> {
+    if let Some(known) = cell.get() {
+        return Ok(known.clone());
+    }
+    let made = Rc::new(make()?);
+    Ok(cell.get_or_init(|| made).clone())
 }

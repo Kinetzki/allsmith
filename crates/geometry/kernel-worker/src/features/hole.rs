@@ -6,7 +6,6 @@ use crate::{
     error::{Attempt, Rejection, Result, positive, rejected},
     named::NamedShape,
     placement::on_plane,
-    sketch,
     state::PartState,
 };
 
@@ -25,7 +24,7 @@ pub fn cutters(
     body: &NamedShape,
 ) -> Result<Vec<NamedShape>> {
     let placed = state.sketch(sketch)?;
-    let points = sketch::free_points(&placed.sketch);
+    let points = allsmith_sketch_outline::free_points(&placed.sketch);
     if points.is_empty() {
         return Err(rejected("the sketch has no free-standing point to drill at"));
     }

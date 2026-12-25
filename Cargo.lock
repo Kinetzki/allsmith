@@ -66,12 +66,21 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "allsmith-agent-tools"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-flat-scene",
+ "allsmith-ids",
  "allsmith-kernel-proto",
+ "allsmith-kicad-format",
  "allsmith-mesh-data",
+ "allsmith-part-library",
+ "allsmith-part-maker",
  "allsmith-renderer",
+ "allsmith-router-client",
+ "allsmith-routing-jobs",
  "allsmith-script-sandbox",
  "allsmith-session",
  "base64 0.23.1",
@@ -86,14 +95,14 @@ dependencies = [
 
 [[package]]
 name = "allsmith-architecture-tests"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "allsmith-assembly-solver"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
@@ -104,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-attach-channel"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-agent-tools",
  "serde",
@@ -118,16 +127,110 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-board-checker"
+version = "0.2.0"
+dependencies = [
+ "allsmith-copper-geometry",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "i_overlay",
+ "rstar",
+]
+
+[[package]]
+name = "allsmith-board-solid"
+version = "0.2.0"
+dependencies = [
+ "allsmith-doc-model",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-kernel-proto",
+ "allsmith-kicad-format",
+ "allsmith-mesh-data",
+ "allsmith-shape-refs",
+ "allsmith-sketch-outline",
+ "glam",
+ "i_triangle",
+ "kernel-worker",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "allsmith-board-sync"
+version = "0.2.0"
+dependencies = [
+ "allsmith-copper-geometry",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-netlister",
+]
+
+[[package]]
+name = "allsmith-circuit-checker"
+version = "0.2.0"
+dependencies = [
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-netlister",
+]
+
+[[package]]
+name = "allsmith-circuit-drafter"
+version = "0.2.0"
+dependencies = [
+ "allsmith-doc-model",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-flat-view",
+ "allsmith-netlister",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ts-rs",
+]
+
+[[package]]
+name = "allsmith-copper-filler"
+version = "0.2.0"
+dependencies = [
+ "allsmith-copper-geometry",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "i_overlay",
+]
+
+[[package]]
+name = "allsmith-copper-geometry"
+version = "0.2.0"
+dependencies = [
+ "allsmith-copper-geometry",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "rstar",
+]
+
+[[package]]
 name = "allsmith-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-agent-tools",
  "allsmith-attach-channel",
  "allsmith-doc-model",
+ "allsmith-electronics-model",
+ "allsmith-flat-scene",
  "allsmith-kernel-client",
  "allsmith-kernel-proto",
  "allsmith-mesh-data",
+ "allsmith-part-library",
  "allsmith-project-store",
+ "allsmith-router-client",
+ "allsmith-routing-jobs",
  "allsmith-session",
  "allsmith-sheet-model",
  "serde",
@@ -142,9 +245,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "allsmith-doc-model"
-version = "0.1.0"
+name = "allsmith-doc-checks"
+version = "0.2.0"
 dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "allsmith-doc-model"
+version = "0.2.0"
+dependencies = [
+ "allsmith-doc-checks",
+ "allsmith-electronics-model",
+ "allsmith-ids",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -155,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-drawing-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
@@ -168,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-drawing-exporter"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-sheet-model",
@@ -183,24 +296,128 @@ dependencies = [
 
 [[package]]
 name = "allsmith-e2e-tests"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-agent-tools",
  "allsmith-attach-channel",
  "allsmith-doc-model",
+ "allsmith-electronics-model",
  "allsmith-kernel-client",
  "allsmith-kernel-proto",
+ "allsmith-kicad-format",
  "allsmith-mcp-test-client",
+ "allsmith-part-library",
  "allsmith-project-store",
+ "allsmith-router-client",
+ "allsmith-routing-jobs",
  "allsmith-session",
  "allsmith-sheet-model",
  "serde_json",
  "tempfile",
+ "zip",
+]
+
+[[package]]
+name = "allsmith-electronics-builder"
+version = "0.2.0"
+dependencies = [
+ "allsmith-board-checker",
+ "allsmith-board-sync",
+ "allsmith-circuit-checker",
+ "allsmith-copper-filler",
+ "allsmith-copper-geometry",
+ "allsmith-doc-model",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-netlister",
+ "allsmith-sketch-outline",
+ "sha2",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "allsmith-electronics-model"
+version = "0.2.0"
+dependencies = [
+ "allsmith-doc-checks",
+ "allsmith-electronics-model",
+ "allsmith-ids",
+ "allsmith-stroke-font",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ts-rs",
+]
+
+[[package]]
+name = "allsmith-electronics-state"
+version = "0.2.0"
+dependencies = [
+ "allsmith-electronics-model",
+ "serde",
+ "thiserror 2.0.21",
+ "ts-rs",
+]
+
+[[package]]
+name = "allsmith-fabrication-writer"
+version = "0.2.0"
+dependencies = [
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "crc32fast",
+ "flate2",
+ "gerber_parser",
+ "i_overlay",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "allsmith-flat-scene"
+version = "0.2.0"
+dependencies = [
+ "rmp-serde",
+ "serde",
+ "serde_bytes",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "allsmith-flat-view"
+version = "0.2.0"
+dependencies = [
+ "allsmith-copper-filler",
+ "allsmith-copper-geometry",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-flat-scene",
+ "i_triangle",
+ "lopdf",
+ "miniz_oxide 0.9.1",
+ "pdf-writer",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
+name = "allsmith-ids"
+version = "0.2.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "ts-rs",
+ "uuid",
 ]
 
 [[package]]
 name = "allsmith-kernel-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-kernel-proto",
  "thiserror 2.0.21",
@@ -210,7 +427,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-kernel-proto"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-mesh-data",
@@ -223,23 +440,54 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-kicad-format"
+version = "0.2.0"
+dependencies = [
+ "allsmith-board-checker",
+ "allsmith-copper-geometry",
+ "allsmith-doc-model",
+ "allsmith-electronics-builder",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-fabrication-writer",
+ "allsmith-kicad-format",
+ "allsmith-netlister",
+ "regex",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ts-rs",
+]
+
+[[package]]
 name = "allsmith-mcp-test-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "allsmith-mesh-data"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
 ]
 
 [[package]]
+name = "allsmith-netlister"
+version = "0.2.0"
+dependencies = [
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+]
+
+[[package]]
 name = "allsmith-occt-bridge"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cxx",
  "cxx-build",
@@ -247,8 +495,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-part-library"
+version = "0.2.0"
+dependencies = [
+ "allsmith-electronics-model",
+ "allsmith-kicad-format",
+ "dirs",
+ "flate2",
+ "rmp-serde",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "ts-rs",
+]
+
+[[package]]
+name = "allsmith-part-maker"
+version = "0.2.0"
+dependencies = [
+ "allsmith-copper-geometry",
+ "allsmith-doc-checks",
+ "allsmith-electronics-model",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
+name = "allsmith-placer"
+version = "0.2.0"
+dependencies = [
+ "allsmith-board-checker",
+ "allsmith-copper-geometry",
+ "allsmith-doc-model",
+ "allsmith-electronics-builder",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-kicad-format",
+]
+
+[[package]]
 name = "allsmith-project-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -261,10 +553,11 @@ dependencies = [
 
 [[package]]
 name = "allsmith-rebuilder"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
+ "allsmith-mesh-data",
  "allsmith-session",
  "allsmith-sketch-solver",
  "serde",
@@ -276,8 +569,9 @@ dependencies = [
 
 [[package]]
 name = "allsmith-renderer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "allsmith-flat-scene",
  "allsmith-mesh-data",
  "bytemuck",
  "glam",
@@ -290,8 +584,9 @@ dependencies = [
 
 [[package]]
 name = "allsmith-renderer-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "allsmith-flat-scene",
  "allsmith-mesh-data",
  "allsmith-renderer",
  "js-sys",
@@ -303,8 +598,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-router-client"
+version = "0.2.0"
+dependencies = [
+ "allsmith-board-checker",
+ "allsmith-doc-model",
+ "allsmith-electronics-builder",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-kicad-format",
+ "allsmith-specctra",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "allsmith-routing-jobs"
+version = "0.2.0"
+dependencies = [
+ "allsmith-board-checker",
+ "allsmith-copper-geometry",
+ "allsmith-doc-model",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-ids",
+ "allsmith-part-library",
+ "allsmith-router-client",
+ "allsmith-session",
+ "allsmith-specctra",
+ "serde",
+ "serde_json",
+ "tracing",
+ "ts-rs",
+]
+
+[[package]]
 name = "allsmith-script-sandbox"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rquickjs",
  "serde_json",
@@ -313,18 +647,30 @@ dependencies = [
 
 [[package]]
 name = "allsmith-session"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-assembly-solver",
+ "allsmith-board-solid",
+ "allsmith-circuit-drafter",
  "allsmith-doc-model",
  "allsmith-drawing-engine",
  "allsmith-drawing-exporter",
+ "allsmith-electronics-builder",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-fabrication-writer",
+ "allsmith-flat-scene",
+ "allsmith-flat-view",
  "allsmith-kernel-proto",
+ "allsmith-kicad-format",
  "allsmith-mesh-data",
+ "allsmith-part-library",
+ "allsmith-placer",
  "allsmith-project-store",
  "allsmith-rebuilder",
  "allsmith-session",
  "allsmith-sheet-model",
+ "allsmith-track-tool",
  "glam",
  "schemars 1.2.3",
  "serde",
@@ -337,7 +683,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-shape-refs"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
@@ -346,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-sheet-model"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "serde",
@@ -354,14 +700,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-sketch-outline"
+version = "0.2.0"
+dependencies = [
+ "allsmith-doc-model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "allsmith-sketch-solver"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "kcl-ezpz",
  "thiserror 2.0.21",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "allsmith-specctra"
+version = "0.2.0"
+dependencies = [
+ "allsmith-copper-geometry",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "i_triangle",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "allsmith-stroke-font"
+version = "0.2.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
+name = "allsmith-track-tool"
+version = "0.2.0"
+dependencies = [
+ "allsmith-board-checker",
+ "allsmith-copper-geometry",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]
@@ -584,13 +972,16 @@ dependencies = [
 
 [[package]]
 name = "cad-mcp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-agent-tools",
  "allsmith-attach-channel",
  "allsmith-kernel-client",
  "allsmith-mcp-test-client",
+ "allsmith-part-library",
  "allsmith-project-store",
+ "allsmith-router-client",
+ "allsmith-routing-jobs",
  "allsmith-session",
  "rmcp",
  "serde_json",
@@ -726,6 +1117,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
+name = "chrono"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
+dependencies = [
+ "iana-time-zone",
+ "js-sys",
+ "num-traits",
+ "wasm-bindgen",
+ "windows-link 0.2.1",
+]
+
+[[package]]
 name = "cipher"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -796,6 +1200,15 @@ name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+
+[[package]]
+name = "constant_time_eq"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
+dependencies = [
+ "rustversion",
+]
 
 [[package]]
 name = "cookie"
@@ -1835,6 +2248,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2c81fb5260e37854d09d5c87183309fd8c555b75289427884b25660bc87a85e"
 
 [[package]]
+name = "gerber-types"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42103f088f731446755617a73b8d3a80633bd447317e6e1661195abac35150aa"
+dependencies = [
+ "chrono",
+ "num-rational",
+ "strum",
+ "strum_macros",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "gerber_parser"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73f675010c0dda2e38b3f276c45d96e743758929d4e6ae81052dcde35daf8dc1"
+dependencies = [
+ "anyhow",
+ "gerber-types",
+ "lazy-regex",
+ "log",
+ "regex",
+ "strum",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "getrandom"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1853,8 +2295,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5f75376cdd048a779756122d303fbc591883b726d51683b0d6f681990d188f3f"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi 7.2.0",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -2064,6 +2508,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hash32"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47d60b12902ba28e2730cd37e95b8c9223af2808df9e902d4df49588d1470606"
+dependencies = [
+ "byteorder",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2089,6 +2542,16 @@ dependencies = [
  "allocator-api2",
  "equivalent",
  "foldhash",
+]
+
+[[package]]
+name = "heapless"
+version = "0.9.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
+dependencies = [
+ "hash32",
+ "stable_deref_trait",
 ]
 
 [[package]]
@@ -2204,6 +2667,83 @@ dependencies = [
  "tokio",
  "tower-service",
  "tracing",
+]
+
+[[package]]
+name = "i_float"
+version = "5.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ecaff1ce29bcacd72cdf581ba6fce636ef4c4e0b2da7e7846dd0137d98141e2"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "i_key_sort"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14269ee362009550495e20650ff3c2bca14a8147fe251e216760381ffed90b6f"
+
+[[package]]
+name = "i_overlay"
+version = "9.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ffb12fa208a33ee7d5f02b46af34ee3d98518f11bd86cc10a842c8660970a25"
+dependencies = [
+ "i_float",
+ "i_key_sort",
+ "i_shape",
+ "i_tree",
+]
+
+[[package]]
+name = "i_shape"
+version = "5.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fa1878f91ef7921feaf1b2346253ebc5e661878b22d5715195c1d5dcf0f20ae5"
+dependencies = [
+ "i_float",
+]
+
+[[package]]
+name = "i_tree"
+version = "0.20.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "048af31de955890c62a8506fec511335a5089e91e1c516537add16f96c507d84"
+
+[[package]]
+name = "i_triangle"
+version = "0.53.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b852955a7aa1662ffcec10006b78291c22c361907f92cf0d9a1218f98c707065"
+dependencies = [
+ "i_key_sort",
+ "i_overlay",
+ "i_tree",
+]
+
+[[package]]
+name = "iana-time-zone"
+version = "0.1.65"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470"
+dependencies = [
+ "android_system_properties",
+ "core-foundation-sys",
+ "iana-time-zone-haiku",
+ "js-sys",
+ "log",
+ "wasm-bindgen",
+ "windows-core",
+]
+
+[[package]]
+name = "iana-time-zone-haiku"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -2542,7 +3082,7 @@ dependencies = [
 
 [[package]]
 name = "kernel-worker"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-client",
@@ -2550,7 +3090,9 @@ dependencies = [
  "allsmith-mesh-data",
  "allsmith-occt-bridge",
  "allsmith-shape-refs",
+ "allsmith-sketch-outline",
  "glam",
+ "sha2",
  "thiserror 2.0.21",
  "uuid",
 ]
@@ -2581,6 +3123,29 @@ name = "khronos_api"
 version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
+
+[[package]]
+name = "lazy-regex"
+version = "3.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0a2cce8a22920a29fdcc8c9170aa5d29edd9fbcf8bea856e24c2cb1c2419f67"
+dependencies = [
+ "lazy-regex-proc_macros",
+ "once_cell",
+ "regex",
+]
+
+[[package]]
+name = "lazy-regex-proc_macros"
+version = "3.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6f1e4b1f1d8c71edb4ff2b2150ec4606445fd2ddf67ddc097655daf59286baa6"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "regex",
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "lazy_static"
@@ -3001,6 +3566,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
+name = "nix"
+version = "0.32.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc"
+dependencies = [
+ "bitflags",
+ "cfg-if",
+ "cfg_aliases",
+ "libc",
+]
+
+[[package]]
 name = "nom"
 version = "8.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3019,6 +3596,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "num-bigint"
+version = "0.4.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367"
+dependencies = [
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
 name = "num-complex"
 version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3033,6 +3620,26 @@ name = "num-conv"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "521739c6d2bac4aa25192232afe6841231376b2b26d4d9fae5ecf8ca5772e441"
+
+[[package]]
+name = "num-integer"
+version = "0.1.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
+name = "num-rational"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824"
+dependencies = [
+ "num-bigint",
+ "num-integer",
+ "num-traits",
+]
 
 [[package]]
 name = "num-traits"
@@ -3893,6 +4500,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rstar"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d95c33d01e9acee7be3363f99e9ef88b1a587186e81e03843fbe39d77d9a0c1f"
+dependencies = [
+ "heapless",
+ "num-traits",
+ "ordered-float",
+ "smallvec",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4384,6 +5003,24 @@ name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
+
+[[package]]
+name = "strum"
+version = "0.27.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "af23d6f6c1a224baef9d3f61e287d2761385a5b88fdab4eb4c6f11aeb54c4bcf"
+
+[[package]]
+name = "strum_macros"
+version = "0.27.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7695ce3845ea4b33927c055a39dc438a45b059f7c1b3d91d38d10355fb8cbca7"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "subsetter"
@@ -5193,6 +5830,12 @@ name = "ttf-parser"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
+
+[[package]]
+name = "typed-path"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
 
 [[package]]
 name = "typeid"
@@ -6182,6 +6825,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeroize"
+version = "1.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
+dependencies = [
+ "zeroize_derive",
+]
+
+[[package]]
+name = "zeroize_derive"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "zerotrie"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6212,6 +6875,25 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "zip"
+version = "9.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
+dependencies = [
+ "constant_time_eq",
+ "crc32fast",
+ "flate2",
+ "getrandom 0.4.4",
+ "indexmap 2.15.0",
+ "libc",
+ "memchr",
+ "nix",
+ "typed-path",
+ "windows-sys 0.101.0",
+ "zeroize",
 ]
 
 [[package]]

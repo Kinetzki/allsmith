@@ -1,0 +1,46 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { expect, it, vi } from "vitest";
+
+import { Button, Dialog } from ".";
+
+function Asking({ onCancel }: { onCancel?: () => void }) {
+  const [isOpen, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Ask</Button>
+      {isOpen && (
+        <Dialog title="Question" onCancel={onCancel ?? close} actions={<Button onClick={close}>Close</Button>}>
+          Really?
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+const escape = () =>
+  act(() => void screen.getByRole("dialog").dispatchEvent(new Event("cancel", { cancelable: true })));
+
+it.each([
+  ["a button", () => fireEvent.click(screen.getByRole("button", { name: "Close" }))],
+  ["Escape", escape],
+])("a dialog that is closed by %s gives the focus back to where it was", (_, close) => {
+  render(<Asking />);
+  const opener = screen.getByRole("button", { name: "Ask" });
+  opener.focus();
+  fireEvent.click(opener);
+  expect(document.activeElement?.textContent).toBe("Close");
+  close();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(opener);
+});
+
+it("a dialog stays open after Escape when whoever asks wants an answer", () => {
+  const onCancel = vi.fn();
+  render(<Asking onCancel={onCancel} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  escape();
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole<HTMLDialogElement>("dialog").open).toBe(true);
+});

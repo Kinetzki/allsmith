@@ -7,7 +7,9 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
-use allsmith_project_store::{ExportScope, ProjectFiles, ProjectRepository, StoreError, StoredImport};
+use allsmith_project_store::{
+    ExportScope, FolderFiles, ProjectFiles, ProjectRepository, SourceFolder, StoreError, StoredImport, stored_name,
+};
 
 /// Can be shared by several sessions, one after the other, to act out closing and reopening.
 #[derive(Default)]
@@ -20,9 +22,12 @@ struct Contents {
     is_journal_damaged: bool,
     is_journal_lost: bool,
     is_journal_blocked: bool,
+    is_journal_large: bool,
+    can_restart_journal: bool,
     changed_outside: Vec<String>,
     is_drive_fragile: bool,
     imports: BTreeMap<String, Vec<u8>>,
+    prepared_shapes: BTreeMap<String, Vec<u8>>,
     external: BTreeMap<PathBuf, Vec<u8>>,
     exports: BTreeMap<PathBuf, Vec<u8>>,
     fail_saves: bool,
@@ -55,6 +60,14 @@ impl MemoryRepository {
         let mut contents = self.contents();
         contents.journal.clear();
         contents.is_journal_lost = true;
+    }
+
+    /// Makes the journal large until it starts again. Unless `can_restart`, nothing can replace it, as while another
+    /// program reads it.
+    pub fn fill_journal(&self, can_restart: bool) {
+        let mut contents = self.contents();
+        contents.is_journal_large = true;
+        contents.can_restart_journal = can_restart;
     }
 
     /// Replaces one file of the saved project.
@@ -97,11 +110,16 @@ impl MemoryRepository {
         self.contents().imports.keys().cloned().collect()
     }
 
+    /// The names of the 3D shapes that were kept in their faster form.
+    pub fn prepared_shapes(&self) -> Vec<String> {
+        self.contents().prepared_shapes.keys().cloned().collect()
+    }
+
     pub fn remove_export(&self, path: impl AsRef<Path>) {
         self.contents().exports.remove(path.as_ref());
     }
 
-    /// Puts a file where `read_external` finds it.
+    /// Puts a file where `read_external` and `open_folder_of` find it.
     pub fn add_external(&self, path: impl Into<PathBuf>, bytes: impl Into<Vec<u8>>) {
         self.contents().external.insert(path.into(), bytes.into());
     }
@@ -139,6 +157,7 @@ impl ProjectRepository for MemoryRepository {
         }
         contents.files = Some(files.clone());
         contents.journal.clear();
+        contents.is_journal_large = false;
         contents.changed_outside.clear();
         contents.is_journal_damaged = false;
         contents.saves += 1;
@@ -155,6 +174,22 @@ impl ProjectRepository for MemoryRepository {
             return Err(missing("the journal"));
         }
         contents.journal.push(entry.to_owned());
+        Ok(())
+    }
+
+    fn is_journal_large(&self) -> bool {
+        self.contents().is_journal_large
+    }
+
+    fn restart_journal(&self, entry: &str) -> Result<(), StoreError> {
+        let mut contents = self.contents();
+        contents.check_journal()?;
+        if contents.fail_journal || !contents.can_restart_journal {
+            return Err(disk_error("the journal"));
+        }
+        contents.journal = vec![entry.to_owned()];
+        contents.is_journal_large = false;
+        contents.is_journal_lost = false;
         Ok(())
     }
 
@@ -181,16 +216,14 @@ impl ProjectRepository for MemoryRepository {
         contents.journal.clear();
         contents.changed_outside.clear();
         contents.is_journal_damaged = false;
+        contents.is_journal_large = false;
         Ok(())
     }
 
     fn store_import(&self, bytes: &[u8]) -> Result<StoredImport, StoreError> {
-        let mut contents = self.contents();
-        let known = contents.imports.iter().find(|(_, stored)| *stored == bytes).map(|(name, _)| name.clone());
-        let is_new = known.is_none();
-        let name = known.unwrap_or_else(|| format!("{:064x}.step", contents.imports.len()));
-        contents.imports.insert(name.clone(), bytes.to_vec());
-        Ok(StoredImport { name, is_new })
+        let name = stored_name(bytes);
+        let known = self.contents().imports.insert(name.clone(), bytes.to_vec());
+        Ok(StoredImport { name, is_new: known.is_none() })
     }
 
     fn read_import(&self, name: &str) -> Result<Vec<u8>, StoreError> {
@@ -201,9 +234,28 @@ impl ProjectRepository for MemoryRepository {
         self.contents().imports.remove(name).map(drop).ok_or_else(|| missing(name))
     }
 
+    fn read_prepared_shape(&self, name: &str) -> Option<Vec<u8>> {
+        self.contents().prepared_shapes.get(name).cloned()
+    }
+
+    fn keep_prepared_shape(&self, name: &str, form: &[u8]) {
+        self.contents().prepared_shapes.insert(name.to_owned(), form.to_vec());
+    }
+
     fn read_external(&self, path: &Path, scope: ExportScope) -> Result<Vec<u8>, StoreError> {
         check_scope(path, scope)?;
         self.contents().external.get(path).cloned().ok_or_else(|| missing(&path.to_string_lossy()))
+    }
+
+    fn open_folder_of(&self, path: &Path, scope: ExportScope) -> Result<Box<dyn SourceFolder>, StoreError> {
+        check_scope(path, scope)?;
+        let folder = path.parent().unwrap_or(Path::new(""));
+        let contents = self.contents();
+        let files = contents.external.iter().filter_map(|(file, bytes)| {
+            let name = file.strip_prefix(folder).ok()?.to_string_lossy().replace('\\', "/");
+            Some((name, bytes.clone()))
+        });
+        Ok(Box::new(MemoryFolder(files.collect())))
     }
 
     fn write_export(
@@ -224,6 +276,35 @@ impl ProjectRepository for MemoryRepository {
         }
         contents.exports.insert(path.to_owned(), bytes.to_vec());
         Ok(path.to_owned())
+    }
+
+    fn write_export_folder(
+        &self,
+        path: &Path,
+        files: &FolderFiles,
+        overwrite: bool,
+        scope: ExportScope,
+    ) -> Result<PathBuf, StoreError> {
+        check_scope(path, scope)?;
+        let mut contents = self.contents();
+        let label = path.to_string_lossy();
+        if contents.fail_saves {
+            return Err(disk_error(&label));
+        }
+        if !overwrite && contents.exports.keys().any(|file| file.starts_with(path)) {
+            return Err(StoreError::AlreadyExists { path: label.into_owned() });
+        }
+        contents.exports.retain(|file, _| !file.starts_with(path));
+        contents.exports.extend(files.iter().map(|(name, bytes)| (path.join(name), bytes.clone())));
+        Ok(path.to_owned())
+    }
+}
+
+struct MemoryFolder(BTreeMap<String, Vec<u8>>);
+
+impl SourceFolder for MemoryFolder {
+    fn read(&self, path: &str) -> Result<Option<Vec<u8>>, StoreError> {
+        Ok(self.0.get(path).cloned())
     }
 }
 

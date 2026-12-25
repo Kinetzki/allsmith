@@ -1,4 +1,8 @@
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
+
+use crate::SceneShape;
 
 /// A run of elements: triangle indices for a face, polyline points for an edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,14 +29,14 @@ pub struct Mesh {
     pub edges: Vec<IndexRange>,
 }
 
-/// A mesh placed in a scene. `transform` is a column-major 4x4 matrix.
+/// A shape placed in a scene. `transform` is a column-major 4x4 matrix.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneBody {
     pub id: String,
     pub transform: [f32; 16],
-    /// Linear RGBA.
+    /// Linear RGBA, for the faces of a shape that has no colours of its own.
     pub color: [f32; 4],
-    pub mesh: Mesh,
+    pub shape: Arc<SceneShape>,
 }
 
 impl SceneBody {

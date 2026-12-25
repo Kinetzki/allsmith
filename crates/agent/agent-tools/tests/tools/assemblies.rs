@@ -21,7 +21,16 @@ fn t_tools_06_instances_interference_and_parts_list() {
 
     let revision = bench.revision();
     let checked = bench.call("check_interference", json!({ "assembly": assembly })).unwrap();
-    assert_eq!(checked, json!({ "revision": revision, "overlaps": [{ "a": left, "b": right, "volume": 250.0 }] }));
+    let overlaps = json!([{ "a": left, "b": right, "volume": 250.0 }]);
+    let expected = json!({
+        "revision": revision,
+        "overlaps": overlaps,
+        "total": 1,
+        "unknown_heights": [],
+        "boxes": [],
+        "without_body": {},
+    });
+    assert_eq!(checked, expected);
     let bom = bench.call("get_bom", json!({ "assembly": assembly })).unwrap();
     assert_eq!(bom["revision"], revision);
     let mut rows = bom["rows"].as_array().unwrap().clone();

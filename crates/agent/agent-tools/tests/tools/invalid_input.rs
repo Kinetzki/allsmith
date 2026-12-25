@@ -70,9 +70,14 @@ fn t_tools_02_every_changing_tool_insists_on_a_revision() {
         ("delete_feature", json!({ "part": NOWHERE, "feature": NOWHERE })),
         ("edit_assembly", json!({ "assembly": NOWHERE, "edits": edits })),
         ("edit_drawing", json!({ "drawing": NOWHERE, "edits": edits })),
+        ("add_circuit", json!({ "name": "a" })),
+        ("edit_circuit", json!({ "circuit": NOWHERE, "edits": edits })),
+        ("add_board", json!({ "name": "a" })),
+        ("edit_board", json!({ "board": NOWHERE, "edits": edits })),
         ("undo", json!({})),
         ("redo", json!({})),
         ("import_step", json!({ "path": "a.step" })),
+        ("import_kicad", json!({ "path": "a.kicad_pro" })),
         ("run_script", json!({ "code": "return 1" })),
     ] {
         let error = bench.call(tool, arguments).unwrap_err();

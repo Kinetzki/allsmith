@@ -1,7 +1,8 @@
 mod common;
 
 use allsmith_doc_model::{
-    AssemblyId, Command, FrameRef, Instance, InstanceId, Joint, JointFrame, JointId, JointMotion, PartId, Transform,
+    AssemblyId, Command, FrameRef, Instance, InstanceId, Joint, JointFrame, JointId, JointMotion, Member, PartId,
+    Transform,
 };
 use allsmith_kernel_proto::KernelError;
 use allsmith_session::{Actor, ChangedItem, ErrorCode, Interference, testing::samples::BoxPart};
@@ -28,7 +29,8 @@ fn bench() -> Bench {
     let assembly = AssemblyId::new();
     let instance = |part, grounded, x| {
         let id = InstanceId::new();
-        let instance = Instance { id, name: String::new(), part, grounded, placement: moved([x, 0.0, 0.0]) };
+        let (name, member, placement) = (String::new(), Member::Part(part), moved([x, 0.0, 0.0]));
+        let instance = Instance { id, name, member, grounded, placement };
         (id, Command::AddInstance { assembly, instance })
     };
     let (a, add_a) = instance(base.part, true, 0.0);
@@ -121,7 +123,8 @@ fn t_session_17_the_bill_of_materials_counts_each_part_once() {
     let many = (0..197).map(|_| {
         let id = InstanceId::new();
         let placement = Transform::IDENTITY;
-        let instance = Instance { id, name: String::new(), part: bench.lid.part, grounded: false, placement };
+        let member = Member::Part(bench.lid.part);
+        let instance = Instance { id, name: String::new(), member, grounded: false, placement };
         Command::AddInstance { assembly: bench.assembly, instance }
     });
     bench.rig.user(many.collect()).unwrap();
@@ -157,17 +160,17 @@ fn overlapping_instances_are_reported_and_touching_ones_are_not() {
     let (_, cover) = bench.cover(0);
     bench.rig.user(vec![cover]).unwrap();
     let session = &bench.rig.session;
-    assert_eq!(session.interference(bench.assembly).unwrap(), [], "the lid only touches the base");
+    let overlaps = || session.interference(bench.assembly).unwrap().overlaps;
+    assert_eq!(overlaps(), [], "the lid only touches the base");
     let [a, b, _] = bench.instances;
     // Shifted by 25 of 30 in X, the two bases share 5 x 20 x 10.
     let placement = moved([25.0, 0.0, 0.0]);
     let move_b = Command::PlaceInstance { assembly: bench.assembly, instance: b, placement, grounded: false };
     bench.rig.user(vec![move_b]).unwrap();
-    let expected = Interference { a, b, volume: 1000.0 };
-    let found = session.interference(bench.assembly).unwrap();
-    assert_eq!(found, [expected]);
+    let expected = Interference { a, a_component: None, b, b_component: None, volume: 1000.0 };
+    assert_eq!(overlaps(), std::slice::from_ref(&expected));
     bench.rig.kernel.restart();
-    assert_eq!(session.interference(bench.assembly).unwrap(), found, "a restarted worker gets the parts again");
+    assert_eq!(overlaps(), [expected], "a restarted worker gets the parts again");
     bench.rig.kernel.fail_next(KernelError::Timeout);
     assert_eq!(code(session.interference(bench.assembly)), ErrorCode::KernelTimeout);
 }

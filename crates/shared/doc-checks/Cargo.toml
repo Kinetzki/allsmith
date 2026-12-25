@@ -1,0 +1,13 @@
+[package]
+name = "allsmith-doc-checks"
+description = "The error of all documents, lookups by id, and the checks on single values that they share."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true

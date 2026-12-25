@@ -1,0 +1,26 @@
+import type { Assembly, AssemblyState, Board, InstanceId, Member, Part, Project } from "../contract";
+
+/** Tells one part or board from all others. */
+export const memberId = (member: Member): string => ("part" in member ? member.part : member.board);
+
+/** What stands at a place in an assembly, without the place. */
+export const memberOf = (member: Member): Member =>
+  "part" in member ? { part: member.part } : { board: member.board };
+
+export const instanceIn = (assembly: Assembly | undefined, id: InstanceId | null): Assembly["instances"][number] | undefined =>
+  assembly?.instances.find((instance) => instance.id === id);
+
+export const partAt = (project: Project, member: Member | undefined): Part | undefined =>
+  member && "part" in member ? project.parts.find(({ id }) => id === member.part) : undefined;
+
+export const boardAt = (project: Project, member: Member | undefined): Board | undefined =>
+  member && "board" in member ? project.boards.find(({ id }) => id === member.board) : undefined;
+
+export function memberName(project: Project, member: Member): string {
+  if ("part" in member) return partAt(project, member)?.name ?? "a deleted part";
+  return boardAt(project, member)?.name ?? "a deleted board";
+}
+
+/** Whether there is anything to see at a place in an assembly. Nothing is left of a deleted part or board. */
+export const hasBody = (instance: InstanceId, state: AssemblyState | undefined): boolean =>
+  !state || !(state.missing_parts.includes(instance) || instance in state.without_body);

@@ -6,6 +6,7 @@ import { fill, pick, press, submit, tick } from "../../../../test/support/form";
 import { readable } from "../../../../test/support/ids";
 import { settle } from "../../../../test/support/open";
 import { IDS } from "../../../dev/sample";
+import { completeUpdate } from "../../../dev/snapshotUpdate";
 import { workspace } from "../../../shared/state/workspace";
 
 describe("T-PANEL-04 joints", () => {
@@ -84,7 +85,7 @@ describe("T-PANEL-04 joints", () => {
     ]);
     const snapshot = fake.snapshot();
     snapshot.assemblies[ASSEMBLY]!.broken_joints[IDS.joint] = "The face it used is gone.";
-    fake.on("query_snapshot", () => snapshot);
+    fake.on("query_snapshot", () => completeUpdate(snapshot));
     await fake.emit({ type: "saved", revision: fake.revision });
     await settle();
     const item = screen.getByRole("button", { name: "Hinge" }).closest("li")!;

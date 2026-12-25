@@ -7,8 +7,8 @@ use std::f64::consts::PI;
 use allsmith_doc_model::{
     AssemblyId, BodyOperation, Command, Dimension, DimensionId, DimensionKind, DimensionTarget, DisplayUnits,
     DrawingId, DrawingView, EntityId, FeatureKind, FrameRef, HoleDepth, Instance, InstanceId, Joint, JointFrame,
-    JointId, JointMotion, ModelRef, PartId, PlaneRef, ShapeKind, ShapeRef, Sheet, Sketch, SketchEntity, SketchGeometry,
-    Transform, ViewDirection, ViewId, ViewKind,
+    JointId, JointMotion, Member, ModelRef, PartId, PlaneRef, ShapeKind, ShapeRef, Sheet, Sketch, SketchEntity,
+    SketchGeometry, Transform, ViewDirection, ViewId, ViewKind,
 };
 use allsmith_kernel_proto::SketchPlane;
 use allsmith_session::{
@@ -28,8 +28,9 @@ fn cap(feature: allsmith_doc_model::FeatureId, end: &str) -> ShapeRef {
 }
 
 fn export(session: &Session, target: ExportTarget, format: ExportFormat, path: &str) -> Vec<u8> {
-    let request = ExportRequest { actor: Actor::Agent, target, format, path: path.into(), overwrite: false };
-    std::fs::read(session.export(request).unwrap()).unwrap()
+    let (path, overwrite, despite_problems) = (path.into(), false, false);
+    let request = ExportRequest { actor: Actor::Agent, target, format, path, overwrite, despite_problems };
+    std::fs::read(session.export(request).unwrap().path).unwrap()
 }
 
 #[test]
@@ -42,7 +43,7 @@ fn t_seam_09_a_part_is_built_meshed_saved_and_reopened() {
         let body = body(&session, part.part);
         assert_near(body.volume, 6000.0);
         assert_eq!((body.faces.len(), body.edges.len()), (6, 12));
-        assert!(!session.meshes(part.part).unwrap()[0].mesh.indices.is_empty());
+        assert!(!session.bodies(part.part).unwrap()[0].shape.mesh().indices.is_empty());
         body
     };
     let session = open(folder.path(), HostMode::Headless);
@@ -173,7 +174,7 @@ fn t_joint_01_opposite_faces_meet_without_turning_the_part() {
     let instance = |grounded| Instance {
         id: InstanceId::new(),
         name: String::new(),
-        part: part.part,
+        member: Member::Part(part.part),
         grounded,
         placement: Transform::IDENTITY,
     };
@@ -223,7 +224,7 @@ fn t_e2e_05_two_parts_become_an_assembly_and_a_drawing() {
     let instance = |grounded| Instance {
         id: InstanceId::new(),
         name: String::new(),
-        part: part.part,
+        member: Member::Part(part.part),
         grounded,
         placement: Transform::IDENTITY,
     };
@@ -253,13 +254,14 @@ fn t_e2e_05_two_parts_become_an_assembly_and_a_drawing() {
     let state = &session.snapshot().assemblies[&assembly];
     assert!(state.broken_joints.is_empty(), "{:?}", state.broken_joints);
     assert_near(state.placements[&upper_id].translation[2], 10.0);
-    assert_eq!(session.interference(assembly).unwrap(), [], "touching is not overlapping");
+    let overlaps = || session.interference(assembly).unwrap().overlaps;
+    assert_eq!(overlaps(), [], "touching is not overlapping");
     let bill = session.bill_of_materials(assembly).unwrap();
     assert_eq!((bill.len(), bill[0].quantity), (1, 2));
     user(&session, vec![Command::EditJoint { assembly, joint: pressed_in }]).unwrap();
-    let overlaps = session.interference(assembly).unwrap();
-    assert_eq!(overlaps.len(), 1);
-    assert_near(overlaps[0].volume, 30.0 * 20.0 * 4.0);
+    let pressed = overlaps();
+    assert_eq!(pressed.len(), 1);
+    assert_near(pressed[0].volume, 30.0 * 20.0 * 4.0);
     session.undo(Actor::User, None).unwrap();
 
     let (drawing, view) = (DrawingId::new(), ViewId::new());

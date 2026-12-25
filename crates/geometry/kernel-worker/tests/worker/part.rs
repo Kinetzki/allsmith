@@ -93,10 +93,15 @@ impl Part {
     }
 
     pub fn sketch(&mut self, plane: PlaneRef, draw: impl FnOnce(&mut Drawing)) -> FeatureId {
+        self.sketch_with(plane, draw).0
+    }
+
+    /// The sketch too, for what else can be made of it.
+    pub fn sketch_with(&mut self, plane: PlaneRef, draw: impl FnOnce(&mut Drawing)) -> (FeatureId, Sketch) {
         let mut drawing = Drawing { entities: Vec::new(), part: self };
         draw(&mut drawing);
-        let entities = drawing.entities;
-        self.add(FeatureKind::Sketch { sketch: Sketch { plane, entities, constraints: vec![] } })
+        let sketch = Sketch { plane, entities: drawing.entities, constraints: vec![] };
+        (self.add(FeatureKind::Sketch { sketch: sketch.clone() }), sketch)
     }
 
     pub fn topology(&self) -> Topology {

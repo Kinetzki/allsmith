@@ -32,7 +32,18 @@ fn the_handshake_and_the_tool_list_need_no_project() {
         .filter(|tool| tool["annotations"]["readOnlyHint"] == false && tool["annotations"]["destructiveHint"] == false)
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(only_add, ["add_part", "add_assembly", "add_drawing", "add_sketch", "add_feature", "import_step"]);
+    let expected = [
+        "add_part",
+        "add_assembly",
+        "add_drawing",
+        "add_sketch",
+        "add_feature",
+        "add_circuit",
+        "add_board",
+        "import_step",
+        "import_kicad",
+    ];
+    assert_eq!(only_add, expected);
     client.finish();
 }
 

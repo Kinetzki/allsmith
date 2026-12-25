@@ -6,63 +6,21 @@ use std::{path::Path, sync::Arc};
 
 use allsmith_agent_tools::{AgentTools, LazyRenderer};
 use allsmith_attach_channel::AttachServer;
-use allsmith_mcp_test_client::Client;
 use allsmith_project_store::{FolderRepository, ProjectRepository};
+use allsmith_router_client::RouterProgram;
+use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::{Actor, HostMode, Session, testing::samples::box_part};
-use serde_json::{Value, json};
-use support::{assert_near, body, built, open, resize, user};
-
-/// Takes the revision from one reply to the next, as an agent does.
-struct Agent {
-    client: Client,
-    revision: Value,
-}
-
-impl Agent {
-    fn start(folder: &Path) -> Self {
-        let mut client = Client::start(&built("cad-mcp"), folder);
-        let revision = client.call("project_info", json!({})).unwrap()["revision"].clone();
-        Self { client, revision }
-    }
-
-    fn change(&mut self, tool: &str, mut arguments: Value) -> Value {
-        arguments["base_revision"] = self.revision.clone();
-        let reply = self.client.call(tool, arguments).unwrap_or_else(|error| panic!("{tool}: {error}"));
-        self.revision = reply["revision"].clone();
-        assert_eq!(reply["problems"], json!([]), "{tool}");
-        reply
-    }
-
-    /// The example of the guide every agent gets, word for word.
-    fn plate_with_a_hole(&mut self) -> Value {
-        let part = self.change("add_part", json!({ "name": "Plate" }))["part"].clone();
-        let base = json!([{ "type": "rectangle", "label": "base", "min": [0, 0], "max": [40, 20] }]);
-        let sketch = self.change("add_sketch", json!({ "part": part, "plane": { "type": "xy" }, "shapes": base }));
-        let extrude = json!({ "type": "extrude", "sketch": sketch["sketch"], "distance": 10 });
-        self.change("add_feature", json!({ "part": part, "kind": extrude }));
-        let spot = json!([{ "id": "spot", "geometry": { "type": "point", "at": [20, 10] } }]);
-        let above = json!({ "type": "xy", "offset": 10 });
-        let sketch = self.change("add_sketch", json!({ "part": part, "plane": above, "entities": spot }));
-        let hole = json!({ "type": "hole", "sketch": sketch["sketch"], "diameter": 6, "depth": { "type": "through" } });
-        self.change("add_feature", json!({ "part": part, "kind": hole }));
-        part
-    }
-
-    fn picture(&mut self, part: &Value) -> String {
-        let model = json!({ "model": { "type": "part", "id": part } });
-        let answer = self.client.request("tools/call", json!({ "name": "render_view", "arguments": model }));
-        let image = &answer["result"]["content"][0];
-        assert_eq!((&image["type"], &image["mimeType"]), (&json!("image"), &json!("image/png")), "{answer}");
-        image["data"].as_str().unwrap().to_owned()
-    }
-}
+use serde_json::json;
+use support::{agent::Agent, assert_near, body, built, open, resize, user};
 
 const PLATE_VOLUME: f64 = 8000.0 - std::f64::consts::PI * 9.0 * 10.0;
 
 /// The app without its window.
 fn app(folder: &Path) -> (Arc<Session>, AttachServer) {
     let session = Arc::new(open(folder, HostMode::App));
-    let tools = AgentTools::new(Arc::clone(&session), Arc::new(LazyRenderer::default()));
+    let router = Arc::new(RouterProgram::beside(&built("cad-mcp")));
+    let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), router, |_| {}));
+    let tools = AgentTools::new(Arc::clone(&session), jobs, Arc::new(LazyRenderer::default()));
     let access = AttachServer::start(folder, Arc::new(tools)).unwrap();
     (session, access)
 }
@@ -168,5 +126,30 @@ fn a_script_builds_checks_and_draws_an_assembly_in_one_step() {
     let before = agent.revision.as_u64().unwrap();
     let ran = agent.change("run_script", json!({ "code": build(6.0) }));
     assert_eq!((&ran["result"], &ran["revision"]), (&json!([2, "drawn"]), &json!(before + 1)));
+    agent.client.finish();
+}
+
+#[test]
+fn t_e2e_10_the_board_follows_what_agent_and_user_do_to_the_schematic() {
+    let folder = tempfile::tempdir().unwrap();
+    let (session, _access) = app(folder.path());
+    let mut agent = Agent::start(folder.path());
+    let (circuit, board) = support::divider::routed_divider(&mut agent);
+    let id = serde_json::from_value(board).unwrap();
+    let on_board = || {
+        let state = session.settled_board(id).unwrap();
+        let mut names: Vec<_> = state.footprints.iter().map(|placed| placed.reference.clone()).collect();
+        names.sort();
+        (names.join(" "), state.board.tracks.len(), state.open_connections.len())
+    };
+    assert_eq!(on_board(), ("R1 R2".to_owned(), 6, 0));
+
+    let edits = json!([{ "type": "delete_components", "components": ["R2"] }]);
+    agent.change("edit_circuit", json!({ "circuit": circuit, "edits": edits }));
+    let (names, tracks, _) = on_board();
+    assert_eq!((names.as_str(), tracks), ("R1", 6), "tracks stay when a component goes (A129)");
+
+    session.undo(Actor::User, None).unwrap();
+    assert_eq!(on_board(), ("R1 R2".to_owned(), 6, 0));
     agent.client.finish();
 }

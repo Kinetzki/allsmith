@@ -10,6 +10,8 @@ pub enum RenderError {
     BadSize { width: u32, height: u32 },
     #[error("mesh {body} is damaged: {reason}")]
     BadMesh { body: String, reason: String },
+    #[error("the drawing cannot be shown: {0}")]
+    BadScene(String),
     #[error("rendering failed: {0}")]
     Failed(String),
 }

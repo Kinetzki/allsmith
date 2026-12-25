@@ -37,14 +37,14 @@ export function AgentSettings({ onEnabled }: { onEnabled(enabled: boolean): void
     });
 
   return (
-    <fieldset className="pn-agent">
+    <fieldset className="pn-setting">
       <legend>Agent access</legend>
       {status && <Checkbox label="Let AI agents work on the open project" value={status.enabled} onChange={toggle} />}
       <p>
         Agents on this computer can then read and change the project while it is open here. Their changes appear at
         once, can be undone, and are saved only when you save.
       </p>
-      {status?.listening && <p className="pn-agent-on">Agents can connect to this project now.</p>}
+      {status?.listening && <p className="pn-agents-on">Agents can connect to this project now.</p>}
       {status?.error && <ErrorNote>Agents cannot connect. {status.error}</ErrorNote>}
       {failure && <ErrorNote>{failure.message}</ErrorNote>}
       {status?.setup_command ? (

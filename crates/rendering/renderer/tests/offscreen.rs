@@ -1,10 +1,10 @@
 mod support;
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
-use allsmith_mesh_data::{IndexRange, SceneBody};
+use allsmith_mesh_data::{IndexRange, Mesh, SceneBody, SceneShape};
 use allsmith_renderer::{OffscreenRenderer, Pick, PickKind, Projection, RenderError, StandardView, ViewSpec, Viewport};
-use support::{Picture, body, cuboid, cuboid_with_hole, enclosure, moved, ribs};
+use support::{Picture, body, cuboid, cuboid_with_hole, enclosure, moved, reshaped, ribs};
 
 const PROJECTIONS: [Projection; 2] = [Projection::Orthographic, Projection::Perspective];
 const VIEWS: [StandardView; 7] = [
@@ -107,10 +107,7 @@ fn every_edge_that_can_be_picked_is_drawn_as_a_solid_line() {
     // The block stands on the plate, so that some lines run along the foot of a surface that rises toward the viewer.
     let block = moved(body("block", cuboid([40.0; 3])), [30.0, 30.0, 10.0]);
     let bodies = [body("plate", cuboid([100.0, 100.0, 10.0])), block];
-    let without_edges = bodies.clone().map(|mut body| {
-        body.mesh.edges.clear();
-        body
-    });
+    let without_edges = bodies.clone().map(|body| reshaped(body, |mesh| mesh.edges.clear()));
     let mut viewports = [&bodies, &without_edges].map(|scene| {
         let mut viewport = Viewport::default();
         viewport.resize(SIZE, SIZE, 1.0);
@@ -140,7 +137,7 @@ fn every_edge_that_can_be_picked_is_drawn_as_a_solid_line() {
         };
         let mut seen = 0;
         for body in &bodies {
-            for (index, ends) in body.mesh.edge_positions.as_chunks::<6>().0.iter().enumerate() {
+            for (index, ends) in body.shape.mesh().edge_positions.as_chunks::<6>().0.iter().enumerate() {
                 let end =
                     |first: usize| [0, 1, 2].map(|axis| f64::from(ends[first + axis] + body.transform[12 + axis]));
                 let ([ax, ay], [bx, by]) = (on_screen(end(0)), on_screen(end(3)));
@@ -267,26 +264,37 @@ fn highlights_colour_only_the_chosen_shapes() {
 
 #[test]
 fn t_render_04_bad_meshes_are_rejected_by_name() {
-    type Damage = fn(&mut SceneBody);
-    let cases: [(&str, Damage); 14] = [
-        ("index out of range", |body| body.mesh.indices[0] = 24),
-        ("NaN position", |body| body.mesh.positions[0] = f32::NAN),
-        ("infinite normal", |body| body.mesh.normals[5] = f32::INFINITY),
-        ("NaN edge point", |body| body.mesh.edge_positions[2] = f32::NAN),
+    type MeshDamage = fn(&mut Mesh);
+    type BodyDamage = fn(&mut SceneBody);
+    let block = || body("damaged", cuboid([20.0; 3]));
+    let meshes: [(&str, MeshDamage); 11] = [
+        ("index out of range", |mesh| mesh.indices[0] = 24),
+        ("NaN position", |mesh| mesh.positions[0] = f32::NAN),
+        ("infinite normal", |mesh| mesh.normals[5] = f32::INFINITY),
+        ("NaN edge point", |mesh| mesh.edge_positions[2] = f32::NAN),
+        ("empty", |mesh| *mesh = Mesh::default()),
+        ("half a vertex", |mesh| mesh.positions.truncate(70)),
+        ("missing normals", |mesh| mesh.normals.truncate(9)),
+        ("half a triangle", |mesh| mesh.indices.truncate(35)),
+        ("face past the end", |mesh| mesh.faces[0] = IndexRange { start: 33, count: 6 }),
+        ("face overflow", |mesh| mesh.faces[0] = IndexRange { start: u32::MAX, count: u32::MAX }),
+        ("edge past the end", |mesh| mesh.edges[0] = IndexRange { start: 23, count: 2 }),
+    ];
+    let bodies: [(&str, BodyDamage); 4] = [
         ("NaN transform", |body| body.transform[12] = f32::NAN),
         ("flattening transform", |body| body.transform[10] = 0.0),
         ("NaN colour", |body| body.color[0] = f32::NAN),
-        ("empty", |body| body.mesh = Default::default()),
-        ("half a vertex", |body| body.mesh.positions.truncate(70)),
-        ("missing normals", |body| body.mesh.normals.truncate(9)),
-        ("half a triangle", |body| body.mesh.indices.truncate(35)),
-        ("face past the end", |body| body.mesh.faces[0] = IndexRange { start: 33, count: 6 }),
-        ("face overflow", |body| body.mesh.faces[0] = IndexRange { start: u32::MAX, count: u32::MAX }),
-        ("edge past the end", |body| body.mesh.edges[0] = IndexRange { start: 23, count: 2 }),
+        ("a colour for one of six faces", |body| {
+            body.shape = Arc::new(SceneShape::new(body.shape.mesh().clone(), vec![[200, 52, 52]]));
+        }),
     ];
-    for (name, damage) in cases {
-        let mut bad = body("damaged", cuboid([20.0; 3]));
-        damage(&mut bad);
+    let damaged_body = |damage: BodyDamage| {
+        let mut body = block();
+        damage(&mut body);
+        body
+    };
+    let cases = meshes.map(|(name, damage)| (name, reshaped(block(), damage))).into_iter();
+    for (name, bad) in cases.chain(bodies.map(|(name, damage)| (name, damaged_body(damage)))) {
         let scene = [body("good", cuboid([20.0; 3])), bad];
         let result = renderer().render_png(&scene, &fit(StandardView::Front), 64, 64);
         assert!(matches!(&result, Err(RenderError::BadMesh { body, .. }) if body == "damaged"), "{name}: {result:?}");

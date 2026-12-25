@@ -1,7 +1,7 @@
 import { useState } from "react";
 
+import type { Projection, StandardView } from "../../shared/renderer/types";
 import { IconButton, Menu } from "../../shared/ui";
-import type { Projection, StandardView } from "./renderer/types";
 import { VIEW_KEYS } from "./useNavigation";
 import type { ViewportController } from "./ViewportController";
 
@@ -19,7 +19,7 @@ export function ViewControls({ controller }: { controller: ViewportController })
   const [projection, setProjection] = useState<Projection>("orthographic");
   const other = projection === "orthographic" ? "perspective" : "orthographic";
   return (
-    <div className="vp-controls ui-toolbar" role="toolbar" aria-label="View">
+    <div className="cv-controls ui-toolbar" role="toolbar" aria-label="View">
       <Menu
         label="View"
         accessibleName="Standard views"

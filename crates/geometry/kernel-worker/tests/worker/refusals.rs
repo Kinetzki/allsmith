@@ -270,7 +270,7 @@ fn unknown_states_are_reported_for_every_request() {
         KernelRequest::Topology { state },
         KernelRequest::Tessellate { state, tolerance: Tolerance::default() },
         KernelRequest::Build { input: Some(state), output: StateId([1; 32]), feature, import: None },
-        KernelRequest::Interference { items: vec![item] },
+        KernelRequest::Interference { items: vec![item], groups: vec![0], from: 0 },
     ] {
         assert_eq!(kernel.call(request), Err(KernelError::UnknownState));
     }

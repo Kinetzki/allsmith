@@ -1,0 +1,32 @@
+[package]
+name = "allsmith-board-solid"
+description = "Gives boards their bodies in space: a plate with holes, and the components on it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-doc-model.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+allsmith-kernel-proto.workspace = true
+allsmith-mesh-data.workspace = true
+allsmith-shape-refs.workspace = true
+allsmith-sketch-outline.workspace = true
+glam.workspace = true
+i_triangle = "0.53"
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-kicad-format = { workspace = true, features = ["testing"] }
+kernel-worker = { path = "../../geometry/kernel-worker" }
+tempfile.workspace = true

@@ -1,24 +1,157 @@
-import type { DocumentRef } from "../shared/state/workspace";
-import type { ExportFormat, PartId } from "../shared/contract";
+import type {
+  AssemblyId,
+  BoardId,
+  CircuitId,
+  ErrorCode,
+  Exported,
+  ExportFormat,
+  LibraryRef,
+  ModelRef,
+  PartId,
+  Problem,
+} from "../shared/contract";
 import { backend } from "../shared/ipc/backend";
-import { importStep } from "../shared/state/session";
-import { openDocument, workspace } from "../shared/state/workspace";
-import { attempt, inform } from "./shell";
+import { toFailure } from "../shared/ipc/failure";
+import { importStep, openKicad, session } from "../shared/state/session";
+import { type DocumentRef, isOpenDocument, openDocument, startTask, workspace } from "../shared/state/workspace";
+import { countsInWords } from "../shared/units/count";
+import { createProject } from "./projects";
+import { ask, attempt, closeQuestionOf, type ElectronicsRef, inform, type NoticeAction, warn } from "./shell";
 
-export const exportModel = (document: Extract<DocumentRef, { type: "part" | "assembly" }>, format: ExportFormat) =>
+/** The document as something with solid bodies, if it is that. */
+export function modelOf(document: DocumentRef): ModelRef | null {
+  switch (document.type) {
+    case "part":
+    case "assembly":
+      return document;
+    case "drawing":
+    case "circuit":
+    case "board":
+    case "symbol":
+    case "footprint":
+      return null;
+  }
+}
+
+export const exportModel = (model: ModelRef, format: ExportFormat) =>
   attempt(async () => {
-    const path = await backend.exchange.exportTo({ type: "model", id: document }, format);
-    if (path) informExported(path);
+    const exported = await backend.exchange.exportTo({ type: "model", id: model }, format);
+    if (exported) informModel(model, exported);
   });
+
+/** Also says which components of its boards are not in the file as they are, and leads to them. */
+function informModel({ type, id }: ModelRef, { path, boxes, unknown_heights }: Exported): void {
+  if (type === "part" || boxes.length + unknown_heights.length === 0) return informExported(path);
+  const tell = unknown_heights.length > 0 ? warn : inform;
+  tell(`Exported to ${path}. ${missingShapes(boxes.length, unknown_heights.length)}`, showBoxes(id));
+}
+
+function missingShapes(boxes: number, missing: number): string {
+  const areBoxes = `${countsInWords([[boxes, "component"]])} ${boxes === 1 ? "is a box" : "are boxes"}`;
+  const areMissing = `of unknown height ${missing === 1 ? "is" : "are"} missing in the file.`;
+  if (missing === 0) return `${areBoxes}.`;
+  if (boxes === 0) return `${countsInWords([[missing, "component"]])} ${areMissing}`;
+  return `${areBoxes}, ${missing} ${areMissing}`;
+}
+
+const showBoxes = (assembly: AssemblyId): NoticeAction => ({
+  label: "Show the list",
+  run: () => {
+    // It may have been deleted since the export.
+    if (!session.get().snapshot?.project.assemblies.some(({ id }) => id === assembly)) return;
+    if (!isOpenDocument(assembly)) openDocument({ type: "assembly", id: assembly });
+    startTask({ type: "boxed_components" });
+  },
+});
+
+/** All pages of the schematic. */
+export const exportSchematic = (circuit: CircuitId) =>
+  attempt(async () => {
+    const exported = await backend.exchange.exportTo({ type: "circuit", id: circuit }, "pdf");
+    if (exported) informExported(exported.path);
+  });
+
+/** What another folder or another name for it can put right. */
+const ABOUT_THE_FOLDER: readonly ErrorCode[] = ["FILE_EXISTS", "INVALID_ARGS", "SAVE_FAILED"];
+
+/** A circuit and its board become one KiCad project, whichever of the two it is. A refused folder can be changed. */
+export const saveAsKicad = (target: ElectronicsRef) =>
+  attempt(async () => {
+    try {
+      const exported = await backend.exchange.exportTo(target, "kicad");
+      if (!exported) return;
+      const { path, left_out } = exported;
+      if (left_out.length > 0) return ask({ type: "left_out_for_kicad", path, left_out });
+      closeQuestionOf("kicad_folder_refused");
+      inform(`The KiCad project is saved in ${path}`);
+    } catch (cause) {
+      const failure = toFailure(cause);
+      if (ABOUT_THE_FOLDER.includes(failure.code)) return ask({ type: "kicad_folder_refused", target, failure });
+      closeQuestionOf("kicad_folder_refused");
+      throw cause;
+    }
+  });
+
+/** Makes the files that a manufacturer needs. When the board has errors, the user decides. */
+export const exportFactoryFiles = (board: BoardId, despiteProblems = false) =>
+  attempt(async () => {
+    try {
+      const exported = await backend.exchange.exportTo({ type: "board", id: board }, "fabrication", despiteProblems);
+      if (exported) informExported(exported.path);
+    } catch (cause) {
+      const { code, details } = toFailure(cause);
+      if (code !== "BOARD_HAS_PROBLEMS" || !areErrors(details)) throw cause;
+      ask({ type: "board_problems", board, ...details });
+    }
+  });
+
+/** What the app says about a refused board: how many errors it has, and the first of them. */
+const areErrors = (details: unknown): details is { total: number; problems: Problem[] } =>
+  typeof details === "object" &&
+  details !== null &&
+  "total" in details &&
+  "problems" in details &&
+  Array.isArray(details.problems);
 
 export const informExported = (path: string) => inform(`Exported to ${path}`);
 
-/** Shows the imported part, unless the user has gone on to something else meanwhile. */
+/** A symbol can have taken its footprint along. */
+export const informAdded = ([part, footprint]: LibraryRef[]) =>
+  inform(footprint ? `${part} and its footprint ${footprint} are in your library now.` : `${part} is in your library now.`);
+
+/** Shows what `bring` brought, unless the user has gone on to something else meanwhile. */
+async function showNew(bring: () => Promise<DocumentRef | null>): Promise<void> {
+  const { document } = workspace.get();
+  const created = await bring();
+  const { document: current, task } = workspace.get();
+  if (created && current === document && task.type === "none") openDocument(created);
+}
+
 export const importFile = (part: PartId | null) =>
-  attempt(async () => {
-    const { document } = workspace.get();
-    const outcome = await importStep(part);
-    const created = outcome?.changed.find((item) => item.type === "part");
-    const { document: current, task } = workspace.get();
-    if (created && current === document && task.type === "none") openDocument({ type: "part", id: created.id });
-  });
+  attempt(() =>
+    showNew(async () => {
+      const outcome = await importStep(part);
+      const created = outcome?.changed.find((item) => item.type === "part");
+      return created ? { type: "part", id: created.id } : null;
+    }),
+  );
+
+export const openKicadProject = () =>
+  attempt(() =>
+    showNew(async () => {
+      const opened = await openKicad();
+      if (!opened) return null;
+      const { circuit, board, left_out, differences } = opened;
+      if (left_out.length > 0 || differences.length > 0) {
+        ask({ type: "kicad_remarks", remarks: { left_out, differences } });
+      } else inform("The KiCad project is open. Nothing was left out.");
+      if (circuit) return { type: "circuit", id: circuit };
+      return board ? { type: "board", id: board } : null;
+    }),
+  );
+
+/** What comes from KiCad is added to a project, so there has to be one first (A152). */
+export async function openKicadInNewProject(): Promise<void> {
+  await createProject();
+  if (session.get().project) await openKicadProject();
+}

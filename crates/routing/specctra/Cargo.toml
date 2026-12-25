@@ -1,0 +1,20 @@
+[package]
+name = "allsmith-specctra"
+description = "Writes boards for the automatic router and reads back what it laid."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-copper-geometry.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+i_triangle = "0.53"
+thiserror.workspace = true
+
+[dev-dependencies]
+allsmith-copper-geometry = { workspace = true, features = ["testing"] }

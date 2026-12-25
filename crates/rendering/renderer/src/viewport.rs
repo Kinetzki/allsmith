@@ -1,10 +1,13 @@
-use allsmith_mesh_data::SceneBody;
+use std::sync::Arc;
+
+use allsmith_mesh_data::{SceneBody, SceneShape, ShapeKey};
 use glam::{DVec2, DVec3};
+use wgpu::{TextureFormat, TextureView};
 
 use crate::{
     Pick, Projection, RenderError, StandardView, ViewSpec,
     camera::{Camera, Lens, Size},
-    gpu::Picture,
+    gpu::{Drawable, Gpu, Painter, Picture},
     pick::{pick, surface_at},
     scene::Scene,
 };
@@ -38,6 +41,11 @@ impl Default for Viewport {
 }
 
 impl Viewport {
+    /// The shape with this key, as long as a body has it.
+    pub fn shape(&self, key: ShapeKey) -> Option<Arc<SceneShape>> {
+        self.scene.shape(key).map(|shape| Arc::clone(&shape.source))
+    }
+
     /// Replaces every body and keeps the camera. A damaged body leaves the old scene in place.
     pub fn set_scene(&mut self, bodies: Vec<SceneBody>) -> Result<(), RenderError> {
         self.scene.replace(bodies)?;
@@ -143,14 +151,21 @@ impl Viewport {
     fn lens(&self) -> Lens {
         self.camera.lens(self.scene.corners(), self.size)
     }
+}
 
-    /// Width and height in device pixels.
-    pub(crate) fn pixel_size(&self) -> (u32, u32) {
-        let pixels = |css: f64| (css * self.pixel_ratio).round().max(1.0) as u32;
-        (pixels(self.size.width), pixels(self.size.height))
+impl Drawable for Viewport {
+    type Painter = Painter;
+
+    fn new_painter(gpu: &Gpu, format: TextureFormat) -> Painter {
+        Painter::new(gpu, format)
     }
 
-    pub(crate) fn picture(&self, (width, height): (u32, u32)) -> Picture<'_> {
-        Picture { scene: &self.scene, lens: self.lens(), highlight: &self.highlight, width, height }
+    fn pixel_size(&self) -> (u32, u32) {
+        self.size.in_pixels(self.pixel_ratio)
+    }
+
+    fn paint(&self, painter: &mut Painter, gpu: &Gpu, (width, height): (u32, u32), into: &TextureView) {
+        let picture = Picture { scene: &self.scene, lens: self.lens(), highlight: &self.highlight, width, height };
+        painter.paint(gpu, &picture, into);
     }
 }

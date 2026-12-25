@@ -1,0 +1,147 @@
+use allsmith_ids::FootprintId;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::{Angle, Layer, LayerSet, Length, LibraryRef, Pad, Patch, Point, Presence, Ratio, Shape, Side, TextPlace};
+
+/// Stands for the component's reference or value in a text.
+pub const REFERENCE: &str = "${REFERENCE}";
+pub const VALUE: &str = "${VALUE}";
+
+/// The project's own copy of a footprint (A147), as seen from the front. On the back it is flipped as a whole.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct Footprint {
+    pub id: FootprintId,
+    pub name: String,
+    /// Where it was copied from.
+    #[serde(default)]
+    pub source: Option<LibraryRef>,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub mount: Mount,
+    /// What a new component starts with.
+    #[serde(default)]
+    pub presence: Presence,
+    /// Of the tallest part above the board, for a component without a 3D shape (D47).
+    #[serde(default)]
+    pub height: Option<Length>,
+    #[serde(default)]
+    pub models: Vec<ComponentModel>,
+    pub reference_text: LayerText,
+    pub value_text: LayerText,
+    #[serde(default)]
+    pub pads: Vec<Pad>,
+    #[serde(default)]
+    pub drawings: Vec<LayerDrawing>,
+    #[serde(default)]
+    pub texts: Vec<LayerText>,
+    #[serde(default)]
+    pub keepouts: Vec<Keepout>,
+    /// Numbers of pads whose nets this footprint joins on purpose, group by group (A176).
+    #[serde(default)]
+    pub net_ties: Vec<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Mount {
+    Surface,
+    ThroughHole,
+    #[default]
+    Other,
+}
+
+/// A 3D shape and how it stands on the footprint. The rotations are about x, y and z, in KiCad's order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ComponentModel {
+    /// Folder and file within KiCad's folder of 3D shapes, or what the file was called elsewhere.
+    pub file: String,
+    /// The project's own copy among its imported files (A138). Without one the shape is taken from KiCad's folder.
+    #[serde(default)]
+    pub copy: Option<String>,
+    #[serde(default)]
+    pub offset: [Length; 3],
+    #[serde(default)]
+    pub rotation: [Angle; 3],
+    #[serde(default = "full_size")]
+    pub scale: [Ratio; 3],
+}
+
+fn full_size() -> [Ratio; 3] {
+    [Ratio::ONE; 3]
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct LayerDrawing {
+    pub layer: Layer,
+    pub shape: Shape,
+    /// Width of the pen.
+    pub width: Length,
+    #[serde(default)]
+    pub filled: bool,
+}
+
+impl LayerDrawing {
+    pub fn patches(&self) -> Vec<Patch> {
+        self.shape.patches(self.width, self.filled)
+    }
+}
+
+/// `${REFERENCE}` and `${VALUE}` in the text stand for those of the component. A text on a layer of the back is written
+/// so that it reads right from there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct LayerText {
+    pub layer: Layer,
+    pub text: String,
+    pub place: TextPlace,
+}
+
+impl LayerText {
+    pub fn patches(&self, reference: &str, value: &str) -> Vec<Patch> {
+        if self.place.hidden {
+            return Vec::new();
+        }
+        let text = self.text.replace(REFERENCE, reference).replace(VALUE, value);
+        match self.layer.side() {
+            Some(Side::Back) => self.place.patches_from_behind(&text),
+            Some(Side::Front) | None => self.place.patches(&text),
+        }
+    }
+}
+
+/// Where something must not lie.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct Keepout {
+    pub layers: LayerSet,
+    pub outline: Vec<Point>,
+    pub forbids: Forbidden,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct Forbidden {
+    #[serde(default)]
+    pub tracks: bool,
+    #[serde(default)]
+    pub vias: bool,
+    #[serde(default)]
+    pub pads: bool,
+    #[serde(default)]
+    pub areas: bool,
+    #[serde(default)]
+    pub components: bool,
+}

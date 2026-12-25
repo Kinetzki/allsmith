@@ -3,14 +3,17 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Display,
+    sync::Arc,
 };
 
+use allsmith_electronics_model::files::{self as electronics, DocumentFile};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use uuid::Uuid;
 
 use crate::{
-    AssemblyId, DisplayUnits, DocError, DrawingId, PartId, Project, SCHEMA_VERSION,
+    AssemblyId, BoardId, CircuitId, DisplayUnits, DocError, DrawingId, FootprintId, PartId, Project, SCHEMA_VERSION,
+    SymbolId,
     lookup::Identified,
     validate::{project as check, values},
 };
@@ -22,9 +25,13 @@ const PROJECT_FILE: &str = "project.json";
 const PARTS: &str = "parts";
 const ASSEMBLIES: &str = "assemblies";
 const DRAWINGS: &str = "drawings";
+const CIRCUITS: &str = "circuits";
+const BOARDS: &str = "boards";
+const SYMBOLS: &str = "symbols";
+const FOOTPRINTS: &str = "footprints";
 
 /// Lists whose items must carry an id in a file. Commands may leave ids out, files may not,
-/// because a generated one would differ on every load.
+/// because a generated one would differ on every load. In circuits and boards ids are never optional.
 const IDENTIFIED_LISTS: [&str; 7] =
     ["features", "entities", "constraints", "instances", "joints", "views", "dimensions"];
 
@@ -37,6 +44,10 @@ struct Index {
     parts: Vec<PartId>,
     assemblies: Vec<AssemblyId>,
     drawings: Vec<DrawingId>,
+    circuits: Vec<CircuitId>,
+    boards: Vec<BoardId>,
+    symbols: Vec<SymbolId>,
+    footprints: Vec<FootprintId>,
 }
 
 /// The output is stable: equal projects always give identical text.
@@ -48,12 +59,24 @@ pub fn to_files(project: &Project) -> ProjectFiles {
         parts: project.parts.iter().map(|part| part.id).collect(),
         assemblies: project.assemblies.iter().map(|assembly| assembly.id).collect(),
         drawings: project.drawings.iter().map(|drawing| drawing.id).collect(),
+        circuits: project.circuits.iter().map(|circuit| circuit.id).collect(),
+        boards: project.boards.iter().map(|board| board.id).collect(),
+        symbols: project.symbols.iter().map(|symbol| symbol.id).collect(),
+        footprints: project.footprints.iter().map(|footprint| footprint.id).collect(),
     };
     let mut files = ProjectFiles::from([(PROJECT_FILE.to_owned(), pretty(&index))]);
     files.extend(project.parts.iter().map(|part| (path(PARTS, part.id), pretty(part))));
     files.extend(project.assemblies.iter().map(|assembly| (path(ASSEMBLIES, assembly.id), pretty(assembly))));
     files.extend(project.drawings.iter().map(|drawing| (path(DRAWINGS, drawing.id), pretty(drawing))));
+    files.extend(written(CIRCUITS, &project.circuits));
+    files.extend(written(BOARDS, &project.boards));
+    files.extend(written(SYMBOLS, &project.symbols));
+    files.extend(written(FOOTPRINTS, &project.footprints));
     files
+}
+
+fn written<T: Identified + DocumentFile>(folder: &str, documents: &[Arc<T>]) -> impl Iterator<Item = (String, String)> {
+    documents.iter().map(move |document| (path(folder, document.id()), electronics::write(&**document)))
 }
 
 /// Older format versions are upgraded.
@@ -68,6 +91,10 @@ pub fn from_mixed_files(files: &ProjectFiles) -> Result<Project, DocError> {
     relist(files, PARTS, &mut index.parts, PartId);
     relist(files, ASSEMBLIES, &mut index.assemblies, AssemblyId);
     relist(files, DRAWINGS, &mut index.drawings, DrawingId);
+    relist(files, CIRCUITS, &mut index.circuits, CircuitId);
+    relist(files, BOARDS, &mut index.boards, BoardId);
+    relist(files, SYMBOLS, &mut index.symbols, SymbolId);
+    relist(files, FOOTPRINTS, &mut index.footprints, FootprintId);
     read(index, files)
 }
 
@@ -89,9 +116,13 @@ fn relist<Id: Copy + PartialEq + Display>(
 fn read(index: Index, files: &ProjectFiles) -> Result<Project, DocError> {
     let mut project = Project::new(index.name);
     project.units = index.units;
-    project.parts = documents(files, PARTS, &index.parts)?;
-    project.assemblies = documents(files, ASSEMBLIES, &index.assemblies)?;
-    project.drawings = documents(files, DRAWINGS, &index.drawings)?;
+    project.parts = documents(files, PARTS, &index.parts, plain)?;
+    project.assemblies = documents(files, ASSEMBLIES, &index.assemblies, plain)?;
+    project.drawings = documents(files, DRAWINGS, &index.drawings, plain)?;
+    project.circuits = documents(files, CIRCUITS, &index.circuits, shared)?;
+    project.boards = documents(files, BOARDS, &index.boards, shared)?;
+    project.symbols = documents(files, SYMBOLS, &index.symbols, shared)?;
+    project.footprints = documents(files, FOOTPRINTS, &index.footprints, shared)?;
 
     values::name("name", &project.name).map_err(|error| corrupt(PROJECT_FILE, error))?;
     for part in &project.parts {
@@ -131,14 +162,38 @@ fn read_index(files: &ProjectFiles) -> Result<Index, DocError> {
     if found > SCHEMA_VERSION {
         return Err(DocError::UnsupportedSchemaVersion { found, supported: SCHEMA_VERSION });
     }
-    serde_json::from_str(text).map_err(|error| corrupt(PROJECT_FILE, error))
+    let mut index: Value = serde_json::from_str(text).map_err(|error| corrupt(PROJECT_FILE, error))?;
+    if found < 2 {
+        upgrade_to_2(&mut index);
+    }
+    serde_json::from_value(index).map_err(|error| corrupt(PROJECT_FILE, error))
+}
+
+/// Version 2 brought circuits and boards.
+fn upgrade_to_2(index: &mut Value) {
+    let Some(fields) = index.as_object_mut() else { return };
+    fields.extend([CIRCUITS, BOARDS, SYMBOLS, FOOTPRINTS].map(|list| (list.to_owned(), Value::Array(Vec::new()))));
+}
+
+type Read<T> = fn(&str, &str) -> Result<T, DocError>;
+
+fn shared<T: DocumentFile>(path: &str, text: &str) -> Result<Arc<T>, DocError> {
+    electronics::read(path, text).map(Arc::new)
+}
+
+fn plain<T: DeserializeOwned>(path: &str, text: &str) -> Result<T, DocError> {
+    let value: Value = serde_json::from_str(text).map_err(|error| corrupt(path, error))?;
+    require_ids(&value).map_err(|list| corrupt(path, format!("an item in {list} has no id")))?;
+    serde_json::from_str(text).map_err(|error| corrupt(path, error))
 }
 
 /// Reads the listed documents of one folder, in order.
-fn documents<T>(files: &ProjectFiles, folder: &str, ids: &[T::Id]) -> Result<Vec<T>, DocError>
-where
-    T: Identified + DeserializeOwned,
-{
+fn documents<T: Identified>(
+    files: &ProjectFiles,
+    folder: &str,
+    ids: &[T::Id],
+    read: Read<T>,
+) -> Result<Vec<T>, DocError> {
     let paths: Vec<String> = ids.iter().map(|id| path(folder, id)).collect();
     let mut listed = BTreeSet::new();
     if let Some(repeated) = paths.iter().find(|path| !listed.insert(*path)) {
@@ -150,9 +205,7 @@ where
     }
     let read = |(path, id): (&String, &T::Id)| {
         let text = files.get(path).ok_or_else(|| corrupt(path, "the file is missing"))?;
-        let value: Value = serde_json::from_str(text).map_err(|error| corrupt(path, error))?;
-        require_ids(&value).map_err(|list| corrupt(path, format!("an item in {list} has no id")))?;
-        let document: T = serde_json::from_str(text).map_err(|error| corrupt(path, error))?;
+        let document = read(path, text)?;
         if document.id() != *id {
             return Err(corrupt(path, "the id inside does not match the file name"));
         }

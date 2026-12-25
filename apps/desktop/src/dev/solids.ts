@@ -38,14 +38,14 @@ export function solidsOf(part: Part): Solid[] {
 const pointsOf = (entities: SketchEntity[]): Vec2[] =>
   entities.flatMap(({ geometry }) => (geometry.type === "point" ? [geometry.at] : []));
 
-interface Hole {
+export interface Hole {
   feature: FeatureId;
   index: number;
   at: Vec2;
   radius: number;
 }
 
-function plate(feature: FeatureId, corners: Vec2[], height: number, holes: Hole[]): Solid {
+export function plate(feature: FeatureId, corners: Vec2[], height: number, holes: Hole[]): Solid {
   const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const [width, depth] = [x1 - x0, y1 - y0];

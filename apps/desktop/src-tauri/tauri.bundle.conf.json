@@ -8,6 +8,8 @@
     "externalBin": ["sidecars/kernel-worker", "sidecars/cad-mcp"],
     "resources": {
       "sidecars/libraries/*.dll": "",
+      "sidecars/library/kicad.parts": "library/kicad.parts",
+      "sidecars/router": "router",
       "sidecars/licenses/*": "licenses",
       "../../../LICENSE": "licenses/allsmith.txt"
     },

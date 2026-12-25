@@ -1,5 +1,6 @@
 import { Icon } from "../shared/icons/Icon";
 import { Button, ErrorNote, IconButton } from "../shared/ui";
+import { openKicadInNewProject } from "./exchange";
 import { createProject, forgetRecent, openProject, openRecent } from "./projects";
 import { useShell } from "./shell";
 
@@ -12,13 +13,16 @@ export function StartScreen({ isOpening }: { isOpening: boolean }) {
     <main className="ap-start">
       <div className="ap-start-content">
         <h1>allsmith</h1>
-        <p>A project is a folder with your parts, assemblies and drawings.</p>
+        <p>A project is a folder with your parts, assemblies, drawings, circuits and boards.</p>
         <div className="ap-start-actions">
           <Button variant="primary" icon="insert" onClick={() => void createProject()}>
             New project…
           </Button>
           <Button icon="folder" onClick={() => void openProject()}>
             Open project…
+          </Button>
+          <Button icon="board" onClick={() => void openKicadInNewProject()}>
+            Open KiCad project…
           </Button>
           <p role="status">{isSwitching && "Opening the project…"}</p>
         </div>

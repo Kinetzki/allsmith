@@ -1,40 +1,42 @@
 import type { ChangedItem, Command, Drawing, DrawingView, Feature, Project, SketchEdit, Sketch } from "../shared/contract";
+import { changeElectronics } from "./electronics";
+import { find, without } from "./lists";
 import { drawnAt } from "./renderSheet";
 
 /** Applies a command the way the document model does, without its checks. Returns what was touched. */
-export function applyCommand(project: Project, command: Command): ChangedItem {
+export function applyCommand(project: Project, command: Command): ChangedItem[] {
   switch (command.type) {
     case "rename_project":
       project.name = command.name;
-      return { type: "project" };
+      return [{ type: "project" }];
     case "set_units":
       project.units = command.units;
-      return { type: "project" };
+      return [{ type: "project" }];
     case "add_part":
       project.parts.push({ id: command.id, name: command.name, features: [] });
-      return { type: "part", id: command.id };
+      return [{ type: "part", id: command.id }];
     case "rename_part":
       find(project.parts, command.part).name = command.name;
-      return { type: "part", id: command.part };
+      return [{ type: "part", id: command.part }];
     case "delete_part":
       project.parts = without(project.parts, command.part);
-      return { type: "part", id: command.part };
+      return [{ type: "part", id: command.part }];
     case "add_feature":
     case "edit_feature":
     case "rename_feature":
     case "delete_feature":
     case "edit_sketch":
       changeSteps(find(project.parts, command.part), command);
-      return { type: "part", id: command.part };
+      return [{ type: "part", id: command.part }];
     case "add_assembly":
       project.assemblies.push({ id: command.id, name: command.name, instances: [], joints: [] });
-      return { type: "assembly", id: command.id };
+      return [{ type: "assembly", id: command.id }];
     case "rename_assembly":
       find(project.assemblies, command.assembly).name = command.name;
-      return { type: "assembly", id: command.assembly };
+      return [{ type: "assembly", id: command.assembly }];
     case "delete_assembly":
       project.assemblies = without(project.assemblies, command.assembly);
-      return { type: "assembly", id: command.assembly };
+      return [{ type: "assembly", id: command.assembly }];
     case "add_instance":
     case "delete_instance":
     case "place_instance":
@@ -42,7 +44,7 @@ export function applyCommand(project: Project, command: Command): ChangedItem {
     case "edit_joint":
     case "delete_joint":
       changeAssembly(find(project.assemblies, command.assembly), command);
-      return { type: "assembly", id: command.assembly };
+      return [{ type: "assembly", id: command.assembly }];
     case "add_drawing":
       project.drawings.push({
         id: command.id,
@@ -52,13 +54,38 @@ export function applyCommand(project: Project, command: Command): ChangedItem {
         views: [],
         dimensions: [],
       });
-      return { type: "drawing", id: command.id };
+      return [{ type: "drawing", id: command.id }];
     case "delete_drawing":
       project.drawings = without(project.drawings, command.drawing);
-      return { type: "drawing", id: command.drawing };
-    default:
+      return [{ type: "drawing", id: command.drawing }];
+    case "rename_drawing":
+    case "set_sheet":
+    case "set_title_block":
+    case "add_view":
+    case "edit_view":
+    case "delete_view":
+    case "add_dimension":
+    case "edit_dimension":
+    case "delete_dimension":
       changeDrawing(find(project.drawings, command.drawing), command);
-      return { type: "drawing", id: command.drawing };
+      return [{ type: "drawing", id: command.drawing }];
+    case "add_circuit":
+    case "rename_circuit":
+    case "delete_circuit":
+    case "edit_circuit":
+    case "add_board":
+    case "rename_board":
+    case "delete_board":
+    case "edit_board":
+    case "add_symbol":
+    case "edit_symbol":
+    case "delete_symbol":
+    case "edit_symbol":
+    case "add_footprint":
+    case "edit_footprint":
+    case "delete_footprint":
+    case "edit_footprint":
+      return changeElectronics(project, command);
   }
 }
 
@@ -204,11 +231,3 @@ function editView(drawing: Drawing, edited: DrawingView): void {
   };
   move(view.id);
 }
-
-export function find<T extends { id: string }>(items: T[], id: string): T {
-  const item = items.find((candidate) => candidate.id === id);
-  if (!item) throw { code: "NOT_FOUND", message: "That item no longer exists.", details: { id } };
-  return item;
-}
-
-const without = <T extends { id: string }>(items: T[], id: string): T[] => items.filter((item) => item.id !== id);

@@ -2,14 +2,21 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use allsmith_doc_model::{Command, EntityId, FeatureId, Part, PartId, Project, SketchEdit, apply};
+use allsmith_board_solid::Shapes;
+use allsmith_doc_model::{Command, EntityId, Feature, FeatureId, Part, PartId, Project, Sketch, SketchEdit, apply};
+use allsmith_electronics_builder as electronics;
 use allsmith_kernel_proto::Kernel;
+use allsmith_part_library::PartSource;
 use allsmith_project_store::ProjectRepository;
 use allsmith_rebuilder::{BuiltPart, Edit, ImportSource, RebuildError, Rebuilder};
 
 use crate::{
     ErrorCode, SessionError, assemblies,
+    listeners::Listeners,
     model::{Built, Model},
+    shape_files::ProjectShapes,
+    shape_loader::ShapeLoader,
+    solids::solids,
     view_cache::ViewCache,
 };
 
@@ -20,6 +27,7 @@ pub(crate) struct Workshop {
     pub kernel: Arc<dyn Kernel>,
     pub rebuilder: Rebuilder,
     pub views: ViewCache,
+    pub loader: ShapeLoader,
 }
 
 struct StoredImports(Arc<dyn ProjectRepository>);
@@ -34,9 +42,15 @@ impl ImportSource for StoredImports {
 }
 
 impl Workshop {
-    pub fn new(kernel: Arc<dyn Kernel>, repository: Arc<dyn ProjectRepository>) -> Self {
-        let rebuilder = Rebuilder::new(Arc::clone(&kernel), Arc::new(StoredImports(repository)));
-        Self { kernel, rebuilder, views: ViewCache::default() }
+    pub fn new(
+        kernel: Arc<dyn Kernel>,
+        repository: Arc<dyn ProjectRepository>,
+        library: Arc<dyn PartSource>,
+        listeners: Arc<Listeners>,
+    ) -> Self {
+        let rebuilder = Rebuilder::new(Arc::clone(&kernel), Arc::new(StoredImports(Arc::clone(&repository))));
+        let shapes = Shapes::new(Arc::clone(&kernel), Arc::new(ProjectShapes { repository, library }));
+        Self { kernel, rebuilder, views: ViewCache::default(), loader: ShapeLoader::new(shapes, listeners) }
     }
 
     /// Applies the commands in order. Any that is refused refuses them all.
@@ -67,19 +81,39 @@ impl Workshop {
                 Effect::None => {}
             }
         }
-        let assemblies = assemblies::solve_changed(&project, &parts, before)?;
-        Ok(Model { project: Arc::new(project), built: Built { parts, assemblies } })
+        let solve = |part: PartId, sketch: &Feature| solved(&parts, part, sketch);
+        let electronics = electronics::follow_and_update(&mut project, &before.built.electronics, &solve)?;
+        let solids = solids(&project, &electronics, self.loader.shapes(), &before.built.solids);
+        let mut built = Built { parts, electronics, solids, assemblies: BTreeMap::new() };
+        built.assemblies = assemblies::solve_changed(&project, &built, before)?;
+        Ok(Model { project: Arc::new(project), built })
     }
 
     /// Builds everything in a document, taking what fits from `held`.
-    pub fn build(&self, project: Arc<Project>, held: &BTreeMap<PartId, Arc<BuiltPart>>) -> Result<Model, SessionError> {
-        let previous = |part: &Part| held.get(&part.id).map(|built| &**built);
+    pub fn build(&self, project: Arc<Project>, held: &Built) -> Result<Model, SessionError> {
+        let previous = |part: &Part| held.parts.get(&part.id).map(|built| &**built);
         let built = self.rebuilder.rebuild_all(project.parts.iter().map(|part| (part, previous(part))))?;
         let ids = project.parts.iter().map(|part| part.id);
         let parts: BTreeMap<_, _> = ids.zip(built.into_iter().map(Arc::new)).collect();
-        let assemblies = assemblies::solve_all(&project, &parts);
-        Ok(Model { project, built: Built { parts, assemblies } })
+        let solve = |part: PartId, sketch: &Feature| solved(&parts, part, sketch);
+        let electronics = electronics::update(&project, &held.electronics, &solve);
+        let solids = solids(&project, &electronics, self.loader.shapes(), &held.solids);
+        let mut built = Built { parts, electronics, solids, assemblies: BTreeMap::new() };
+        built.assemblies = assemblies::solve_all(&project, &built);
+        Ok(Model { project, built })
     }
+
+    /// The same version with the 3D shapes that were loaded since it was made. Nothing else can differ.
+    pub fn with_loaded_shapes(&self, model: &Model) -> Model {
+        let Built { electronics, solids: known, .. } = &model.built;
+        let solids = solids(&model.project, electronics, self.loader.shapes(), known);
+        Model { project: Arc::clone(&model.project), built: Built { solids, ..model.built.clone() } }
+    }
+}
+
+/// The sketch as its constraints hold it, for the boards that follow it (D50).
+fn solved(parts: &BTreeMap<PartId, Arc<BuiltPart>>, part: PartId, sketch: &Feature) -> Result<Sketch, String> {
+    parts.get(&part).ok_or("its part was not built")?.solved_sketch(sketch)
 }
 
 /// Stores where the solver put the sketch's points, so that the next edit starts from what the
@@ -110,6 +144,7 @@ pub(crate) fn placed_by(command: &Command) -> Vec<EntityId> {
     placed.collect()
 }
 
+/// What a command means for the parts. Everything else is worked out once after all commands.
 enum Effect {
     /// The feature is the one added or edited, which has to build for the change to stand.
     Rebuild(PartId, Option<FeatureId>),
@@ -125,6 +160,44 @@ fn effect(command: &Command) -> Effect {
         Command::EditFeature { part, feature, .. } => Effect::Rebuild(*part, Some(*feature)),
         Command::EditSketch { part, sketch, .. } => Effect::Rebuild(*part, Some(*sketch)),
         Command::DeleteFeature { part, .. } => Effect::Rebuild(*part, None),
-        _ => Effect::None,
+
+        Command::RenameProject { .. }
+        | Command::SetUnits { .. }
+        | Command::RenamePart { .. }
+        | Command::RenameFeature { .. }
+        | Command::AddAssembly { .. }
+        | Command::RenameAssembly { .. }
+        | Command::DeleteAssembly { .. }
+        | Command::AddInstance { .. }
+        | Command::DeleteInstance { .. }
+        | Command::PlaceInstance { .. }
+        | Command::AddJoint { .. }
+        | Command::EditJoint { .. }
+        | Command::DeleteJoint { .. }
+        | Command::AddDrawing { .. }
+        | Command::RenameDrawing { .. }
+        | Command::DeleteDrawing { .. }
+        | Command::SetSheet { .. }
+        | Command::SetTitleBlock { .. }
+        | Command::AddView { .. }
+        | Command::EditView { .. }
+        | Command::DeleteView { .. }
+        | Command::AddDimension { .. }
+        | Command::EditDimension { .. }
+        | Command::DeleteDimension { .. }
+        | Command::AddCircuit { .. }
+        | Command::RenameCircuit { .. }
+        | Command::DeleteCircuit { .. }
+        | Command::EditCircuit { .. }
+        | Command::AddBoard { .. }
+        | Command::RenameBoard { .. }
+        | Command::DeleteBoard { .. }
+        | Command::EditBoard { .. }
+        | Command::AddSymbol { .. }
+        | Command::EditSymbol { .. }
+        | Command::DeleteSymbol { .. }
+        | Command::AddFootprint { .. }
+        | Command::EditFootprint { .. }
+        | Command::DeleteFootprint { .. } => Effect::None,
     }
 }

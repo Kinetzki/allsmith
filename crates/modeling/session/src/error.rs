@@ -16,6 +16,8 @@ pub enum ErrorCode {
     RefLost,
     RefAmbiguous,
     ImportFailed,
+    KicadUnreadable,
+    KicadVersion,
     NothingToUndo,
     NothingToRedo,
     Cancelled,
@@ -31,6 +33,31 @@ pub enum ErrorCode {
     ExternalChangeConflict,
     PathOutsideProject,
     FileExists,
+    ReferenceTaken,
+    AmbiguousPin,
+    /// Two nets with a name each would become one.
+    NetsWouldJoin,
+    /// Of a component that has to be unlocked first.
+    Locked,
+    InUse,
+    LimitReached,
+    /// By a track or via that is new.
+    RuleBroken,
+    NoOutline,
+    /// They keep the factory files back.
+    BoardHasProblems,
+    /// The router is working on it.
+    BoardBusy,
+    /// One routing job runs at a time.
+    RouterBusy,
+    NothingToRoute,
+    RouterUnavailable,
+    RouterFailed,
+    /// Nothing of what it wrote can be used.
+    RouterBadResult,
+    /// Something that only the user decides.
+    NotAllowed,
+    LibraryUnavailable,
     Internal,
 }
 

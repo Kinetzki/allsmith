@@ -1,0 +1,120 @@
+{
+  "id": "9e127289-f749-4791-b259-63fa9a802d00",
+  "name": "Drawing 1",
+  "sheet": {
+    "width": 420.0,
+    "height": 297.0,
+    "scale": 1.0,
+    "projection": "first"
+  },
+  "title_block": {
+    "title": "",
+    "number": "",
+    "revision": "",
+    "author": "",
+    "date": "",
+    "material": ""
+  },
+  "views": [
+    {
+      "id": "dd65e618-3252-4189-bf70-5569220242d7",
+      "name": "Top",
+      "position": [
+        143.4673016984886,
+        187.55607776107075
+      ],
+      "kind": {
+        "type": "base",
+        "model": {
+          "type": "part",
+          "id": "e72d6298-37dc-426d-92f0-35f34c46e8a7"
+        },
+        "direction": "top"
+      }
+    },
+    {
+      "id": "c76e082e-bcc1-47f6-8ab0-cdb68227a02b",
+      "name": "Top, below",
+      "position": [
+        143.4673016984886,
+        89.91587587160484
+      ],
+      "kind": {
+        "type": "projected",
+        "parent": "dd65e618-3252-4189-bf70-5569220242d7",
+        "side": "below"
+      }
+    },
+    {
+      "id": "ca0a959d-38b0-4735-adb9-6f7413e89163",
+      "name": "Section A-A",
+      "position": [
+        239.4392523364486,
+        187.75233644859813
+      ],
+      "kind": {
+        "type": "section",
+        "parent": "dd65e618-3252-4189-bf70-5569220242d7",
+        "origin": [
+          29.954481176757255,
+          0.0,
+          0.0
+        ],
+        "normal": [
+          -1.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ],
+  "dimensions": [
+    {
+      "id": "0d86bba3-ae14-4cc7-a6a6-9a25dad7a20f",
+      "view": "dd65e618-3252-4189-bf70-5569220242d7",
+      "kind": {
+        "type": "linear",
+        "a": {
+          "instance": null,
+          "shape": {
+            "kind": "edge",
+            "name": "6a2db337-eadf-4c89-81ad-bfd56c4fd040/cap/end|6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/08c887fd-fd46-4a1a-a77b-b68af97402f0",
+            "neighbors": [
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/cap/end",
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/08c887fd-fd46-4a1a-a77b-b68af97402f0",
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/28ec7d55-f4aa-416c-8651-5413f8bfced8",
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/3251774e-916f-444a-b073-a2e149a8603f"
+            ]
+          }
+        },
+        "b": null
+      },
+      "text_at": [
+        -11.971974595684856,
+        34.54205308005075
+      ]
+    },
+    {
+      "id": "07428cdc-43ad-4896-ade6-83fda9aff53e",
+      "view": "dd65e618-3252-4189-bf70-5569220242d7",
+      "kind": {
+        "type": "diameter",
+        "edge": {
+          "instance": null,
+          "shape": {
+            "kind": "edge",
+            "name": "6a2db337-eadf-4c89-81ad-bfd56c4fd040/cap/end|6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/5282a106-f633-4939-bac9-8364c2a132fd",
+            "neighbors": [
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/cap/end",
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/5282a106-f633-4939-bac9-8364c2a132fd"
+            ]
+          }
+        }
+      },
+      "text_at": [
+        46.906530077212324,
+        24.72896896790121
+      ]
+    }
+  ]
+}

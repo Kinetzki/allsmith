@@ -5,24 +5,36 @@ import { App } from "../../src/app/App";
 import { shell } from "../../src/app/shell";
 import { FakeBackend } from "../../src/dev/fakeBackend";
 import { IDS, sampleProject } from "../../src/dev/sample";
-import { createWasmRenderer } from "../../src/features/viewport/renderer/wasm";
-import type { Command, Recovery } from "../../src/shared/contract";
+import type { Command, Project, Recovery } from "../../src/shared/contract";
+import { createWasmRenderer } from "../../src/shared/renderer/wasm";
+import { electronics } from "./electronics";
 import { FakeRenderer } from "./fakeRenderer";
+import { drawLibrary, drawScenes, lendRenderer } from "./flat";
 import { settle } from "./open";
 
 export const RENAME: Command = { type: "rename_part", part: IDS.bracket, name: "New name" };
+
+/** Prepares a project with nothing but a circuit and its board. */
+export const onlyElectronics = (content: Partial<Project> = {}) => (project: Project) => {
+  Object.assign(project, { parts: [], assemblies: [], drawings: [] }, electronics(), content);
+};
 
 interface Start {
   isOpen?: boolean;
   recovery?: Recovery;
   isDirty?: boolean;
+  prepare?(project: Project): void;
 }
 
 /** Shows the whole window on a stand-in backend. */
-export async function start({ isOpen = true, recovery = "none", isDirty = false }: Start = {}): Promise<FakeBackend> {
+export async function start({ isOpen = true, recovery = "none", isDirty = false, prepare }: Start = {}): Promise<FakeBackend> {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   shell.set({ settings: null, agents: null, question: null, notice: null, failedRecent: null, isSwitching: false });
-  const fake = new FakeBackend(sampleProject(), isOpen).install();
+  const project = sampleProject();
+  prepare?.(project);
+  const fake = new FakeBackend(project, isOpen).install();
+  drawScenes(fake);
+  drawLibrary(fake);
   if (fake.info) fake.info.recovery = recovery;
   if (isDirty) fake.change("user", [RENAME]);
   render(<App />);
@@ -36,6 +48,12 @@ export async function startWithView(): Promise<{ fake: FakeBackend; renderer: Fa
   const renderer = new FakeRenderer();
   vi.mocked(createWasmRenderer).mockResolvedValueOnce(renderer);
   return { fake: await start(), renderer };
+}
+
+/** Like `start`, with a view for pages and boards that writes down what it is told. */
+export async function startWithFlatView(prepare: (project: Project) => void) {
+  const renderer = lendRenderer();
+  return { fake: await start({ prepare }), renderer };
 }
 
 export const callsOf = (fake: FakeBackend, ...commands: string[]) =>

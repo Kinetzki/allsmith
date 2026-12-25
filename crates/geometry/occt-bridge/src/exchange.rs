@@ -33,6 +33,25 @@ pub struct StepContent {
 /// survives them: call this in the worker.
 pub fn read_step(bytes: &[u8]) -> Result<StepContent, OcctError> {
     let content = bridge::read_step(bytes)?;
-    let solids = content.solids.into_iter().map(|solid| Shape(solid.shape)).collect();
-    Ok(StepContent { solids, left_out: content.left_out })
+    Ok(StepContent { solids: Shape::from_operands(content.solids), left_out: content.left_out })
+}
+
+/// A STEP file with colours, with at least one solid.
+pub struct ColoredContent {
+    pub solids: Vec<Shape>,
+    /// sRGB, one for each face, solid after solid.
+    pub colors: Vec<[u8; 3]>,
+    /// How many shapes are no solids or could not be read.
+    pub left_out: u32,
+}
+
+/// Stretches the solids along the file's x, y and z. Other files that this one refers to are not
+/// opened. For bad bytes and bad numbers the same holds as in `read_step`.
+pub fn read_colored_step(bytes: &[u8], scale: [f64; 3]) -> Result<ColoredContent, OcctError> {
+    let content = bridge::read_colored_step(bytes, &scale)?;
+    Ok(ColoredContent {
+        solids: Shape::from_operands(content.solids),
+        colors: content.colors.as_chunks().0.to_vec(),
+        left_out: content.left_out,
+    })
 }

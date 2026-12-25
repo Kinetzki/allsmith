@@ -1,7 +1,10 @@
 //! A project that uses every feature kind, entity, constraint, joint and view type.
 #![allow(dead_code)]
 
+use std::sync::Arc;
+
 use allsmith_doc_model::*;
+use allsmith_electronics_model::testing::{every_board_item, every_circuit_item};
 use uuid::Uuid;
 
 pub fn feature_id(number: u128) -> FeatureId {
@@ -162,12 +165,25 @@ pub fn every_feature() -> Vec<Feature> {
     ]
 }
 
+/// Also holds a circuit and a board with every kind of item. Their ids differ in every project that this makes.
+pub fn electronic_project() -> Project {
+    let sample = every_circuit_item();
+    Project {
+        circuits: vec![Arc::new(sample.circuit.clone())],
+        boards: vec![Arc::new(every_board_item(&sample))],
+        symbols: sample.symbols,
+        footprints: sample.footprints,
+        ..full_project()
+    }
+}
+
+/// Without circuits and boards.
 pub fn full_project() -> Project {
     let id = |number| InstanceId(Uuid::from_u128(number));
     let instance = |number, name: &str, grounded| Instance {
         id: id(number),
         name: name.into(),
-        part: PART,
+        member: Member::Part(PART),
         grounded,
         placement: Transform { translation: [1.0, 2.0, 3.0], rotation: [0.0, 0.6, 0.0, 0.8] },
     };
@@ -200,6 +216,10 @@ pub fn full_project() -> Project {
         text_at: [5.0, -5.0],
     };
     Project {
+        circuits: Vec::new(),
+        boards: Vec::new(),
+        symbols: Vec::new(),
+        footprints: Vec::new(),
         name: "Getriebe – 変速機".into(),
         units: DisplayUnits::Inches,
         parts: vec![Part { id: PART, name: "Gehäuse".into(), features: every_feature() }],

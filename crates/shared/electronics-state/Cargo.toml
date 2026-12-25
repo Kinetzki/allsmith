@@ -1,0 +1,19 @@
+[package]
+name = "allsmith-electronics-state"
+description = "What circuits and boards show, worked out from their documents."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }

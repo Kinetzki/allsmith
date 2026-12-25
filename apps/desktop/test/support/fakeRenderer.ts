@@ -1,4 +1,5 @@
-import type { Pick, Renderer } from "../../src/features/viewport";
+import type { Pick, Renderer } from "../../src/shared/renderer/types";
+import { CallRecorder } from "./callRecorder";
 
 const WIDTH = 800;
 const HEIGHT = 600;
@@ -23,15 +24,9 @@ export const onScreen = (x: number, y: number) => ({
   clientY: HEIGHT / 2 - y * PIXELS_PER_MM,
 });
 
-/** Writes down what it is told, and refuses to be used after it was freed, like the real one. */
-export class FakeRenderer implements Renderer {
-  readonly calls: { name: string; args: unknown[] }[] = [];
+export class FakeRenderer extends CallRecorder implements Renderer {
   /** What lies under the pointer. */
   under: Pick | undefined;
-  failure: Error | undefined;
-  isFree = false;
-
-  constructor(readonly backend: "webgpu" | "webgl2" = "webgpu") {}
 
   setScene = this.record("setScene");
   updateBodies = this.record("updateBodies");
@@ -54,39 +49,5 @@ export class FakeRenderer implements Renderer {
   viewProjection(): Float32Array {
     this.check();
     return topDown();
-  }
-
-  render(): void {
-    this.check();
-    this.calls.push({ name: "render", args: [] });
-    if (this.failure) throw this.failure;
-  }
-
-  free(): void {
-    this.check();
-    this.isFree = true;
-  }
-
-  names(): string[] {
-    return this.calls.map(({ name }) => name);
-  }
-
-  count(name: string): number {
-    return this.names().filter((other) => other === name).length;
-  }
-
-  last(name: string): unknown[] | undefined {
-    return this.calls.filter((call) => call.name === name).at(-1)?.args;
-  }
-
-  private record(name: string) {
-    return (...args: unknown[]): void => {
-      this.check();
-      this.calls.push({ name, args });
-    };
-  }
-
-  private check(): void {
-    if (this.isFree) throw new Error("null pointer passed to rust");
   }
 }

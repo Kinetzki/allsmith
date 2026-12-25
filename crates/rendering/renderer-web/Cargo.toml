@@ -13,6 +13,7 @@ workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+allsmith-flat-scene.workspace = true
 allsmith-mesh-data.workspace = true
 allsmith-renderer.workspace = true
 js-sys = "0.3"
@@ -21,6 +22,7 @@ wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["AddEventListenerOptions", "Event", "EventTarget", "HtmlCanvasElement", "Performance", "Window", "console"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+allsmith-flat-scene.workspace = true
 allsmith-mesh-data.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

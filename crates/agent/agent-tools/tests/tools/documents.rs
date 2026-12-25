@@ -65,6 +65,8 @@ fn project_info_tells_what_undo_would_take_back() {
                 "parts": 1,
                 "assemblies": 0,
                 "drawings": 0,
+                "circuits": 0,
+                "boards": 0,
                 "next_undo": { "label": "Set units", "actor": "agent" },
                 "next_redo": null,
             })

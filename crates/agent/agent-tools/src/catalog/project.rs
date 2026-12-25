@@ -27,6 +27,8 @@ fn project_info(workspace: &mut dyn Workspace, _: ProjectInfo) -> Outcome {
         "parts": project.parts.len(),
         "assemblies": project.assemblies.len(),
         "drawings": project.drawings.len(),
+        "circuits": project.circuits.len(),
+        "boards": project.boards.len(),
         "next_undo": snapshot.undo,
         "next_redo": snapshot.redo,
     }))

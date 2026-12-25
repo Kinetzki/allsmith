@@ -1,12 +1,20 @@
 //! The data that goes in and out of a session.
 
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
-
-use allsmith_doc_model::{
-    AssemblyId, BodyId, Command, DrawingId, EntityId, FeatureId, InstanceId, JointId, ModelRef, PartId, Point2,
-    Project, Transform,
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+    sync::Arc,
 };
+
+use allsmith_circuit_drafter::CircuitStep;
+use allsmith_doc_model::{
+    AssemblyId, BoardId, BodyId, CircuitId, Command, ComponentId, DrawingId, EntityId, FeatureId, FootprintId,
+    InstanceId, JointId, Member, ModelRef, PageId, PartId, Point2, Project, SymbolId, Transform,
+};
+use allsmith_electronics_model::{Motion, Turn};
+use allsmith_flat_view::BoardView;
 use allsmith_kernel_proto::SketchPlane;
+use allsmith_kicad_format::LeftOut;
 use allsmith_rebuilder::{FeatureFailure, FeatureStatus};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -40,6 +48,65 @@ pub struct ChangeRequest {
     pub label: Option<String>,
 }
 
+/// A change to a schematic in the words of people, who know references and names of parts and pins, not ids.
+#[derive(Debug, Clone)]
+pub struct DraftRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub circuit: CircuitId,
+    /// All apply, or none do.
+    pub steps: Vec<CircuitStep>,
+    /// Shown in the undo history. "Edit circuit" when left out.
+    pub label: Option<String>,
+}
+
+/// Moves things on a board together.
+#[derive(Debug, Clone)]
+pub struct MoveRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub board: BoardId,
+    /// Components, loose footprints, areas, texts and drawings, by the names that scenes give them.
+    pub items: Vec<String>,
+    pub motion: Motion,
+    /// Shown in the undo history. "Move on board" when left out.
+    pub label: Option<String>,
+}
+
+/// Asks for places for the components of a board.
+#[derive(Debug, Clone)]
+pub struct ArrangeRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub board: BoardId,
+    /// Those without a place when none are chosen. Locked ones stay where they are in any case.
+    pub components: Option<BTreeSet<ComponentId>>,
+}
+
+/// How a part of the library is to be shown. It is placed at (0, 0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartPicture {
+    /// `unit` counts from 1.
+    Symbol {
+        unit: u16,
+        turn: Turn,
+        mirrored: bool,
+    },
+    Footprint,
+}
+
+/// A part as the project has it, which can differ from the library's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum ProjectPart {
+    Symbol { symbol: SymbolId },
+    Footprint { footprint: FootprintId },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct ChangeOutcome {
@@ -60,6 +127,12 @@ pub enum ChangedItem {
     Part(PartId),
     Assembly(AssemblyId),
     Drawing(DrawingId),
+    /// Also when only its nets changed.
+    Circuit(CircuitId),
+    /// Also when only its circuit changed what lies on it.
+    Board(BoardId),
+    Symbol(SymbolId),
+    Footprint(FootprintId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -136,23 +209,64 @@ pub struct PartState {
 pub struct AssemblyState {
     pub placements: BTreeMap<InstanceId, Transform>,
     pub broken_joints: BTreeMap<JointId, String>,
-    /// Instances whose part was deleted.
+    /// Instances whose part or board was deleted.
     pub missing_parts: Vec<InstanceId>,
+    /// Instances of boards that cannot be shown, and why.
+    pub without_body: BTreeMap<InstanceId, String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema, TS)]
+/// What a check found in an assembly.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct InterferenceReport {
+    pub overlaps: Vec<Interference>,
+    /// Components of boards that were not compared, because nobody has entered how high they are (D47).
+    pub unknown_heights: Vec<BoxedComponent>,
+    /// Components that were compared as boxes as high as somebody entered, because their 3D shapes are not loaded.
+    pub boxes: Vec<BoxedComponent>,
+    /// Boards that were not compared, because they have no body, and why.
+    pub without_body: BTreeMap<InstanceId, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct Interference {
     pub a: InstanceId,
+    /// What lies on the board, unless it is the board itself or a part.
+    pub a_component: Option<ComponentName>,
     pub b: InstanceId,
+    pub b_component: Option<ComponentName>,
     /// Cubic millimetres.
     pub volume: f64,
+}
+
+/// Something that lies on a board.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, TS)]
+#[ts(export)]
+pub struct ComponentName {
+    /// As scenes call it.
+    pub item: String,
+    pub reference: String,
+}
+
+/// A component on a board that a box stands in for.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct BoxedComponent {
+    pub instance: InstanceId,
+    pub component: ComponentName,
+    pub reason: String,
+    /// Whether the box is there only until the 3D shape has been read.
+    pub is_loading: bool,
+    pub is_height_known: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema, TS)]
 #[ts(export)]
 pub struct BomRow {
-    pub part: PartId,
+    /// A board is one row, with everything on it (A140).
+    #[serde(flatten)]
+    pub member: Member,
     pub name: String,
     pub quantity: u32,
 }
@@ -165,15 +279,22 @@ pub enum ExportFormat {
     Stl,
     Pdf,
     Dxf,
+    /// One zip file with everything a manufacturer of boards needs.
+    Fabrication,
+    /// A new folder with a project of KiCad 10.
+    Kicad,
 }
 
-/// STEP and STL take a model, PDF and DXF a drawing.
+/// STEP and STL take a model, PDF a drawing or a circuit, DXF a drawing, fabrication files a board. A project of KiCad
+/// gets the circuit and its board, whichever of them is named.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", content = "id", rename_all = "snake_case")]
 #[ts(export)]
 pub enum ExportTarget {
     Model(ModelRef),
     Drawing(DrawingId),
+    Circuit(CircuitId),
+    Board(BoardId),
 }
 
 #[derive(Debug, Clone)]
@@ -184,6 +305,29 @@ pub struct ExportRequest {
     pub format: ExportFormat,
     pub path: PathBuf,
     pub overwrite: bool,
+    /// Writes the factory files of a board although it has errors (D49).
+    pub despite_problems: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Exported {
+    pub path: PathBuf,
+    /// Components of boards that are not in the file, because nobody has entered how high they are.
+    pub unknown_heights: Vec<BoxedComponent>,
+    /// Components that are in it as boxes, because their 3D shapes are not loaded.
+    pub boxes: Vec<BoxedComponent>,
+    /// What KiCad has no place for.
+    pub left_out: Vec<LeftOut>,
+}
+
+/// What a flat picture shows.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum SceneRequest {
+    Page { circuit: CircuitId, page: PageId },
+    Board { board: BoardId, view: BoardView },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -200,6 +344,16 @@ pub enum SessionEvent {
     Saved {
         #[ts(type = "number")]
         revision: u64,
+    },
+    /// Copper areas and problems of a board belong to this revision now. Until then they were those of an earlier one.
+    Settled {
+        #[ts(type = "number")]
+        revision: u64,
+        board: BoardId,
+    },
+    /// Assemblies with these boards look different now. That is no change of the project.
+    ShapesLoaded {
+        boards: Vec<BoardId>,
     },
     /// Edits by others wait while a transaction runs.
     TransactionStarted {

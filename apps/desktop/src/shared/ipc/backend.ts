@@ -3,33 +3,73 @@ import { listen } from "@tauri-apps/api/event";
 
 import type {
   AgentStatus,
+  Arranged,
   AssemblyId,
+  BoardId,
   BomRow,
+  BoxedComponent,
   ChangeOutcome,
+  CheckedItem,
+  CircuitId,
+  CircuitStep,
   Command,
+  ComponentId,
   DrawingId,
   DrawingSheet,
+  Exported,
   ExportFormat,
   ExportTarget,
-  Interference,
+  FolderKind,
+  ImportedParts,
+  InterferenceReport,
+  LibraryItem,
+  LibraryRef,
+  Lifted,
+  Member,
   ModelRef,
+  Motion,
+  NetName,
+  OpenedKicad,
+  OwnLibrary,
   PartId,
+  PartKind,
   PartState,
-  PartTopology,
+  ProblemCounts,
+  Problems,
   ProjectInfo,
+  ProjectPart,
+  Query,
   RecoveryAnswer,
+  RoutingReport,
+  SceneRequest,
+  SearchPage,
   SessionEvent,
   Settings,
+  ShownTopology,
   Snapshot,
+  SnapshotUpdate,
   Theme,
+  TrackPreview,
+  TrackRequest,
+  Turn,
   Warning,
 } from "../contract";
 import { toFailure } from "./failure";
 import { decodeSceneChanges } from "./scene";
+import { toSnapshot } from "./snapshot";
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(command, args);
+  } catch (cause) {
+    throw toFailure(cause);
+  }
+}
+
+/** An answer that lacks something is a failure like a refused call. */
+function understand<T>(read: () => T): T {
+  try {
+    return read();
   } catch (cause) {
     throw toFailure(cause);
   }
@@ -50,35 +90,93 @@ export const backend = {
   change: {
     apply: (commands: Command[], label?: string) =>
       call<ChangeOutcome>("change_apply", { commands, label: label ?? null }),
+    /** Changes a schematic by what is meant. The app works out the details, such as wires that follow. */
+    draft: (circuit: CircuitId, steps: CircuitStep[], label: string) =>
+      call<ChangeOutcome>("change_draft", { circuit, steps, label }),
+    /** Moves things on a board together, by the names that the picture gives them. */
+    move: (board: BoardId, items: string[], motion: Motion, label: string) =>
+      call<ChangeOutcome>("change_move", { board, items, motion, label }),
+    /** Finds places for components, or for all that have none. This can take ten seconds. */
+    arrange: (board: BoardId, components: ComponentId[] | null) =>
+      call<Arranged>("change_arrange", { board, components }),
     preview: (part: PartId, commands: Command[]) => call<PartState>("change_preview", { part, commands }),
     undo: () => call<ChangeOutcome>("change_undo"),
     redo: () => call<ChangeOutcome>("change_redo"),
+    /** The problem is meant that breaks this rule with exactly these items. */
+    acceptProblem: (item: CheckedItem, rule: string, items: string[], note: string) =>
+      call<ChangeOutcome>("change_accept_problem", { item, rule, items, note }),
+    takeBackAccepted: (item: CheckedItem, rule: string, items: string[]) =>
+      call<ChangeOutcome>("change_take_back_accepted", { item, rule, items }),
     cancelTransaction: () => call<null>("change_cancel_transaction"),
   },
   query: {
-    snapshot: () => call<Snapshot>("query_snapshot"),
-    topology: (part: PartId) => call<PartTopology>("query_topology", { part }),
-    interference: (assembly: AssemblyId) => call<Interference[]>("query_interference", { assembly }),
+    /** The app sends only what is new since the snapshot that the window has. */
+    snapshot: async (known: Snapshot | null) => {
+      const answer = await call<SnapshotUpdate>("query_snapshot", { known: known?.revision ?? null });
+      return understand(() => toSnapshot(answer, known));
+    },
+    /** That of a board is its plate alone. */
+    topology: (of: Member) => call<ShownTopology>("query_topology", { of }),
+    /** Can take up to a minute with a large board. */
+    interference: (assembly: AssemblyId) => call<InterferenceReport>("query_interference", { assembly }),
+    /** The components on boards that a box stands in for, because their 3D shapes are missing. */
+    boxedComponents: (assembly: AssemblyId) => call<BoxedComponent[]>("query_boxed_components", { assembly }),
     billOfMaterials: (assembly: AssemblyId) => call<BomRow[]>("query_bill_of_materials", { assembly }),
+    /** For every circuit and board of the project. */
+    problemCounts: () => call<ProblemCounts[]>("query_problem_counts"),
+    problems: (item: CheckedItem) => call<Problems>("query_problems", { item }),
     sceneChanges: async (model: ModelRef, known: Record<string, string>) => {
       const buffer = await call<ArrayBuffer>("scene_changes", { model, known });
-      try {
-        return decodeSceneChanges(buffer);
-      } catch (cause) {
-        throw toFailure(cause);
-      }
+      return understand(() => decodeSceneChanges(buffer));
     },
+    /** What the flat renderer needs to get from the pieces it has, by their marks, to the page or board. */
+    flatSceneChanges: async (request: SceneRequest, known: Record<string, string>) =>
+      new Uint8Array(await call<ArrayBuffer>("flat_scene_changes", { request, known })),
     drawing: (drawing: DrawingId) => call<DrawingSheet>("drawing_render", { drawing }),
+    /** Of pins, wires, pads, tracks and the like, by their names in the picture. `null` for one that has none. */
+    nets: (request: SceneRequest, items: string[]) => call<Array<string | null>>("query_nets", { request, items }),
+    /** What has to be known of things on a board while they are moved. Refused when one of them is locked. */
+    lifted: (board: BoardId, items: string[]) => call<Lifted>("query_lifted", { board, items }),
+    /** What a click with the track tool would lay. */
+    track: (board: BoardId, request: TrackRequest) => call<TrackPreview>("query_track", { board, request }),
+  },
+  /** One job at a time. It goes on by itself, and `on.routing` tells about it after each round and at its end. */
+  routing: {
+    /** Answers as soon as the router works. Without `nets` it takes all that have open connections. */
+    start: (board: BoardId, nets: NetName[] | null) => call<RoutingReport>("routing_start", { board, nets }),
+    /** Answers when what was routed until then is on the board, whoever started the job. */
+    stop: () => call<RoutingReport | null>("routing_stop"),
+    /** The latest job, also when it is over. */
+    report: () => call<RoutingReport | null>("routing_report"),
+  },
+  library: {
+    search: (query: Query) => call<SearchPage>("library_search", { query }),
+    item: (kind: PartKind, name: LibraryRef) => call<LibraryItem>("library_item", { kind, name }),
+    /** A complete picture for the flat renderer, with the place where it is put at (0, 0). */
+    scene: async (kind: PartKind, name: LibraryRef, unit: number, turn: Turn, mirrored: boolean) =>
+      new Uint8Array(await call<ArrayBuffer>("library_scene", { kind, name, unit, turn, mirrored })),
+    /** The same for a part as the project has it. */
+    partScene: async (part: ProjectPart, unit: number) =>
+      new Uint8Array(await call<ArrayBuffer>("library_part_scene", { part, unit })),
+    /** Copies a part of the project into the user's own library. Answers what everything that was added is called there. */
+    add: (part: ProjectPart, replace: boolean) => call<LibraryRef[]>("library_add", { part, replace }),
+    own: () => call<OwnLibrary>("library_own"),
   },
   exchange: {
     importStep: (part: PartId | null) => call<ChangeOutcome | null>("exchange_import_step", { part }),
-    exportTo: (target: ExportTarget, format: ExportFormat) =>
-      call<string | null>("exchange_export", { target, format }),
+    openKicad: () => call<OpenedKicad | null>("exchange_open_kicad"),
+    /** Adds the symbols or the footprint of one file to the project. */
+    importParts: () => call<ImportedParts | null>("exchange_import_parts"),
+    /** Factory files of a board with errors are refused, unless they are wanted `despiteProblems`. */
+    exportTo: (target: ExportTarget, format: ExportFormat, despiteProblems = false) =>
+      call<Exported | null>("exchange_export", { target, format, despiteProblems }),
   },
   settings: {
     get: () => call<Settings>("settings_get"),
     setTheme: (theme: Theme) => call<Settings>("settings_set_theme", { theme }),
     forgetProject: (folder: string) => call<Settings>("settings_forget_project", { folder }),
+    chooseFolder: (kind: FolderKind) => call<Settings | null>("settings_choose_folder", { kind }),
+    usualFolder: (kind: FolderKind) => call<Settings>("settings_usual_folder", { kind }),
   },
   agent: {
     status: () => call<AgentStatus>("agent_status"),
@@ -92,6 +190,8 @@ export const backend = {
   on: {
     session: (handle: (event: SessionEvent) => void) =>
       listen<SessionEvent>("session", ({ payload }) => handle(payload)),
+    routing: (handle: (report: RoutingReport) => void) =>
+      listen<RoutingReport>("routing", ({ payload }) => handle(payload)),
     closeRequested: (handle: () => void) => listen("close-requested", handle),
     /** The user has answered the app's own question and stays. */
     closeCancelled: (handle: () => void) => listen("close-cancelled", handle),

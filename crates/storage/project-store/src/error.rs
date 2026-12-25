@@ -15,6 +15,9 @@ pub enum StoreError {
     OutsideProject { path: String },
     #[error("{path} already exists")]
     AlreadyExists { path: String },
+    /// An exported folder is only replaced as long as nothing else has written into it.
+    #[error("{path} is not replaced, because other programs have written files in it, such as {}", files.join(", "))]
+    ForeignFiles { path: String, files: Vec<String> },
     #[error("could not access {path}")]
     Io {
         path: String,

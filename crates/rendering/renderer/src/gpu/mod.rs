@@ -1,12 +1,21 @@
 mod body_buffers;
 mod device;
+mod drawable;
+mod flat;
+mod mesh_buffers;
 mod painter;
 mod pipelines;
+mod recipe;
 mod signal;
 mod targets;
 mod triad;
 mod uniforms;
+mod vertices;
 
-pub(crate) use device::Gpu;
-pub(crate) use painter::{Painter, Picture};
+pub use device::Gpu;
+pub use drawable::Drawable;
+pub use flat::FlatPainter;
+pub(crate) use flat::FlatPicture;
+pub use painter::Painter;
+pub(crate) use painter::Picture;
 use signal::Signal;

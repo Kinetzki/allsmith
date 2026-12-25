@@ -113,6 +113,26 @@ fn t_session_13_a_lost_journal_is_replaced_by_one_with_all_unsaved_work() {
 }
 
 #[test]
+fn t_store_12_a_large_journal_starts_again_with_all_unsaved_work() {
+    for can_restart in [true, false] {
+        let rig = Rig::app();
+        rig.user(vec![add_part("Saved")]).unwrap();
+        rig.session.save().unwrap();
+        rig.user(vec![add_part("A")]).unwrap();
+        rig.user(vec![add_part("Never saved")]).unwrap();
+        rig.repository.fill_journal(can_restart);
+        assert_eq!(rig.session.undo(Actor::User, None).unwrap().warnings, []);
+        assert_eq!(rig.repository.journal().len(), if can_restart { 1 } else { 3 });
+        rig.user(vec![add_part("B")]).unwrap();
+        assert_eq!(rig.repository.journal().len(), if can_restart { 2 } else { 4 });
+
+        let reopened = Rig::reopen(HostMode::App, rig.repository.clone()).unwrap();
+        reopened.session.recover(RecoveryAnswer::Restore).unwrap();
+        assert_eq!(reopened.session.snapshot().project, rig.session.snapshot().project);
+    }
+}
+
+#[test]
 fn t_store_08_unsaved_work_is_offered_after_a_crash() {
     let first = Rig::app();
     let part = first.add_box("Base", [30.0, 20.0, 10.0]);
@@ -294,7 +314,7 @@ fn a_project_opens_without_the_geometry_worker_and_heals_once_it_is_back() {
     first.session.save().unwrap();
     let kernel = Arc::new(FakeKernel::new());
     kernel.fail(part.sketch, KernelError::Unavailable { reason: "it is missing".to_owned() });
-    let deps = SessionDeps { kernel: kernel.clone(), repository: first.repository.clone() };
+    let deps = SessionDeps { kernel: kernel.clone(), repository: first.repository.clone(), library: common::library() };
     let session = Session::open(deps, HostMode::App).unwrap();
     let snapshot = session.snapshot();
     let sketch = &snapshot.parts[&part.part].features[&part.sketch];
@@ -311,7 +331,8 @@ fn t_seam_07_a_real_folder_gives_back_the_same_project() {
     let folder = tempfile::tempdir().unwrap();
     let open = |host| {
         let repository = Arc::new(FolderRepository::open(folder.path()).unwrap());
-        Session::open(SessionDeps { kernel: Arc::new(FakeKernel::new()), repository }, host)
+        let kernel = Arc::new(FakeKernel::new());
+        Session::open(SessionDeps { kernel, repository, library: common::library() }, host)
     };
     let part = allsmith_session::testing::samples::box_part("Base", [30.0, 20.0, 10.0]);
     let change = |commands| ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None };

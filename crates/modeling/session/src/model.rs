@@ -2,11 +2,15 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use allsmith_doc_model::{Assembly, AssemblyId, DocError, FeatureId, Instance, Part, PartId, Project, Transform};
-use allsmith_kernel_proto::{BodyMesh, PlacedState, Topology};
-use allsmith_rebuilder::{BuiltPart, FeatureFailure, FeatureStatus};
+use allsmith_board_solid::BoardSolid;
+use allsmith_doc_model::{
+    Assembly, AssemblyId, DocError, FeatureId, Instance, Member, Part, PartId, Project, Transform,
+};
+use allsmith_electronics_builder::ElectronicsState;
+use allsmith_kernel_proto::Topology;
+use allsmith_rebuilder::{BuiltPart, FeatureFailure, FeatureStatus, ShownBody};
 
-use crate::{AssemblyState, BomRow, ChangedItem, PartState, SessionError};
+use crate::{AssemblyState, BomRow, ChangedItem, ErrorCode, PartState, SessionError, electronics, solids::Solids};
 
 /// Immutable once made. Unchanged parts are shared between versions, so keeping old versions
 /// for undo is cheap.
@@ -20,30 +24,39 @@ pub(crate) struct Model {
 pub(crate) struct Built {
     pub parts: BTreeMap<PartId, Arc<BuiltPart>>,
     pub assemblies: BTreeMap<AssemblyId, Arc<AssemblyState>>,
+    pub electronics: ElectronicsState,
+    /// With the 3D shapes that were loaded when this version was made. `Workshop::with_loaded_shapes` adds the others.
+    pub solids: Solids,
 }
 
-/// An instance whose part exists, where the joints put it.
+/// An instance that can be shown, where the joints put it.
 pub(crate) struct Placed<'a> {
     pub instance: &'a Instance,
-    pub built: &'a BuiltPart,
+    pub shown: Shown<'a>,
     pub transform: Transform,
 }
 
-impl Placed<'_> {
-    /// `None` while the part has no geometry.
-    pub fn state(&self) -> Option<PlacedState> {
-        let name = self.instance.name.clone();
-        self.built.final_state.map(|state| PlacedState { name, state, transform: self.transform })
-    }
+pub(crate) enum Shown<'a> {
+    Part(&'a BuiltPart),
+    Board(&'a BoardSolid),
 }
 
 impl Model {
-    pub fn topology(&self, part: PartId) -> Result<Arc<Topology>, SessionError> {
-        Ok(Arc::clone(&self.built_part(part)?.topology))
+    /// Of a board only the plate.
+    pub fn topology(&self, member: Member) -> Result<Arc<Topology>, SessionError> {
+        let board = match member {
+            Member::Part(part) => return Ok(Arc::clone(&self.built_part(part)?.topology)),
+            Member::Board(board) => board,
+        };
+        self.board(board)?;
+        let no_body = |reason: &str| SessionError::new(ErrorCode::InvalidArgs, reason);
+        let solid = self.built.solids.get(&board);
+        let solid = solid.ok_or_else(|| no_body("a board has faces and edges only while it stands in an assembly"))?;
+        solid.as_ref().map(|solid| Arc::clone(&solid.plate.topology)).map_err(|reason| no_body(reason))
     }
 
-    pub fn meshes(&self, part: PartId) -> Result<Arc<Vec<BodyMesh>>, SessionError> {
-        Ok(Arc::clone(&self.built_part(part)?.meshes))
+    pub fn bodies(&self, part: PartId) -> Result<Arc<Vec<ShownBody>>, SessionError> {
+        Ok(Arc::clone(&self.built_part(part)?.bodies))
     }
 
     pub fn built_part(&self, part: PartId) -> Result<&BuiltPart, SessionError> {
@@ -54,23 +67,26 @@ impl Model {
         self.project.assembly(assembly).ok_or_else(|| not_found("assembly", assembly))
     }
 
-    /// Leaves out instances of deleted parts.
+    /// Leaves out instances of what was deleted, and boards that have no body.
     pub fn placed<'a>(&'a self, assembly: &'a Assembly) -> impl Iterator<Item = Placed<'a>> {
         let solved = self.built.assemblies.get(&assembly.id);
         assembly.instances.iter().filter_map(move |instance| {
-            let built = self.built.parts.get(&instance.part)?;
+            let shown = match instance.member {
+                Member::Part(part) => Shown::Part(self.built.parts.get(&part)?),
+                Member::Board(board) => Shown::Board(self.built.solids.get(&board)?.as_ref().ok()?),
+            };
             let placement = solved.and_then(|state| state.placements.get(&instance.id));
-            Some(Placed { instance, built, transform: placement.copied().unwrap_or(instance.placement) })
+            Some(Placed { instance, shown, transform: placement.copied().unwrap_or(instance.placement) })
         })
     }
 
     pub fn bill_of_materials(&self, assembly: AssemblyId) -> Result<Vec<BomRow>, SessionError> {
         let mut rows: Vec<BomRow> = Vec::new();
         for instance in &self.assembly(assembly)?.instances {
-            if let Some(row) = rows.iter_mut().find(|row| row.part == instance.part) {
+            if let Some(row) = rows.iter_mut().find(|row| row.member == instance.member) {
                 row.quantity += 1;
-            } else if let Some(part) = self.project.part(instance.part) {
-                rows.push(BomRow { part: part.id, name: part.name.clone(), quantity: 1 });
+            } else if let Some(name) = self.project.name_of(instance.member) {
+                rows.push(BomRow { member: instance.member, name: name.to_owned(), quantity: 1 });
             }
         }
         Ok(rows)
@@ -124,6 +140,7 @@ impl Model {
         changed.extend(assemblies.filter(|id| !same_assembly(*id)).map(ChangedItem::Assembly));
         let drawings = old.drawings.iter().chain(&new.drawings).map(|drawing| drawing.id);
         changed.extend(drawings.filter(|id| old.drawing(*id) != new.drawing(*id)).map(ChangedItem::Drawing));
+        changed.extend(electronics::changes(before, self));
         changed.sort_unstable();
         changed.dedup();
         changed

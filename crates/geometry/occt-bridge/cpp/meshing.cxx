@@ -1,5 +1,6 @@
 #include "support.hxx"
 
+#include <BRepBuilderAPI_Copy.hxx>
 #include <BRepLib_ToolTriangulatedShape.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepTools.hxx>
@@ -82,6 +83,18 @@ void append_edge(const TopoDS_Edge& edge, const TopoDS_Face& face, MeshData& mes
   mesh.edges.push_back(Range{start, static_cast<std::uint32_t>(line->NbNodes())});
 }
 
+// New faces and edges on the same curves and surfaces, without triangles.
+std::shared_ptr<Shape> copy_of(const Shape& shape)
+{
+  constexpr bool with_geometry = false, with_triangles = false;
+  std::shared_ptr<Shape> copy =
+      std::make_shared<Shape>(BRepBuilderAPI_Copy(shape.get(), with_geometry, with_triangles).Shape());
+  // Names and colours go by the number of a face.
+  if (copy->faces().Extent() != shape.faces().Extent())
+    throw std::runtime_error("the shape could not be copied");
+  return copy;
+}
+
 } // namespace
 
 MeshData tessellate(const Shape& shape, double linear, double degrees)
@@ -104,6 +117,35 @@ MeshData tessellate(const Shape& shape, double linear, double degrees)
     append_edge(edge, TopoDS::Face(faces.FindFromKey(edge).First()), mesh);
   }
   BRepTools::Clean(shape.get());
+  return mesh;
+}
+
+// A copy that keeps its triangles. Faces that cannot be meshed have none.
+std::shared_ptr<Shape> meshed(const Shape& shape, double linear, double degrees)
+{
+  std::shared_ptr<Shape> copy = copy_of(shape);
+  const BRepMesh_IncrementalMesh mesher(copy->get(), linear, false, degrees * M_PI / 180.0, true);
+  if (!mesher.IsDone())
+    throw std::runtime_error("the shape could not be tessellated");
+  return copy;
+}
+
+std::shared_ptr<Shape> without_triangles(const Shape& shape) { return copy_of(shape); }
+
+// The triangles that the bodies keep, without lines for edges.
+MeshData stored_mesh(rust::Slice<const Operand> bodies)
+{
+  MeshData mesh{};
+  for (const Operand& body : bodies)
+    for (int i = 1; i <= body.shape->faces().Extent(); ++i)
+    {
+      const TopoDS_Face& face = TopoDS::Face(body.shape->faces().FindKey(i));
+      TopLoc_Location location;
+      if (BRep_Tool::Triangulation(face, location).IsNull())
+        mesh.faces.push_back(Range{static_cast<std::uint32_t>(mesh.indices.size()), 0});
+      else
+        append_face(face, mesh);
+    }
   return mesh;
 }
 

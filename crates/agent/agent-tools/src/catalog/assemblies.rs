@@ -1,4 +1,5 @@
 use allsmith_doc_model::{AssemblyId, Command, Instance, InstanceId, Joint, JointId, Transform};
+use allsmith_session::{BoxedComponent, ComponentName, Interference, InterferenceReport};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -6,22 +7,22 @@ use serde_json::{Value, json};
 use crate::{
     changes::{self, to_json},
     labels::{self, Labels},
-    schema,
+    pages, schema,
     tool::{Outcome, Tool},
     workspace::Workspace,
 };
 
 const EDIT_ASSEMBLY: &str = "\
-Changes an assembly by a list of `edits`, applied in order as one change. An instance is one placed copy of a part, so \
-the same part can be used many times.
+Changes an assembly by a list of `edits`, applied in order as one change. An instance is one placed copy of a part or \
+board, which can be used many times.
 
-add_instance puts a part in the assembly. `placement` is {translation: [x, y, z], rotation: [x, y, z, w]}: a unit \
-quaternion turns the part, then it is moved. A quarter turn about Z is [0, 0, 0.7071068, 0.7071068], no turn is [0, 0, \
+add_instance takes a `part` or a `board`. `placement` is {translation: [x, y, z], rotation: [x, y, z, w]}: a unit \
+quaternion turns it, then it is moved. A quarter turn about Z is [0, 0, 0.7071068, 0.7071068], no turn is [0, 0, \
 0, 1]. Set `grounded` on the instance that stays put.
 
 add_joint places its `child` instance relative to its `parent` by lining up two frames. A frame is {type: \"origin\"} \
-(the part's own origin and axes) or {type: \"shape\", shape: <reference>} with a face or edge from get_topology of that \
-part: its Z axis is the face normal or the axis. With `flip` true two faces meet face to face, and faces that look in \
+(its own origin and axes) or {type: \"shape\", shape: <reference>} with a face or edge from get_topology of its part or \
+board: its Z axis is the face normal or the axis. With `flip` true two faces meet face to face, and faces that look in \
 opposite directions on their parts (a left and a right side, a top and a bottom) meet without turning the child. \
 Otherwise they look the same way. `motion` is rigid, or gives the current angle or distance along the parent's Z axis. \
 A joint overrides the child's own placement. A loop of joints is refused with JOINT_CYCLE.
@@ -36,10 +37,18 @@ instance: {id: \"pin\", part: \"<uuid>\"}}, {type: \"add_joint\", joint: {parent
 \"rigid\"}}}]";
 
 const CHECK_INTERFERENCE: &str = "\
-Lists every pair of instances in an assembly that overlap, `a` and `b`, with the shared `volume` in cubic millimetres. \
-Parts that only touch are not listed.";
+Lists every pair in an assembly that overlaps, with the shared `volume` in cubic millimetres. `a` and `b` are \
+instances. `a_component` and `b_component` name what lies on a board, such as U3, and are missing where the board \
+itself or a part is meant. Things that only touch are not listed, and neither is what lies on one board among itself.
 
-const GET_BOM: &str = "Returns the bill of materials of an assembly: every part used, with its quantity.";
+`unknown_heights` lists components that were not compared, because they have no 3D shape and nobody has said how high \
+they are. Enter it with edit_board, set_height, and check again. `boxes` lists those whose 3D shape \
+cannot be used or is still loading, so that a box of that height was compared in its place. `without_body` lists \
+boards without a usable outline.";
+
+const GET_BOM: &str = "\
+Returns the bill of materials of an assembly: every part and board used, with its quantity. A board is one row, \
+whatever is on it.";
 
 /// Fields of instances, joints and edits that name an instance or joint.
 const LINKS: [&str; 2] = ["instance", "joint"];
@@ -120,8 +129,47 @@ fn edit_assembly(workspace: &mut dyn Workspace, arguments: EditAssembly, labels:
 
 fn check_interference(workspace: &mut dyn Workspace, arguments: AssemblyQuery) -> Outcome {
     let revision = workspace.snapshot().revision;
-    let overlaps = workspace.interference(arguments.assembly)?;
-    Ok(json!({ "revision": revision, "overlaps": to_json(&overlaps)? }))
+    let InterferenceReport { overlaps, unknown_heights, boxes, without_body } =
+        workspace.interference(arguments.assembly)?;
+    let total = overlaps.len();
+    let overlaps = pages::first_of(&overlaps.iter().map(overlap).collect::<Vec<_>>())?["first"].take();
+    Ok(json!({
+        "revision": revision,
+        "overlaps": overlaps,
+        "total": total,
+        "unknown_heights": boxed(&unknown_heights),
+        "boxes": boxed(&boxes),
+        "without_body": without_body,
+    }))
+}
+
+fn overlap(found: &Interference) -> Value {
+    let mut shown = json!({ "a": found.a, "b": found.b, "volume": found.volume });
+    for (name, component) in [("a_component", &found.a_component), ("b_component", &found.b_component)] {
+        if let Some(component) = component {
+            shown[name] = json!(shown_name(component));
+        }
+    }
+    shown
+}
+
+/// Something without a reference, such as a mounting hole, is called by its item.
+fn shown_name(component: &ComponentName) -> &str {
+    if component.reference.is_empty() { &component.item } else { &component.reference }
+}
+
+/// Those of one instance with the same reason together, because hundreds can have the same.
+pub fn boxed(components: &[BoxedComponent]) -> Vec<Value> {
+    let mut groups: Vec<((InstanceId, &str), Vec<&str>)> = Vec::new();
+    for BoxedComponent { instance, component, reason, .. } in components {
+        let key = (*instance, reason.as_str());
+        match groups.iter_mut().find(|(known, _)| *known == key) {
+            Some((_, names)) => names.push(shown_name(component)),
+            None => groups.push((key, vec![shown_name(component)])),
+        }
+    }
+    let shown = |((instance, reason), names)| json!({ "instance": instance, "reason": reason, "components": names });
+    groups.into_iter().map(shown).collect()
 }
 
 fn get_bom(workspace: &mut dyn Workspace, arguments: AssemblyQuery) -> Outcome {

@@ -42,7 +42,7 @@ fn instances_of_a_part_with_the_longest_name_get_names_that_load_again() {
     for _ in 0..11 {
         let instance = Instance {
             id: InstanceId::new(),
-            part: PART,
+            member: Member::Part(PART),
             name: String::new(),
             placement: Transform::IDENTITY,
             grounded: false,

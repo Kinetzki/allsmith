@@ -1,0 +1,195 @@
+{
+  "id": "e72d6298-37dc-426d-92f0-35f34c46e8a7",
+  "name": "Part 1",
+  "features": [
+    {
+      "id": "f4aba05b-277a-4fcf-9242-f1a3109e4755",
+      "name": "Sketch 1",
+      "kind": {
+        "type": "sketch",
+        "sketch": {
+          "plane": {
+            "type": "xy",
+            "offset": 0.0
+          },
+          "entities": [
+            {
+              "id": "14321b15-f562-49c3-a07b-2fc69441e2fe",
+              "construction": false,
+              "geometry": {
+                "type": "point",
+                "at": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            {
+              "id": "4a0707c0-3df6-4bea-83af-99aaca28bf3d",
+              "construction": false,
+              "geometry": {
+                "type": "point",
+                "at": [
+                  60.30150967572538,
+                  0.0
+                ]
+              }
+            },
+            {
+              "id": "2066c07f-d251-402b-963f-bf53c67f0866",
+              "construction": false,
+              "geometry": {
+                "type": "point",
+                "at": [
+                  60.30150967572538,
+                  40.20100592368813
+                ]
+              }
+            },
+            {
+              "id": "d493a094-37a8-42a6-a717-f63e1fbb1dc1",
+              "construction": false,
+              "geometry": {
+                "type": "point",
+                "at": [
+                  0.0,
+                  40.20100592368813
+                ]
+              }
+            },
+            {
+              "id": "60e1af34-6285-4eff-95e8-89a388d07657",
+              "construction": false,
+              "geometry": {
+                "type": "line",
+                "start": "14321b15-f562-49c3-a07b-2fc69441e2fe",
+                "end": "4a0707c0-3df6-4bea-83af-99aaca28bf3d"
+              }
+            },
+            {
+              "id": "28ec7d55-f4aa-416c-8651-5413f8bfced8",
+              "construction": false,
+              "geometry": {
+                "type": "line",
+                "start": "4a0707c0-3df6-4bea-83af-99aaca28bf3d",
+                "end": "2066c07f-d251-402b-963f-bf53c67f0866"
+              }
+            },
+            {
+              "id": "08c887fd-fd46-4a1a-a77b-b68af97402f0",
+              "construction": false,
+              "geometry": {
+                "type": "line",
+                "start": "2066c07f-d251-402b-963f-bf53c67f0866",
+                "end": "d493a094-37a8-42a6-a717-f63e1fbb1dc1"
+              }
+            },
+            {
+              "id": "3251774e-916f-444a-b073-a2e149a8603f",
+              "construction": false,
+              "geometry": {
+                "type": "line",
+                "start": "d493a094-37a8-42a6-a717-f63e1fbb1dc1",
+                "end": "14321b15-f562-49c3-a07b-2fc69441e2fe"
+              }
+            },
+            {
+              "id": "c1aaf801-d06a-4e4c-8353-ef96cf91359a",
+              "construction": false,
+              "geometry": {
+                "type": "point",
+                "at": [
+                  30.15075483786269,
+                  20.100502961844064
+                ]
+              }
+            },
+            {
+              "id": "5282a106-f633-4939-bac9-8364c2a132fd",
+              "construction": false,
+              "geometry": {
+                "type": "circle",
+                "center": "c1aaf801-d06a-4e4c-8353-ef96cf91359a",
+                "radius": 7.537688709465673
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "id": "c8e0c4d8-9394-47d1-8bec-a3bd691207da",
+              "rule": {
+                "type": "fixed",
+                "point": "14321b15-f562-49c3-a07b-2fc69441e2fe",
+                "at": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            {
+              "id": "e0729a43-f990-41b4-8570-ebd623b701ee",
+              "rule": {
+                "type": "horizontal",
+                "line": "60e1af34-6285-4eff-95e8-89a388d07657"
+              }
+            },
+            {
+              "id": "26c48c47-24ce-4666-a657-34cfe071c02c",
+              "rule": {
+                "type": "vertical",
+                "line": "28ec7d55-f4aa-416c-8651-5413f8bfced8"
+              }
+            },
+            {
+              "id": "c87612d2-3bd1-4bc4-a57d-f433d7ec133a",
+              "rule": {
+                "type": "horizontal",
+                "line": "08c887fd-fd46-4a1a-a77b-b68af97402f0"
+              }
+            },
+            {
+              "id": "36f7eca4-ca37-45fa-9827-3d285b65d209",
+              "rule": {
+                "type": "vertical",
+                "line": "3251774e-916f-444a-b073-a2e149a8603f"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6a2db337-eadf-4c89-81ad-bfd56c4fd040",
+      "name": "Extrude 1",
+      "kind": {
+        "type": "extrude",
+        "sketch": "f4aba05b-277a-4fcf-9242-f1a3109e4755",
+        "distance": 12.7,
+        "direction": "normal",
+        "operation": {
+          "type": "new_body"
+        }
+      }
+    },
+    {
+      "id": "e2f40335-1519-4e04-a7cb-6fd380fd9db2",
+      "name": "Fillet 1",
+      "kind": {
+        "type": "fillet",
+        "edges": [
+          {
+            "kind": "edge",
+            "name": "6a2db337-eadf-4c89-81ad-bfd56c4fd040/cap/end|6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/60e1af34-6285-4eff-95e8-89a388d07657",
+            "neighbors": [
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/cap/end",
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/28ec7d55-f4aa-416c-8651-5413f8bfced8",
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/3251774e-916f-444a-b073-a2e149a8603f",
+              "6a2db337-eadf-4c89-81ad-bfd56c4fd040/side/60e1af34-6285-4eff-95e8-89a388d07657"
+            ]
+          }
+        ],
+        "radius": 4.0
+      }
+    }
+  ]
+}

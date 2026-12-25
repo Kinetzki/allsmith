@@ -35,7 +35,7 @@ interface Drag {
 }
 
 /** Drawing, selecting and dragging with the left button. Other buttons move the camera. */
-export function usePointer(open: OpenSketch, view: SketchView) {
+export function usePointer(open: OpenSketch, view: SketchView, isLocked: boolean) {
   const [pointer, setPointer] = useState<Anchor | null>(null);
   const drag = useRef<Drag>(undefined);
   const previewer = useRef(new Previewer());
@@ -96,6 +96,7 @@ export function usePointer(open: OpenSketch, view: SketchView) {
       return;
     }
     toggleSelected(shape.id, extend);
+    if (isLocked) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { shape, figure, from: place.at, screen: place.screen, edits: null };
   };

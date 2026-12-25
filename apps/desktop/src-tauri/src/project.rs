@@ -7,13 +7,16 @@ use std::{
 };
 
 use allsmith_project_store::ProjectRepository;
+use allsmith_router_client::Router;
+use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::{ErrorCode, HostMode, Recovery, Session, SessionDeps, SessionError};
 use serde::Serialize;
 use ts_rs::TS;
 
 use crate::{
     agent_access::AgentChannel,
-    events::{self, SessionEvents},
+    events::{Event, Events},
+    snapshots::Shown,
 };
 
 const RELEASE_WAIT: Duration = Duration::from_secs(2);
@@ -33,7 +36,9 @@ pub struct ProjectInfo {
 pub struct OpenProject {
     pub folder: PathBuf,
     pub session: Arc<Session>,
+    pub jobs: Arc<RoutingJobs>,
     pub agents: AgentChannel,
+    pub shown: Shown,
     deps: SessionDeps,
 }
 
@@ -46,9 +51,16 @@ impl OpenProject {
         }
     }
 
+    /// With what the router has done by now, which ends its job.
+    pub fn save_all(&self) -> Result<(), SessionError> {
+        self.jobs.finish();
+        self.session.save()
+    }
+
     /// The project stays open, for agents as well, when its unsaved work cannot be discarded.
     fn close(&self, discard_unsaved: bool) -> Result<(), SessionError> {
         self.session.close(discard_unsaved)?;
+        self.jobs.give_up();
         self.agents.stop();
         Ok(())
     }
@@ -57,23 +69,28 @@ impl OpenProject {
 /// Holds at most one open project.
 pub struct Projects {
     connect: Connect,
-    events: SessionEvents,
+    router: Arc<dyn Router>,
+    events: Events,
     open: RwLock<Option<Arc<OpenProject>>>,
     /// Held during the whole of opening, closing and reloading, so that these never overlap.
     switching: Mutex<()>,
 }
 
 impl Projects {
-    pub fn new(connect: Connect, events: SessionEvents) -> Self {
-        Self { connect, events, open: RwLock::new(None), switching: Mutex::new(()) }
+    pub fn new(connect: Connect, router: Arc<dyn Router>, events: Events) -> Self {
+        Self { connect, router, events, open: RwLock::new(None), switching: Mutex::new(()) }
     }
 
     pub fn current(&self) -> Option<Arc<OpenProject>> {
         self.open.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
+    pub fn opened(&self) -> Result<Arc<OpenProject>, SessionError> {
+        self.current().ok_or_else(no_project)
+    }
+
     pub fn session(&self) -> Result<Arc<Session>, SessionError> {
-        self.current().map(|project| Arc::clone(&project.session)).ok_or_else(no_project)
+        self.opened().map(|project| Arc::clone(&project.session))
     }
 
     /// Includes a change that is still being built.
@@ -101,7 +118,7 @@ impl Projects {
 
     pub fn reload(&self) -> Result<Arc<OpenProject>, SessionError> {
         let _turn = self.switching.lock().unwrap_or_else(PoisonError::into_inner);
-        let current = self.current().ok_or_else(no_project)?;
+        let current = self.opened()?;
         self.read_again(&current)
     }
 
@@ -127,8 +144,13 @@ impl Projects {
 
     fn start(&self, folder: &Path, deps: SessionDeps) -> Result<Arc<OpenProject>, SessionError> {
         let session = Arc::new(Session::open(deps.clone(), HostMode::App)?);
-        events::forward(&session, Arc::clone(&self.events));
-        Ok(Arc::new(OpenProject { folder: folder.to_owned(), session, agents: AgentChannel::default(), deps }))
+        let events = Arc::clone(&self.events);
+        session.subscribe(Box::new(move |event| events(Event::Session(event))));
+        let events = Arc::clone(&self.events);
+        let progress = move |report: &_| events(Event::Routing(report));
+        let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), Arc::clone(&self.router), progress));
+        let (agents, shown) = (AgentChannel::default(), Shown::default());
+        Ok(Arc::new(OpenProject { folder: folder.to_owned(), session, jobs, agents, shown, deps }))
     }
 
     fn show(&self, project: Option<Arc<OpenProject>>) {
@@ -239,6 +261,7 @@ pub mod commands {
         background::run(move || desktop.projects.close(discard)).await
     }
 
+    /// While the router works, its job goes on and counts as unsaved. Whoever wants to leave stops it first.
     #[tauri::command]
     pub async fn project_save(desktop: State<'_, Arc<Desktop>>) -> Result<(), SessionError> {
         let session = desktop.projects.session()?;

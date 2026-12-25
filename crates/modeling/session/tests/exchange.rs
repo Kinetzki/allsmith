@@ -6,13 +6,14 @@ use std::{
 };
 
 use allsmith_doc_model::{
-    Command, DrawingId, DrawingView, FeatureKind, ModelRef, PartId, Sheet, ViewDirection, ViewId, ViewKind,
+    CircuitId, Command, DrawingId, DrawingView, FeatureKind, ModelRef, PartId, Sheet, ViewDirection, ViewId, ViewKind,
 };
+use allsmith_electronics_model::testing::Sample;
 use allsmith_kernel_proto::KernelError;
 use allsmith_project_store::FolderRepository;
 use allsmith_session::{
     Actor, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, Session, SessionDeps, SessionError,
-    testing::FakeKernel,
+    testing::{FakeKernel, samples::electronics},
 };
 use common::{Rig, code};
 
@@ -24,7 +25,8 @@ fn export(
     path: &str,
     overwrite: bool,
 ) -> Result<PathBuf, SessionError> {
-    session.export(ExportRequest { actor, target, format, path: path.into(), overwrite })
+    let request = ExportRequest { actor, target, format, path: path.into(), overwrite, despite_problems: false };
+    session.export(request).map(|exported| exported.path)
 }
 
 #[test]
@@ -63,6 +65,32 @@ fn exports_need_a_matching_target_and_never_overwrite_unasked() {
     export(&rig.session, Actor::User, solid, ExportFormat::Step, "../b", false).unwrap();
     rig.repository.fail_saves(true);
     assert_eq!(code(run(solid, ExportFormat::Step, "c.step", false)), ErrorCode::SaveFailed);
+}
+
+/// What KiCad makes of it is tested in kicad-format, and the folder on the disk in project-store.
+#[test]
+fn a_circuit_and_its_board_become_one_folder_for_kicad() {
+    let rig = Rig::app();
+    let sample = Sample::new().with("R", &["R1", "R2"]).connect("A", &[("R1", "2"), ("R2", "1")]);
+    let (circuit, board) = (sample.circuit.id, sample.board());
+    let id = board.id;
+    rig.user(electronics(&sample, board)).unwrap();
+    let run =
+        |target, path, overwrite| export(&rig.session, Actor::Agent, target, ExportFormat::Kicad, path, overwrite);
+    for (target, folder) in [(ExportTarget::Circuit(circuit), "Divider"), (ExportTarget::Board(id), "Same")] {
+        assert_eq!(run(target, folder, false).unwrap(), Path::new(folder));
+        for ending in ["kicad_pro", "kicad_sch", "kicad_pcb"] {
+            let file = format!("{folder}/{folder}.{ending}");
+            assert!(rig.repository.export(&file).is_some(), "{file}");
+        }
+        assert_eq!(code(run(target, folder, false)), ErrorCode::FileExists);
+        run(target, folder, true).unwrap();
+    }
+    assert_eq!(code(run(ExportTarget::Circuit(circuit), "../Divider", false)), ErrorCode::PathOutsideProject);
+    assert_eq!(code(run(ExportTarget::Circuit(CircuitId::new()), "None", false)), ErrorCode::NotFound);
+    let pdf = export(&rig.session, Actor::Agent, ExportTarget::Circuit(circuit), ExportFormat::Pdf, "pages.pdf", false);
+    assert_eq!(pdf.unwrap(), Path::new("pages.pdf"));
+    assert!(rig.repository.export("pages.pdf").unwrap().starts_with(b"%PDF"));
 }
 
 #[test]
@@ -155,10 +183,10 @@ fn a_step_file_becomes_a_fixed_feature() {
     assert_eq!(part.name, "Gear box");
     let FeatureKind::Imported { source_name, .. } = &part.features[0].kind else { panic!("{:?}", part.features) };
     assert_eq!(source_name, "Gear box.step");
-    assert_eq!(rig.session.meshes(part.id).unwrap().len(), 1);
+    assert_eq!(rig.session.bodies(part.id).unwrap().len(), 1);
     assert_eq!(snapshot.undo.as_ref().unwrap().label, "Import STEP");
     import(rig.base(), "models/Gear box.step", Some(part.id)).unwrap();
-    assert_eq!(rig.session.meshes(part.id).unwrap().len(), 2);
+    assert_eq!(rig.session.bodies(part.id).unwrap().len(), 2);
 
     let before = rig.fingerprint();
     let refused = [
@@ -181,7 +209,7 @@ fn unusable_paths_are_the_callers_mistake() {
     let folder = tempfile::tempdir().unwrap();
     let repository = Arc::new(FolderRepository::open(folder.path()).unwrap());
     let kernel = Arc::new(FakeKernel::new());
-    let session = Session::open(SessionDeps { kernel, repository }, HostMode::App).unwrap();
+    let session = Session::open(SessionDeps { kernel, repository, library: common::library() }, HostMode::App).unwrap();
     let part = allsmith_session::testing::samples::box_part("Base", [30.0, 20.0, 10.0]);
     let commands = part.commands.clone();
     let request = allsmith_session::ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None };

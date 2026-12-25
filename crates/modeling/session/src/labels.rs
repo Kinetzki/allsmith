@@ -3,6 +3,10 @@
 
 use allsmith_doc_model::Command;
 
+pub(crate) const ARRANGE: &str = "Suggest placement";
+pub(crate) const EDIT_CIRCUIT: &str = "Edit circuit";
+pub(crate) const MOVE_ON_BOARD: &str = "Move on board";
+
 pub(crate) fn label(commands: &[Command]) -> String {
     match commands {
         [] => "Change".to_owned(),
@@ -43,6 +47,20 @@ fn describe(command: &Command) -> String {
         Command::AddDimension { .. } => "Add dimension",
         Command::EditDimension { .. } => "Edit dimension",
         Command::DeleteDimension { .. } => "Delete dimension",
+        Command::AddCircuit { .. } => "Add circuit",
+        Command::RenameCircuit { .. } => "Rename circuit",
+        Command::DeleteCircuit { .. } => "Delete circuit",
+        Command::EditCircuit { .. } => EDIT_CIRCUIT,
+        Command::AddBoard { .. } => "Add board",
+        Command::RenameBoard { .. } => "Rename board",
+        Command::DeleteBoard { .. } => "Delete board",
+        Command::EditBoard { .. } => "Edit board",
+        Command::AddSymbol { .. } => "Add symbol",
+        Command::EditSymbol { .. } => "Edit symbol",
+        Command::DeleteSymbol { .. } => "Delete symbol",
+        Command::AddFootprint { .. } => "Add footprint",
+        Command::EditFootprint { .. } => "Edit footprint",
+        Command::DeleteFootprint { .. } => "Delete footprint",
     };
     fixed.to_owned()
 }

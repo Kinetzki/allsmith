@@ -1,5 +1,6 @@
 import type { SketchEdit } from "../../shared/contract";
 import { newId } from "../../shared/model/ids";
+import { useRoutedBoard } from "../../shared/state/routing";
 import { session, useSession } from "../../shared/state/session";
 import { finishTask, workspace } from "../../shared/state/workspace";
 import { allAccepted, commit, editor, openInput, type SketchRef, useEditor } from "./editor";
@@ -13,6 +14,7 @@ export function useSketchCommands(target: SketchRef) {
   const open = useSketch(target);
   const selected = useEditor((state) => state.selected);
   const isWaiting = useSession((state) => state.pending > 0);
+  const isLocked = useRoutedBoard({ type: "sketch", ...target }) !== undefined;
   const shapes = selected.flatMap((id) => open?.figure.byId.get(id) ?? []);
   const constraintIds = selected.filter((id) => open?.sketch.constraints.some((constraint) => constraint.id === id));
   const removal: SketchEdit[] = [
@@ -68,9 +70,10 @@ export function useSketchCommands(target: SketchRef) {
   return {
     open,
     shapes,
-    canConstrain: (tool: ConstraintTool) => !isWaiting && constraintsFor(tool, shapes).length > 0,
-    canDimension: dimensionFor(shapes) !== undefined,
-    canRemove: !isWaiting && removal.length > 0,
+    isLocked,
+    canConstrain: (tool: ConstraintTool) => !isLocked && !isWaiting && constraintsFor(tool, shapes).length > 0,
+    canDimension: !isLocked && dimensionFor(shapes) !== undefined,
+    canRemove: !isLocked && !isWaiting && removal.length > 0,
     constrain,
     addDimension,
     remove,

@@ -1,10 +1,16 @@
+use std::sync::Arc;
+
+use allsmith_electronics_model::{
+    Board, BoardEdit, Circuit, CircuitEdit, Footprint, FootprintEdit, Symbol, SymbolEdit,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    AssemblyId, Dimension, DimensionId, DisplayUnits, DrawingId, DrawingView, Feature, FeatureId, FeatureKind,
-    Instance, InstanceId, Joint, JointId, PartId, Sheet, SketchEdit, TitleBlock, Transform, ViewId,
+    AssemblyId, BoardId, CircuitId, Dimension, DimensionId, DisplayUnits, DrawingId, DrawingView, Feature, FeatureId,
+    FeatureKind, FootprintId, Instance, InstanceId, Joint, JointId, PartId, Sheet, SketchEdit, SymbolId, TitleBlock,
+    Transform, ViewId,
 };
 
 /// Every change to a project. Ids left out by the caller are generated while deserializing,
@@ -151,5 +157,61 @@ pub enum Command {
     DeleteDimension {
         drawing: DrawingId,
         dimension: DimensionId,
+    },
+
+    AddCircuit {
+        circuit: Arc<Circuit>,
+    },
+    RenameCircuit {
+        circuit: CircuitId,
+        name: String,
+    },
+    /// Also deletes its board (A115).
+    DeleteCircuit {
+        circuit: CircuitId,
+    },
+    /// Applies the edits in order as one change.
+    EditCircuit {
+        circuit: CircuitId,
+        edits: Vec<CircuitEdit>,
+    },
+
+    AddBoard {
+        board: Arc<Board>,
+    },
+    RenameBoard {
+        board: BoardId,
+        name: String,
+    },
+    DeleteBoard {
+        board: BoardId,
+    },
+    /// Applies the edits in order as one change.
+    EditBoard {
+        board: BoardId,
+        edits: Vec<BoardEdit>,
+    },
+
+    AddSymbol {
+        symbol: Arc<Symbol>,
+    },
+    /// Corrects the project's copy. Every component with it follows.
+    EditSymbol {
+        symbol: SymbolId,
+        edits: Vec<SymbolEdit>,
+    },
+    DeleteSymbol {
+        symbol: SymbolId,
+    },
+    AddFootprint {
+        footprint: Arc<Footprint>,
+    },
+    /// Corrects the project's copy. Every component with it follows.
+    EditFootprint {
+        footprint: FootprintId,
+        edits: Vec<FootprintEdit>,
+    },
+    DeleteFootprint {
+        footprint: FootprintId,
     },
 }

@@ -25,7 +25,7 @@ interface SketchPanelProps {
 export const SketchPanel = (props: SketchPanelProps) => <Panel key={props.target.feature} {...props} />;
 
 function Panel({ target, plane }: SketchPanelProps) {
-  const { open, canRemove, remove } = useSketchCommands(target);
+  const { open, isLocked, canRemove, remove } = useSketchCommands(target);
   const units = useProject()?.units ?? "millimeters";
   const failure = useEditor((state) => state.failure);
   const isMoving = useEditor((state) => state.isMoving);
@@ -40,7 +40,9 @@ function Panel({ target, plane }: SketchPanelProps) {
           {failure && <ErrorNote>{fieldReason(failure)}</ErrorNote>}
           {!plane && <p>{missingPlaneHint(open.status)}</p>}
           <div className="sk-actions">
-            <Button onClick={() => editor.set({ isMoving: !isMoving })}>Change plane</Button>
+            <Button disabled={isLocked} onClick={() => editor.set({ isMoving: !isMoving })}>
+              Change plane
+            </Button>
             <Button icon="delete" disabled={!canRemove} onClick={() => void remove()}>
               Delete selected
             </Button>
@@ -48,7 +50,7 @@ function Panel({ target, plane }: SketchPanelProps) {
         </div>
         {isMoving && <PlaneChange open={open} units={units} onDone={() => editor.set({ isMoving: false })} />}
       </Section>
-      <ConstraintList open={open} units={units} />
+      <ConstraintList {...{ open, units, isLocked }} />
     </>
   );
 }
@@ -82,7 +84,7 @@ function Hint() {
   return <p>{TOOL_HINTS[tool][clicks]}</p>;
 }
 
-function ConstraintList({ open, units }: { open: OpenSketch; units: DisplayUnits }) {
+function ConstraintList({ open, units, isLocked }: { open: OpenSketch; units: DisplayUnits; isLocked: boolean }) {
   const selected = useEditor((state) => state.selected);
   const conflicts = useEditor((state) => state.conflicts);
   const isWaiting = useSession((state) => state.pending > 0);
@@ -111,6 +113,7 @@ function ConstraintList({ open, units }: { open: OpenSketch; units: DisplayUnits
                 <button
                   type="button"
                   className="sk-value"
+                  disabled={isLocked}
                   aria-label={`Edit ${label} ${amount}`}
                   onClick={() => openInput({ rule, constraint: id })}
                 >
@@ -120,7 +123,7 @@ function ConstraintList({ open, units }: { open: OpenSketch; units: DisplayUnits
               <IconButton
                 icon="delete"
                 label={`Delete ${label}`}
-                disabled={isWaiting}
+                disabled={isLocked || isWaiting}
                 onClick={() => {
                   editor.set({ selected: [] });
                   void commit(open, [{ type: "remove_constraint", constraint: id }], "Delete constraint");

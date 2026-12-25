@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
 
-import type { ChangedItem, ModelRef, Project } from "../../shared/contract";
+import type { Member, ModelRef, Project } from "../../shared/contract";
 import { type Failure, toFailure } from "../../shared/ipc/failure";
-import { onChanged, session, useSession } from "../../shared/state/session";
+import { assemblyOf } from "../../shared/model/lookup";
+import { memberId } from "../../shared/model/members";
+import { oneAtATime } from "../../shared/state/oneAtATime";
+import { onChanged, onShapesLoaded, session, useSession } from "../../shared/state/session";
 import { loadTopology } from "../../shared/state/topology";
-import { shownParts } from "./scene/sceneBody";
+import { shownMembers } from "./scene/sceneBody";
 import type { ViewportController } from "./ViewportController";
 
-/** Whether a change can have altered what a model looks like. */
-function affects(changed: ChangedItem[], model: ModelRef, project: Project): boolean {
-  const parts = shownParts(project, model);
-  return changed.some(
-    (item) =>
-      (item.type === model.type && item.id === model.id) || (item.type === "part" && parts.includes(item.id)),
-  );
+/** Whether a model looks different when one of these has changed: itself, or a part or board that stands in it. */
+function isMadeOf(ids: string[], model: ModelRef, project: Project | undefined): boolean {
+  const members = assemblyOf(project, model)?.instances.map(memberId) ?? [];
+  return [model.id, ...members].some((id) => ids.includes(id));
 }
 
 interface SceneState {
@@ -45,34 +45,45 @@ export function useScene(controller: ViewportController | undefined, model: Mode
         if (isCurrent) setState((previous) => ({ ...previous, failure }));
       }
     };
-    const showScene = () =>
+    // While the shapes of a board are being loaded, there is news every few moments.
+    const showScene = oneAtATime(() =>
       run(async () => {
+        if (!isCurrent) return;
         const { bodyCount } = await controller.show(shown);
         if (isCurrent) setState(({ updates }) => ({ failure: null, isEmpty: bodyCount === 0, updates: updates + 1 }));
-      });
-    const loadParts = (parts: string[]) => run(async () => void (await Promise.all(parts.map(loadTopology))));
+      }),
+    );
+    const loadTopologies = (members: Member[]) => run(async () => void (await Promise.all(members.map(loadTopology))));
 
     const { snapshot } = session.get();
+    let noted = snapshot?.revision;
     if (snapshot) controller.noteChange(snapshot.revision, true);
     void showScene();
-    if (snapshot) void loadParts(shownParts(snapshot.project, shown));
+    if (snapshot) void loadTopologies(shownMembers(snapshot, shown));
 
-    const stop = onChanged((changed, revision) => {
-      const project = session.get().snapshot?.project;
-      const isAffected = project !== undefined && affects(changed, shown, project);
+    const stopChanges = onChanged((changed, revision) => {
+      // A board is named once more when its copper has caught up, which nobody sees in 3D.
+      if (revision === noted) return;
+      noted = revision;
+      const { snapshot } = session.get();
+      const ids = changed.flatMap((item) => ("id" in item ? [item.id] : []));
+      const isAffected = isMadeOf(ids, shown, snapshot?.project);
       controller.noteChange(revision, isAffected);
-      if (!isAffected) {
+      if (!snapshot || !isAffected) {
         setState((previous) => ({ ...previous, updates: previous.updates + 1 }));
         return;
       }
       void showScene();
-      const touched = new Set(changed.flatMap((item) => (item.type === "part" ? [item.id] : [])));
-      const assemblyChanged = changed.some((item) => item.type === "assembly");
-      void loadParts(shownParts(project, shown).filter((part) => assemblyChanged || touched.has(part)));
+      const isTouched = (member: Member) => ids.includes(shown.id) || ids.includes(memberId(member));
+      void loadTopologies(shownMembers(snapshot, shown).filter(isTouched));
+    });
+    const stopShapes = onShapesLoaded((boards) => {
+      if (isMadeOf(boards, shown, session.get().snapshot?.project)) void showScene();
     });
     return () => {
       isCurrent = false;
-      stop();
+      stopChanges();
+      stopShapes();
     };
   }, [controller, type, id, epoch]);
 

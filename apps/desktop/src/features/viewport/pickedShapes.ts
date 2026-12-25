@@ -1,10 +1,13 @@
-import type { DimensionTarget, PartId, Project } from "../../shared/contract";
-import { isSameRef, type PickedShape } from "../../shared/state/selection";
+import type { DimensionTarget, InstanceId, Member } from "../../shared/contract";
+import { componentOn } from "../../shared/model/boardComponents";
+import { assemblyOf } from "../../shared/model/lookup";
+import { boardAt, hasBody, instanceIn, memberId, memberOf } from "../../shared/model/members";
+import type { Highlight, Pick } from "../../shared/renderer/types";
+import { isSameRef, type PickedComponent, type PickedShape } from "../../shared/state/selection";
 import { session } from "../../shared/state/session";
-import { bodyTopology, topology } from "../../shared/state/topology";
+import { bodyTopology, topologyOf } from "../../shared/state/topology";
 import type { DocumentRef } from "../../shared/state/workspace";
-import type { Pick } from "./renderer/types";
-import { resolveSceneBody } from "./scene/sceneBody";
+import { isOnBoard, resolveSceneBody, startOfBodies } from "./scene/sceneBody";
 import type { ViewportController } from "./ViewportController";
 
 /** Undefined while picture and topology may differ, so a stale index never becomes a reference. */
@@ -12,21 +15,33 @@ export function describePick(
   pick: Pick,
   document: DocumentRef,
   controller: ViewportController,
-): PickedShape | undefined {
+): PickedShape | PickedComponent | undefined {
   const project = session.get().snapshot?.project;
   const owner = project && resolveSceneBody(pick.body, project, document);
-  if (!owner || !controller.matches(topology.get().parts[owner.part]?.revision)) return undefined;
-  const found = bodyTopology(owner.part, owner.body);
+  if (!owner) return undefined;
+  if ("item" in owner) return isStillThere(owner, document) ? owner : undefined;
+  if (!controller.matches(topologyOf(owner.member)?.revision)) return undefined;
+  const found = bodyTopology(owner.member, owner.body);
   const info = found?.[pick.kind === "face" ? "faces" : "edges"][pick.index];
   return info && { ...owner, sceneBody: pick.body, kind: pick.kind, index: pick.index, info };
 }
 
+/** Whether the project still has this component on the board at this place. */
+export function isStillThere({ instance, item }: PickedComponent, document: DocumentRef): boolean {
+  const project = session.get().snapshot?.project;
+  if (!project) return false;
+  const board = boardAt(project, memberAt(document, instance));
+  return board !== undefined && componentOn(project, board, item) !== undefined;
+}
+
 /** The same shape after a change. Unchanged while the new topology is still being read. */
 export function relocate(shape: PickedShape, document: DocumentRef): PickedShape | undefined {
-  const project = session.get().snapshot?.project;
-  if (project && shape.instance && partOfInstance(project, document, shape.instance) !== shape.part) return undefined;
-  if (!topology.get().parts[shape.part]) return shape;
-  const shapes = bodyTopology(shape.part, shape.body)?.[shape.kind === "face" ? "faces" : "edges"] ?? [];
+  if (shape.instance) {
+    const member = memberAt(document, shape.instance);
+    if (!member || memberId(member) !== memberId(shape.member)) return undefined;
+  }
+  if (!topologyOf(shape.member)) return shape;
+  const shapes = bodyTopology(shape.member, shape.body)?.[shape.kind === "face" ? "faces" : "edges"] ?? [];
   const index = shapes.findIndex(({ reference }) => isSameRef(reference, shape.info.reference));
   const info = shapes[index];
   if (!info) return undefined;
@@ -35,13 +50,19 @@ export function relocate(shape: PickedShape, document: DocumentRef): PickedShape
 
 export const toPick = ({ sceneBody, kind, index }: PickedShape): Pick => ({ body: sceneBody, kind, index });
 
+const wholeBody = (body: string): Highlight => ({ body, kind: "body", index: 0 });
+
+export const bodiesOf = (component: PickedComponent, controller: ViewportController): Highlight[] =>
+  controller.bodiesOf(startOfBodies(component)).map(wholeBody);
+
+/** What a click would select there: a component as a whole, otherwise the shape. */
+export const reachOf = (pick: Pick): Highlight => (isOnBoard(pick.body) ? wholeBody(pick.body) : pick);
+
 /** Finds saved references in the shown model, for highlighting what a form already holds. */
 export function findTargets(targets: DimensionTarget[], document: DocumentRef): Pick[] {
-  const project = session.get().snapshot?.project;
-  if (!project) return [];
   return targets.flatMap(({ instance, shape }) => {
-    const part = instance ? partOfInstance(project, document, instance) : document.id;
-    const bodies = (part && topology.get().parts[part]?.topology.bodies) || [];
+    const member = instance ? memberAt(document, instance) : { part: document.id };
+    const bodies = (member && topologyOf(member)?.topology.bodies) || [];
     return bodies.flatMap(({ body, faces, edges }) => {
       const candidates = shape.kind === "face" ? faces : edges;
       const index = candidates.findIndex(({ reference }) => isSameRef(reference, shape));
@@ -51,7 +72,10 @@ export function findTargets(targets: DimensionTarget[], document: DocumentRef): 
   });
 }
 
-function partOfInstance(project: Project, document: DocumentRef, id: string): PartId | undefined {
-  const assembly = project.assemblies.find((candidate) => candidate.id === document.id);
-  return assembly?.instances.find((instance) => instance.id === id)?.part;
+/** What stands at this place of the open assembly, as long as there is something to see. */
+function memberAt(document: DocumentRef, instance: InstanceId): Member | undefined {
+  const { snapshot } = session.get();
+  if (!snapshot || !hasBody(instance, snapshot.assemblies[document.id])) return undefined;
+  const found = instanceIn(assemblyOf(snapshot.project, document), instance);
+  return found && memberOf(found);
 }

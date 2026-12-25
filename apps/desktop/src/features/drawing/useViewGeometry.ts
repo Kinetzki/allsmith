@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { Drawing, RenderedSheet, ViewId } from "../../shared/contract";
 import type { Vec2 } from "../../shared/geometry/vector";
 import { type Failure, toFailure } from "../../shared/ipc/failure";
+import { memberId } from "../../shared/model/members";
 import { useSession } from "../../shared/state/session";
 import { useStore } from "../../shared/state/store";
 import { loadTopology, topology } from "../../shared/state/topology";
 import { axesOf, originOf } from "./model/axes";
-import { shownParts, type ViewEdge, viewEdges } from "./model/edges";
+import { shownMembers, type ViewEdge, viewEdges } from "./model/edges";
 import { subjectOf } from "./model/subjects";
 
 export interface ViewGeometry {
@@ -24,7 +25,7 @@ export function useViewGeometry(
 ): { views: Map<ViewId, ViewGeometry>; failure: Failure | null } {
   const [failure, setFailure] = useState<Failure | null>(null);
   const snapshot = useSession((state) => state.snapshot);
-  const loaded = useStore(topology, (state) => state.parts);
+  const loaded = useStore(topology, (state) => state.known);
 
   const subjects = useMemo(() => {
     if (!isNeeded || !snapshot) return [];
@@ -33,16 +34,17 @@ export function useViewGeometry(
       if (!subject) return [];
       const { model, section } = subject;
       const state = model.type === "assembly" ? snapshot.assemblies[model.id] : undefined;
-      return [{ id, section, parts: shownParts(model, snapshot.project, state) }];
+      return [{ id, section, members: shownMembers(model, snapshot.project, state) }];
     });
   }, [drawing, snapshot, isNeeded]);
 
-  const wanted = [...new Set(subjects.flatMap(({ parts }) => parts.map(({ part }) => part)))].sort().join(" ");
+  const shown = new Map(subjects.flatMap(({ members }) => members.map(({ member }) => [memberId(member), member] as const)));
+  const wanted = [...shown.keys()].sort().join(" ");
   const revision = snapshot?.revision;
   useEffect(() => {
     if (!wanted) return;
     let isCurrent = true;
-    Promise.all(wanted.split(" ").map(loadTopology)).then(
+    Promise.all([...shown.values()].map(loadTopology)).then(
       () => isCurrent && setFailure(null),
       (cause: unknown) => isCurrent && setFailure(toFailure(cause)),
     );
@@ -52,12 +54,12 @@ export function useViewGeometry(
   }, [wanted, revision]);
 
   const views = useMemo(() => {
-    const topologies = Object.fromEntries(Object.entries(loaded).map(([part, entry]) => [part, entry.topology]));
+    const topologies = Object.fromEntries(Object.entries(loaded).map(([id, entry]) => [id, entry.topology]));
     const found = new Map<ViewId, ViewGeometry>();
-    for (const { id, section, parts } of subjects) {
+    for (const { id, section, members } of subjects) {
       const axes = axesOf(sheet, id);
       const origin = originOf(sheet, id);
-      if (axes && origin) found.set(id, { edges: viewEdges({ axes, section, parts, topologies }), origin });
+      if (axes && origin) found.set(id, { edges: viewEdges({ axes, section, members, topologies }), origin });
     }
     return found;
   }, [subjects, loaded, sheet]);

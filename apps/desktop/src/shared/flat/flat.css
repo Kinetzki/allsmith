@@ -1,0 +1,196 @@
+.fl-pane {
+  background: var(--surface-app);
+}
+
+.fl-aiming {
+  cursor: crosshair;
+}
+
+.fl-words {
+  position: absolute;
+  line-height: 1.2;
+  pointer-events: none;
+  white-space: pre;
+}
+
+.fl-options {
+  position: absolute;
+  top: var(--gap-2);
+  left: var(--gap-2);
+  max-width: calc(100% - 64px);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface-panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  cursor: default;
+}
+
+.fl-typing {
+  width: 300px;
+  max-width: 100%;
+  padding: var(--gap-2) var(--gap-3);
+}
+
+.fl-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+}
+
+.fl-choice > strong {
+  padding: 0 var(--gap-1);
+  overflow-wrap: anywhere;
+}
+
+.fl-position,
+.fl-hint,
+.fl-pane .ui-settling {
+  position: absolute;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface-panel);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.fl-position {
+  bottom: var(--gap-2);
+  left: var(--gap-2);
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.fl-pane .ui-settling {
+  right: var(--gap-2);
+  bottom: var(--gap-2);
+  padding: 2px 8px;
+}
+
+.fl-hint {
+  bottom: 14%;
+  left: 50%;
+  padding: 5px 10px;
+  translate: -50%;
+}
+
+.fl-hint button {
+  margin-left: var(--gap-2);
+  pointer-events: auto;
+}
+
+.fl-details h3 {
+  padding: 0 var(--gap-3) 4px;
+}
+
+.fl-form {
+  display: grid;
+  gap: var(--gap-2);
+  padding: 2px var(--gap-3) var(--gap-3);
+}
+
+.fl-form h4 {
+  padding-top: var(--gap-1);
+  color: var(--text-muted);
+}
+
+.fl-form .ui-field > label {
+  overflow-wrap: anywhere;
+}
+
+.fl-form .ui-facts {
+  padding: 0;
+}
+
+.fl-form .ui-table {
+  table-layout: fixed;
+}
+
+.fl-form .ui-table th,
+.fl-form .ui-table td {
+  padding: 2px var(--gap-2) 2px 0;
+}
+
+.fl-nets th:first-child {
+  width: 56px;
+}
+
+.fl-filter {
+  padding: 0 var(--gap-3) var(--gap-2);
+}
+
+.fl-group {
+  padding: 2px var(--gap-3) 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.fl-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--gap-3) var(--gap-1) 0;
+}
+
+.fl-components {
+  padding: 0 4px var(--gap-1);
+}
+
+.fl-components li {
+  display: flex;
+  align-items: center;
+}
+
+.fl-components .ui-button {
+  flex: none;
+  min-height: 20px;
+  margin-right: var(--gap-2);
+  padding: 0 8px;
+}
+
+.fl-components button:not(.ui-button) {
+  display: flex;
+  flex: 1;
+  gap: var(--gap-2);
+  align-items: center;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+
+.fl-components button:not(.ui-button):hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.fl-components button:disabled {
+  color: var(--text-faint);
+}
+
+.fl-components span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fl-components .fl-reference {
+  flex: none;
+  min-width: 48px;
+  max-width: 50%;
+  font-weight: 600;
+}
+
+.fl-popup {
+  position: absolute;
+  z-index: 10;
+  cursor: default;
+}
+
+.fl-popup .ui-menu-list {
+  position: static;
+}

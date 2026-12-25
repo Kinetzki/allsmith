@@ -33,10 +33,25 @@ fn the_catalog_is_complete_and_has_no_save_tool() {
         ("get_bom", true),
         ("edit_drawing", false),
         ("get_drawing", true),
+        ("search_library", true),
+        ("get_library_item", true),
+        ("define_electronic_part", false),
+        ("edit_electronic_part", false),
+        ("add_circuit", false),
+        ("edit_circuit", false),
+        ("get_circuit", true),
+        ("add_board", false),
+        ("edit_board", false),
+        ("arrange_board", false),
+        ("get_board", true),
+        ("get_problems", true),
+        ("route_board", false),
         ("undo", false),
         ("redo", false),
         ("render_view", true),
+        ("render_sheet", true),
         ("import_step", false),
+        ("import_kicad", false),
         ("export_file", false),
         ("run_script", false),
     ];
@@ -64,8 +79,9 @@ fn t_tools_02_schemas_are_strict_and_ask_for_the_revision() {
         );
         assert!(schema["properties"].is_object());
         let required = schema["required"].as_array().cloned().unwrap_or_default();
-        let changes_documents = !tool.read_only && tool.name != "export_file";
-        assert_eq!(required.contains(&json!("base_revision")), changes_documents, "{}", tool.name);
+        // An export changes no document, and a call that only waits for the router has nothing to be stale.
+        let is_asked = !tool.read_only && !["export_file", "route_board"].contains(&tool.name.as_str());
+        assert_eq!(required.contains(&json!("base_revision")), is_asked, "{}", tool.name);
     }
 }
 

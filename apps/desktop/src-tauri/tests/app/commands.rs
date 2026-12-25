@@ -31,11 +31,15 @@ fn t_shell_01_refusals_carry_their_code_and_change_nothing() {
     let cases = [
         ("change_apply", json!({ "commands": [delete], "label": null }), "NOT_FOUND"),
         ("change_redo", json!({}), "NOTHING_TO_REDO"),
-        ("query_topology", json!({ "part": nobody }), "NOT_FOUND"),
+        ("query_topology", json!({ "of": { "part": nobody } }), "NOT_FOUND"),
         ("query_bill_of_materials", json!({ "assembly": nobody }), "NOT_FOUND"),
         ("drawing_render", json!({ "drawing": nobody }), "NOT_FOUND"),
         ("scene_changes", json!({ "model": missing, "known": {} }), "NOT_FOUND"),
-        ("exchange_export", json!({ "target": { "type": "model", "id": missing }, "format": "step" }), "NOT_FOUND"),
+        (
+            "exchange_export",
+            json!({ "target": { "type": "model", "id": missing }, "format": "step", "despiteProblems": false }),
+            "NOT_FOUND",
+        ),
         ("project_open_recent", json!({ "folder": "C:\\Windows", "discard": true }), "INVALID_ARGS"),
     ];
     for (command, arguments, code) in cases {
@@ -53,7 +57,8 @@ fn t_shell_01_malformed_arguments_never_reach_the_session() {
     let cases = [
         ("change_apply", json!({ "commands": [{ "type": "erase_disk" }], "label": null })),
         ("change_apply", json!({ "commands": "rename", "label": null })),
-        ("query_topology", json!({ "part": "../../secret" })),
+        ("query_topology", json!({ "of": { "part": "../../secret" } })),
+        ("query_topology", json!({ "of": { "circuit": allsmith_doc_model::PartId::new() } })),
         ("project_recover", json!({})),
         ("project_recover", json!({ "answer": "keep" })),
         ("settings_set_theme", json!({ "theme": "<script>" })),
@@ -162,7 +167,7 @@ fn t_seam_26_a_submitted_form_rebuilds_the_part_and_updates_the_tree() {
     let after = rig.snapshot();
     assert_eq!(after["project"]["parts"][0]["features"][1]["kind"]["distance"], 25.0);
     assert_eq!(after["parts"][part.to_string()]["features"][extrude.to_string()]["type"], "ok");
-    let topology = rig.window.call("query_topology", json!({ "part": part }));
+    let topology = rig.window.call("query_topology", json!({ "of": { "part": part } }));
     assert_eq!(topology["revision"], after["revision"]);
     assert_eq!(topology["topology"]["bodies"][0]["volume"], 30.0 * 20.0 * 25.0);
     assert_eq!(heard.lock().unwrap()[0]["changed"], json!([{ "type": "part", "id": part }]));
@@ -190,8 +195,9 @@ fn t_seam_27_an_exported_drawing_is_written_where_the_user_picked() {
     for (format, name, start) in [(ExportFormat::Pdf, "a.pdf", "%PDF-"), (ExportFormat::Dxf, "a.dxf", "0\r\nSECTION")] {
         let path = elsewhere.path().join(name);
         std::fs::write(&path, "the file the user agreed to replace").unwrap();
-        let written = export_as_user(&window.session(), ExportTarget::Drawing(drawing), format, path.clone()).unwrap();
-        assert_eq!(written, path.display().to_string());
+        let target = ExportTarget::Drawing(drawing);
+        let written = export_as_user(&window.session(), target, format, path.clone(), false).unwrap();
+        assert_eq!(written.path, path.display().to_string());
         let bytes = std::fs::read(&path).unwrap();
         assert!(bytes.starts_with(start.as_bytes()), "{name} starts with {:?}", &bytes[..8]);
     }
@@ -200,6 +206,7 @@ fn t_seam_27_an_exported_drawing_is_written_where_the_user_picked() {
         ExportTarget::Drawing(DrawingId::new()),
         ExportFormat::Pdf,
         elsewhere.path().join("b.pdf"),
+        false,
     );
     assert_eq!(gone.unwrap_err().code, ErrorCode::NotFound);
     assert!(!elsewhere.path().join("b.pdf").exists());

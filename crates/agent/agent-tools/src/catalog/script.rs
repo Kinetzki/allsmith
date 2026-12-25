@@ -11,9 +11,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::{
-    AgentTools, CancelFlag, ToolOutput, changes, errors,
+    AgentTools, CancelFlag, ToolOutput, changes,
+    checks::Earlier,
+    errors,
     script_host::ScriptHost,
     tool::{Outcome, Tool},
+    workspace::Live,
 };
 
 const RUN_SCRIPT: &str = "\
@@ -22,7 +25,8 @@ for repeated or calculated geometry.
 
 Every design tool is a function on the global `design`, takes one object with the same arguments, and returns the \
 tool's result directly: design.add_part, add_sketch, add_feature, get_topology, check_interference and so on. Leave \
-`base_revision` out inside the script. Not available: run_script, render_view, undo, redo, import_step, export_file.
+`base_revision` out inside the script. Not available: run_script, render_view, render_sheet, undo, redo, import_step, \
+import_kicad, export_file.
 
 The value of a top-level `return` comes back as `result` and must be JSON. Lines from console.log come back as `logs`. A \
 failing tool throws an Error with `code` and `message`. There is no network, file access, import or timer. Limits: 30 \
@@ -67,6 +71,7 @@ pub fn tools() -> Vec<Tool> {
 fn run_script(tools: &AgentTools, cancel: &CancelFlag, arguments: RunScript, limits: Limits) -> Outcome<ToolOutput> {
     let RunScript { base_revision, code } = arguments;
     let session = tools.session();
+    let earlier = Earlier::of_project(session);
     let mut failure = None;
     let committed = session.transaction(Actor::Agent, Some(base_revision), LABEL, |transaction| {
         transaction.stop_at(Instant::now() + limits.time + EXTRA_CALL_TIME);
@@ -85,7 +90,9 @@ fn run_script(tools: &AgentTools, cancel: &CancelFlag, arguments: RunScript, lim
         (committed, None) => committed?,
     };
     let more = vec![("result", output.result), ("logs", json!(output.logs))];
-    Ok(ToolOutput::Json { value: changes::describe(&session.snapshot(), &outcome, more)? })
+    let mut value = changes::describe(&session.snapshot(), &outcome, more)?;
+    earlier.compare(&Live(session), &outcome, &mut value)?;
+    Ok(ToolOutput::Json { value })
 }
 
 /// Hands a cancel on to the session while `work` runs. The script itself only notices it between its
@@ -116,9 +123,11 @@ mod tests {
     };
 
     use allsmith_kernel_proto::{Kernel, KernelError, KernelRequest, KernelResponse};
+    use allsmith_router_client::{RouterError, testing::FakeRouter};
+    use allsmith_routing_jobs::RoutingJobs;
     use allsmith_session::{
         HostMode, SessionDeps,
-        testing::{FakeKernel, MemoryRepository},
+        testing::{FakeKernel, MemoryLibrary, MemoryRepository},
     };
     use serde_json::Value;
 
@@ -142,9 +151,12 @@ mod tests {
     }
 
     fn open(kernel: Arc<SlowKernel>) -> AgentTools {
-        let deps = SessionDeps { kernel, repository: Arc::new(MemoryRepository::new()) };
-        let session = Session::open(deps, HostMode::App).unwrap();
-        AgentTools::new(Arc::new(session), Arc::new(LazyRenderer::default()))
+        let library = Arc::new(MemoryLibrary::default());
+        let deps = SessionDeps { kernel, repository: Arc::new(MemoryRepository::new()), library };
+        let session = Arc::new(Session::open(deps, HostMode::App).unwrap());
+        let router = FakeRouter::new(|_, _| Err(RouterError::Stopped));
+        let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), Arc::new(router), |_| {}));
+        AgentTools::new(session, jobs, Arc::new(LazyRenderer::default()))
     }
 
     fn state(tools: &AgentTools) -> Value {

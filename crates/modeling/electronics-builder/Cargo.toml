@@ -1,0 +1,29 @@
+[package]
+name = "allsmith-electronics-builder"
+description = "Derives everything circuits and boards show from their documents."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-board-checker.workspace = true
+allsmith-board-sync.workspace = true
+allsmith-circuit-checker.workspace = true
+allsmith-copper-filler.workspace = true
+allsmith-copper-geometry.workspace = true
+allsmith-doc-model.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+allsmith-netlister.workspace = true
+allsmith-sketch-outline.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }

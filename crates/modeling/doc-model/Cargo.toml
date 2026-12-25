@@ -10,6 +10,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+allsmith-doc-checks.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-ids.workspace = true
 schemars.workspace = true
 serde.workspace = true
 # Without exact parsing, a saved coordinate could come back one bit off.
@@ -17,3 +20,6 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 thiserror.workspace = true
 ts-rs.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }

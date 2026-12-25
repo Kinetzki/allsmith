@@ -20,9 +20,11 @@ const MAX_EDGE_CANDIDATES: usize = 32;
 pub enum PickKind {
     Face,
     Edge,
+    /// All faces together. Only for highlights: what is under a point is always a face or an edge.
+    Body,
 }
 
-/// A face or edge of a body. `index` counts within the body's mesh faces or edges.
+/// A face or edge of a body, or all of it. `index` counts within the body's mesh faces or edges.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Pick {
     pub body: String,
@@ -60,7 +62,7 @@ pub(crate) fn surface_at<'a>(scene: &'a Scene, lens: &Lens, at: DVec2) -> Option
         .iter()
         .filter_map(|(id, body)| {
             let local = sight.transformed(&body.to_local);
-            local.enters(body.bounds.min, body.bounds.max).map(|depth| (depth, id, body, local))
+            local.enters(body.shape.bounds.min, body.shape.bounds.max).map(|depth| (depth, id, body, local))
         })
         .collect();
     crossed.sort_by(|(a, ..), (b, ..)| a.total_cmp(b));
@@ -69,7 +71,7 @@ pub(crate) fn surface_at<'a>(scene: &'a Scene, lens: &Lens, at: DVec2) -> Option
         if nearest.is_some_and(|(_, hit)| hit.depth <= depth) {
             break;
         }
-        if let Some(hit) = body.faces().nearest(&body.mesh, &local)
+        if let Some(hit) = body.shape.nearest_surface(&local)
             && nearest.is_none_or(|(_, known)| hit.depth < known.depth)
         {
             nearest = Some((id, hit));
@@ -92,8 +94,8 @@ fn nearby_edges<'a>(id: &'a str, body: &Body, lens: &Lens, at: DVec2) -> Vec<Edg
     };
     // In the order of the edges, so that of two equally close ones the same always wins.
     let mut nearest: BTreeMap<u32, EdgeCandidate> = BTreeMap::new();
-    if touches(body.bounds.min, body.bounds.max) {
-        body.edges().each(touches, |segment| {
+    if touches(body.shape.bounds.min, body.shape.bounds.max) {
+        body.shape.edges().each(touches, |segment| {
             let Some((distance, at, depth)) = closest_point(segment, &to_view, lens, at) else { return };
             if nearest.get(&segment.edge).is_none_or(|known| distance < known.distance) {
                 nearest.insert(segment.edge, EdgeCandidate { body: id, edge: segment.edge, distance, at, depth });

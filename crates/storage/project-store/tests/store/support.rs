@@ -106,6 +106,7 @@ pub fn describe(error: &StoreError) -> (&'static str, String) {
         StoreError::ExternalChange { paths } => ("ExternalChange", paths.join(" ")),
         StoreError::OutsideProject { path } => ("OutsideProject", path.clone()),
         StoreError::AlreadyExists { path } => ("AlreadyExists", path.clone()),
+        StoreError::ForeignFiles { files, .. } => ("ForeignFiles", files.join(" ")),
         StoreError::Io { path, .. } => ("Io", path.clone()),
     }
 }

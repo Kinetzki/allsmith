@@ -1,0 +1,14 @@
+//! The files for manufacturers, read by programs that are not ours.
+
+mod areas;
+mod bench;
+mod contents;
+mod coverage;
+mod holes;
+mod hostile;
+mod layers;
+mod lists;
+mod openings;
+mod picture;
+mod reader;
+mod shapes;

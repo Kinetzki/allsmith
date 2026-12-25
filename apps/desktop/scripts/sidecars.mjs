@@ -1,6 +1,6 @@
 // Builds the programs that ship beside the app and puts them where tauri.bundle.conf.json expects them.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { collectLicenses } from "./licenses.mjs";
@@ -10,6 +10,8 @@ const PROFILE = process.argv.includes("--debug") ? "debug" : "release";
 
 const root = resolve(import.meta.dirname, "../../..");
 const output = resolve(import.meta.dirname, "../src-tauri/sidecars");
+const partLibrary = join(root, ".deps/library/kicad.parts");
+const router = join(root, ".deps/router");
 
 const ask = (program, ...args) => execFileSync(program, args, { cwd: root, encoding: "utf8", maxBuffer: 2 ** 28 }).trim();
 
@@ -27,6 +29,14 @@ function checkRuntime() {
   }
 }
 
+if (!existsSync(partLibrary)) {
+  throw new Error(`${partLibrary} is missing. Run scripts/fetch-libraries.ps1 to get KiCad's symbols and footprints.`);
+}
+
+if (!existsSync(join(router, "freerouting.jar"))) {
+  throw new Error(`There is no automatic router in ${router}. Run scripts/fetch-router.ps1 to get it.`);
+}
+
 const flags = PROFILE === "release" ? ["--release"] : [];
 execFileSync("cargo", ["build", ...flags, ...PROGRAMS.flatMap((name) => ["--package", name])], { cwd: root, stdio: "inherit" });
 
@@ -42,6 +52,9 @@ for (const name of PROGRAMS) copyFileSync(join(built, `${name}.exe`), join(outpu
 const libraries = readdirSync(built).filter((file) => file.endsWith(".dll") && !file.startsWith("allsmith"));
 if (!libraries.includes("TKernel.dll")) throw new Error(`The geometry libraries are missing from ${built}.`);
 for (const file of libraries) copyFileSync(join(built, file), join(output, "libraries", file));
+mkdirSync(join(output, "library"));
+copyFileSync(partLibrary, join(output, "library", "kicad.parts"));
+cpSync(router, join(output, "router"), { recursive: true });
 checkRuntime();
 const licensed = collectLicenses(join(output, "licenses"), libraries);
 console.log(`${PROGRAMS.join(" and ")} with ${libraries.length} libraries are ready in ${output}`);

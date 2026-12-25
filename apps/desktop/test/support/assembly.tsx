@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import { IDS } from "../../src/dev/sample";
 import { AssemblyToolbar } from "../../src/features/panels/assembly/AssemblyToolbar";
 import { AssemblyTree } from "../../src/features/panels/assembly/AssemblyTree";
+import { BoxesLine } from "../../src/features/panels/assembly/Boxes";
 import { AssemblyTaskPanel } from "../../src/features/panels/TaskPanel";
 import type { FrameRef, Joint, Project } from "../../src/shared/contract";
 import { useSession } from "../../src/shared/state/session";
@@ -10,6 +11,8 @@ import { openDocument } from "../../src/shared/state/workspace";
 import { openSample, settle } from "./open";
 
 export const { assembly: ASSEMBLY, bracketInstance: BRACKET, pinInstance: PIN } = IDS;
+
+const nowhere = () => undefined;
 
 function Panels() {
   const snapshot = useSession((state) => state.snapshot);
@@ -20,7 +23,8 @@ function Panels() {
     <>
       <AssemblyToolbar {...common} />
       <AssemblyTree {...common} />
-      <AssemblyTaskPanel {...common} />
+      <BoxesLine />
+      <AssemblyTaskPanel {...common} onShowOnBoard={nowhere} />
     </>
   );
 }

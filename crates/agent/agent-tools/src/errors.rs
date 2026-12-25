@@ -17,6 +17,11 @@ pub fn invalid(message: impl Into<String>) -> ToolError {
     error("INVALID_ARGS", message)
 }
 
+/// Of a list of edits, says which one was refused.
+pub fn in_edit(index: usize, refused: ToolError) -> ToolError {
+    ToolError { message: format!("edits[{index}]: {}", refused.message), ..refused }
+}
+
 /// The cause goes to the log only, because it may name files outside the project.
 pub fn internal(cause: impl Display) -> ToolError {
     tracing::error!(%cause, "a tool failed unexpectedly");
@@ -75,6 +80,30 @@ fn advice(code: ErrorCode) -> Option<&'static str> {
              project's own files"
         }
         ErrorCode::FileExists => "Choose another name or set overwrite to true",
+        ErrorCode::ReferenceTaken => "Nothing was changed. Use another reference, or leave it out to get a free one",
+        ErrorCode::AmbiguousPin => "Nothing was changed. Use the number of the pin you mean",
+        ErrorCode::NetsWouldJoin => {
+            "Nothing was changed. If they are meant to be one net, put a `rename_net` with `joins` true in front of this \
+             edit in the same call"
+        }
+        ErrorCode::RuleBroken => {
+            "Nothing was changed. The details name what is in the way, how far away it is and how far it has to be"
+        }
+        ErrorCode::BoardHasProblems => {
+            "Nothing was written. The details list the first errors, get_problems all of them"
+        }
+        ErrorCode::BoardBusy => {
+            "Nothing was changed. Wait with route_board until the router is done, or stop it. Everything else in the \
+             project can be changed meanwhile"
+        }
+        ErrorCode::RouterBusy => "Nothing was changed. Wait for the job in the details with route_board, or stop it",
+        ErrorCode::RouterFailed | ErrorCode::RouterBadResult => {
+            "Nothing was changed. Starting it once more can help, otherwise lay the tracks with edit_board"
+        }
+        ErrorCode::RouterUnavailable => "Nothing was changed. Lay the tracks with edit_board",
+        ErrorCode::NotAllowed => "Nothing was changed. Ask the user to do it in the app",
+        ErrorCode::Locked => "Nothing was changed. The user keeps this in its place",
+        ErrorCode::NoOutline => "Give the board an outline with edit_board",
         ErrorCode::ExternalChangeConflict => {
             "Nothing was changed. Call get_model to read the files as they are now, and repeat the change with the new \
              revision"
@@ -86,7 +115,10 @@ fn advice(code: ErrorCode) -> Option<&'static str> {
 pub fn from_render(failure: RenderError) -> ToolError {
     match failure {
         RenderError::BadSize { .. } => invalid(failure.to_string()),
-        RenderError::Unavailable(_) | RenderError::Failed(_) | RenderError::BadMesh { .. } => {
+        RenderError::Unavailable(_)
+        | RenderError::Failed(_)
+        | RenderError::BadMesh { .. }
+        | RenderError::BadScene(_) => {
             tracing::error!(cause = %failure, "a view could not be rendered");
             error("RENDER_UNAVAILABLE", "This computer cannot render pictures right now. All other tools still work.")
         }

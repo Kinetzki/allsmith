@@ -1,0 +1,46 @@
+import type { ReactNode } from "react";
+
+import { type Fact, Facts } from "../../../shared/ui";
+import { courseFacts, reachFact } from "../model/details";
+import type { BoardItem } from "../model/items";
+import type { OpenBoard } from "../model/open";
+import { AreaDetails } from "./AreaDetails";
+import { ComponentDetails } from "./ComponentDetails";
+import { CopperDetails } from "./CopperDetails";
+import { DrawingDetails } from "./DrawingDetails";
+import { LooseDetails } from "./LooseDetails";
+import { PadDetails } from "./PadDetails";
+import { TextDetails } from "./TextDetails";
+
+interface ItemDetailsProps {
+  open: OpenBoard;
+  /** As the picture calls it. */
+  name: string;
+  item: BoardItem;
+  /** What there is to say about it without changing it. */
+  facts: Fact[];
+}
+
+/** Everything that can be corrected about one thing on the board. */
+export function ItemDetails({ open, name, item, facts }: ItemDetailsProps): ReactNode {
+  switch (item.type) {
+    case "component":
+      return <ComponentDetails open={open} component={item.component} placement={item.placement} />;
+    case "loose":
+      return <LooseDetails open={open} loose={item.loose} />;
+    case "loose_pad":
+      return <Facts facts={facts} />;
+    case "pad":
+      return <PadDetails open={open} item={name} facts={facts} />;
+    case "track":
+      return <CopperDetails open={open} tracks={[item.track]} vias={[]} facts={courseFacts(item.track, open.project.units)} />;
+    case "via":
+      return <CopperDetails open={open} tracks={[]} vias={[item.via]} facts={[reachFact(item.via)]} />;
+    case "area":
+      return <AreaDetails open={open} area={item.area} />;
+    case "text":
+      return <TextDetails open={open} text={item.text} />;
+    case "drawing":
+      return <DrawingDetails open={open} drawing={item.drawing} />;
+  }
+}

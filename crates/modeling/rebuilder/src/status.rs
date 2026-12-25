@@ -1,7 +1,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use allsmith_doc_model::{EntityId, FeatureId, Point2};
-use allsmith_kernel_proto::{BodyMesh, SketchPlane, StateId, Topology};
+use allsmith_doc_model::{BodyId, EntityId, FeatureId, Point2};
+use allsmith_kernel_proto::{SketchPlane, StateId, Topology};
+use allsmith_mesh_data::SceneShape;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -54,6 +55,13 @@ pub enum FeatureStatus {
     },
 }
 
+/// One body of a part as it looks.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShownBody {
+    pub body: BodyId,
+    pub shape: Arc<SceneShape>,
+}
+
 /// The current geometry of a part: everything that could be built.
 #[derive(Debug, Clone, Default)]
 pub struct BuiltPart {
@@ -62,7 +70,7 @@ pub struct BuiltPart {
     pub states: BTreeMap<FeatureId, StateId>,
     /// `None` while the part has no geometry.
     pub final_state: Option<StateId>,
-    pub meshes: Arc<Vec<BodyMesh>>,
+    pub bodies: Arc<Vec<ShownBody>>,
     pub topology: Arc<Topology>,
     /// Solved sketch points, and circle radii under the circle's id.
     pub sketch_points: BTreeMap<FeatureId, BTreeMap<EntityId, Point2>>,
@@ -81,6 +89,6 @@ pub struct ReuseKeys {
     pub(crate) sketches: BTreeMap<FeatureId, Fingerprint>,
     /// The state that each failed feature would have had.
     pub(crate) attempts: BTreeMap<FeatureId, StateId>,
-    /// The state that meshes and topology show, even when it holds no bodies.
+    /// The state that bodies and topology show, even when it holds none.
     pub(crate) shown: Option<StateId>,
 }

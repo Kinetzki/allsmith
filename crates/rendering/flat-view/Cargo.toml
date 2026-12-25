@@ -1,0 +1,28 @@
+[package]
+name = "allsmith-flat-view"
+description = "Draws pages and boards as flat scenes, and pages as PDF."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+allsmith-flat-scene.workspace = true
+i_triangle = "0.53"
+miniz_oxide = "0.9"
+pdf-writer = "0.16"
+schemars.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+allsmith-copper-filler.workspace = true
+allsmith-copper-geometry = { workspace = true, features = ["testing"] }
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+lopdf = { version = "0.48", default-features = false }
+serde_json.workspace = true

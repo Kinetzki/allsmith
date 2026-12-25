@@ -1,0 +1,20 @@
+[package]
+name = "allsmith-board-checker"
+description = "Finds the rules that a board breaks."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-copper-geometry.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+i_overlay = "9.4"
+rstar = "0.14"
+
+[dev-dependencies]
+allsmith-copper-geometry = { workspace = true, features = ["testing"] }

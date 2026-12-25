@@ -1,0 +1,65 @@
+(pcb board
+(parser
+(string_quote ")
+(space_in_quoted_tokens on)
+(host_cad allsmith)
+(host_version v1)
+)
+(resolution um 10)
+(unit um)
+(structure
+(layer L1 (type signal))
+(layer L2 (type signal))
+(boundary (path pcb 0 -10000 -10000 10000 -10000 10000 10000 -10000 10000) (clearance_class S1))
+(keepout K1 (polygon L1 0 -200 -6000 200 -6000 200 6000 -200 6000) (clearance_class S2))
+(via V1)
+(rule
+(width 200)
+(clearance 200)
+(clearance 0 (type S1_S1))
+(clearance 500 (type S1_S2))
+(clearance 200 (type S2_S2))
+(clearance 500 (type S1_S3))
+(clearance 200 (type S2_S3))
+(clearance 200 (type S3_S3))
+)
+)
+(placement
+(component I1
+(place C1 0 0 front 0
+(lock_type position)
+(pin P1 (clearance_class S2))
+(pin P2 (clearance_class S2))
+)
+)
+)
+(library
+(image I1
+(pin T1 P1 -5000 0)
+(pin T1 P2 5000 0)
+)
+(padstack T1
+(shape (circle L1 1000 0 0))
+(attach off)
+(freerouting_drill_diameter 0)
+)
+(padstack V1
+(shape (circle L1 600 0 0))
+(shape (circle L2 600 0 0))
+(attach off)
+(freerouting_drill_diameter 300)
+)
+)
+(network
+(net N1 (pins C1-P1 C1-P2))
+(via U1 V1 S3)
+(via_rule R1 U1)
+(class W1 N1
+(clearance_class S2)
+(via_rule R1)
+(rule (width 200))
+)
+)
+(wiring
+)
+)

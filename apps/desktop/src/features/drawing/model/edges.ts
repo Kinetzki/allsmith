@@ -3,14 +3,15 @@ import type {
   DimensionTarget,
   EdgeInfo,
   InstanceId,
+  Member,
   ModelRef,
-  PartId,
   Project,
   Topology,
   Transform,
   ViewAxes,
 } from "../../../shared/contract";
 import { add, cross, dot, scale, subtract, type Vec2, type Vec3 } from "../../../shared/geometry/vector";
+import { hasBody, memberId, memberOf } from "../../../shared/model/members";
 import { projectPoint, towardViewer } from "./axes";
 import type { CutPlane } from "./subjects";
 
@@ -26,33 +27,35 @@ export interface ViewEdge {
   depth: number;
 }
 
-interface ShownPart {
+interface ShownMember {
   instance: InstanceId | null;
-  part: PartId;
+  member: Member;
   placement: Transform | undefined;
 }
 
-export function shownParts(model: ModelRef, project: Project, state: AssemblyState | undefined): ShownPart[] {
-  if (model.type === "part") return [{ instance: null, part: model.id, placement: undefined }];
+/** The parts and boards that a drawing shows. Of a board, only its plate has edges to measure. */
+export function shownMembers(model: ModelRef, project: Project, state: AssemblyState | undefined): ShownMember[] {
+  if (model.type === "part") return [{ instance: null, member: { part: model.id }, placement: undefined }];
   const assembly = project.assemblies.find(({ id }) => id === model.id);
-  return (assembly?.instances ?? []).flatMap(({ id, part }) => {
-    const placement = state?.placements[id];
-    return placement ? [{ instance: id, part, placement }] : [];
+  return (assembly?.instances ?? []).filter(({ id }) => hasBody(id, state)).flatMap((instance) => {
+    const placement = state?.placements[instance.id];
+    return placement ? [{ instance: instance.id, member: memberOf(instance), placement }] : [];
   });
 }
 
 interface Shown {
   axes: ViewAxes;
   section: CutPlane | undefined;
-  parts: ShownPart[];
-  topologies: Record<PartId, Topology>;
+  members: ShownMember[];
+  /** By the id of the part or board. */
+  topologies: Record<string, Topology>;
 }
 
 /** The straight and round edges that a view shows. Other curves cannot carry a dimension. */
-export function viewEdges({ axes, section, parts, topologies }: Shown): ViewEdge[] {
+export function viewEdges({ axes, section, members, topologies }: Shown): ViewEdge[] {
   const towards = towardViewer(axes);
-  return parts.flatMap(({ instance, part, placement }) =>
-    (topologies[part]?.bodies ?? []).flatMap(({ edges }) =>
+  return members.flatMap(({ instance, member, placement }) =>
+    (topologies[memberId(member)]?.bodies ?? []).flatMap(({ edges }) =>
       edges.flatMap((edge) => {
         const { curve, reference } = edge;
         if (curve === "other") return [];

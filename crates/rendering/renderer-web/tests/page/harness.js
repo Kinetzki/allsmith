@@ -1,12 +1,12 @@
-import init, { Viewport } from "/wasm/allsmith_renderer_web.js";
+import init from "/wasm/allsmith_renderer_web.js";
 
 export const SIZE = { width: 1600, height: 900 };
 
 /**
- * Opens a viewport and keeps hold of its graphics device, which the module does not expose.
- * `redraw` resolves when the viewport asks for a frame.
+ * Opens a view of the given class and keeps hold of its graphics device, which the module does not expose.
+ * `redraw` resolves when the view asks for a frame.
  */
-export async function openViewport(backend) {
+export async function openViewport(View, backend) {
   const graphics = {};
   const redraw = Promise.withResolvers();
   if (backend === "webgl2") {
@@ -33,7 +33,7 @@ export async function openViewport(backend) {
 
   await init();
   const canvas = document.querySelector("canvas");
-  const viewport = await Viewport.create(canvas, redraw.resolve);
+  const viewport = await View.create(canvas, redraw.resolve);
   viewport.resize(SIZE.width, SIZE.height, 1);
   return { viewport, canvas, graphics, redraw: redraw.promise };
 }
@@ -58,6 +58,23 @@ export function readCanvas(canvas) {
   copy.drawImage(canvas, 0, 0);
   const { data, width } = copy.getImageData(0, 0, canvas.width, canvas.height);
   return (x, y) => Array.from(data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4));
+}
+
+/** Draws a frame and gives the colour of each place in it. */
+export function look({ viewport, canvas }, places) {
+  viewport.render();
+  const pixel = readCanvas(canvas);
+  return Object.fromEntries(Object.entries(places).map(([name, place]) => [name, pixel(...place)]));
+}
+
+/** The message of the error that something throws, or nothing. */
+export function refusal(action) {
+  try {
+    action();
+    return "";
+  } catch (error) {
+    return error.message;
+  }
 }
 
 export const nextFrame = () => new Promise(requestAnimationFrame);
@@ -95,4 +112,53 @@ export function countMemory() {
   // Every texture of the renderer has four bytes per sample.
   count("createTexture", GPUTexture, ({ size, sampleCount }) => size.width * size.height * sampleCount * 4);
   return () => [...sizes.values()].reduce((sum, size) => sum + size, 0);
+}
+
+/** Counts the bytes that the module sends to the graphics device. WebGPU only. */
+export function countUploads() {
+  let sum = 0;
+  const writeBuffer = GPUQueue.prototype.writeBuffer;
+  GPUQueue.prototype.writeBuffer = function (buffer, offset, data, start = 0, size = data.byteLength - start) {
+    sum += size;
+    writeBuffer.call(this, buffer, offset, data, start, size);
+  };
+  return () => sum;
+}
+
+/**
+ * Takes the graphics device away and draws again when the view asks for it. The picture must already be there; gives
+ * the colour of one pixel before and after.
+ */
+export async function recovery({ viewport, canvas, graphics, redraw }, pixel) {
+  viewport.render();
+  const before = readCanvas(canvas)(...pixel);
+  const restore = loseDevice(graphics);
+  // The view has not heard of the loss yet, so this frame meets a device that is already gone.
+  viewport.render();
+  await after(100);
+  viewport.render();
+  restore();
+  const isAsked = await Promise.race([redraw.then(() => true), after(10_000)]);
+  viewport.render();
+  return { isAsked, before, after: readCanvas(canvas)(...pixel) };
+}
+
+/** Takes the graphics device away and gives no other one. */
+export async function deviceLostForGood(opened) {
+  GPU.prototype.requestAdapter = async () => null;
+  loseDevice(opened.graphics);
+  return announcement(opened);
+}
+
+/** Whether the view asks for a frame, and what this and the next one say. */
+export async function announcement({ viewport, redraw }) {
+  const isAsked = await Promise.race([redraw.then(() => true), after(10_000)]);
+  const errors = [0, 1].map(() => refusal(() => viewport.render()));
+  return { isAsked, errors };
+}
+
+export function spread(times) {
+  const sorted = [...times].sort((a, b) => a - b);
+  const at = (share) => sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))];
+  return { mean: times.reduce((sum, time) => sum + time, 0) / times.length, median: at(0.5), p95: at(0.95), worst: at(1) };
 }

@@ -7,7 +7,7 @@ use std::{
 
 use allsmith_mesh_data::{IndexRange, Mesh, SceneBody};
 use allsmith_renderer::{Pick, PickKind, Projection, StandardView, Viewport};
-use support::{body, cuboid, enclosure, moved, ribs};
+use support::{body, cuboid, enclosure, moved, reshaped, ribs};
 
 const SIZE: f64 = 400.0;
 const PROJECTIONS: [Projection; 2] = [Projection::Orthographic, Projection::Perspective];
@@ -172,8 +172,7 @@ fn t_render_02_removed_and_replaced_bodies_are_picked_as_they_are_now() {
 #[test]
 fn t_render_04_a_damaged_body_leaves_the_shown_scene_alone() {
     let mut viewport = showing(vec![cube()], StandardView::Front, Projection::Orthographic);
-    let mut bad = cube();
-    bad.mesh.indices[3] = 1000;
+    let bad = reshaped(cube(), |mesh| mesh.indices[3] = 1000);
     assert!(viewport.set_scene(vec![bad.clone()]).is_err());
     assert!(viewport.update_bodies(vec![body("new", cuboid([1.0; 3])), bad]).is_err());
     assert_eq!(viewport.pick(200.0, 200.0), face("cube", 0));

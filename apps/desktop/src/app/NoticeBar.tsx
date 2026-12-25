@@ -1,7 +1,7 @@
 import { Icon } from "../shared/icons/Icon";
 import { useSession } from "../shared/state/session";
 import { Button, IconButton } from "../shared/ui";
-import { ask, dismissNotice, useShell } from "./shell";
+import { ask, dismissNotice, type NoticeAction, useShell } from "./shell";
 
 const ICONS = { error: "error", warning: "warning", info: "check" } as const;
 
@@ -28,9 +28,19 @@ export function NoticeBar() {
         <div className={`ap-notice ap-notice-${notice.tone}`} role={notice.tone === "info" ? "status" : "alert"}>
           <Icon name={ICONS[notice.tone]} />
           <p>{notice.text}</p>
+          {notice.action && <NoticeButton {...notice.action} />}
           <IconButton icon="close" label="Dismiss" onClick={dismissNotice} />
         </div>
       )}
     </>
   );
+}
+
+/** Whoever follows a message has read it. */
+function NoticeButton({ label, run }: NoticeAction) {
+  const follow = () => {
+    dismissNotice();
+    run();
+  };
+  return <Button onClick={follow}>{label}</Button>;
 }

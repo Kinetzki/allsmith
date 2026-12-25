@@ -1,6 +1,8 @@
 import type { ProjectInfo, RecoveryAnswer } from "../shared/contract";
 import { backend } from "../shared/ipc/backend";
 import { toFailure } from "../shared/ipc/failure";
+import { isRouting } from "../shared/model/routing";
+import { routing, stopRouting } from "../shared/state/routing";
 import { enterProject, leaveProject, recover, save, session } from "../shared/state/session";
 import { ask, attempt, closeQuestion, closeQuestionOf, complain, dismissNotice, shell, warn } from "./shell";
 
@@ -51,10 +53,11 @@ export async function syncProject(): Promise<void> {
   else if (project.folder !== session.get().project?.folder) await enter(project);
 }
 
-/** Asks first when there is unsaved work, or a change that is still being built. */
+/** Asks first when there is unsaved work, or something that is still being built or routed. */
 async function guarded(proceed: (discard: boolean) => Promise<void>): Promise<void> {
   const { snapshot, pending, agentRunning } = session.get();
-  if (snapshot?.dirty || pending > 0 || agentRunning !== null) ask({ type: "unsaved", proceed });
+  const isRouted = isRouting(routing.get().report);
+  if (snapshot?.dirty || pending > 0 || agentRunning !== null || isRouted) ask({ type: "unsaved", proceed });
   else await attempt(() => proceed(false));
 }
 
@@ -92,6 +95,8 @@ export const askBeforeClosing = () => ask({ type: "unsaved", proceed: leave });
 /** Goes on with `next` only once the project is saved, which may take an answer from the user. */
 export async function saveProject(next?: () => Promise<void>): Promise<void> {
   try {
+    // The app lets nobody leave while the router works, and what it has routed is to be saved as well.
+    if (next && isRouting(routing.get().report)) await stopRouting();
     await save();
   } catch (cause) {
     const failure = toFailure(cause);

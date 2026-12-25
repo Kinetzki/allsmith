@@ -109,6 +109,7 @@ fn kind(request: &KernelRequest) -> &'static str {
     match request {
         KernelRequest::Ping => "ping",
         KernelRequest::Build { .. } => "build",
+        KernelRequest::LoadShape { .. } => "load shape",
         KernelRequest::Tessellate { .. } => "tessellate",
         KernelRequest::Topology { .. } => "topology",
         KernelRequest::Interference { .. } => "interference",

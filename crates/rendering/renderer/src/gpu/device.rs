@@ -6,11 +6,11 @@ use super::Signal;
 use crate::RenderError;
 
 /// An open graphics device that reports trouble instead of panicking.
-pub(crate) struct Gpu {
-    pub device: Device,
-    pub queue: Queue,
-    pub loss: Arc<Signal>,
-    pub error: Arc<Signal>,
+pub struct Gpu {
+    pub(crate) device: Device,
+    pub(crate) queue: Queue,
+    pub(crate) loss: Arc<Signal>,
+    pub(crate) error: Arc<Signal>,
 }
 
 impl Gpu {

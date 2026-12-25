@@ -24,12 +24,16 @@ pub struct Damaged {
 /// `None` when the text is too long for a frame.
 pub fn encode(entry: &str) -> Option<Vec<u8>> {
     let length = u32::try_from(entry.len()).ok()?.to_le_bytes();
-    let mut frame = Vec::with_capacity(HEADER_BYTES + entry.len());
+    let mut frame = Vec::with_capacity(encoded_length(entry));
     frame.extend(MARK);
     frame.extend(length);
     frame.extend(checksum(length, entry.as_bytes()));
     frame.extend(entry.as_bytes());
     Some(frame)
+}
+
+pub fn encoded_length(entry: &str) -> usize {
+    HEADER_BYTES + entry.len()
 }
 
 pub fn decode(bytes: &[u8]) -> Result<Decoded, Damaged> {
@@ -80,6 +84,7 @@ mod tests {
             let decoded = decode(&bytes).expect("undamaged");
             assert_eq!(decoded.entries, entries);
             assert_eq!(decoded.valid_length, bytes.len());
+            assert_eq!(entries.iter().map(|entry| encoded_length(entry)).sum::<usize>(), bytes.len());
         }
     }
 

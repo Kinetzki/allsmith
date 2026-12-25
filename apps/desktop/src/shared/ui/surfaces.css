@@ -15,6 +15,17 @@
   color: var(--text-muted);
 }
 
+/* Hidden until it has lasted long enough to be worth reading. */
+.ui-settling {
+  animation: ui-appear 0s 300ms backwards;
+}
+
+@keyframes ui-appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 .ui-menu {
   position: relative;
 }
@@ -50,6 +61,11 @@
 
 .ui-menu-end {
   right: 0;
+}
+
+.ui-menu-up {
+  top: auto;
+  bottom: calc(100% + 2px);
 }
 
 .ui-menu-list hr {
@@ -101,11 +117,20 @@
 .ui-dialog {
   width: min(460px, calc(100vw - 48px));
   padding: 0;
+  scroll-padding-bottom: 56px;
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   background: var(--surface-panel);
   color: var(--text);
   box-shadow: var(--shadow);
+}
+
+.ui-dialog-medium {
+  width: min(680px, calc(100vw - 48px));
+}
+
+.ui-dialog-wide {
+  width: min(960px, calc(100vw - 48px));
 }
 
 .ui-dialog::backdrop {
@@ -125,12 +150,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Stays in sight when a long dialog is scrolled in a low window. The dialog's
+   scroll padding keeps a focused field from ending up under it. */
 .ui-dialog-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
   display: flex;
   justify-content: flex-end;
   gap: var(--gap-2);
   padding: 10px var(--gap-4);
   border-top: 1px solid var(--line-soft);
+  background: var(--surface-panel);
 }
 
 .ui-table {
@@ -168,5 +199,49 @@
 
 .ui-facts dd {
   overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.ui-tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.ui-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 2px var(--gap-3) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.ui-tabs button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.ui-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+.ui-tabs [aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.ui-skipped {
+  align-self: start;
+  justify-self: start;
+}
+
+.ui-skipped-files {
+  max-height: min(320px, 40vh);
+  overflow: auto;
+  border: 1px solid var(--line-soft);
   user-select: text;
 }

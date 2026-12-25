@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use allsmith_doc_model::{AssemblyId, Command, DrawingId, Instance, InstanceId, Sheet, Transform};
+use allsmith_doc_model::{AssemblyId, Command, DrawingId, Instance, InstanceId, Member, Sheet, Transform};
 use allsmith_session::{Actor, ErrorCode, HostMode, SessionError, SessionEvent};
 use common::{Rig, add_part, code, resize};
 
@@ -38,7 +38,7 @@ fn t_session_09_a_transaction_applies_as_one_step_or_not_at_all() {
             assert_eq!(rig.session.snapshot().project.parts.len(), 1, "others do not see it");
             assert_eq!(rig.session.topology(part.part)?.bodies[0].bounds_max[2], 10.0);
             assert_eq!(transaction.topology(part.part)?.bodies[0].bounds_max[2], 25.0);
-            assert_eq!(transaction.meshes(part.part)?.len(), 1);
+            assert_eq!(transaction.bodies(part.part)?.len(), 1);
             Ok(transaction.snapshot())
         })
         .unwrap();
@@ -59,7 +59,7 @@ fn t_session_09_queries_see_the_uncommitted_changes() {
     let (assembly, drawing) = (AssemblyId::new(), DrawingId::new());
     let instance = |x: f64| Instance {
         id: InstanceId::new(),
-        part: part.part,
+        member: Member::Part(part.part),
         name: String::new(),
         placement: Transform { translation: [x, 0.0, 0.0], ..Transform::IDENTITY },
         grounded: true,
@@ -72,7 +72,7 @@ fn t_session_09_queries_see_the_uncommitted_changes() {
             Command::AddDrawing { id: drawing, name: "Sheet".to_owned(), sheet: Sheet::default() },
         ])?;
         assert_eq!(transaction.bill_of_materials(assembly)?[0].quantity, 2);
-        assert_eq!(transaction.interference(assembly)?[0].volume, 250.0);
+        assert_eq!(transaction.interference(assembly)?.overlaps[0].volume, 250.0);
         assert!(transaction.render_drawing(drawing)?.views.is_empty());
         assert_eq!(code(rig.session.interference(assembly)), ErrorCode::NotFound, "others do not see it");
         rig.session.cancel_transaction();

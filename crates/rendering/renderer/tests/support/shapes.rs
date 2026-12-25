@@ -1,13 +1,22 @@
 //! Bodies with known geometry.
 
-use std::f32::consts::TAU;
+use std::{f32::consts::TAU, sync::Arc};
 
-use allsmith_mesh_data::{IndexRange, Mesh, SceneBody};
+use allsmith_mesh_data::{IndexRange, Mesh, SceneBody, SceneShape};
 
 pub const GREY: [f32; 4] = [0.45, 0.48, 0.52, 1.0];
 
 pub fn body(id: &str, mesh: Mesh) -> SceneBody {
-    SceneBody { id: id.to_owned(), transform: SceneBody::IDENTITY, color: GREY, mesh }
+    let shape = Arc::new(SceneShape::new(mesh, Vec::new()));
+    SceneBody { id: id.to_owned(), transform: SceneBody::IDENTITY, color: GREY, shape }
+}
+
+/// The body with another mesh.
+pub fn reshaped(mut body: SceneBody, change: impl FnOnce(&mut Mesh)) -> SceneBody {
+    let mut mesh = body.shape.mesh().clone();
+    change(&mut mesh);
+    body.shape = Arc::new(SceneShape::new(mesh, body.shape.colors().to_vec()));
+    body
 }
 
 pub fn moved(mut body: SceneBody, [x, y, z]: [f32; 3]) -> SceneBody {
@@ -19,12 +28,12 @@ pub fn moved(mut body: SceneBody, [x, y, z]: [f32; 3]) -> SceneBody {
 
 /// Collects faces and edges, giving every face its own vertices.
 #[derive(Default)]
-struct Builder {
-    mesh: Mesh,
+pub struct Builder {
+    pub mesh: Mesh,
 }
 
 impl Builder {
-    fn face(&mut self, vertices: &[([f32; 3], [f32; 3])], triangles: &[[u32; 3]]) {
+    pub fn face(&mut self, vertices: &[([f32; 3], [f32; 3])], triangles: &[[u32; 3]]) {
         let base = (self.mesh.positions.len() / 3) as u32;
         let start = self.mesh.indices.len() as u32;
         for (position, normal) in vertices {
@@ -35,18 +44,18 @@ impl Builder {
         self.mesh.faces.push(IndexRange { start, count: triangles.len() as u32 * 3 });
     }
 
-    fn quad(&mut self, corners: [[f32; 3]; 4], normal: [f32; 3]) {
+    pub fn quad(&mut self, corners: [[f32; 3]; 4], normal: [f32; 3]) {
         self.face(&corners.map(|corner| (corner, normal)), &[[0, 1, 2], [0, 2, 3]]);
     }
 
-    fn edge(&mut self, points: &[[f32; 3]]) {
+    pub fn edge(&mut self, points: &[[f32; 3]]) {
         let start = (self.mesh.edge_positions.len() / 3) as u32;
         self.mesh.edge_positions.extend(points.iter().flatten());
         self.mesh.edges.push(IndexRange { start, count: points.len() as u32 });
     }
 
     /// Four walls: 0 front (-Y), 1 right (+X), 2 back (+Y), 3 left (-X).
-    fn walls(&mut self, [x, y, z]: [f32; 3]) {
+    pub fn walls(&mut self, [x, y, z]: [f32; 3]) {
         let ring = [[0.0, 0.0], [x, 0.0], [x, y], [0.0, y]];
         let normals = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]];
         for side in 0..4 {
@@ -56,7 +65,7 @@ impl Builder {
     }
 
     /// Edges 0-3 around the bottom, 4-7 around the top, 8-11 upright, each starting at the front left.
-    fn box_edges(&mut self, [x, y, z]: [f32; 3]) {
+    pub fn box_edges(&mut self, [x, y, z]: [f32; 3]) {
         let ring = [[0.0, 0.0], [x, 0.0], [x, y], [0.0, y]];
         for height in [0.0, z] {
             for side in 0..4 {
@@ -159,23 +168,23 @@ pub fn ribs([x, y, z]: [f32; 3], wall: f32) -> Vec<SceneBody> {
     (1..4).flat_map(rib).collect()
 }
 
-/// 200 bodies of 10,000 triangles, in 5 layers of 8 by 5, spaced 50 mm apart.
+/// 200 different bodies of 10,000 triangles, in 5 layers of 8 by 5, spaced 50 mm apart.
 pub fn large_assembly() -> Vec<SceneBody> {
-    let bump = fluted_column(100, 49);
-    assert_eq!(bump.indices.len(), 30_000);
     (0..200u32)
         .map(|index| {
             let (column, row, layer) = (index % 8, index / 8 % 5, index / 40);
             let hue = index as f32 * 0.7;
-            let mut body = body(&format!("body-{index}"), bump.clone());
+            let column_mesh = fluted_column(100, 49, 40.0 - index as f32 * 0.05);
+            assert_eq!(column_mesh.indices.len(), 30_000);
+            let mut body = body(&format!("body-{index}"), column_mesh);
             body.color = [0.45 + 0.2 * hue.sin(), 0.45 + 0.2 * (hue + 2.0).sin(), 0.45 + 0.2 * (hue + 4.0).sin(), 1.0];
             moved(body, [column as f32 * 50.0, row as f32 * 50.0, layer as f32 * 50.0])
         })
         .collect()
 }
 
-/// A 40 mm high column with a wavy outline: a wall of `around` by `up` quads and two caps.
-fn fluted_column(around: u32, up: u32) -> Mesh {
+/// A column with a wavy outline: a wall of `around` by `up` quads and two caps.
+fn fluted_column(around: u32, up: u32, height: f32) -> Mesh {
     let point = |index: u32, height: f32| {
         let angle = index as f32 / around as f32 * TAU;
         let radius = 17.0 + 2.0 * (angle * 10.0).cos();
@@ -183,7 +192,7 @@ fn fluted_column(around: u32, up: u32) -> Mesh {
     };
     let mut builder = Builder::default();
     let wall: Vec<_> = (0..=up)
-        .flat_map(|ring| (0..around).map(move |index| (index, ring as f32 / up as f32 * 40.0)))
+        .flat_map(|ring| (0..around).map(move |index| (index, ring as f32 / up as f32 * height)))
         .map(|(index, height)| {
             let ([ax, ay, _], [bx, by, _]) = (point(index + around - 1, height), point(index + 1, height));
             let length = (bx - ax).hypot(by - ay);
@@ -195,7 +204,7 @@ fn fluted_column(around: u32, up: u32) -> Mesh {
         .flat_map(|(a, b)| [[a, b, b + around], [a, b + around, a + around]])
         .collect();
     builder.face(&wall, &quads);
-    for (height, normal) in [(0.0, -1.0), (40.0, 1.0)] {
+    for (height, normal) in [(0.0, -1.0), (height, 1.0)] {
         let mut vertices = vec![([0.0, 0.0, height], [0.0, 0.0, normal])];
         vertices.extend((0..around).map(|index| (point(index, height), [0.0, 0.0, normal])));
         let triangles: Vec<[u32; 3]> = (0..around)

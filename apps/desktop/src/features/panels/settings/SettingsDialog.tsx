@@ -3,6 +3,7 @@ import { backend } from "../../../shared/ipc/backend";
 import { apply, useProject } from "../../../shared/state/session";
 import { Button, Dialog, ErrorNote, Select, useAction } from "../../../shared/ui";
 import { AgentSettings } from "./AgentSettings";
+import { FolderSettings } from "./FolderSettings";
 
 interface SettingsDialogProps {
   settings: Settings;
@@ -50,6 +51,7 @@ export function SettingsDialog({ settings, onSettings, onClose }: SettingsDialog
         />
       )}
       {failure && <ErrorNote>{failure.message}</ErrorNote>}
+      <FolderSettings folders={settings.folders} onSettings={onSettings} />
       <AgentSettings onEnabled={(enabled) => onSettings({ ...settings, agent_access: enabled })} />
     </Dialog>
   );

@@ -7,7 +7,6 @@ use allsmith_occt_bridge::Frame;
 use crate::{
     error::{Result, rejected},
     placement::on_plane,
-    sketch,
     state::PartState,
 };
 
@@ -50,8 +49,8 @@ pub fn axis(state: &PartState, axis: &AxisRef) -> Result<Axis> {
         AxisRef::Z => through_origin([0.0, 0.0, 1.0]),
         AxisRef::SketchLine { sketch, line } => {
             let placed = state.sketch(*sketch)?;
-            let (start, end) =
-                sketch::line(&placed.sketch, *line).ok_or_else(|| rejected("the axis is not a line of its sketch"))?;
+            let line = allsmith_sketch_outline::line(&placed.sketch, *line);
+            let (start, end) = line.ok_or_else(|| rejected("the axis is not a line of its sketch"))?;
             let start = on_plane(&placed.frame, start);
             let direction = (on_plane(&placed.frame, end) - start).try_normalize();
             let direction = direction.ok_or_else(|| rejected("the axis line has no length"))?;

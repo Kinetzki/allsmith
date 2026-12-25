@@ -11,9 +11,9 @@ mod worker;
 
 use std::sync::Arc;
 
-use allsmith_doc_model::{EntityId, Feature, FeatureId, FeatureKind, Part, SketchEdit};
+use allsmith_doc_model::{EntityId, Feature, FeatureId, FeatureKind, Part, Sketch, SketchEdit};
 use allsmith_kernel_proto::{Kernel, KernelError};
-pub use status::{BuiltPart, FailureCode, FeatureFailure, FeatureStatus, ReuseKeys};
+pub use status::{BuiltPart, FailureCode, FeatureFailure, FeatureStatus, ReuseKeys, ShownBody};
 use worker::Worker;
 
 /// Loads the STEP files that `Imported` features refer to.
@@ -88,6 +88,20 @@ pub fn solve_sketch(part: &Part, edit: Edit<'_>, built: &mut BuiltPart) -> Resul
 }
 
 impl BuiltPart {
+    /// A sketch of the document as its constraints hold it, or why it could not be built.
+    pub fn solved_sketch(&self, feature: &Feature) -> Result<Sketch, String> {
+        match self.statuses.get(&feature.id) {
+            Some(FeatureStatus::Ok { .. }) => {}
+            Some(FeatureStatus::Failed { message, .. }) => return Err(message.clone()),
+            Some(FeatureStatus::Skipped { .. }) => return Err("a step before it is broken".to_owned()),
+            None => return Err("its part was not built".to_owned()),
+        }
+        match sketches::prepared(feature, self).kind {
+            FeatureKind::Sketch { sketch } => Ok(sketch),
+            _ => Err("it is not a sketch".to_owned()),
+        }
+    }
+
     /// The edits that would give a sketch of the document the positions it was solved to. The
     /// next edit then starts from what the user sees.
     pub fn settling_edits(&self, feature: &Feature) -> Vec<SketchEdit> {

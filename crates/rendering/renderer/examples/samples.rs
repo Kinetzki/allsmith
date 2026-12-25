@@ -3,11 +3,22 @@
 
 use std::{error::Error, path::PathBuf};
 
-use allsmith_renderer::{OffscreenRenderer, Pick, PickKind, Projection, StandardView, ViewSpec, Viewport};
+use allsmith_flat_scene::FlatScene;
+use allsmith_renderer::{
+    FlatViewport, Guide, OffscreenRenderer, Pick, PickKind, Pose, Projection, StandardView, ViewSpec, Viewport,
+};
 
+#[path = "../tests/support/boards.rs"]
+mod boards;
+#[path = "../tests/support/components.rs"]
+#[allow(dead_code, reason = "the tests use the rest")]
+mod components;
 #[path = "../tests/support/shapes.rs"]
+#[allow(dead_code, reason = "the tests use the rest")]
 mod shapes;
 
+use boards::large_board;
+use components::board_with_components;
 use shapes::{body, cuboid, cuboid_with_hole, enclosure, large_assembly, moved, ribs};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -33,7 +44,53 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (size, wall) = ([400.0, 300.0, 600.0], 1.5);
     let closed = [enclosure(size, wall), ribs(size, wall)].concat();
     std::fs::write(folder.join("enclosure.png"), renderer.render_png(&closed, &view, 800, 800)?)?;
+
+    let components = board_with_components(12);
+    for (name, eye) in [("above", [-40.0, -110.0, 130.0]), ("below", [-40.0, -110.0, -130.0])] {
+        let view =
+            ViewSpec::Look { eye, target: [78.0, 50.0, 0.0], up: [0.0, 0.0, 1.0], projection: Projection::Perspective };
+        let png = renderer.render_png(&components, &view, 1600, 1000)?;
+        std::fs::write(folder.join(format!("components-{name}.png")), png)?;
+    }
+
+    let board = large_board(0.0);
+    std::fs::write(folder.join("board.png"), renderer.render_flat_png(&board, 1600, 1000)?)?;
+    std::fs::write(folder.join("board-near.png"), renderer.render_flat_viewport(&near(board.clone())?)?)?;
+    std::fs::write(folder.join("board-carried.png"), renderer.render_flat_viewport(&carried(board)?)?)?;
     Ok(())
+}
+
+/// A part of a board from close by. The tracks in the middle are selected, and the pointer is on what lies there.
+fn near(board: FlatScene) -> Result<FlatViewport, Box<dyn Error>> {
+    let mut viewport = FlatViewport::default();
+    viewport.resize(1600.0, 1000.0, 1.0);
+    viewport.update(board.into())?;
+    viewport.zoom(12.0, 800.0, 500.0);
+    let items = (0..1600).step_by(20).flat_map(|x| viewport.pick(x.into(), 500.0));
+    let tracks = items.filter(|item| item.starts_with("front-tracks")).collect();
+    let hover = viewport.pick(800.0, 500.0).into_iter().next();
+    viewport.set_highlight(hover, tracks);
+    Ok(viewport)
+}
+
+/// The same part on a grid, while the pads in the middle are carried away on lines to where they were.
+fn carried(board: FlatScene) -> Result<FlatViewport, Box<dyn Error>> {
+    let mut viewport = near(board)?;
+    let places = (600..1000).step_by(10).flat_map(|x| (400..600).step_by(10).map(move |y| (x.into(), y.into())));
+    let items = places.flat_map(|(x, y)| viewport.pick(x, y));
+    let pads = items.filter(|item| item.starts_with("front-pads")).collect();
+    viewport.lift(pads);
+    viewport.place_preview(Pose { shift: [3.0, 2.0], degrees: 30.0, is_mirrored: true, about: [80.0, 50.0] });
+    let line = |offset: f32| [80.0 + offset, 50.0, 83.0, 52.0, 0.0];
+    viewport.set_guides(vec![
+        Guide { color: [0, 97, 112, 255], strokes: [-1.5, -0.5, 0.5, 1.5].map(line).into() },
+        Guide {
+            color: [200, 52, 52, 255],
+            strokes: vec![[76.0, 48.0, 78.0, 48.0, 0.2], [78.0, 48.0, 80.0, 50.0, 0.2]],
+        },
+    ])?;
+    viewport.set_grid(Some(0.1));
+    Ok(viewport)
 }
 
 /// A solid, a coloured and a translucent body with every kind of highlight.

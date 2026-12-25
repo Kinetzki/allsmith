@@ -1,12 +1,11 @@
-import type { AssemblyId, DrawingId, FeatureId, FeatureKind, InstanceId, JointId, PartId, Snapshot } from "../contract";
+import type { FeatureId, FeatureKind, InstanceId, JointId, Project, Snapshot } from "../contract";
+import { allItems, itemsOf, type ProjectItem } from "../model/projectItems";
+import { clearItems } from "./itemSelection";
 import { clearSelection } from "./selection";
 import { session } from "./session";
 import { createStore, useStore } from "./store";
 
-export type DocumentRef =
-  | { type: "part"; id: PartId }
-  | { type: "assembly"; id: AssemblyId }
-  | { type: "drawing"; id: DrawingId };
+export type DocumentRef = ProjectItem;
 
 /** What the user is in the middle of. One thing at a time. */
 export type Task =
@@ -20,6 +19,7 @@ export type Task =
   | { type: "add_joint" }
   | { type: "edit_joint"; joint: JointId }
   | { type: "interference" }
+  | { type: "boxed_components" }
   | { type: "bill_of_materials" };
 
 interface WorkspaceState {
@@ -38,7 +38,10 @@ export const useDocument = () => useWorkspace((state) => state.document);
 export function openDocument(document: DocumentRef | null): void {
   workspace.set({ document, task: IDLE });
   clearSelection();
+  clearItems();
 }
+/** For answers that can come late: whether the user still looks at this document. */
+export const isOpenDocument = (id: string): boolean => workspace.get().document?.id === id;
 export const startTask = (task: Task) => workspace.set({ task });
 export const endTask = () => workspace.set({ task: IDLE });
 
@@ -54,11 +57,10 @@ function reconcileWorkspace(snapshot: Snapshot | null): void {
     if (document || task !== IDLE) openDocument(null);
     return;
   }
-  const { parts, assemblies, drawings } = snapshot.project;
-  if (!document || !exists(snapshot, document)) {
-    const first = parts[0] ?? assemblies[0] ?? drawings[0];
-    const type = parts[0] ? "part" : assemblies[0] ? "assembly" : "drawing";
-    if (first || document) openDocument(first ? { type, id: first.id } : null);
+  const { parts, assemblies } = snapshot.project;
+  if (!document || !exists(snapshot.project, document)) {
+    const first = firstDocument(snapshot.project);
+    if (first || document) openDocument(first);
     return;
   }
   if (task.type === "edit_feature" || task.type === "sketch") {
@@ -70,10 +72,12 @@ function reconcileWorkspace(snapshot: Snapshot | null): void {
   if (task.type === "place_instance" && !assembly?.instances.some(({ id }) => id === task.instance)) endTask();
 }
 
-function exists({ project }: Snapshot, { type, id }: DocumentRef): boolean {
-  const documents = { part: project.parts, assembly: project.assemblies, drawing: project.drawings }[type];
-  return documents.some((document) => document.id === id);
-}
+const exists = (project: Project, { type, id }: DocumentRef): boolean =>
+  itemsOf(project, type).some((document) => document.id === id);
+
+/** Symbols and footprints only come along with something else, so they are never opened on their own. */
+const firstDocument = (project: Project): DocumentRef | null =>
+  allItems(project).find(({ type }) => type !== "symbol" && type !== "footprint") ?? null;
 
 let seen: Snapshot | null = null;
 session.subscribe(() => {

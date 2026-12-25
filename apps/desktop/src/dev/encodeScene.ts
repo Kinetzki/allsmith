@@ -5,9 +5,10 @@ export interface PlacedSolid {
   id: string;
   solid: Solid;
   placement: Transform | undefined;
+  color?: [number, number, number, number];
 }
 
-const COLOR = [0.62, 0.68, 0.74, 1];
+const OF_PARTS = [0.62, 0.68, 0.74, 1];
 
 /** Writes what the `scene_changes` command answers: a JSON header and the renderer's own format. */
 export function encodeSceneChanges(header: SceneHeader, bodies: PlacedSolid[]): ArrayBuffer {
@@ -15,9 +16,9 @@ export function encodeSceneChanges(header: SceneHeader, bodies: PlacedSolid[]): 
   out.text(JSON.stringify(header), false);
   out.raw(new TextEncoder().encode("ASM1"));
   out.u32(bodies.length);
-  for (const { id, solid, placement } of bodies) {
+  for (const { id, solid, placement, color = OF_PARTS } of bodies) {
     out.text(id, true);
-    for (const value of [...matrixOf(placement), ...COLOR]) out.f32(value);
+    for (const value of [...matrixOf(placement), ...color]) out.f32(value);
     out.floats(solid.positions);
     out.floats(solid.normals);
     out.u32(solid.positions.length / 3);

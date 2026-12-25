@@ -58,6 +58,18 @@ nav .ui-section-header h2 {
   display: flex;
 }
 
+.pn-group {
+  padding: 0 var(--gap-3) 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pn-unused {
+  flex: none;
+  padding-right: 8px;
+  color: var(--text-faint);
+}
+
 .pn-note {
   display: grid;
   justify-items: start;
@@ -108,7 +120,7 @@ nav .ui-section-header h2 {
   color: var(--text-muted);
 }
 
-.pn-agent {
+.pn-setting {
   display: grid;
   gap: var(--gap-2);
   margin: var(--gap-2) 0 0;
@@ -117,18 +129,47 @@ nav .ui-section-header h2 {
   border-top: 1px solid var(--line-soft);
 }
 
-.pn-agent legend {
+.pn-setting legend {
   float: left;
   padding: 0;
   font-weight: 600;
 }
 
-.pn-agent p {
+.pn-setting p {
   color: var(--text-muted);
 }
 
-.pn-agent .pn-agent-on {
+.pn-setting .pn-agents-on {
   color: var(--agent);
+}
+
+.pn-setting .pn-folder {
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.pn-folder-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
+.pn-report {
+  display: grid;
+  gap: 6px;
+}
+
+.pn-report p {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.pn-report-table {
+  max-height: min(240px, 30vh);
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  user-select: text;
 }
 
 .pn-command {

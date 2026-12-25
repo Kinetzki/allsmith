@@ -1,0 +1,67 @@
+.cv-pane {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  height: 100%;
+  touch-action: none;
+}
+
+.cv-pane:focus-visible {
+  outline-offset: -2px;
+}
+
+.cv-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cv-chrome {
+  position: absolute;
+  top: var(--gap-2);
+  right: var(--gap-2);
+  display: grid;
+  justify-items: end;
+  gap: var(--gap-2);
+  max-width: min(420px, 60%);
+  color: var(--text);
+}
+
+.cv-controls,
+.cv-chrome .ui-error-note {
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface-panel);
+}
+
+.cv-controls {
+  padding: 2px;
+}
+
+.cv-chrome .ui-error-note {
+  border-left: 2px solid var(--danger);
+}
+
+.cv-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: var(--gap-4);
+  text-align: center;
+}
+
+.cv-message h2 {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.cv-reason {
+  max-width: 480px;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

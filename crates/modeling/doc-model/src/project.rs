@@ -1,10 +1,13 @@
+use std::sync::Arc;
+
+use allsmith_electronics_model::{Board, Catalog, Circuit, Footprint, Symbol};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Assembly, AssemblyId, Drawing, DrawingId, Part, PartId};
+use crate::{Assembly, AssemblyId, BoardId, CircuitId, Drawing, DrawingId, Member, Part, PartId, lookup::member_name};
 
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// How lengths are shown and typed. Storage is always millimetres.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema, TS)]
@@ -38,6 +41,11 @@ pub struct Project {
     pub parts: Vec<Part>,
     pub assemblies: Vec<Assembly>,
     pub drawings: Vec<Drawing>,
+    pub circuits: Vec<Arc<Circuit>>,
+    pub boards: Vec<Arc<Board>>,
+    /// Copies that belong to the project (A147), like the footprints.
+    pub symbols: Vec<Arc<Symbol>>,
+    pub footprints: Vec<Arc<Footprint>>,
 }
 
 impl Project {
@@ -48,6 +56,10 @@ impl Project {
             parts: Vec::new(),
             assemblies: Vec::new(),
             drawings: Vec::new(),
+            circuits: Vec::new(),
+            boards: Vec::new(),
+            symbols: Vec::new(),
+            footprints: Vec::new(),
         }
     }
 
@@ -61,5 +73,30 @@ impl Project {
 
     pub fn drawing(&self, id: DrawingId) -> Option<&Drawing> {
         self.drawings.iter().find(|drawing| drawing.id == id)
+    }
+
+    pub fn circuit(&self, id: CircuitId) -> Option<&Arc<Circuit>> {
+        self.circuits.iter().find(|circuit| circuit.id == id)
+    }
+
+    pub fn board(&self, id: BoardId) -> Option<&Arc<Board>> {
+        self.boards.iter().find(|board| board.id == id)
+    }
+
+    /// `None` when the part or board was deleted.
+    pub fn name_of(&self, member: Member) -> Option<&str> {
+        member_name(self, member).ok()
+    }
+
+    pub fn circuit_of(&self, board: &Board) -> Option<&Arc<Circuit>> {
+        board.circuit.and_then(|id| self.circuit(id))
+    }
+
+    pub fn board_of(&self, circuit: CircuitId) -> Option<&Arc<Board>> {
+        self.boards.iter().find(|board| board.circuit == Some(circuit))
+    }
+
+    pub fn catalog(&self) -> Catalog<'_> {
+        Catalog { symbols: &self.symbols, footprints: &self.footprints }
     }
 }

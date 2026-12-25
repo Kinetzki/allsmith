@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { memo, useId, useState } from "react";
 
 import type { DisplayUnits } from "../contract";
 import { formatAngle, parseAngle } from "../units/angle";
-import { formatLength, type Parsed, parseLength, unitSymbol, withinReach } from "../units/length";
+import { formatLength, type Parsed, parseLength, trimmed, unitSymbol, withinReach } from "../units/length";
 import { Field } from "./Field";
 
 interface InputProps<T> {
@@ -14,14 +14,22 @@ interface InputProps<T> {
   autoFocus?: boolean;
 }
 
-interface QuantityProps extends InputProps<number | undefined> {
+export interface QuantityInputProps extends InputProps<number | undefined> {
+  /** Takes the place of `onChange` for an empty input, where that says something else than one that cannot be read. */
+  onEmpty?(): void;
+  /** In place of a value, as long as there is none. */
+  placeholder?: string | undefined;
+}
+
+interface QuantityProps extends QuantityInputProps {
   format(value: number): string;
   parse(text: string): Parsed;
   suffix: string;
 }
 
 /** Keeps what was typed. Reports `undefined` while that is not a valid quantity. */
-function QuantityInput({ label, value, onChange, error, hint, autoFocus, format, parse, suffix }: QuantityProps) {
+function QuantityInput(props: QuantityProps) {
+  const { label, value, onChange, onEmpty, error, hint, autoFocus, placeholder, format, parse, suffix } = props;
   const [draft, setDraft] = useState<{ text: string; value: number | undefined }>();
   const [touched, setTouched] = useState(false);
   const isCurrent = draft !== undefined && draft.value === value;
@@ -39,6 +47,7 @@ function QuantityInput({ label, value, onChange, error, hint, autoFocus, format,
             autoComplete="off"
             spellCheck={false}
             autoFocus={autoFocus}
+            placeholder={placeholder}
             value={text}
             onFocus={(event) => event.currentTarget.select()}
             onBlur={() => setTouched(text !== "")}
@@ -48,7 +57,8 @@ function QuantityInput({ label, value, onChange, error, hint, autoFocus, format,
               const amount = result.ok ? result.value : undefined;
               setDraft({ text: next, value: amount });
               setTouched(false);
-              onChange(amount);
+              if (onEmpty && next.trim() === "") onEmpty();
+              else onChange(amount);
             }}
           />
           <span aria-hidden="true">{suffix}</span>
@@ -59,7 +69,7 @@ function QuantityInput({ label, value, onChange, error, hint, autoFocus, format,
 }
 
 /** Reads and shows the display unit, reports millimetres. */
-export function LengthInput({ units, ...rest }: InputProps<number | undefined> & { units: DisplayUnits }) {
+export function LengthInput({ units, ...rest }: QuantityInputProps & { units: DisplayUnits }) {
   return (
     <QuantityInput
       key={units}
@@ -71,7 +81,7 @@ export function LengthInput({ units, ...rest }: InputProps<number | undefined> &
   );
 }
 
-export function AngleInput(props: InputProps<number | undefined>) {
+export function AngleInput(props: QuantityInputProps) {
   return <QuantityInput {...props} suffix="°" format={formatAngle} parse={parseAngle} />;
 }
 
@@ -79,31 +89,72 @@ function parseCount(text: string): Parsed {
   return /^\d+$/.test(text.trim()) ? withinReach(Number(text)) : { ok: false, reason: "Enter a whole number." };
 }
 
-export function CountInput(props: InputProps<number | undefined>) {
+export function CountInput(props: QuantityInputProps) {
   return <QuantityInput {...props} suffix="" format={String} parse={parseCount} />;
 }
 
-export function TextInput({ label, value, onChange, error, hint, autoFocus }: InputProps<string>) {
+const PERCENT = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*%?$/;
+
+function parsePercent(text: string): Parsed {
+  const [, amount] = PERCENT.exec(text.trim()) ?? [];
+  return amount === undefined ? { ok: false, reason: "Enter a number such as 5 or -10." } : withinReach(Number(amount) / 100);
+}
+
+/** Shows a part as percent. */
+export function PercentInput(props: QuantityInputProps) {
+  return <QuantityInput {...props} suffix="%" format={(part) => trimmed(part * 100, 4)} parse={parsePercent} />;
+}
+
+export interface TextInputProps extends InputProps<string> {
+  maxLength?: number;
+  /** In place of a value, as long as there is none. */
+  placeholder?: string;
+  /** Offered while typing, if it is a single line. */
+  suggestions?: string[];
+  hasLines?: boolean;
+}
+
+export function TextInput({ label, value, onChange, error, hint, suggestions, hasLines, ...rest }: TextInputProps) {
+  const list = useId();
+  const common = {
+    ...rest,
+    autoComplete: "off",
+    spellCheck: false,
+    value,
+    onChange: ({ currentTarget }: { currentTarget: { value: string } }) => onChange(currentTarget.value),
+  };
   return (
     <Field label={label} error={error} hint={hint}>
-      {(ids) => (
-        <input
-          {...ids}
-          type="text"
-          autoComplete="off"
-          spellCheck={false}
-          autoFocus={autoFocus}
-          value={value}
-          onChange={(event) => onChange(event.currentTarget.value)}
-        />
-      )}
+      {(ids) =>
+        hasLines ? (
+          <textarea {...ids} {...common} rows={3} />
+        ) : (
+          <>
+            <input {...ids} {...common} type="text" list={suggestions && list} />
+            {suggestions && <Suggestions id={list} words={suggestions} />}
+          </>
+        )
+      }
     </Field>
   );
 }
 
+/** There can be thousands, which need not be looked through again at every key. */
+const Suggestions = memo(function Suggestions({ id, words }: { id: string; words: string[] }) {
+  return (
+    <datalist id={id}>
+      {words.map((word) => (
+        <option key={word} value={word} />
+      ))}
+    </datalist>
+  );
+});
+
 export interface Option<T extends string> {
   value: T;
   label: string;
+  /** The heading that it is listed under. */
+  group?: string;
 }
 
 interface SelectProps<T extends string> extends InputProps<T> {
@@ -123,21 +174,40 @@ export function Select<T extends string>({ label, value, onChange, error, hint, 
           }}
         >
           {options.some((option) => option.value === value) || <option value={value}>Choose…</option>}
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {options.map(({ group }) => group).filter(isFirst).map((group) => {
+            const shown = options
+              .filter((option) => option.group === group)
+              .map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ));
+            return group === undefined ? shown : <optgroup key={group} label={group}>{shown}</optgroup>;
+          })}
         </select>
       )}
     </Field>
   );
 }
 
-export function Checkbox({ label, value, onChange }: InputProps<boolean>) {
+const isFirst = <T,>(item: T, index: number, items: T[]): boolean => items.indexOf(item) === index;
+
+interface CheckboxProps extends Pick<InputProps<boolean>, "label" | "onChange"> {
+  /** Nothing when several things differ in it. */
+  value: boolean | undefined;
+}
+
+export function Checkbox({ label, value, onChange }: CheckboxProps) {
   return (
     <label className="ui-checkbox">
-      <input type="checkbox" checked={value} onChange={(event) => onChange(event.currentTarget.checked)} />
+      <input
+        type="checkbox"
+        ref={(input) => {
+          if (input) input.indeterminate = value === undefined;
+        }}
+        checked={value ?? false}
+        onChange={(event) => onChange(event.currentTarget.checked)}
+      />
       {label}
     </label>
   );

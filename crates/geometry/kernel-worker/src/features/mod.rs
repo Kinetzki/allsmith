@@ -15,7 +15,6 @@ use crate::{
     datum,
     error::{Rejection, Result},
     named::NamedShape,
-    sketch,
     state::{PartState, PlacedSketch, Tool},
 };
 
@@ -67,13 +66,13 @@ pub fn build(input: &PartState, feature: &Feature, import: Option<&[u8]>) -> Res
         }
         FeatureKind::Imported { .. } => import::solids(&mut state, feature.id, import)?,
     }
-    state.forget_topology();
+    state.forget_descriptions();
     Ok(state)
 }
 
 fn place_sketch(state: &mut PartState, feature: &Feature, sketch: &Sketch) -> Result<()> {
     let frame = datum::plane(state, &sketch.plane)?;
-    sketch::check(sketch).map_err(Rejection::from)?;
+    allsmith_sketch_outline::check(sketch).map_err(Rejection::from)?;
     state.sketches.insert(feature.id, PlacedSketch { frame, sketch: Rc::new(sketch.clone()) });
     Ok(())
 }

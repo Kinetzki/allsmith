@@ -1,12 +1,11 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
-import type { Assembly, BomRow, Interference, Project } from "../../../shared/contract";
+import type { Assembly, BomRow } from "../../../shared/contract";
 import { backend } from "../../../shared/ipc/backend";
 import { type Failure, toFailure } from "../../../shared/ipc/failure";
-import { instanceName } from "../../../shared/model/lookup";
+import { memberId } from "../../../shared/model/members";
 import { useSession } from "../../../shared/state/session";
 import { endTask } from "../../../shared/state/workspace";
-import { formatVolume } from "../../../shared/units/length";
 import { Button, ErrorNote, IconButton, Section } from "../../../shared/ui";
 
 type Answer<T> = { type: "asking" } | { type: "answered"; value: T; revision: number } | { type: "failed"; failure: Failure };
@@ -39,7 +38,7 @@ interface CheckPanelProps<T> {
   children(value: T): ReactNode;
 }
 
-function CheckPanel<T>({ title, texts, ask, children }: CheckPanelProps<T>) {
+export function CheckPanel<T>({ title, texts, ask, children }: CheckPanelProps<T>) {
   const { answer, check, isOutdated } = useCheck(ask);
   return (
     <Section title={title} actions={<IconButton icon="close" label={`Close ${title.toLowerCase()}`} onClick={endTask} />}>
@@ -57,45 +56,6 @@ function CheckPanel<T>({ title, texts, ask, children }: CheckPanelProps<T>) {
         </div>
       </div>
     </Section>
-  );
-}
-
-const INTERFERENCE_TEXTS = {
-  asking: "Checking…",
-  again: "Check again",
-  outdated: "The assembly has changed since this was checked.",
-};
-
-export function InterferencePanel({ project, assembly }: { project: Project; assembly: Assembly }) {
-  const { id } = assembly;
-  const ask = useCallback(() => backend.query.interference(id), [id]);
-  return (
-    <CheckPanel<Interference[]> title="Interference" texts={INTERFERENCE_TEXTS} ask={ask}>
-      {(overlaps) =>
-        overlaps.length === 0 ? (
-          <p className="ui-empty">No parts overlap.</p>
-        ) : (
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Parts</th>
-                <th className="ui-number">Overlap</th>
-              </tr>
-            </thead>
-            <tbody>
-              {overlaps.map(({ a, b, volume }) => (
-                <tr key={`${a}/${b}`}>
-                  <td>
-                    {instanceName(project, assembly, a)} and {instanceName(project, assembly, b)}
-                  </td>
-                  <td className="ui-number">{formatVolume(volume, project.units)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )
-      }
-    </CheckPanel>
   );
 }
 
@@ -121,10 +81,10 @@ export function BillOfMaterialsPanel({ assembly: { id } }: { assembly: Assembly 
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ part, name, quantity }) => (
-                <tr key={part}>
-                  <td>{name}</td>
-                  <td className="ui-number">{quantity}</td>
+              {rows.map((row) => (
+                <tr key={memberId(row)}>
+                  <td>{row.name}</td>
+                  <td className="ui-number">{row.quantity}</td>
                 </tr>
               ))}
             </tbody>

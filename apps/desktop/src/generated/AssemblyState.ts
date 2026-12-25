@@ -5,6 +5,10 @@ import type { Transform } from "./Transform";
 
 export type AssemblyState = { placements: { [key in InstanceId]: Transform }, broken_joints: { [key in JointId]: string }, 
 /**
- * Instances whose part was deleted.
+ * Instances whose part or board was deleted.
  */
-missing_parts: Array<InstanceId>, };
+missing_parts: Array<InstanceId>, 
+/**
+ * Instances of boards that cannot be shown, and why.
+ */
+without_body: { [key in InstanceId]: string }, };

@@ -17,6 +17,7 @@ use tokio::{
     runtime::Runtime,
     select, spawn,
     task::spawn_blocking,
+    time::timeout,
 };
 
 use crate::{headless::failure, input, project::ProjectLink, replies};
@@ -65,8 +66,15 @@ async fn serve(folder: PathBuf) -> Result<(), String> {
             tracing::error!(%error, "the client's input cannot be read");
         }
     });
+    let link = Arc::clone(&server.link);
     let running = server.serve((messages, stdout())).await.map_err(|error| error.to_string())?;
-    running.waiting().await.map(drop).map_err(|error| error.to_string())
+    let ended = running.waiting().await.map(drop).map_err(|error| error.to_string());
+    match timeout(FINISH_TIME, spawn_blocking(move || link.finish())).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => tracing::error!(%error, "finishing the last work failed"),
+        Err(_) => tracing::error!("the last work was not finished in time"),
+    }
+    ended
 }
 
 impl McpServer {

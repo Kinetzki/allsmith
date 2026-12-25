@@ -2,10 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use allsmith_doc_model::{Assembly, InstanceId, Joint, JointFrame, JointId, PartId};
-use allsmith_kernel_proto::Topology;
+use allsmith_doc_model::{Assembly, InstanceId, Joint, JointFrame, JointId, Member};
 
-use crate::{SolvedAssembly, frame::frame, motion::motion, pose::Pose};
+use crate::{ShapeOf, SolvedAssembly, frame::frame, motion::motion, pose::Pose};
 
 /// Leads from an instance to `to`, whose position is then `step` seen from the first one.
 struct Link {
@@ -15,13 +14,13 @@ struct Link {
 }
 
 /// Expects joints that form no loops.
-pub(crate) fn place(assembly: &Assembly, topology: &BTreeMap<PartId, &Topology>) -> SolvedAssembly {
-    let parts: BTreeMap<_, _> = assembly.instances.iter().map(|instance| (instance.id, instance.part)).collect();
+pub(crate) fn place(assembly: &Assembly, shape_of: ShapeOf<'_, '_>) -> SolvedAssembly {
+    let members: BTreeMap<_, _> = assembly.instances.iter().map(|instance| (instance.id, instance.member)).collect();
     let mut broken = BTreeMap::new();
     let mut links: BTreeMap<InstanceId, Vec<Link>> = BTreeMap::new();
     let mut children = BTreeSet::new();
     for joint in &assembly.joints {
-        match relation(joint, &parts, topology) {
+        match relation(joint, &members, shape_of) {
             Ok(step) => {
                 let (parent, child) = (joint.parent.instance, joint.child.instance);
                 links.entry(parent).or_default().push(Link { joint: joint.id, to: child, step });
@@ -52,14 +51,10 @@ pub(crate) fn place(assembly: &Assembly, topology: &BTreeMap<PartId, &Topology>)
 }
 
 /// The child's position as seen from the parent.
-fn relation(
-    joint: &Joint,
-    parts: &BTreeMap<InstanceId, PartId>,
-    topology: &BTreeMap<PartId, &Topology>,
-) -> Result<Pose, String> {
+fn relation(joint: &Joint, members: &BTreeMap<InstanceId, Member>, shape_of: ShapeOf<'_, '_>) -> Result<Pose, String> {
     let frame = |side: &JointFrame| {
-        let part = parts.get(&side.instance).ok_or("the instance was deleted")?;
-        frame(&side.at, topology.get(part).copied())
+        let member = *members.get(&side.instance).ok_or("the instance was deleted")?;
+        frame(&side.at, || shape_of(member))
     };
     let parent = frame(&joint.parent).map_err(|reason| format!("parent side: {reason}"))?;
     let child = frame(&joint.child).map_err(|reason| format!("child side: {reason}"))?;

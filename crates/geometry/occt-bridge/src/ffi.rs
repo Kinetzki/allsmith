@@ -94,6 +94,13 @@ pub(crate) mod bridge {
         left_out: u32,
     }
 
+    struct ColoredContent {
+        solids: Vec<Operand>,
+        /// Red, green and blue of every face, solid after solid.
+        colors: Vec<u8>,
+        left_out: u32,
+    }
+
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum BooleanKind {
         Union,
@@ -160,6 +167,19 @@ pub(crate) mod bridge {
         bounds_max: [f64; 3],
     }
 
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct Bounds {
+        min: [f64; 3],
+        max: [f64; 3],
+    }
+
+    /// Positions in two lists of bodies.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    struct BodyPair {
+        first: u32,
+        second: u32,
+    }
+
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     struct Range {
         start: u32,
@@ -220,9 +240,23 @@ pub(crate) mod bridge {
         fn measure(shape: &Shape) -> Result<Measures>;
 
         fn tessellate(shape: &Shape, linear: f64, degrees: f64) -> Result<MeshData>;
+        fn meshed(shape: &Shape, linear: f64, degrees: f64) -> Result<SharedPtr<Shape>>;
+        fn without_triangles(shape: &Shape) -> Result<SharedPtr<Shape>>;
+        fn stored_mesh(bodies: &[Operand]) -> Result<MeshData>;
 
         fn write_step(items: &[Placed]) -> Result<Vec<u8>>;
         fn read_step(bytes: &[u8]) -> Result<StepContent>;
+        fn read_colored_step(bytes: &[u8], scale: &[f64; 3]) -> Result<ColoredContent>;
+        fn write_meshed(bodies: &[Operand]) -> Result<UniquePtr<CxxString>>;
+        fn read_meshed(bytes: &[u8]) -> Result<Vec<Operand>>;
+
+        fn bounds(bodies: &[Operand]) -> Result<Bounds>;
+        fn near_bodies(
+            first: &[Operand],
+            second: &[Operand],
+            matrix: &[f64; 12],
+            tolerance: f64,
+        ) -> Result<Vec<BodyPair>>;
 
         fn project(items: &[Placed], view: &Frame, tolerance: f64) -> Result<ViewData>;
         fn outline(shape: &Shape, face: u32, view: &Frame, tolerance: f64) -> Result<Vec<Line2>>;

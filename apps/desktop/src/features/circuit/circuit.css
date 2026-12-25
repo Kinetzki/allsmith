@@ -1,0 +1,104 @@
+.ci-pane {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.ci-no-page {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.ci-pages {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-panel);
+}
+
+.ci-pages > .ui-menu {
+  flex: none;
+  margin-left: auto;
+}
+
+.ci-tabs {
+  display: flex;
+  min-width: 0;
+  overflow: auto hidden;
+}
+
+.ci-tabs input {
+  flex: none;
+  width: 160px;
+  height: 28px;
+}
+
+.ci-tabs button {
+  flex: none;
+  max-width: 200px;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-right: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-tabs button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.ci-tabs :is(button, input):focus-visible {
+  outline-offset: -2px;
+}
+
+.ci-tabs [aria-current="page"] {
+  background: var(--surface-active);
+  color: var(--text);
+}
+
+.ci-size {
+  display: grid;
+  gap: var(--gap-2);
+}
+
+.ci-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+}
+
+.ci-name {
+  max-width: 200px;
+}
+
+.ci-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--gap-2);
+}
+
+.ci-new-field {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  gap: 2px var(--gap-2);
+}
+
+.ci-new-field p {
+  grid-column: 2;
+}
+
+.ci-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

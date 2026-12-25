@@ -3,15 +3,18 @@
 //! It is a library too, so tests can call `Worker` without a process around it.
 
 mod cache;
+mod component;
 mod datum;
 mod error;
 mod export;
 mod features;
 mod interference;
+mod look;
 mod mesh;
 mod named;
 mod placed;
 mod placement;
+mod prepared;
 mod server;
 mod sketch;
 mod state;

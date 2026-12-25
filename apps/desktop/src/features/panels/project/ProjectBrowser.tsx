@@ -1,90 +1,85 @@
 import { useState } from "react";
 
-import type { Command } from "../../../shared/contract";
-import type { IconName } from "../../../shared/icons/paths";
+import type { Command, Project } from "../../../shared/contract";
+import { freeName } from "../../../shared/model/freeName";
 import { newId } from "../../../shared/model/ids";
+import { ITEM_TYPES, itemsOf, type ItemType, type ProjectItem } from "../../../shared/model/projectItems";
+import { useCountsFailure } from "../../../shared/state/problemCounts";
 import { apply, useProject } from "../../../shared/state/session";
-import { type DocumentRef, openDocument, useDocument, workspace } from "../../../shared/state/workspace";
-import { ErrorNote, IconButton, Section, useAction } from "../../../shared/ui";
-import { RenameInput, Row } from "./Row";
+import { openDocument, workspace } from "../../../shared/state/workspace";
+import { ErrorNote, IconButton, RenameInput, Section, useAction } from "../../../shared/ui";
+import { ProblemMark } from "../problems/ProblemMark";
+import { ItemList } from "./ItemList";
+import { type Creation, KINDS } from "./kinds";
+import { whyNoNewBoard } from "./newBoard";
+import { NewBoardDialog } from "./NewBoardDialog";
+import { PartCopies } from "./PartCopies";
 
-type DocumentType = DocumentRef["type"];
+/** Those that people make and open one by one. */
+const DOCUMENT_TYPES = ITEM_TYPES.filter((type) => type !== "symbol" && type !== "footprint");
 
-const GROUPS: { type: DocumentType; title: string; noun: string; icon: IconName }[] = [
-  { type: "part", title: "Parts", noun: "Part", icon: "part" },
-  { type: "assembly", title: "Assemblies", noun: "Assembly", icon: "assembly" },
-  { type: "drawing", title: "Drawings", noun: "Drawing", icon: "drawing" },
-];
+const problemMark = (item: ProjectItem, name: string) =>
+  (item.type === "circuit" || item.type === "board") && <ProblemMark item={item} name={name} />;
 
-const addCommand = (type: DocumentType, id: string, name: string): Command => {
-  if (type === "part") return { type: "add_part", id, name };
-  if (type === "assembly") return { type: "add_assembly", id, name };
-  return { type: "add_drawing", id, name, sheet: { width: 420, height: 297, scale: 1, projection: "first" } };
-};
-
-const renameCommand = (type: DocumentType, id: string, name: string): Command => {
-  if (type === "part") return { type: "rename_part", part: id, name };
-  if (type === "assembly") return { type: "rename_assembly", assembly: id, name };
-  return { type: "rename_drawing", drawing: id, name };
-};
-
-const deleteCommand = (type: DocumentType, id: string): Command => {
-  if (type === "part") return { type: "delete_part", part: id };
-  if (type === "assembly") return { type: "delete_assembly", assembly: id };
-  return { type: "delete_drawing", drawing: id };
-};
-
+/** Everything in the project, by kind. */
 export function ProjectBrowser() {
   const project = useProject();
-  const current = useDocument();
+  const countsFailure = useCountsFailure();
   const { busy, failure, run } = useAction();
   if (!project) return null;
-  const documents = { part: project.parts, assembly: project.assemblies, drawing: project.drawings };
+  const change = (command: Command) => void run(() => apply([command]));
 
-  const add = (type: DocumentType, noun: string) =>
+  const add = (type: ItemType, { noun, command }: Creation) =>
     run(async () => {
       const id = newId();
       const { document, task } = workspace.get();
-      await apply([addCommand(type, id, freeName(noun, documents[type]))]);
+      await apply([command(id, freeName(noun, itemsOf(project, type)))]);
       const isStillThere = workspace.get().document === document && workspace.get().task === task;
       if (isStillThere) openDocument({ type, id });
     });
 
   return (
     <nav aria-label="Project">
-      <ProjectName name={project.name} onRename={(name) => void run(() => apply([{ type: "rename_project", name }]))} />
-      {GROUPS.map(({ type, title, noun, icon }) => (
-        <Section
-          key={type}
-          title={title}
-          actions={
-            <IconButton
-              icon="insert"
-              label={`New ${noun.toLowerCase()}`}
-              disabled={busy}
-              onClick={() => void add(type, noun)}
-            />
-          }
-        >
-          {documents[type].length > 0 && (
-            <ul className="pn-list">
-              {documents[type].map(({ id, name }) => (
-                <Row
-                  key={id}
-                  icon={icon}
-                  name={name}
-                  isCurrent={current?.id === id}
-                  onSelect={() => openDocument({ type, id })}
-                  onRename={(next) => void run(() => apply([renameCommand(type, id, next)]))}
-                  onDelete={() => void run(() => apply([deleteCommand(type, id)]))}
+      <ProjectName name={project.name} onRename={(name) => change({ type: "rename_project", name })} />
+      {DOCUMENT_TYPES.map((type) => {
+        const { title, create } = KINDS[type];
+        return (
+          <Section
+            key={type}
+            title={title}
+            actions={
+              create ? (
+                <IconButton
+                  icon="insert"
+                  label={`New ${create.noun.toLowerCase()}`}
+                  disabled={busy}
+                  onClick={() => void add(type, create)}
                 />
-              ))}
-            </ul>
-          )}
-        </Section>
-      ))}
+              ) : (
+                <NewBoard project={project} />
+              )
+            }
+          >
+            <ItemList {...{ project, type, change }} mark={problemMark} />
+          </Section>
+        );
+      })}
+      <PartCopies project={project} change={change} />
       {failure && <ErrorNote>{failure.message}</ErrorNote>}
+      {countsFailure && <ErrorNote>The problems could not be counted. {countsFailure.message}</ErrorNote>}
     </nav>
+  );
+}
+
+/** A board needs a circuit and more than a name, so that the user is asked first. */
+function NewBoard({ project }: { project: Project }) {
+  const [isAsking, setAsking] = useState(false);
+  const lack = whyNoNewBoard(project);
+  return (
+    <>
+      <IconButton icon="insert" label={lack ?? "New board"} disabled={lack !== undefined} onClick={() => setAsking(true)} />
+      {isAsking && <NewBoardDialog project={project} onClose={() => setAsking(false)} />}
+    </>
   );
 }
 
@@ -110,11 +105,4 @@ function ProjectName({ name, onRename }: { name: string; onRename(name: string):
       )}
     </Section>
   );
-}
-
-function freeName(noun: string, existing: { name: string }[]): string {
-  const used = new Set(existing.map(({ name }) => name));
-  let number = 1;
-  while (used.has(`${noun} ${number}`)) number += 1;
-  return `${noun} ${number}`;
 }

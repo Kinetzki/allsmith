@@ -1,48 +1,16 @@
-//! Checks on single values, and the field paths that errors report.
+//! Checks on the values of parts, assemblies and drawings.
 
-use std::collections::BTreeSet;
-
-use crate::{
-    DocError, ShapeKind, ShapeRef, Transform,
-    limits::{MAX_LENGTH_MM, MAX_NAME_CHARS, MAX_SHAPE_NAME_CHARS, MAX_TEXT_CHARS},
-    lookup::Identified,
+pub(crate) use allsmith_doc_checks::{
+    Check, Within, ensure, invalid, name, optional_name, text, unique_ids, unused_id,
 };
 
-pub(crate) type Check = Result<(), DocError>;
+use crate::{
+    ShapeKind, ShapeRef, Transform,
+    limits::{MAX_LENGTH_MM, MAX_SHAPE_NAME_CHARS},
+};
 
 /// Rotations typed with a few digits are accepted and normalized when stored.
 const ROTATION_TOLERANCE: f64 = 1e-3;
-
-pub(crate) fn invalid(field: impl Into<String>, reason: impl Into<String>) -> DocError {
-    DocError::InvalidArgs { field: field.into(), reason: reason.into() }
-}
-
-pub(crate) fn ensure(holds: bool, field: &str, reason: &str) -> Check {
-    if holds { Ok(()) } else { Err(invalid(field, reason)) }
-}
-
-/// Puts the enclosing field in front of the one an error names.
-pub(crate) trait Within {
-    fn within(self, field: &str) -> Self;
-    fn within_item(self, list: &str, index: usize) -> Self;
-}
-
-impl<T> Within for Result<T, DocError> {
-    fn within(self, field: &str) -> Self {
-        self.map_err(|error| nested(field, error))
-    }
-
-    fn within_item(self, list: &str, index: usize) -> Self {
-        self.map_err(|error| nested(&format!("{list}[{index}]"), error))
-    }
-}
-
-fn nested(outer: &str, error: DocError) -> DocError {
-    match error {
-        DocError::InvalidArgs { field, reason } => invalid(format!("{outer}.{field}"), reason),
-        other => other,
-    }
-}
 
 pub(crate) fn finite(field: &str, value: f64) -> Check {
     ensure(value.is_finite(), field, "must be a finite number")
@@ -76,25 +44,6 @@ pub(crate) fn transform(field: &str, transform: &Transform) -> Check {
     ensure((norm - 1.0).abs() <= ROTATION_TOLERANCE, "rotation", "must be a unit quaternion [x, y, z, w]").within(field)
 }
 
-pub(crate) fn name(field: &str, value: &str) -> Check {
-    ensure(!value.trim().is_empty(), field, "must not be empty")?;
-    optional_name(field, value)
-}
-
-pub(crate) fn optional_name(field: &str, value: &str) -> Check {
-    if value.chars().count() > MAX_NAME_CHARS {
-        return Err(invalid(field, format!("must be at most {MAX_NAME_CHARS} characters")));
-    }
-    ensure(!value.chars().any(char::is_control), field, "must not contain control characters")
-}
-
-pub(crate) fn text(field: &str, value: &str) -> Check {
-    if value.chars().count() > MAX_TEXT_CHARS {
-        return Err(invalid(field, format!("must be at most {MAX_TEXT_CHARS} characters")));
-    }
-    Ok(())
-}
-
 /// Checks only the reference itself, not whether its feature still exists.
 pub(crate) fn shape_ref(field: &str, shape: &ShapeRef, kinds: &[ShapeKind]) -> Check {
     let sizes_fit = std::iter::once(&shape.name).chain(&shape.neighbors).all(|name| name.len() <= MAX_SHAPE_NAME_CHARS);
@@ -105,21 +54,4 @@ pub(crate) fn shape_ref(field: &str, shape: &ShapeRef, kinds: &[ShapeKind]) -> C
         field,
         if kinds == [ShapeKind::Edge] { "must be an edge" } else { "must be a face" },
     )
-}
-
-pub(crate) fn unique_ids<T: Identified>(list: &str, items: &[T]) -> Check {
-    let mut seen = BTreeSet::new();
-    for (index, item) in items.iter().enumerate() {
-        if !seen.insert(item.id()) {
-            return Err(invalid(format!("{list}[{index}].id"), format!("repeats the {} id {}", T::WHAT, item.id())));
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn unused_id<T: Identified>(field: &str, items: &[T], id: T::Id) -> Check {
-    if items.iter().any(|item| item.id() == id) {
-        return Err(invalid(field, format!("the {} id {id} is already in use", T::WHAT)));
-    }
-    Ok(())
 }

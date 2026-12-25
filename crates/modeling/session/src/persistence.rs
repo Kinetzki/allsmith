@@ -100,6 +100,12 @@ impl Persistence {
 
     fn record(&self, files: &ProjectFiles) -> Result<(), StoreError> {
         let step = difference(&self.recoverable, files);
+        if !step.is_empty() && self.repository.is_journal_large() {
+            match self.repository.restart_journal(&line(&self.all_work(files, &step))) {
+                Err(error) => tracing::warn!(%error, "the journal could not be started again and goes on growing"),
+                done => return done,
+            }
+        }
         if !self.is_behind {
             match self.append(&step) {
                 Err(error) => tracing::warn!(%error, "repeating all unsaved work in the journal"),
@@ -107,13 +113,18 @@ impl Persistence {
             }
         }
         // A failure can mean that the journal is gone. What is written next must not rely on it.
-        let mut everything = difference(&self.saved, files);
-        everything.extend(step);
-        self.append(&everything)
+        self.append(&self.all_work(files, &step))
+    }
+
+    /// Fits a journal that is empty as well as one that holds everything up to `step`.
+    fn all_work(&self, files: &ProjectFiles, step: &Entry) -> Entry {
+        let mut work = difference(&self.saved, files);
+        work.extend(step.clone());
+        work
     }
 
     fn append(&self, entry: &Entry) -> Result<(), StoreError> {
-        if entry.is_empty() { Ok(()) } else { self.repository.append_journal(&json!(entry).to_string()) }
+        if entry.is_empty() { Ok(()) } else { self.repository.append_journal(&line(entry)) }
     }
 
     /// The project as the journal left it. With `over_changes` its files go over the ones that changed since.
@@ -165,6 +176,10 @@ impl Persistence {
 pub(crate) struct Recovered {
     pub project: Project,
     pub files: ProjectFiles,
+}
+
+fn line(entry: &Entry) -> String {
+    json!(entry).to_string()
 }
 
 fn difference(old: &ProjectFiles, new: &ProjectFiles) -> Entry {

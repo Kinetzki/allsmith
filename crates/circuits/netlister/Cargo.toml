@@ -1,0 +1,17 @@
+[package]
+name = "allsmith-netlister"
+description = "Works out which pins of a circuit are connected."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }

@@ -1,8 +1,9 @@
 //! A small MCP client for tests. It also checks that stdout carries nothing but protocol messages.
 
 use std::{
+    env,
     io::{BufRead, BufReader, Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::mpsc::{self, Receiver},
     thread::{self, JoinHandle},
@@ -23,18 +24,33 @@ pub struct Client {
 
 impl Client {
     pub fn start(server: &Path, folder: &Path) -> Self {
-        let mut client = Self::without_handshake(server, folder);
-        let hello = json!({
-            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" },
-        });
-        let welcome = client.request("initialize", hello);
-        assert_eq!(welcome["result"]["serverInfo"]["name"], "allsmith", "{welcome}");
-        client.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }).to_string());
-        client
+        Self::without_handshake(server, folder).greeted()
+    }
+
+    /// Without what this computer has for building, so that a library or program that does not ship is missed.
+    pub fn start_shipped(server: &Path, folder: &Path) -> Self {
+        let system = PathBuf::from(env::var_os("SystemRoot").unwrap()).join("System32");
+        let mut server = Command::new(server);
+        server.env("PATH", system).env_remove("JAVA_HOME");
+        Self::spawn(server, folder).greeted()
     }
 
     pub fn without_handshake(server: &Path, folder: &Path) -> Self {
-        let mut server = Command::new(server)
+        Self::spawn(Command::new(server), folder)
+    }
+
+    fn greeted(mut self) -> Self {
+        let hello = json!({
+            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" },
+        });
+        let welcome = self.request("initialize", hello);
+        assert_eq!(welcome["result"]["serverInfo"]["name"], "allsmith", "{welcome}");
+        self.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }).to_string());
+        self
+    }
+
+    fn spawn(mut server: Command, folder: &Path) -> Self {
+        let mut server = server
             .arg("--project")
             .arg(folder)
             .stdin(Stdio::piped())

@@ -2,10 +2,9 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Mutex, MutexGuard, PoisonError},
 };
 
-use allsmith_session::Session;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -15,7 +14,7 @@ use crate::project::OpenProject;
 pub type Listener = Box<dyn Send + Sync>;
 
 /// Opens the agent channel for a project, or says why that is impossible.
-pub type Listen = Box<dyn Fn(&Path, Arc<Session>) -> Result<Listener, String> + Send + Sync>;
+pub type Listen = Box<dyn Fn(&OpenProject) -> Result<Listener, String> + Send + Sync>;
 
 /// What cmd, PowerShell or a POSIX shell still acts on between double quotes. PowerShell also
 /// takes typographic quotes for the end of the string.
@@ -47,12 +46,12 @@ struct ChannelState {
 
 impl AgentChannel {
     /// Does nothing when agents are already let in.
-    pub fn start(&self, listen: &Listen, folder: &Path, session: Arc<Session>) {
+    pub fn start(&self, listen: &Listen, project: &OpenProject) {
         let mut state = self.lock();
         if state.listener.is_some() {
             return;
         }
-        *state = match listen(folder, session) {
+        *state = match listen(project) {
             Ok(listener) => ChannelState { listener: Some(listener), error: None },
             Err(cause) => ChannelState { listener: None, error: Some(cause) },
         };

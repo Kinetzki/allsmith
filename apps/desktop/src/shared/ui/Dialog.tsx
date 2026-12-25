@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
 
 interface DialogProps {
   title: string;
@@ -10,10 +10,12 @@ interface DialogProps {
   actions: ReactNode;
   /** Called for Escape. Leave out when the user has to choose. */
   onCancel?(): void;
+  /** For more than a question. */
+  width?: "medium" | "wide";
 }
 
 /** A modal dialog. The browser keeps the focus inside and gives it back afterwards. */
-export function Dialog({ title, children, actions, onCancel }: DialogProps) {
+export function Dialog({ title, children, actions, onCancel, width }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const focusDefault = () => dialog.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
@@ -23,7 +25,8 @@ export function Dialog({ title, children, actions, onCancel }: DialogProps) {
     element.showModal();
     focusDefault();
   };
-  useEffect(() => {
+  // The browser gives the focus back only as long as the dialog is still in the document when it closes.
+  useLayoutEffect(() => {
     show();
     const element = dialog.current;
     return () => element?.close();
@@ -35,7 +38,7 @@ export function Dialog({ title, children, actions, onCancel }: DialogProps) {
   return (
     <dialog
       ref={dialog}
-      className="ui-dialog"
+      className={width ? `ui-dialog ui-dialog-${width}` : "ui-dialog"}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

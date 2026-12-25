@@ -1,6 +1,6 @@
 [package]
 name = "allsmith-renderer"
-description = "Draws meshes and answers what is under a point."
+description = "Draws meshes and flat drawings and answers what is under a point."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+allsmith-flat-scene.workspace = true
 allsmith-mesh-data.workspace = true
 bytemuck = { version = "1.25", features = ["derive"] }
 glam.workspace = true

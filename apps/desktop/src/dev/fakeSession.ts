@@ -1,0 +1,241 @@
+import { emit } from "@tauri-apps/api/event";
+
+import type {
+  Actor,
+  Arranged,
+  BoardId,
+  ChangedItem,
+  ChangeOutcome,
+  CheckedItem,
+  CircuitStep,
+  Command,
+  ComponentId,
+  ExportTarget,
+  FeatureStatus,
+  HistoryStep,
+  Motion,
+  Part,
+  PartState,
+  Problem,
+  ProblemCounts,
+  Problems,
+  Project,
+  ProjectInfo,
+  SessionEvent,
+  Snapshot,
+  Warning,
+} from "../shared/contract";
+import { allItems } from "../shared/model/projectItems";
+import { boardAt, partAt } from "../shared/model/members";
+import { countsInWords } from "../shared/units/count";
+import { suggestPlaces } from "./arranging";
+import { obstaclesIn } from "./assemblyBodies";
+import { applyCommand } from "./commands";
+import { draft } from "./drafting";
+import { find } from "./lists";
+import { changesNothing, moveOnBoard } from "./moving";
+import { partStateOf } from "./partState";
+import { countProblems, isError, listProblems } from "./problems";
+import { refusal } from "./refusal";
+import { refuseReserved } from "./reserving";
+
+interface Version {
+  project: Project;
+  step: HistoryStep;
+}
+
+/** So many errors are named when the files of a board are refused. */
+const MOST_NAMED = 20;
+
+/** Keeps documents and undo steps like the session does, and tells the window what happens to them. */
+export class FakeSession {
+  /** States that the stand-in cannot work out on its own. */
+  readonly statuses = new Map<string, FeatureStatus>();
+  /** What is wrong with a circuit or board, by its id. The stand-in checks nothing on its own. */
+  problems = new Map<string, Problem[]>();
+  /** How many milliseconds the areas and the check of a board need after a change, or `null` to wait for `settle`. */
+  settlingTime: number | null = 0;
+  /** Footprints whose 3D shapes are still being read, until `loadShapes`. */
+  readonly loading = new Set<string>();
+  /** Changes a part's state the way the constraint solver would. */
+  solve: (part: Part, state: PartState) => void = () => undefined;
+  /** The board that nobody but the router can change for now. */
+  reserved: BoardId | null = null;
+  revision = 1;
+  dirty = false;
+  /** Whether unsaved work can be written down for recovery after a crash. */
+  isProtecting = true;
+
+  private undoSteps: Version[] = [];
+  private redoSteps: Version[] = [];
+  private readonly unsettled = new Set<string>();
+
+  constructor(
+    public project: Project,
+    /** Nothing as long as no project is open. */
+    public info: ProjectInfo | null,
+  ) {}
+
+  emit(event: SessionEvent): Promise<void> {
+    return emit("session", event);
+  }
+
+  /** A change by anyone, as the session would commit it. */
+  change(actor: Actor, commands: Command[], label = commands[0]?.type.replaceAll("_", " ") ?? "change"): ChangeOutcome {
+    return this.changeWith(actor, label, (project) =>
+      commands.flatMap((command) => applyCommand(project, structuredClone(command))),
+    );
+  }
+
+  /** The same for a change of a circuit in the words of people. */
+  draft(actor: Actor, circuit: string, steps: CircuitStep[], label: string): ChangeOutcome {
+    return this.changeWith(actor, label, (project) => draft(project, circuit, structuredClone(steps)));
+  }
+
+  /** The same for things on a board. A move that goes nowhere is no change. */
+  move(actor: Actor, board: string, items: string[], motion: Motion, label: string): ChangeOutcome {
+    if (changesNothing(motion)) return this.unchanged();
+    return this.changeWith(actor, label, (project) => moveOnBoard(project, board, items, motion));
+  }
+
+  /** The same for places that the app has found for components, or for all without one. */
+  arrange(actor: Actor, id: BoardId, components: ComponentId[] | null): Arranged {
+    const { placements, without_room } = suggestPlaces(this.project, find(this.project.boards, id), components);
+    const edits = placements.map((placement) => ({ type: "place", placement }) as const);
+    const outcome =
+      edits.length > 0
+        ? this.change(actor, [{ type: "edit_board", board: id, edits }], "Suggest placement")
+        : this.unchanged();
+    return { outcome, placed: edits.length, without_room };
+  }
+
+  private unchanged(): ChangeOutcome {
+    return { revision: this.revision, changed: [], failures: [], skipped: [], warnings: this.warnings() };
+  }
+
+  private changeWith(actor: Actor, label: string, change: (project: Project) => ChangedItem[]): ChangeOutcome {
+    const project = structuredClone(this.project);
+    const changed = change(project);
+    refuseReserved(this.project, project, this.reserved);
+    this.undoSteps.push({ project: this.project, step: { label, actor } });
+    this.redoSteps = [];
+    return this.commit(project, actor, label, changed);
+  }
+
+  snapshot(): Snapshot {
+    const { project, revision, dirty } = this;
+    return {
+      revision,
+      dirty,
+      unprotected: dirty && !this.canProtect(),
+      project: structuredClone(project),
+      parts: Object.fromEntries(project.parts.map((part) => [part.id, this.stateOf(part)])),
+      assemblies: Object.fromEntries(
+        project.assemblies.map((assembly) => [
+          assembly.id,
+          {
+            placements: Object.fromEntries(assembly.instances.map(({ id, placement }) => [id, placement])),
+            broken_joints: {},
+            missing_parts: assembly.instances
+              .filter((instance) => !partAt(project, instance) && !boardAt(project, instance))
+              .map(({ id }) => id),
+            without_body: obstaclesIn(project, assembly),
+          },
+        ]),
+      ),
+      undo: this.undoSteps.at(-1)?.step ?? null,
+      redo: this.redoSteps.at(-1)?.step ?? null,
+    };
+  }
+
+  /** The areas and the check of a board have caught up with its last change. */
+  settle(board: string): void {
+    const isThere = this.project.boards.some(({ id }) => id === board);
+    if (this.unsettled.delete(board) && isThere) void this.emit({ type: "settled", revision: this.revision, board });
+  }
+
+  /** The 3D shapes of all footprints are there, so that boards look different without having changed. */
+  loadShapes(): Promise<void> {
+    this.loading.clear();
+    return this.emit({ type: "shapes_loaded", boards: this.project.boards.map(({ id }) => id) });
+  }
+
+  protected problemsOf(item: CheckedItem): Problems {
+    return { is_settled: !this.unsettled.has(item.id), problems: listProblems(this.project, this.problems, item) };
+  }
+
+  protected problemCounts(): ProblemCounts[] {
+    const { circuits, boards } = this.project;
+    const items: CheckedItem[] = [
+      ...circuits.map(({ id }) => ({ type: "circuit", id }) as const),
+      ...boards.map(({ id }) => ({ type: "board", id }) as const),
+    ];
+    return items.map((item) => {
+      const { is_settled, problems } = this.problemsOf(item);
+      return { item, is_settled, ...countProblems(problems) };
+    });
+  }
+
+  /** Factory files need an outline in any case, and no errors unless the user wants them all the same. */
+  protected checkCanBeMade({ type, id }: ExportTarget, despiteProblems: boolean): void {
+    if (type !== "board") return;
+    const { outline, circuit } = find(this.project.boards, id);
+    if (outline.type === "none") throw refusal("NO_OUTLINE", "the board has no outline: nothing is drawn yet");
+    const items: CheckedItem[] = [{ type, id }, ...(circuit ? [{ type: "circuit", id: circuit } as const] : [])];
+    const errors = items.flatMap((item) => this.problemsOf(item).problems.filter(isError));
+    if (errors.length === 0 || despiteProblems) return;
+    const message = `the board and its schematic have ${countsInWords([[errors.length, "error"]])}`;
+    throw refusal("BOARD_HAS_PROBLEMS", message, { total: errors.length, problems: errors.slice(0, MOST_NAMED) });
+  }
+
+  protected travel(direction: "Undo" | "Redo"): ChangeOutcome {
+    this.refuseBeforeRecovery();
+    const isUndo = direction === "Undo";
+    const [from, to] = isUndo ? [this.undoSteps, this.redoSteps] : [this.redoSteps, this.undoSteps];
+    const version = from.at(-1);
+    if (!version) {
+      throw refusal(isUndo ? "NOTHING_TO_UNDO" : "NOTHING_TO_REDO", `there is nothing to ${direction.toLowerCase()}`);
+    }
+    refuseReserved(this.project, version.project, this.reserved);
+    from.pop();
+    to.push({ project: this.project, step: version.step });
+    return this.commit(version.project, "user", `${direction}: ${version.step.label}`, allItems(version.project));
+  }
+
+  protected restart(project: Project): void {
+    Object.assign(this, { project, revision: this.revision + 1, dirty: false, undoSteps: [], redoSteps: [] });
+    this.unsettled.clear();
+  }
+
+  protected refuseBeforeRecovery(): void {
+    if (this.info?.recovery === "available") throw refusal("RECOVERY_PENDING", "the unsaved work comes first");
+  }
+
+  protected warnings(): Warning[] {
+    return this.canProtect() ? [] : ["RECOVERY_UNAVAILABLE"];
+  }
+
+  protected stateOf(part: Part): PartState {
+    const state = partStateOf(part, this.statuses);
+    this.solve(part, state);
+    return state;
+  }
+
+  private commit(project: Project, actor: Actor, label: string, changed: ChangedItem[]): ChangeOutcome {
+    this.project = project;
+    this.revision += 1;
+    this.dirty = true;
+    for (const item of changed) if (item.type === "board") this.unsettle(item.id);
+    void this.emit({ type: "changed", revision: this.revision, actor, label, changed });
+    return { revision: this.revision, changed, failures: [], skipped: [], warnings: this.warnings() };
+  }
+
+  private unsettle(board: string): void {
+    this.unsettled.add(board);
+    if (this.settlingTime !== null) setTimeout(() => this.settle(board), this.settlingTime);
+  }
+
+  private canProtect(): boolean {
+    return this.isProtecting && this.info?.recovery !== "damaged";
+  }
+}

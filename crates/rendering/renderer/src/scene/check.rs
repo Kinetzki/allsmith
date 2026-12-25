@@ -1,63 +1,66 @@
-use allsmith_mesh_data::{IndexRange, SceneBody};
+use allsmith_mesh_data::{IndexRange, SceneBody, SceneShape};
 use glam::DMat4;
 
-use crate::RenderError;
-
 /// The largest buffer that every WebGPU and WebGL2 device accepts.
-const MAX_ARRAY_BYTES: usize = 256 << 20;
+pub(crate) const MAX_ARRAY_BYTES: usize = 256 << 20;
 
-/// Rejects a mesh that could read outside its arrays or poison the camera with NaN.
-pub(crate) fn check_body(body: &SceneBody) -> Result<(), RenderError> {
-    find_problem(body).map_or(Ok(()), |reason| Err(RenderError::BadMesh { body: body.id.clone(), reason }))
-}
-
-fn find_problem(body: &SceneBody) -> Option<String> {
-    let mesh = &body.mesh;
-    let arrays = [
-        ("positions", &mesh.positions),
-        ("normals", &mesh.normals),
-        ("edge positions", &mesh.edge_positions),
-        ("transform", &body.transform.to_vec()),
-        ("color", &body.color.to_vec()),
-    ]
-    .map(|(name, values)| (name, values.len(), values.iter().all(|value| value.is_finite())));
-    if let Some((name, ..)) = arrays.iter().find(|(.., finite)| !finite) {
-        return Some(format!("{name} contain a value that is not finite"));
+/// Rejects a shape that could read outside its arrays or poison the camera with NaN. Fails with the reason.
+pub(super) fn check_shape(shape: &SceneShape) -> Result<(), String> {
+    let mesh = shape.mesh();
+    let arrays = [("positions", &mesh.positions), ("normals", &mesh.normals), ("edge positions", &mesh.edge_positions)];
+    for (name, values) in arrays {
+        check_finite(name, values)?;
+        if !values.len().is_multiple_of(3) {
+            return Err(format!("{name} hold {} numbers, which is not a multiple of 3", values.len()));
+        }
     }
-    if let Some((name, length, _)) = arrays[..3].iter().find(|(_, length, _)| !length.is_multiple_of(3)) {
-        return Some(format!("{name} hold {length} numbers, which is not a multiple of 3"));
-    }
-    let largest = arrays.iter().map(|(_, length, _)| *length).max().unwrap_or(0).max(mesh.indices.len());
+    let largest = arrays.iter().map(|(_, values)| values.len()).max().unwrap_or(0).max(mesh.indices.len());
     if largest > MAX_ARRAY_BYTES / size_of::<f32>() {
-        return Some(format!("an array of {largest} elements is too large"));
+        return Err(format!("an array of {largest} elements is too large"));
     }
     if mesh.positions.is_empty() || mesh.indices.is_empty() {
-        return Some("there are no triangles".to_owned());
+        return Err("there are no triangles".to_owned());
     }
     if mesh.normals.len() != mesh.positions.len() {
-        return Some(format!("{} normals for {} positions", mesh.normals.len() / 3, mesh.positions.len() / 3));
+        return Err(format!("{} normals for {} positions", mesh.normals.len() / 3, mesh.positions.len() / 3));
     }
     if !mesh.indices.len().is_multiple_of(3) {
-        return Some(format!("{} indices do not form triangles", mesh.indices.len()));
+        return Err(format!("{} indices do not form triangles", mesh.indices.len()));
     }
     let vertex_count = mesh.positions.len() / 3;
     if let Some(index) = mesh.indices.iter().find(|index| **index as usize >= vertex_count) {
-        return Some(format!("index {index} is out of range for {vertex_count} vertices"));
+        return Err(format!("index {index} is out of range for {vertex_count} vertices"));
     }
     if let Some(face) = mesh.faces.iter().position(|range| !holds(range, mesh.indices.len(), 3)) {
-        return Some(format!("face {face} is out of range"));
+        return Err(format!("face {face} is out of range"));
     }
     if let Some(edge) = mesh.edges.iter().position(|range| !holds(range, mesh.edge_positions.len() / 3, 1)) {
-        return Some(format!("edge {edge} is out of range"));
+        return Err(format!("edge {edge} is out of range"));
     }
+    let (colors, faces) = (shape.colors().len(), mesh.faces.len());
+    if colors != 0 && colors != faces {
+        return Err(format!("{colors} colors for {faces} faces"));
+    }
+    Ok(())
+}
+
+/// Rejects what belongs to a body alone. Fails with the reason.
+pub(super) fn check_placement(body: &SceneBody) -> Result<(), String> {
+    check_finite("transform", &body.transform)?;
+    check_finite("color", &body.color)?;
     let transform = DMat4::from_cols_array(&body.transform.map(f64::from));
     let is_affine =
         body.transform[3] == 0.0 && body.transform[7] == 0.0 && body.transform[11] == 0.0 && body.transform[15] == 1.0;
     let determinant = transform.determinant();
     if !is_affine || determinant == 0.0 || !determinant.recip().is_finite() {
-        return Some("the transform cannot be inverted".to_owned());
+        return Err("the transform cannot be inverted".to_owned());
     }
-    None
+    Ok(())
+}
+
+fn check_finite(name: &str, values: &[f32]) -> Result<(), String> {
+    let is_finite = values.iter().all(|value| value.is_finite());
+    if is_finite { Ok(()) } else { Err(format!("{name} contain a value that is not finite")) }
 }
 
 fn holds(range: &IndexRange, length: usize, step: u32) -> bool {

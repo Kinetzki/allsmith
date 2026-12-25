@@ -2,30 +2,60 @@
 
 mod admission;
 mod api;
+mod arranging;
 mod assemblies;
+mod bodies;
+mod drafting;
 mod drawings;
+mod electronic_parts;
+mod electronics;
 mod error;
 mod error_mapping;
 mod exchange;
 mod history;
+mod kicad;
+mod kicad_parts;
 mod labels;
 mod listeners;
 mod live_kernel;
 mod model;
+mod moving;
+mod nets;
 mod persistence;
+mod problems;
 mod published;
 mod queries;
+mod reservation;
 mod scene;
 mod session;
+mod settler;
+mod shape_files;
+mod shape_loader;
+mod solids;
 #[cfg(feature = "testing")]
 pub mod testing;
+mod tracks;
 mod transaction;
 mod view_cache;
 mod workshop;
 mod writer;
 
+pub use allsmith_circuit_drafter::{
+    CircuitStep, ComponentChange, ItemName, NewComponent, NewLabel, NewSupply, NewText, PinName,
+};
+pub use allsmith_flat_view::BoardView;
+pub use allsmith_part_library::{LibraryError, PartSource};
+pub use allsmith_track_tool::{Bend, TrackRequest};
 pub use api::*;
+pub use arranging::Arranged;
+pub use electronic_parts::{ElectronicParts, new_own_parts};
 pub use error::{ErrorCode, SessionError};
 pub use error_mapping::while_opening;
+pub use kicad::OpenedKicad;
+pub use kicad_parts::{ImportedParts, is_part_file};
+pub use moving::{Lifted, LooseLine};
+pub use problems::{CheckedItem, Problem, ProblemCounts, Problems};
+pub use reservation::{Laid, Reservation};
 pub use session::{Session, SessionDeps};
+pub use tracks::{TrackEnd, TrackPreview};
 pub use transaction::Transaction;

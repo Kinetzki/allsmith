@@ -33,8 +33,12 @@ impl Shape {
         Ok(bridge::tessellate(&self.0, linear, angular)?)
     }
 
-    pub(crate) fn operands(shapes: &[Shape]) -> Vec<Operand> {
-        shapes.iter().map(|shape| Operand { shape: shape.0.clone() }).collect()
+    pub(crate) fn operands<'a>(shapes: impl IntoIterator<Item = &'a Shape>) -> Vec<Operand> {
+        shapes.into_iter().map(|shape| Operand { shape: shape.0.clone() }).collect()
+    }
+
+    pub(crate) fn from_operands(operands: Vec<Operand>) -> Vec<Shape> {
+        operands.into_iter().map(|operand| Shape(operand.shape)).collect()
     }
 }
 

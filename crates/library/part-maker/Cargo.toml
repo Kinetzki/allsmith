@@ -1,0 +1,21 @@
+[package]
+name = "allsmith-part-maker"
+description = "Makes symbols and footprints from the lists of a data sheet."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-copper-geometry.workspace = true
+allsmith-doc-checks.workspace = true
+allsmith-electronics-model.workspace = true
+schemars.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

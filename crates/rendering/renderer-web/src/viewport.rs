@@ -1,18 +1,19 @@
 use std::{cell::RefCell, rc::Rc};
 
-use allsmith_renderer::Backend;
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 use crate::{
-    convert::{ProjectionName, ViewName, bodies, pick_from_js, pick_to_js, projection, standard_view, vector},
+    convert::{
+        ProjectionName, ViewName, backend_name, bodies, pick_from_js, pick_to_js, projection, standard_view, vector,
+    },
     host::Host,
 };
 
 /// A canvas that shows a scene. Positions are CSS pixels from the canvas's top left corner.
 #[wasm_bindgen]
 pub struct Viewport {
-    host: Rc<RefCell<Host>>,
+    host: Rc<RefCell<Host<allsmith_renderer::Viewport>>>,
 }
 
 #[wasm_bindgen]
@@ -28,25 +29,26 @@ impl Viewport {
 
     #[wasm_bindgen(getter, unchecked_return_type = "\"webgpu\" | \"webgl2\"")]
     pub fn backend(&self) -> String {
-        match self.host.borrow().backend {
-            Backend::WebGpu => "webgpu",
-            Backend::WebGl2 => "webgl2",
-        }
-        .to_owned()
+        backend_name(self.host.borrow().backend)
     }
 
-    /// Replaces every body and keeps the camera. Throws and changes nothing when the buffer or a mesh is damaged.
+    /// Replaces every body and keeps the camera. Throws and changes nothing when the buffer or a mesh is damaged, or
+    /// when a shape is neither in the buffer nor that of a body on screen.
     #[wasm_bindgen(js_name = setScene)]
     pub fn set_scene(&self, bytes: &[u8]) -> Result<(), JsError> {
-        Ok(self.host.borrow_mut().viewport.set_scene(bodies(bytes)?)?)
+        let viewport = &mut self.host.borrow_mut().viewport;
+        Ok(viewport.set_scene(bodies(bytes, viewport)?)?)
     }
 
-    /// Adds bodies, or replaces those with the same id and drops highlights on them.
+    /// Adds bodies, or replaces those with the same id and drops highlights on them. Throws like `setScene`. When
+    /// bodies are to be removed as well, update first: a new body can refer to the shape of one that is about to go.
     #[wasm_bindgen(js_name = updateBodies)]
     pub fn update_bodies(&self, bytes: &[u8]) -> Result<(), JsError> {
-        Ok(self.host.borrow_mut().viewport.update_bodies(bodies(bytes)?)?)
+        let viewport = &mut self.host.borrow_mut().viewport;
+        Ok(viewport.update_bodies(bodies(bytes, viewport)?)?)
     }
 
+    /// Forgets the shape of the body, too, unless another body has it.
     #[wasm_bindgen(js_name = removeBody)]
     pub fn remove_body(&self, id: &str) {
         self.host.borrow_mut().viewport.remove_body(id);
@@ -104,12 +106,12 @@ impl Viewport {
         self.host.borrow().viewport.pick(x, y).map_or(Ok(JsValue::UNDEFINED), |pick| pick_to_js(&pick))
     }
 
-    /// Replaces the highlight. Picks that are not in the scene are not drawn.
+    /// Replaces the highlight. What is not in the scene is not drawn.
     #[wasm_bindgen(js_name = setHighlight)]
     pub fn set_highlight(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "Pick | undefined")] hover: JsValue,
-        #[wasm_bindgen(unchecked_param_type = "Pick[]")] selected: Vec<JsValue>,
+        #[wasm_bindgen(unchecked_param_type = "Highlight | undefined")] hover: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Highlight[]")] selected: Vec<JsValue>,
     ) -> Result<(), JsError> {
         let hover = if hover.is_undefined() || hover.is_null() { None } else { Some(pick_from_js(&hover)?) };
         let selected = selected.iter().map(pick_from_js).collect::<Result<_, _>>()?;

@@ -281,7 +281,7 @@ describe("a sketch that could not be built", () => {
     });
     fake.statuses.set(IDS.holeSketch, failed("REF_LOST", "the face is gone"));
     await fake.emit({ type: "saved", revision: fake.revision });
-    await act(() => loadTopology(IDS.bracket));
+    await act(() => loadTopology({ part: IDS.bracket }));
     render(<SketchPanel target={{ part: IDS.bracket, feature: IDS.holeSketch }} plane={undefined} />);
     press("Change plane");
     expect(screen.getByText("Face of Plate, no longer there")).toBeDefined();

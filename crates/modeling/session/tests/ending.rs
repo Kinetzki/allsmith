@@ -11,7 +11,7 @@ use allsmith_session::{
     Actor, ChangeRequest, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, Session, SessionDeps,
     testing::{FakeKernel, MemoryRepository, samples::box_part},
 };
-use common::{Rig, add_part, code, resize};
+use common::{Rig, add_part, code, library, resize};
 
 /// Runs `meanwhile` while a box from `actor` is being built, and returns what became of the box.
 fn during_a_change(
@@ -21,7 +21,7 @@ fn during_a_change(
 ) -> (Session, Result<u64, ErrorCode>) {
     let kernel = Arc::new(FakeKernel::new());
     let build = kernel.hold_next_build();
-    let deps = SessionDeps { kernel, repository: repository.clone() };
+    let deps = SessionDeps { kernel, repository: repository.clone(), library: library() };
     let session = Session::open(deps, HostMode::App).unwrap();
     let base_revision = Some(session.snapshot().revision);
     let commands = box_part("Base", [30.0, 20.0, 10.0]).commands;
@@ -122,7 +122,8 @@ fn an_agent_that_is_locked_out_writes_no_file() {
     let target = ExportTarget::Model(allsmith_doc_model::ModelRef::Part(part.part));
     let export = |actor| {
         let path = "a.step".into();
-        rig.session.export(ExportRequest { actor, target, format: ExportFormat::Step, path, overwrite: true })
+        let (format, overwrite, despite_problems) = (ExportFormat::Step, true, false);
+        rig.session.export(ExportRequest { actor, target, format, path, overwrite, despite_problems })
     };
     assert_eq!(code(export(Actor::Agent)), ErrorCode::Cancelled);
     assert_eq!(rig.repository.export("a.step"), None);

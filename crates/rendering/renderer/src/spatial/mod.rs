@@ -9,4 +9,5 @@ mod sight;
 pub(crate) use bounds::Bounds;
 pub(crate) use edge_index::{EdgeIndex, Segment, segments};
 pub(crate) use face_index::{FaceIndex, SurfaceHit};
+pub(crate) use hierarchy::Hierarchy;
 pub(crate) use sight::Sight;

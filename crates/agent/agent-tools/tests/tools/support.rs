@@ -1,11 +1,19 @@
 use std::sync::{Arc, Mutex};
 
 use allsmith_agent_tools::{AgentTools, ModelRenderer, ToolDispatcher, ToolError, ToolOutput};
+use allsmith_electronics_model::{
+    Footprint, LibraryRef,
+    testing::{chip, controller, supply, two_pins},
+};
+use allsmith_flat_scene::FlatScene;
+use allsmith_kicad_format::testing::BLINKER;
 use allsmith_mesh_data::SceneBody;
 use allsmith_renderer::{RenderError, ViewSpec};
+use allsmith_router_client::{RouterError, testing::FakeRouter};
+use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::{
     HostMode, Session, SessionDeps, Snapshot,
-    testing::{FakeKernel, MemoryRepository},
+    testing::{FakeKernel, MemoryLibrary, MemoryRepository},
 };
 use serde_json::{Value, json};
 
@@ -21,6 +29,7 @@ pub struct Drawn {
 #[derive(Default)]
 pub struct RecordingRenderer {
     pub drawn: Mutex<Vec<Drawn>>,
+    pub sheets: Mutex<Vec<(FlatScene, (u32, u32))>>,
     pub failure: Mutex<Option<RenderError>>,
 }
 
@@ -38,11 +47,20 @@ impl ModelRenderer for RecordingRenderer {
         self.drawn.lock().unwrap().push(Drawn { scene: scene.to_vec(), view: *view, size: (width, height) });
         Ok(FAKE_PNG.to_vec())
     }
+
+    fn render_flat_png(&self, scene: &FlatScene, width: u32, height: u32) -> Result<Vec<u8>, RenderError> {
+        if let Some(failure) = self.failure.lock().unwrap().clone() {
+            return Err(failure);
+        }
+        self.sheets.lock().unwrap().push((scene.clone(), (width, height)));
+        Ok(FAKE_PNG.to_vec())
+    }
 }
 
 pub struct Bench {
     pub tools: AgentTools,
     pub session: Arc<Session>,
+    pub jobs: Arc<RoutingJobs>,
     pub repository: Arc<MemoryRepository>,
     pub renderer: Arc<RecordingRenderer>,
 }
@@ -53,12 +71,29 @@ impl Bench {
     }
 
     pub fn hosted_by(host: HostMode) -> Self {
+        Self::with(host, FakeRouter::new(|_, _| Err(RouterError::Stopped)))
+    }
+
+    pub fn routed_by(router: FakeRouter) -> Self {
+        Self::with(HostMode::App, router)
+    }
+
+    fn with(host: HostMode, router: FakeRouter) -> Self {
         let repository = Arc::new(MemoryRepository::new());
-        let deps = SessionDeps { kernel: Arc::new(FakeKernel::new()), repository: repository.clone() };
+        let kernel = Arc::new(FakeKernel::new());
+        let deps = SessionDeps { kernel, repository: repository.clone(), library: Arc::new(library()) };
         let session = Arc::new(Session::open(deps, host).unwrap());
         let renderer = Arc::new(RecordingRenderer::default());
-        let tools = AgentTools::new(session.clone(), renderer.clone());
-        Self { tools, session, repository, renderer }
+        let jobs = Arc::new(RoutingJobs::new(session.clone(), Arc::new(router), |_| {}));
+        let tools = AgentTools::new(session.clone(), jobs.clone(), renderer.clone());
+        Self { tools, session, jobs, repository, renderer }
+    }
+
+    /// The sample of KiCad's formats, in a folder of the project.
+    pub fn add_kicad_project(&self) {
+        for (path, text) in BLINKER {
+            self.repository.add_external(format!("vendor/blinker/{path}"), text);
+        }
     }
 
     pub fn call(&self, tool: &str, arguments: Value) -> Result<Value, ToolError> {
@@ -128,6 +163,13 @@ impl Bench {
     pub fn volume(&self, part: &Value) -> f64 {
         self.call("get_topology", json!({ "part": part })).unwrap()["bodies"][0]["volume"].as_f64().unwrap()
     }
+}
+
+/// Offers `Device:R`, `Device:MCU`, the supply symbol `Device:GND` and a footprint for the resistor.
+fn library() -> MemoryLibrary {
+    let name = "R_0603_1608Metric";
+    let resistor = Footprint { source: Some(LibraryRef::new("Resistor_SMD", name)), ..chip(name) };
+    MemoryLibrary::new([two_pins("R", "R"), controller(), supply("GND")], [resistor])
 }
 
 pub struct BoxIds {

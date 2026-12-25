@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const WINDOW = resolve(import.meta.dirname, "../src");
 const APP = resolve(import.meta.dirname, "../src-tauri/src");
+/** Where the stand-in for the app tells one command from another. */
+const STAND_IN = ["dev/fakeBackend.ts", "dev/ownLibrary.ts"];
 const HANDED_IN_BY_TAURI = ["AppHandle", "State"];
 
 const read = (folder: string, file: string) => readFileSync(join(folder, file), "utf8");
@@ -29,10 +31,14 @@ function answered(): Record<string, string[]> {
       const declared = new RegExp(`#\\[tauri::command\\]\\s*pub (?:async )?fn ${command}(?:<[^(]*>)?\\(([^)]*)\\)`).exec(sources);
       if (!declared) throw new Error(`The command ${command} was not found in the app.`);
       const args = [...(declared[1] ?? "").matchAll(/(\w+): (\w+)/g)];
-      return [command, args.flatMap(([, name = "", type = ""]) => (HANDED_IN_BY_TAURI.includes(type) ? [] : name)).sort()];
+      const sent = args.flatMap(([, name = "", type = ""]) => (HANDED_IN_BY_TAURI.includes(type) ? [] : asSent(name)));
+      return [command, sent.sort()];
     }),
   );
 }
+
+/** Tauri expects `despite_problems` as `despiteProblems`, unless a command says otherwise. */
+const asSent = (name: string): string => name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase());
 
 describe("the commands between the window and the app", () => {
   it("have the same names and arguments on both sides", () => {
@@ -41,7 +47,8 @@ describe("the commands between the window and the app", () => {
   });
 
   it("are the ones that the stand-in for tests knows", () => {
-    const known = [...read(WINDOW, "dev/fakeBackend.ts").matchAll(/case "(\w+)":/g)].map(([, command]) => command);
+    const answers = STAND_IN.map((file) => read(WINDOW, file)).join("\n");
+    const known = [...answers.matchAll(/case "(\w+)":/g)].map(([, command]) => command);
     expect(known.sort()).toEqual(Object.keys(answered()).sort());
   });
 });

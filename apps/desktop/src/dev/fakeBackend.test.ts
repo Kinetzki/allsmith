@@ -39,7 +39,7 @@ describe("the stand-in for the app refuses what the app refuses", () => {
   });
 
   it.each([
-    ["snapshot", () => backend.query.snapshot()],
+    ["snapshot", () => backend.query.snapshot(null)],
     ["save", () => backend.project.save()],
     ["change", () => backend.change.apply([RENAME])],
     ["undo", () => backend.change.undo()],
@@ -51,7 +51,7 @@ describe("the stand-in for the app refuses what the app refuses", () => {
   });
 
   it.each([
-    ["part", () => backend.query.topology(MISSING)],
+    ["part", () => backend.query.topology({ part: MISSING })],
     ["part to preview", () => backend.change.preview(MISSING, [])],
     ["assembly", () => backend.query.interference(MISSING)],
     ["assembly to list", () => backend.query.billOfMaterials(MISSING)],

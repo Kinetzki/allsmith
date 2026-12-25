@@ -4,7 +4,10 @@ use std::{path::Path, sync::Arc};
 
 use allsmith_agent_tools::{AgentTools, LazyRenderer, ToolError};
 use allsmith_kernel_client::KernelClient;
+use allsmith_part_library::{Folders, PartLibrary, Places};
 use allsmith_project_store::{FolderRepository, StoreError};
+use allsmith_router_client::RouterProgram;
+use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::{HostMode, Session, SessionDeps, while_opening};
 use serde_json::Value;
 
@@ -22,9 +25,19 @@ pub fn open(folder: &Path) -> Result<AgentTools, ToolError> {
         tracing::error!(%error, "the geometry worker could not be located");
         failure("KERNEL_UNAVAILABLE", "The geometry engine is missing. Reinstall allsmith.")
     })?;
-    let deps = SessionDeps { kernel: Arc::new(kernel), repository: Arc::new(repository) };
-    let session = Session::open(deps, HostMode::Headless)?;
-    Ok(AgentTools::new(Arc::new(session), Arc::new(LazyRenderer::default())))
+    let places = Places::beside_current_exe(&Folders::chosen()).map_err(|error| {
+        tracing::error!(%error, "the library could not be located");
+        failure("LIBRARY_UNAVAILABLE", "The library of parts is missing. Reinstall allsmith.")
+    })?;
+    let router = RouterProgram::beside_current_exe().map_err(|error| {
+        tracing::error!(%error, "the router could not be located");
+        failure("ROUTER_UNAVAILABLE", "The router is missing. Reinstall allsmith.")
+    })?;
+    let library = Arc::new(PartLibrary::new(places));
+    let deps = SessionDeps { kernel: Arc::new(kernel), repository: Arc::new(repository), library };
+    let session = Arc::new(Session::open(deps, HostMode::Headless)?);
+    let jobs = RoutingJobs::new(Arc::clone(&session), Arc::new(router), |_| {});
+    Ok(AgentTools::new(session, Arc::new(jobs), Arc::new(LazyRenderer::default())))
 }
 
 pub fn failure(code: &str, message: &str) -> ToolError {

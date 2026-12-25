@@ -1,9 +1,11 @@
-import { SettingsDialog } from "../../features/panels";
+import { KicadReport, LeftOutReport, SettingsDialog } from "../../features/panels";
 import type { Settings } from "../../shared/contract";
 import { backend } from "../../shared/ipc/backend";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { attempt, closeQuestion, type Question, shell, useShell } from "../shell";
+import { BoardProblemsDialog } from "./BoardProblemsDialog";
 import { ExternalChangeDialog } from "./ExternalChangeDialog";
+import { KicadFolderDialog } from "./KicadFolderDialog";
 import { RecoveryDialog } from "./RecoveryDialog";
 import { RestoreOverChangesDialog } from "./RestoreOverChangesDialog";
 import { UnsavedDialog } from "./UnsavedDialog";
@@ -28,6 +30,30 @@ function Asked({ question }: { question: Question }) {
       return <RestoreOverChangesDialog files={question.files} saveAfter={question.saveAfter} />;
     case "external_change":
       return <ExternalChangeDialog files={question.files} />;
+    case "kicad_remarks":
+      return <KicadReport remarks={question.remarks} onClose={closeQuestion} />;
+    case "left_out_of_parts":
+      return (
+        <LeftOutReport
+          title="The parts are in the project, with these remarks"
+          leftOut={question.left_out}
+          onClose={closeQuestion}
+        />
+      );
+    case "left_out_for_kicad":
+      return (
+        <LeftOutReport
+          title="The KiCad project is saved, with these remarks"
+          heading="KiCad has no place for these things"
+          note={`They are still in your project here. The KiCad project is in ${question.path}.`}
+          leftOut={question.left_out}
+          onClose={closeQuestion}
+        />
+      );
+    case "kicad_folder_refused":
+      return <KicadFolderDialog question={question} />;
+    case "board_problems":
+      return <BoardProblemsDialog question={question} />;
     case "settings":
       return settings && <SettingsDialog settings={settings} onSettings={onSettings} onClose={closeQuestion} />;
   }

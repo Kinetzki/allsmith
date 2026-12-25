@@ -2,13 +2,14 @@ import "./app.css";
 
 import type { MouseEvent } from "react";
 
+import { LibraryWindow } from "../features/library";
 import { useSession } from "../shared/state/session";
 import { isTyping } from "../shared/ui";
 import { Questions } from "./dialogs/Questions";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { MenuBar } from "./MenuBar";
 import { NoticeBar } from "./NoticeBar";
-import { useShell } from "./shell";
+import { ask, useShell } from "./shell";
 import { StartScreen } from "./StartScreen";
 import { StatusBar } from "./StatusBar";
 import { useBackendEvents } from "./useBackendEvents";
@@ -38,6 +39,9 @@ export function App() {
         {snapshot ? <Workspace snapshot={snapshot} /> : <StartScreen isOpening={project !== null} />}
       </ErrorBoundary>
       <ErrorBoundary area="The status bar">{snapshot && <StatusBar />}</ErrorBoundary>
+      <ErrorBoundary area="The library">
+        <LibraryWindow onLeftOut={(left_out) => ask({ type: "left_out_of_parts", left_out })} />
+      </ErrorBoundary>
       <Questions />
     </div>
   );

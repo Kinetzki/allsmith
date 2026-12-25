@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import type { Camera, PlaneFrame } from "../../shared/geometry/camera";
 import type { Vec2 } from "../../shared/geometry/vector";
+import { useRoutedBoard } from "../../shared/state/routing";
 import { useSelection } from "../../shared/state/selection";
 import { useProject } from "../../shared/state/session";
 import { type SketchRef, useEditor } from "./editor";
@@ -38,7 +39,8 @@ function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; c
   const { tool: chosen, selected, conflicts, draft, input } = useEditor((state) => state);
   const isPicking = useSelection((state) => state.request !== null);
   const tool = isPicking ? "select" : chosen;
-  const { pointer, hovered, handlers } = usePointer(open, view);
+  const isLocked = useRoutedBoard({ type: "sketch", part: open.part, feature: open.feature }) !== undefined;
+  const { pointer, hovered, handlers } = usePointer(open, view, isLocked);
   const centre = useMemo(() => middleOf(figure, view), [figure, view]);
   const conflicting = useMemo(() => {
     const rules = sketch.constraints.filter(({ id }) => conflicts.includes(id));
@@ -62,7 +64,7 @@ function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; c
         <EntityShapes {...{ figure, view, selected, conflicting, hovered }} />
         <g pointerEvents={isPicking || tool !== "select" ? "none" : undefined}>
           <ConstraintMarks {...{ sketch, figure, view, selected, conflicts }} />
-          <DimensionMarks {...{ sketch, figure, view, centre, units, selected, conflicts }} />
+          <DimensionMarks {...{ sketch, figure, view, centre, units, selected, conflicts, isLocked }} />
         </g>
         {tool !== "select" && pointer && <path className="sk-draft" d={path(outline(tool, draft, pointer), view)} />}
         {snapped && <circle className="sk-snap" cx={snapped[0]} cy={snapped[1]} r={6} />}

@@ -1,4 +1,4 @@
-//! Turns assembly joints into part positions.
+//! Turns assembly joints into positions.
 
 mod cycle;
 mod frame;
@@ -8,7 +8,7 @@ mod pose;
 
 use std::collections::BTreeMap;
 
-use allsmith_doc_model::{Assembly, InstanceId, JointId, PartId, Transform};
+use allsmith_doc_model::{Assembly, InstanceId, JointId, Member, Transform};
 use allsmith_kernel_proto::Topology;
 use thiserror::Error;
 
@@ -25,11 +25,12 @@ pub struct JointCycle {
     pub joints: Vec<JointId>,
 }
 
-/// `topology` holds the current shape of every part that built.
-///
+/// Gives the current shape of a part or of a board's plate, or says why it has none.
+pub type ShapeOf<'f, 'a> = &'f dyn Fn(Member) -> Result<&'a Topology, String>;
+
 /// Grounded instances stay where they are, and joints move everything connected to them. In a
 /// group without a grounded instance, the first one that is nobody's child stays instead.
-pub fn solve(assembly: &Assembly, topology: &BTreeMap<PartId, &Topology>) -> Result<SolvedAssembly, JointCycle> {
+pub fn solve(assembly: &Assembly, shape_of: ShapeOf<'_, '_>) -> Result<SolvedAssembly, JointCycle> {
     cycle::check(&assembly.joints)?;
-    Ok(placing::place(assembly, topology))
+    Ok(placing::place(assembly, shape_of))
 }

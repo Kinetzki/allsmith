@@ -1,14 +1,26 @@
 import { HistoryControls } from "../features/panels";
 import { Icon } from "../shared/icons/Icon";
-import { redo, undo, useSession } from "../shared/state/session";
+import { clearItems } from "../shared/state/itemSelection";
 import { clearSelection } from "../shared/state/selection";
-import { endTask, useDocument, workspace } from "../shared/state/workspace";
+import { redo, undo, useSession } from "../shared/state/session";
+import { type DocumentRef, endTask, useDocument, workspace } from "../shared/state/workspace";
 import { IconButton, Menu, type MenuEntry, useShortcuts } from "../shared/ui";
-import { exportModel, importFile } from "./exchange";
+import {
+  exportFactoryFiles,
+  exportModel,
+  exportSchematic,
+  importFile,
+  modelOf,
+  openKicadProject,
+  saveAsKicad,
+} from "./exchange";
 import { closeProject, closeWindow, createProject, openProject, saveProject } from "./projects";
 import { ask, attempt, useShell } from "./shell";
 
 const SEPARATOR: MenuEntry = { type: "separator" };
+
+/** Documents where Escape goes back through their own tools first, as in a sketch. */
+const STEPS_BACK_ITSELF = new Set<DocumentRef["type"]>(["drawing", "circuit", "board"]);
 
 export function MenuBar() {
   const snapshot = useSession((state) => state.snapshot);
@@ -24,10 +36,10 @@ export function MenuBar() {
     "ctrl+shift+z": () => (snapshot?.redo ? run(redo) : false),
     Escape: () => {
       const { document, task } = workspace.get();
-      // Sketches and drawings step back through their own tools first.
-      if (task.type === "sketch" || document?.type === "drawing") return false;
-      if (task.type !== "none") endTask();
-      else clearSelection();
+      if (task.type === "sketch" || (document && STEPS_BACK_ITSELF.has(document.type))) return false;
+      if (task.type !== "none") return endTask();
+      clearSelection();
+      clearItems();
     },
   });
 
@@ -79,8 +91,11 @@ export function MenuBar() {
 
 function FileMenu({ isOpen }: { isOpen: boolean }) {
   const document = useDocument();
-  const model = document && document.type !== "drawing" ? document : undefined;
+  const model = document && modelOf(document);
   const part = document?.type === "part" ? document.id : undefined;
+  const board = document?.type === "board" ? document.id : undefined;
+  const circuit = document?.type === "circuit" ? document.id : undefined;
+  const electronics = document?.type === "circuit" || document?.type === "board" ? document : undefined;
   const entries: MenuEntry[] = [
     { type: "item", label: "New project…", shortcut: "Ctrl+N", run: () => void createProject() },
     { type: "item", label: "Open project…", shortcut: "Ctrl+O", run: () => void openProject() },
@@ -88,8 +103,22 @@ function FileMenu({ isOpen }: { isOpen: boolean }) {
     SEPARATOR,
     { type: "item", label: "Import STEP as a new part…", disabled: !isOpen, run: () => void importFile(null) },
     { type: "item", label: "Import STEP into this part…", disabled: !part, run: () => void (part && importFile(part)) },
+    { type: "item", label: "Import KiCad project…", disabled: !isOpen, run: () => void openKicadProject() },
     { type: "item", label: "Export STEP…", disabled: !model, run: () => void (model && exportModel(model, "step")) },
     { type: "item", label: "Export STL…", disabled: !model, run: () => void (model && exportModel(model, "stl")) },
+    {
+      type: "item",
+      label: "Export schematic as PDF…",
+      disabled: !circuit,
+      run: () => void (circuit && exportSchematic(circuit)),
+    },
+    { type: "item", label: "Export factory files…", disabled: !board, run: () => void (board && exportFactoryFiles(board)) },
+    {
+      type: "item",
+      label: "Save as KiCad project…",
+      disabled: !electronics,
+      run: () => void (electronics && saveAsKicad(electronics)),
+    },
     SEPARATOR,
     { type: "item", label: "Close project", disabled: !isOpen, run: () => void closeProject() },
     { type: "item", label: "Exit", run: () => void closeWindow() },

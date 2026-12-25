@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "name": "RealProject",
+  "units": "millimeters",
+  "parts": [
+    "e72d6298-37dc-426d-92f0-35f34c46e8a7"
+  ],
+  "assemblies": [],
+  "drawings": [
+    "9e127289-f749-4791-b259-63fa9a802d00"
+  ]
+}

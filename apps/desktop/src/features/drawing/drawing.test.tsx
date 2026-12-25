@@ -275,7 +275,7 @@ describe("T-DRAWUI-01 the sheet", () => {
     await settle();
     expect(fake.calls.at(-1)).toEqual({
       command: "exchange_export",
-      args: { target: { type: "drawing", id: IDS.drawing }, format: "pdf" },
+      args: { target: { type: "drawing", id: IDS.drawing }, format: "pdf", despiteProblems: false },
     });
     expect(exported).toHaveBeenLastCalledWith("C:\\Projects\\Bracket\\bracket.step");
   });

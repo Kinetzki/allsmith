@@ -1,0 +1,89 @@
+import { act, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { choose, start, text } from "../../test/support/app";
+import { ASSEMBLY, boxed, COIL, heightOf, ON_BOARD, PLACE, REMOVE_PLACE, withBoardInAssembly } from "../../test/support/boardInAssembly";
+import { ITEMS } from "../../test/support/electronics";
+import { facts, lendRenderer } from "../../test/support/flat";
+import { press, submit } from "../../test/support/form";
+import { changeAs, settle } from "../../test/support/open";
+import { IDS } from "../dev/sample";
+import type { BoxedComponent } from "../shared/contract";
+import { selectComponent } from "../shared/state/selection";
+import { openDocument, workspace } from "../shared/state/workspace";
+
+const PATH = "C:\\Projects\\Bracket\\case.step";
+const [J1, L1, L2] = [boxed(ON_BOARD.j1, "J1", true), boxed(ON_BOARD.l1, "L1", false), boxed(ON_BOARD.l2, "L2", false)];
+const PART = { type: "part", id: IDS.bracket } as const;
+
+async function startInAssembly() {
+  const fake = await start({ prepare: withBoardInAssembly });
+  act(() => openDocument(ASSEMBLY));
+  await settle();
+  return fake;
+}
+
+async function exportWith(boxes: BoxedComponent[], unknown_heights: BoxedComponent[]) {
+  const fake = await startInAssembly();
+  fake.on("exchange_export", () => ({ path: PATH, boxes, unknown_heights, left_out: [] }));
+  await choose("Export STEP…");
+  return fake;
+}
+
+describe("T-PANEL-06 exporting an assembly with a board", () => {
+  it.each<[string, BoxedComponent[], BoxedComponent[], "alert" | "status", string]>([
+    ["one box", [J1], [], "status", "1 component is a box."],
+    ["several boxes", [J1, J1], [], "status", "2 components are boxes."],
+    ["one that is missing", [], [L1], "alert", "1 component of unknown height is missing in the file."],
+    ["boxes and missing ones", [J1, J1, J1], [L1, L2], "alert", "3 components are boxes, 2 of unknown height are missing in the file."],
+  ])("T-PANEL-06 says what the file holds in place of 3D shapes: %s", async (_, boxes, missing, role, said) => {
+    await exportWith(boxes, missing);
+    expect(text(role)).toContain(`Exported to ${PATH}. ${said}`);
+  });
+
+  it("T-PANEL-06 leads to the list, also from another document", async () => {
+    await exportWith([], [L1, L2]);
+    act(() => openDocument(PART));
+    const notice = screen.getByRole("alert");
+    press("Show the list");
+    await settle();
+    expect(workspace.get()).toEqual({ document: ASSEMBLY, task: { type: "boxed_components" } });
+    expect(screen.getByRole("region", { name: "Shown as boxes" })).toBeDefined();
+    expect(notice.isConnected).toBe(false);
+  });
+
+  it("T-PANEL-06 leads nowhere when the assembly was deleted meanwhile", async () => {
+    const fake = await exportWith([], [L1]);
+    act(() => openDocument(PART));
+    await changeAs(fake, "agent", [{ type: "delete_assembly", assembly: IDS.assembly }]);
+    press("Show the list");
+    expect(workspace.get()).toEqual({ document: PART, task: { type: "none" } });
+  });
+
+  it("T-PANEL-06 says only where the file is when everything has a 3D shape", async () => {
+    await exportWith([], []);
+    expect(document.querySelector(".ap-notice")?.textContent).toBe(`Exported to ${PATH}`);
+  });
+});
+
+describe("T-VIEW-04 from an assembly to the board", () => {
+  it("T-VIEW-04 shows a component on its board, where it is selected", async () => {
+    await startInAssembly();
+    act(() => selectComponent({ instance: PLACE, item: ON_BOARD.r1 }));
+    lendRenderer();
+    await submit("Show on the board");
+    await settle();
+    expect(workspace.get().document).toEqual({ type: "board", id: ITEMS.board });
+    expect(facts()[0]).toEqual(["Reference", "R1"]);
+  });
+
+  it("T-VIEW-04 says below the tools how many components are boxes, and follows the project", async () => {
+    const fake = await startInAssembly();
+    expect(screen.getByText("3 components have no 3D shape.")).toBeDefined();
+    await changeAs(fake, "agent", [heightOf(COIL, 4)]);
+    // A height does not make a 3D shape of a box.
+    expect(screen.getByText("3 components have no 3D shape.")).toBeDefined();
+    await changeAs(fake, "agent", [REMOVE_PLACE]);
+    expect(screen.queryByText(/no 3D shape/)).toBeNull();
+  });
+});

@@ -1,0 +1,22 @@
+[package]
+name = "allsmith-placer"
+description = "Suggests places for the components of a board."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+
+[dev-dependencies]
+allsmith-board-checker.workspace = true
+allsmith-copper-geometry = { workspace = true, features = ["testing"] }
+allsmith-doc-model.workspace = true
+allsmith-electronics-builder.workspace = true
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-kicad-format = { workspace = true, features = ["testing"] }

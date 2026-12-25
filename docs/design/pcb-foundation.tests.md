@@ -1,0 +1,366 @@
+# allsmith: test specification, release 2
+
+Companion to [pcb-foundation.md](pcb-foundation.md). One row per rule, numbered on from release 1. Probes are inputs that share the expected result; one parametrized test covers them. All tests of release 1 keep passing.
+
+Contract tests compare with KiCad 10's own programs, which have to be installed, and use the demo projects that come with KiCad. "D39's size" means 300 components, 4 copper layers and 5,000 track pieces.
+
+## DocModel
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-DOC-09 | a project saved by version 0.1.0 | opened | the same parts, assemblies and drawings, with empty lists of circuits and boards; its files change only with the next save | sample project; project with an import; empty project | unit | R9, A24, A162 |
+| T-DOC-10 | circuits, boards, symbols and footprints | written and read again | equal documents, one file each, the same text again | empty; hostile names; every kind of item | unit | R15, R17, D19 |
+| T-DOC-11 | a malformed circuit or board file | read | CORRUPT_FILE naming the file | pin without a number; unknown layer; negative width; place out of range; same id twice | unit | R9, Q5 |
+| T-DOC-12 | a reference between documents that leads nowhere | read | the project opens, the item is kept and listed as a problem | placement without its component; component without its symbol; board without its circuit; outline without its sketch | unit | D14, A168 |
+
+## ElectronicsModel
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-ELEC-01 | a circuit with R1 and R3 | a resistor is added without a reference | it becomes R2 | empty circuit; first capacitor | unit | R15, A117 |
+| T-ELEC-02 | a reference that is taken | used again | REFERENCE_TAKEN, nothing changed | add; rename; written small | unit | R15, A117 |
+| T-ELEC-03 | a value out of range | an edit is validated | INVALID_ARGS naming the field | width 0; drill as wide as its via; NaN; 3 layers; 2 m from the origin; page 0 | unit | R19, A125, A159 |
+| T-ELEC-04 | a symbol with wires at its pins | moved, turned or mirrored | the wire ends follow at right angles, other wires stay, the pins keep their nets | 90°; moved by one grid step; one pin directly on another | unit | R15, A120 |
+| T-ELEC-05 | a component with name wires, drawn wires and a place on the board | deleted | component, name wires and place are gone; drawn wires and tracks stay | | unit | D42, A120 |
+| T-ELEC-06 | a locked component | moved, turned or flipped | LOCKED, nothing changed; after unlocking it works | user; agent | unit | R18, A129 |
+| T-ELEC-07 | a circuit whose board stands in an assembly | deleted | circuit and board are gone in one undo step, the assembly's instance is marked | | unit | A115, D14 |
+| T-ELEC-08 | a symbol or footprint in use | deleted | IN_USE naming the components | | unit | A147 |
+| T-ELEC-09 | a document at its limit | one more item is added | LIMIT_REACHED, nothing changed | components; pages; track pieces; vias; areas | unit | A159 |
+| T-ELEC-10 | the project's copy of a symbol or footprint | a pin's or pad's number, kind, size or place is corrected | every component with it follows | | unit | D46 |
+| T-ELEC-11 | a net whose name stands in five places | one of them is changed; the net is renamed | only that place changes; all five change | name at a pin; label; supply symbol | unit | A118, A183 |
+
+## SketchOutline
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-OUTLINE-01 | a sketch with one closed outline and closed loops in it | its outline is asked for | the outline and its cut-outs | rectangle; with arcs; circle; two holes | unit | D35, A128 |
+| T-OUTLINE-02 | a sketch without exactly one outline | its outline is asked for | the reason, never a guess | open by 0.01 mm; two side by side; crossing itself; empty | unit | A128 |
+| T-OUTLINE-03 | curves | turned into straight pieces | they deviate by at most 5 µm | radius 0.1 mm; radius 500 mm | unit | A126 |
+
+## Netlister
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-NET-01 | wires and pins on a page | the nets are worked out | what touches with an end is connected, a mere crossing is not | end on a pin; end on the middle of a wire; pin on the middle of a wire; crossing; two ends | unit | R15, A116 |
+| T-NET-02 | the same name in several places | the nets are worked out | one net | two pages; name wire and label; supply symbol | unit | D40, D41 |
+| T-NET-03 | two names on connected wires | the nets are worked out | both names are reported with the places where they meet | two labels; label and supply symbol | unit | A118 |
+| T-NET-04 | nets without a name | the nets are worked out twice | KiCad's name after the first pin, the same both times | pin with a name; without; a single pin | unit | A119 |
+| T-NET-05 | symbols with several units or hidden supply pins | the nets are worked out | the pins of all units count for one component; hidden supply pins are on the net of their name | | unit | A121 |
+
+## CircuitChecker
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-ERC-01 | two kinds of pins on one net | checked | error, warning or nothing, as in KiCad's table | two outputs; two power outputs; input and passive; every pair of the table | unit | R16, A122 |
+| T-ERC-02 | a pin without a connection | checked | an error unless it is marked as unused; a mark on a connected pin gives a warning | | unit | R16, A122 |
+| T-ERC-03 | supply or input pins that nothing feeds | checked | an error; none with a power output or PWR_FLAG on the net | | unit | R16, A122 |
+| T-ERC-04 | smaller slips | checked | each is listed with its place and KiCad's severity | loose wire end; name used once; names that differ only in case; unit without a place; off the grid | unit | R16, A122 |
+| T-ERC-05 | a circuit with a board, and a component that does not fit its footprint | checked | an error naming the numbers; nothing without a board | pin without a pad; no footprint | unit | R16, R17, A122 |
+| T-ERC-06 | an accepted problem | the circuit changes | it stays accepted while the items at it are the same, and otherwise counts again | unrelated change; pin moved to another net | unit | D53, A132 |
+
+## CircuitDrafter
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-DRAFT-01 | components without a place on the page | drafted | each lies on the grid and overlaps nothing | one; 50 at once; page with wires and texts | unit | D40, A116 |
+| T-DRAFT-02 | a page without room | a component is drafted | it comes on a new page | | unit | A123 |
+| T-DRAFT-03 | "connect U1.3 and R1.1 to SDA" | drafted | a short wire with that name at each of the pins | pin by number; by name; already on this net | unit | D40, A124 |
+| T-DRAFT-04 | a pin that does not exist, or a name that several pins share | drafted | NOT_FOUND, or AMBIGUOUS_PIN with the numbers; nothing is drafted | | unit | A124 |
+
+## CopperGeometry
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-COPPER-01 | two shapes on one layer | their distance is measured | it is right within 1 µm | circle; oval; rounded; own polygon; turned by 30°; touching; one inside the other | unit | R19, R22, A126 |
+| T-COPPER-02 | a component on the back | its pads are asked for | mirrored, on the back layers, turned as KiCad does it | 0°; 90°; 45° | unit | R18 |
+| T-COPPER-03 | the copper of one net | grouped | what touches is one group; layers meet only in a via or plated hole that reaches both | tracks; pads; polygons; buried via | unit | R19, A125 |
+| T-COPPER-04 | a net in n groups | its open connections are asked for | n−1 short lines | 1 group; 2; 40 | unit | R17 |
+
+## CopperFiller
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-FILL-01 | an area with foreign copper, holes and the board's edge in it | filled | every distance is kept, and the largest that applies counts | net class wider than the area; two pads close together | unit | R21, A130 |
+| T-FILL-02 | pads and vias of the area's own net | filled | four spokes to each pad, vias joined fully | pad at the rim of the area; pad set to solid | unit | R21, A133 |
+| T-FILL-03 | pieces without a connection, or thinner than the smallest width | filled | they are left out | | unit | R21, A133 |
+| T-FILL-04 | two areas on top of each other | filled | the higher priority gets the space, the other keeps its distance | same net; foreign net | unit | R21, A133 |
+| T-FILL-05 | an area that cannot be filled | filled | it is empty and listed as a problem | outline that crosses itself; outside the board; too thin | unit | R21, A133 |
+| T-FILL-06 | KiCad's demo boards | filled | the same surface as in KiCad's file within 1 %, for areas of one net that overlap: both together | 2 layers; 4 layers; 37 areas | contract | R21, Q10 |
+
+## BoardChecker
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-DRC-01 | a board that misses a rule by 2 µm, and one that just meets it | checked | a problem with rule, items, place, measured and needed value; none for the second | distance; edge; copper to hole; hole to hole; width; ring; drill | unit | R22, A126, A130 |
+| T-DRC-02 | copper of two nets that touches | checked | an error naming both nets, but none where a footprint joins them on purpose | track on a foreign pad; crossing tracks; via through a foreign track; net tie | unit | R22, A176 |
+| T-DRC-03 | open connections and components that overlap, stick out or have no place | checked | an error for each, with the references | overlap on the same side; on opposite sides, which is allowed; outline made smaller | unit | R22, D50, A129, A131 |
+| T-DRC-04 | two net classes next to each other | checked | the larger distance counts | | unit | R22, A130 |
+| T-DRC-05 | items in a keep-out area | checked | an error for what the area forbids, nothing for the rest | tracks; vias; areas; components | unit | R22 |
+| T-DRC-06 | an accepted violation | the board changes | it stays accepted while the items at it are the same, and otherwise counts again | unrelated track; one of the items moved by 1 µm | unit | D53, A132 |
+| T-DRC-07 | KiCad's demo boards | checked by both programs | the same wrong distances, touching nets and open connections | routed; unrouted; with mistakes put in | contract | R22, Q10 |
+| T-DRC-08 | a new track or via | compared with what is there | the first rule it breaks, with item, measured and needed value, or nothing | foreign pad; edge; keep-out; too narrow; own net | unit | D43, A135 |
+
+## BoardSync
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-SYNC-01 | tracks, vias and areas of a net, and its net class | the net gets another name | they carry the new name, and the net keeps its class | named; named after its first pin, which is deleted; a KiCad board whose schematic was changed | unit | D42, A119, A181 |
+| T-SYNC-02 | a net with copper | it is split into two | each group of copper belongs to the net of the pads it touches; without pads, to the net that kept most of the old pins | | unit | D42 |
+| T-SYNC-03 | a track | its two ends now belong to different nets, or its component is deleted | it stays and is listed as joining two nets, or as leading nowhere | | unit | D42, D43 |
+| T-SYNC-04 | a placed component | it gets another footprint | place, side, angle and lock stay | | unit | D42 |
+
+## ElectronicsBuilder
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-ELBUILD-01 | three circuits and two boards | one of them changes | only that one and what depends on it is worked out again | circuit with a board; board alone | unit | Q6 |
+| T-ELBUILD-02 | a board with its outline from a sketch | the sketch changes | the outline follows at once, and everything on the board stays where it is | smaller; hole moved | unit | D35, D50 |
+| T-ELBUILD-03 | the sketch of an outline | it can no longer give one | the board has no outline and says why, the rest stays; once repaired, the outline is back | open; deleted; its part is broken | unit | A128 |
+| T-ELBUILD-04 | a track | a component is moved too close to it, or a rule gets stricter | the change applies, the track is kept and listed | | unit | D43 |
+| T-ELBUILD-05 | a board of D39's size | a track is added, a component is moved | the new state is there within 0.1 s, areas and check within 1 s | | integration | Q6, D39 |
+| T-ELBUILD-06 | areas that are being worked out | the board changes again | the old result is dropped, the final one belongs to the last change | 20 changes in a row | unit | A134 |
+
+## TrackTool
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-TRACK-01 | a start and the pointer | a track is laid out | at most two pieces in 45° steps that end at the grid point next to the pointer | 8 directions; same point; bend the other way | unit | D44, A170 |
+| T-TRACK-02 | the pointer over a pad, track or via of the same net | a track is laid out | it ends exactly there | off the grid | unit | R19, A170 |
+| T-TRACK-03 | something foreign in the way | a track is laid out | the pieces are marked with the item, and laying them is refused | pad; track; edge | unit | R19, D43, D44 |
+| T-TRACK-04 | a track that is being laid | the layer is changed | a via in the size of its net class, and the track goes on on the other layer; refused where the via has no room | | unit | D44 |
+
+## Placer
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-PLACE-01 | 300 components and an outline | a placement is suggested | within 10 s all chosen ones lie inside and none overlap; locked and unchosen ones stay; a second run gives the same | all; 10 chosen; components on both sides | unit | R30, D52, A136 |
+| T-PLACE-02 | two groups without a connection between them | a placement is suggested | each group lies together, and the open connections are shorter than beside the board | | unit | D52 |
+| T-PLACE-03 | too little room, or no outline | a placement is suggested | what has no room stays beside the board and is named; without an outline there is one compact block | | unit | A136 |
+
+## BoardSolid
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-SOLID-01 | a board with an outline, cut-outs and holes | built | a plate with the expected volume; holes for pins and mounting, none for vias | 500 holes; slot; curved outline | integration | R26, A139 |
+| T-SOLID-02 | components with 3D shapes | built | they stand where KiCad's own STEP export puts them | front; back; turned; shape with offset and scale | contract | R26, D36 |
+| T-SOLID-03 | a component without a 3D shape | built | a box over its body with the footprint's height; without a height 1 mm, and "height unknown" | body drawn; only a courtyard; only pads | unit | D47, A137 |
+| T-SOLID-04 | a 3D shape that is missing or cannot be read | built | a box with the reason; all others appear; it is not tried again before the project is reopened | missing; damaged; worker crashes; over 30 s | integration | A137, Q1 |
+| T-SOLID-05 | a board with 60 different shapes | its project is opened and edited at once | boxes first, then one shape after another; edits go before shapes | | integration | Q8 |
+| T-SOLID-06 | a board in an assembly | one component is moved | only this body moves, nothing else is built again | | unit | Q6 |
+
+## FabricationWriter
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-FAB-01 | a two-layer board with pads, a track and a via | packed | one zip file with both copper layers, drill file and outline, everything in its place | | unit | R23, A156 |
+| T-FAB-02 | boards with 2 and 4 layers | packed | a file for each copper, mask, paste and silkscreen layer and the outline, drill files for plated and other holes, placement list, bill of materials; openings in mask and paste as board and pad ask for, vias covered | margins of the board; of a pad; further fields as columns | unit | R23, A156, A178 |
+| T-FAB-03 | KiCad's demo boards | packed by both programs | every layer shows the same picture and every hole is the same, filled areas and changed fonts apart; those agree within 1 % of the surface | 2 layers; 4 layers; areas; own pad shapes | contract | R23, Q10, A164 |
+| T-FAB-04 | slots, unplated holes and buried vias | packed | each in the right drill file, slots as slots | | unit | R23, A125 |
+| T-FAB-05 | components on the back, turned or not fitted | packed | places and angles as in KiCad's placement list; those not fitted or kept out by a mark are missing there and in the bill of materials | | contract | R23, A156, A176 |
+| T-FAB-06 | hostile references, values and names | packed | valid files with the text as it is; no cell runs as a formula | comma; quote; line break; `=1+1`; `%`; `*`; unicode | unit | R23, A157 |
+
+## Specctra
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-DSN-01 | a board | written for the router | outline, layers, pads, keep-outs, width and distance of each net; existing tracks as fixed; copper texts and logos as keep-out; a net with an area as a plane on that layer; only the chosen nets to route; components without a place left out and named | all nets; three nets | unit | R20, D38, A175 |
+| T-DSN-02 | hostile references and net names | written and read back | none of them appears in the file, and every track is on its net | quotes; brackets; spaces; unicode | unit | R20 |
+| T-DSN-03 | the router's result | read | the new tracks and vias in whole nanometres on their layers and nets, none twice | | unit | R20 |
+| T-DSN-04 | a damaged result | read | ROUTER_BAD_RESULT, nothing taken over | cut off; unknown net; unknown layer; outside the board; far too large | unit | Q9 |
+
+## RouterClient
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-ROUTER-01 | the real router and a demo board | two rounds run | each returns a result and the open connections, and the second goes on from the first | | contract | R20, D38, A141 |
+| T-ROUTER-02 | a running round | it is stopped, or the program that started it dies | the router is gone within 2 s and its folder is removed, after a crash at the next start | | integration | Q9, D45, A144 |
+| T-ROUTER-03 | a router that does not work | a round is started | ROUTER_UNAVAILABLE or ROUTER_FAILED with the reason | file missing; crash; no result; 10 s over its time | integration | Q9 |
+| T-ROUTER-04 | the real router | its connections and files are watched | nothing leaves the computer, and nothing is written outside its folder | | integration | Q9, A10, A144 |
+
+## RoutingJobs
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-ROUTE-01 | a running job | something is edited | whatever touches the board, its circuit or its outline is refused with BOARD_BUSY, everything else applies; progress is reported after each round | track; symbol; outline sketch; undo; another part; a second job gives ROUTER_BUSY | unit | D45, A145 |
+| T-ROUTE-02 | a running job | stopped | the last finished round is taken over as one undo step; in the first round nothing changes | by the user; by an agent | unit | D45, A141 |
+| T-ROUTE-03 | a running job | nothing is left to do, three rounds bring nothing, or 10 minutes are over | it ends by itself and the result is taken over | | unit | A141 |
+| T-ROUTE-04 | a result with pieces that break a rule | taken over | those pieces are left out, and the open connections are counted by allsmith after the areas are filled | too close; joins two nets; too narrow; pad that an area no longer reaches | unit | A142 |
+| T-ROUTE-05 | a job | the router fails | in the first round: ROUTER_FAILED and nothing changed; later: the last result is taken over and the failure reported | | unit | Q9 |
+| T-ROUTE-06 | a board that cannot be routed | a job is started | NOTHING_TO_ROUTE or NO_OUTLINE | all connected; no outline | unit | R20 |
+| T-ROUTE-07 | an agent that has read revision 40 | it starts a job, and another part is changed meanwhile | the start is refused at any other revision; the result is taken over all the same, and can be read after the job has ended | ended between two calls | unit | D20, D45, A172 |
+| T-ROUTE-08 | a job that an attached agent started | the agent's call or connection ends; its access is switched off | the job goes on; it ends like Stop | | unit | A173 |
+
+## KicadFormat
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-KICAD-01 | KiCad's demo projects | read | every pin is on the same net as in KiCad's own netlist | nested sheets; one sheet used several times; buses; supply symbols; files of KiCad 8, 9 and 10 | contract | R25, D41, A153 |
+| T-KICAD-02 | nested sheets | read | plain pages; a sheet used three times gives three pages with their own references | | unit | D41 |
+| T-KICAD-03 | contents allsmith does not know | read | left out and listed with kind, number and place | teardrops; dimensions; pictures; own rules; hatched areas; other fonts | unit | D48, A127, A133, A164 |
+| T-KICAD-04 | our documents | written, then opened by KiCad | it reads the same nets, copper and holes, and its check finds the same | board of D39's size; two circuits | contract | R25, Q10, A154 |
+| T-KICAD-05 | our documents | written and read again | the same circuit and the same board | names at pins; drawn wires; every kind of item | unit | R25, Q10, A182 |
+| T-KICAD-06 | a file that is not right | read | KICAD_UNREADABLE with file and line, or KICAD_VERSION with the version; nothing is taken over | cut off; 100,000 brackets deep; over 200 MB; KiCad 7; a future version; no KiCad file | unit | R25, A151 |
+| T-KICAD-07 | a board with 12 layers, curved tracks and buried vias | read | all layers are there, the curves are straight pieces within 5 µm, the vias end where they did | | unit | A125, A127 |
+| T-KICAD-08 | a board without a schematic | read | its components belong to the board alone and keep their nets | | unit | A152 |
+| T-KICAD-09 | a schematic and a board that differ | read | connections from the schematic, footprints from the board, each difference listed | net; footprint; component missing on one side | unit | A155 |
+| T-KICAD-10 | names that clash | read | the same local name on two sheets gives two nets with the page's name in front; of two names on one net, KiCad's order decides | | unit | A118, A153 |
+| T-KICAD-11 | a 3D shape with a path that leads elsewhere | read | it is not opened, and listed | `..`; absolute; network path | unit | R25, D36 |
+| T-KICAD-12 | components and footprints with KiCad's marks | read | each mark is kept; accepted violations are listed and not taken over | not on the board; not in the bill of materials; not in the placement list; net tie; a plated hole that names only the outer layers has copper on all of them | unit | R25, A176 |
+| T-KICAD-13 | KiCad's demo boards | read | each has one closed outline, with KiCad's surface within 1 mm² | ends up to 0.0035 mm apart; edge lines inside a footprint; cut-outs | contract | R25, A177 |
+
+## PartLibrary
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-LIB-01 | the shipped library | searched | the best matches first, in pages, within 0.2 s | part name; two words; word from a description; nothing found | integration | R24, D36, A169 |
+| T-LIB-02 | a symbol or footprint | asked for | all pins or pads with number, name and place, also when the symbol is derived from another | | unit | R24 |
+| T-LIB-03 | a part of the project | the user adds it to the own library | another project finds it; a file with this name is replaced only when asked | | integration | D51, A148 |
+| T-LIB-04 | an own library with a file that cannot be read | searched | the others are found, and the file is listed | damaged; other kind; no access | integration | A148 |
+| T-LIB-05 | the name of a 3D shape | asked for | its STEP file from KiCad's folder; NOT_FOUND without KiCad or without the shape; never a file from elsewhere | variable of an older version; `.wrl` name; `..` | integration | D36, A149, A150 |
+| T-LIB-06 | a missing or damaged library file | the program starts | everything else works, and a search says LIBRARY_UNAVAILABLE | | integration | R24 |
+| T-LIB-07 | an agent | it uses the own library | reading works; writing gives NOT_ALLOWED | call; script | integration | D51 |
+| T-LIB-08 | a KiCad file with one symbol or footprint | it is taken into the project | it is there like a part of the library, as one undo step | by the user; by an agent, refused outside the project; file with several symbols | integration | R24, D46, A185 |
+
+## PartMaker
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-MAKER-01 | a list of pins, pads and sizes | defined as a part | a symbol with every pin and a footprint with every pad and a courtyard; the numbers match | 2 pins; 144 pins; pad under the body; one number on several pads | unit | D46, A167, A246 |
+| T-MAKER-02 | a list that contradicts itself | defined as a part | INVALID_ARGS naming the pin or pad | same pin number twice; pad without a size; pads of different numbers on top of each other; a pin without a pad | unit | D46, A167, A185, A246 |
+
+## FlatView
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-FLAT-01 | a page | drawn | every symbol, wire, dot, name, mark and text once, each with its id | | unit | R15, R28 |
+| T-FLAT-02 | a board | drawn with some of its layers | only these, in order; open connections as thin lines; components without a place beside the board | front; back; one inner layer | unit | R17, R28, A129 |
+| T-FLAT-03 | a drawn board | one track is added | only the pieces of the scene with that layer are new | | unit | Q7 |
+| T-FLAT-04 | a circuit with three pages | exported as PDF | three sheets in their size, with the text as it is; a box for a character that the font lacks | brackets; backslash; unicode | unit | R29, A158, A164 |
+
+## CircuitUI
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-CIRCUITUI-01 | an open page | the user places, wires, names, moves, turns, deletes | matching commands, each action one undo step; a refusal leaves the page as the session reports it | every tool; Escape in the middle | unit | R15, D12 |
+| T-CIRCUITUI-02 | a wire that would join two named nets | it is finished | the window asks which name stays; Cancel changes nothing | | unit | A118 |
+| T-CIRCUITUI-03 | a problem in the list | clicked | its page opens and the place is shown | | unit | R16 |
+
+## BoardUI
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-BOARDUI-01 | a board | components are dragged, turned, flipped, locked | matching commands, one undo step for each drag; meanwhile only the component and its connection lines follow | several at once | unit | R18, D12, A183 |
+| T-BOARDUI-02 | the track tool | the user moves, clicks, changes the layer, finishes | the preview follows and is red where it is too close; a click there lays nothing | | unit | R19, D44 |
+| T-BOARDUI-03 | a running router | the board is shown | progress and Stop; editing is off, and on again afterwards | | unit | R20, D45 |
+| T-BOARDUI-04 | areas, rules, layers, outline and texts | edited | matching commands; a refusal is shown at its field | mm; mil; inches | unit | R21, R22, D35, A165 |
+| T-BOARDUI-05 | a violation in the list | clicked | the board shows its place, with the layers it is on | layer that was hidden | unit | R22 |
+| T-BOARDUI-06 | a board with mistakes | the factory files are exported | the list of mistakes with "Export anyway" | | unit | R23, D49 |
+
+## LibraryUI
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-LIBRARYUI-01 | the library window | the user searches, looks, places | results with a preview; the chosen part follows the pointer on the page | name with markup, shown as text | unit | R24 |
+| T-LIBRARYUI-02 | the table of pins and pads | a number is corrected | matching command; a refusal is shown at its field | | unit | D46 |
+| T-LIBRARYUI-03 | a part of the project | "Add to own library" | it is listed there; an existing file is replaced only after a question | | unit | D51, A148 |
+
+## Session
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-SESSION-20 | a circuit with a board | a component or a net changes | both change in one undo step, and undo brings both back | | unit | R10, R17, D42 |
+| T-SESSION-21 | a change that would join two named nets | applied | NETS_WOULD_JOIN with both names, nothing changed; with the name that stays, it applies | wire; name wire; renaming; moved symbol | unit | A118 |
+| T-SESSION-22 | a new track or via that breaks a rule | applied | RULE_BROKEN with item, measured and needed value, nothing changed | user; agent; inside a script; laid track made wider | unit | R19, D43, A135, A183 |
+| T-SESSION-23 | a board with errors | factory files are exported | BOARD_HAS_PROBLEMS with the list, nothing written; with "anyway" they are written; warnings and accepted ones block nothing | open connection; too close; component without a place | unit | R23, D49, A131 |
+| T-SESSION-24 | an agent | it accepts a violation | NOT_ALLOWED, nothing changed | call; script | unit | D53 |
+| T-SESSION-25 | a change to a board | applied | the user's window has it before areas and check are done; an agent's reply and an export wait for them | | unit | A134, Q6 |
+| T-SESSION-26 | a KiCad project | opened | circuit, board and parts arrive in one undo step with the list of what is missing; after an error nothing has changed | error in the last file | unit | R25, D48, A152 |
+| T-SESSION-27 | a library part | used twice, then changed in the library | the project has one copy, and it stays as it was | | unit | R24, A147 |
+| T-SESSION-28 | a board in an assembly | interference and bill of materials are asked for | its components are not compared with each other; a hit names the reference; unknown heights are listed; the board is one row | | integration | R26, D35, D47, A139, A140 |
+| T-SESSION-29 | a board of D39's size | 1,000 changes | undo reaches back to the first, and memory grows by less than 500 MB | | integration | R10, A160 |
+| T-SESSION-30 | an assembly with a board of D39's size | its project is opened | it can be used within 5 s | | integration | Q8 |
+| T-SESSION-31 | a board without errors whose schematic has one | factory files are exported | BOARD_HAS_PROBLEMS with the error of the schematic | pin without a connection; warning, which blocks nothing | unit | R16, R23, A131 |
+| T-SESSION-32 | a symbol or footprint with the same library name as one in the project | it is used | one copy when the content is the same, otherwise a second one with a number, and nothing that was there changes | library part; KiCad project | unit | R24, R25, A174 |
+| T-SESSION-33 | a board in an assembly whose 3D shapes are still loading | interference is checked; STEP is exported | both wait up to 45 s, then use boxes and name those components; boxes of unknown height are not in the file | loaded in time; not loaded; no height | integration | R26, D47, A180 |
+| T-SESSION-34 | a case around a board with 300 components | interference is checked | it finishes in several requests, none over 5 s, and an edit in between is not held up longer | | integration | R26, A179 |
+
+## AssemblySolver
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-JOINT-05 | a joint at a hole or edge of a board | the board changes | the joint keeps to the same hole, and is marked when that is gone | mounting hole; edge from a sketch; edge from KiCad | unit | R26, D14 |
+
+## DrawingEngine
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-DRAW-07 | a view of an assembly with a board | rendered | the plate and the boxes of its components | | unit | R26, A140 |
+
+## KernelWorker
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-WORKER-09 | a STEP file with colours | read, then loaded from its prepared form | the same volume and the same colour of every face, and the second time at least ten times faster | | integration | R26, Q8 |
+| T-WORKER-10 | a prepared form that is damaged or from another version | loaded | an error, and the next request works | cut off; random; other version | integration | Q1 |
+| T-WORKER-11 | bodies in groups | interference is checked | only bodies of different groups are compared | | integration | A139 |
+
+## OcctBridge
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-OCCT-03 | bytes that are no shape | read as STEP with colours or as a prepared form | `Err`, process alive | empty; random | integration | Q1 |
+
+## ProjectStore
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-STORE-11 | documents | saved as a KiCad folder | all files or none; an existing folder stays unless overwriting is asked for, and always when KiCad itself wrote a file in it | failure in the middle; agent path outside the project; folder that was opened before | integration | R25, A13, A19, A154, A171 |
+| T-STORE-12 | a journal over 64 MB | the next change | it starts again with the current state, and a crash at any moment loses nothing | crash before, between and after the files change | integration | Q1, A161 |
+| T-STORE-13 | the prepared 3D shapes | missing, damaged or deleted | they are made again, and never count as changed outside | | integration | A138 |
+
+## Renderer
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-RENDER-07 | the flat scene of a board of D39's size | panned, zoomed, dragged | at least 60 fps on the reference GPU | WebGPU; WebGL2 | integration | Q7 |
+| T-RENDER-08 | 300 components from 40 shapes | drawn | each in its place with the colours of its faces; every shape is held once | | integration | R26 |
+| T-RENDER-09 | items on top of each other | picked | the uppermost of the visible layers; near a thin line, the line | | integration | R15, R19 |
+| T-RENDER-10 | a flat scene that is not right | uploaded | rejected, no panic | index out of range; NaN; empty | unit | R28, Q1 |
+
+## AgentTools
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-TOOLS-08 | the tools that read and edit circuits and boards, with valid input | called | they run as the agent and return the new revision with the problems of circuit and board | every kind of edit | unit | R27 |
+| T-TOOLS-09 | invalid input | called | INVALID_ARGS, session untouched | no base revision; unknown field; NaN; 10,001 edits | unit | R27, D20 |
+| T-TOOLS-10 | a circuit or board with 2,000 components | read | pages below 25,000 tokens, each says how to get the next | components; nets; tracks; pads | unit | R27, A166 |
+| T-TOOLS-11 | a long routing job | `route_board` is called | it returns within 45 s with the job's name, state and open connections; a call with that name waits on or stops it; a script cannot call it | | unit | R20, R27, D15, A146, A172 |
+| T-TOOLS-12 | a path outside the project | an agent opens a KiCad project there | PATH_OUTSIDE_PROJECT, nothing read | `..`; absolute; network path; link inside the project | unit | R27, A19 |
+| T-TOOLS-13 | a script | it uses the new tools | it can read and edit circuits and boards as one undo step, but not open KiCad projects, export or take pictures | | unit | R27, D15 |
+| T-TOOLS-14 | a page or a board | `render_sheet` is called | a PNG of the current revision | chosen layers; with and without the app | unit | R28 |
+| T-TOOLS-15 | a board and a case | an agent puts the board into an assembly, joins it at a hole, enters a height and checks | each works as for a part; the reply lists overlaps and unknown heights by reference | hole; edge; height of a footprint | unit | R26, R27 |
+
+## McpServer
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-MCP-06 | a headless server with a running job | its client goes away | the last finished round is saved and the router is gone | in the first round | integration | A145, Q9 |
+
+## AppShell
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-SHELL-06 | an open project with a large board | a part is changed; a track is added | the window gets only the changed document and the changed pieces of the scene | | integration | Q6, Q7 |
+| T-SHELL-07 | a running router | the project is left | the question about unsaved work; "Save" keeps the last finished round | window closed; other project opened; reloaded; each with save, discard and cancel | integration | A145, A173 |
+
+## PanelsUI
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-PANEL-05 | a project with circuits, boards, symbols and footprints | the tree is shown | each kind under its own heading, none of them as a drawing | | unit | R15, R17 |
+| T-PANEL-06 | an assembly | a board is added, interference is checked, a height is entered | matching commands; unknown heights are listed next to the overlaps | | unit | R26, D47 |
+| T-PANEL-07 | a circuit or board with problems | the tree and the list are shown | it is marked in the tree; the list gives rule, place and severity, with accepted ones apart | errors; warnings; none | unit | R16, R22, D53 |
+| T-PANEL-08 | a problem in the list | the user accepts it | a note is needed; it can be taken back | circuit; board | unit | D53 |
+| T-PANEL-09 | a KiCad project | opened from the menu or the start page | the documents are shown, and a list of what was left out and where schematic and board differ | nothing left out; refused with the reason | unit | R25, D48, A152 |
+| T-PANEL-10 | a circuit and a board | saved as KiCad; exported as PDF; the folders for library and 3D shapes are changed | matching calls; a folder that is refused is named with the reason | | unit | R25, R29, A149, A171 |
+
+## ViewportUI
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-VIEW-04 | a board in an assembly | a component is clicked | its reference and value are shown; boxes that stand in look different from shapes | | unit | R26, D47 |
+
+## Cross-component
+| ID | Seam / flow | Given | When | Then | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-SEAM-29 | S29 | real documents | a circuit is added, edited, written, read; one edit is refused | the same project again; the refused edit changed nothing | integration | R9, R15 |
+| T-SEAM-30 | S30, S31, S32 | the real builder | components are added and connected | the state of circuit and board belongs to this change | integration | R15, R17 |
+| T-SEAM-31 | S42, S43, S44 | the shipped library | "add two resistors and connect them" | copied, placed and connected in one change | integration | R24, D40 |
+| T-SEAM-32 | S55 | the real session | a page and a board are asked for | their scenes at the current revision | integration | R28 |
+| T-SEAM-33 | S66, S68 | the WASM build | a flat scene is loaded, the pointer is over an item | it is drawn in the canvas and picked | integration | R15, R19 |
+| T-SEAM-34 | S53 | the real store | factory files are exported; the disk fails | the zip file is there; after the failure nothing is | integration | R23, Q5 |
+| T-SEAM-35 | S45 | a demo project of KiCad | opened | its documents arrive as one change | integration | R25 |
+| T-SEAM-36 | S40, S41 | one sketch | used as outline of a board and extruded as a part | both have the same loops | integration | D35 |
+| T-SEAM-37 | S51, S52, S72 | the real worker | a board with components is put into an assembly | plate and shapes are shown and measured | integration | R26 |
+| T-SEAM-38 | S36, S37, S38, S39 | a board with a filled area | a foreign track is laid through the area | the area gives way, and the list of problems fits | integration | R21, R22 |
+| T-SEAM-39 | S33, S34, S35 | a circuit with a routed board | a net is renamed, a component deleted | nets, list of problems and board follow in one change | integration | R16, D42 |
+| T-SEAM-40 | S47, S48 | the track tool | a previewed track is laid | the same pieces; refused exactly where the preview was red | integration | R19, D44 |
+| T-SEAM-41 | S56 | a real session | a job is started and ends | the board is locked meanwhile, and the result is one change | integration | D45 |
+| T-SEAM-42 | S57, S58, S59 | the real router | a demo board without tracks is routed for two rounds, or until nothing is left | most connections are closed, and KiCad's check finds no wrong distance in what was taken over | contract | R20, D38, A142 |
+| T-SEAM-43 | S49 | a real session | a placement is asked for | it is applied as one undo step | integration | R30, D52 |
+| T-SEAM-44 | S60 | agent and router | `route_board` starts, waits, stops | state and result reach the agent | integration | R20, R27 |
+| T-SEAM-45 | S62 | app and router | started and stopped in the window | progress events arrive | integration | R20 |
+| T-SEAM-46 | S63, S69, S70 | the running app | the user searches the library | results and preview arrive | integration | R24 |
+| T-SEAM-47 | S65 | the running app | a wire is drawn | the page updates | integration | R15 |
+| T-SEAM-48 | S67 | the running app | a component is dragged | board, open connections and list of problems update | integration | R18 |
+| T-SEAM-49 | S75 | a real session | an agent describes a part and adds a component with it | symbol and footprint are in the project as one undo step, and the component has both | integration | R24, D46 |
+| T-E2E-08 | headless agent | an empty folder | it takes two resistors from the library, connects both pins, makes a board with an outline, places both, lays the two tracks, exports | the files are saved, the package holds the tracks, and the app shows schematic and board | e2e | R15, R17, R23, R27 |
+| T-E2E-09 | KiCad board in a case | a demo project and a case | opened, put into an assembly, checked | the overlap names component and case | e2e | R25, R26 |
+| T-E2E-10 | user and agent | a routed board is open in the app | the agent deletes a component of the schematic, the user undoes it | the board follows both times | e2e | R10, R17, R27 |
+| T-E2E-11 | agent from circuit to copper | a circuit of 30 components | arrange, route, stop, undo, route again, check | connections close, and each step is one undo step | e2e | R20, R30, R27 |
+| T-E2E-12 | user alone | an empty project | draws a small circuit, places it, lays tracks, checks, exports | the package is written without "anyway" | e2e | R15, R18, R19, R22, R23 |
+| T-E2E-13 | crash while routing | unsaved work and a running job | the app is killed and opened again | the work before the job is offered again, and no router is left running | e2e | Q1, Q9 |
+| T-E2E-14 | installed and portable version | a computer folder without the sources | T-E2E-08 is run from there | library, router and their licences are there and work | e2e | R24, A97 |

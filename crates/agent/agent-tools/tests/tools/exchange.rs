@@ -1,3 +1,4 @@
+use allsmith_kicad_format::testing::BLINKER;
 use serde_json::json;
 
 use crate::support::{Bench, part_ref};
@@ -41,4 +42,53 @@ fn a_step_file_becomes_a_part_or_joins_one() {
 
     assert_eq!(bench.refused("import_step", json!({ "path": "../motor.step" })).code, "PATH_OUTSIDE_PROJECT");
     assert_eq!(bench.refused("import_step", json!({ "path": "missing.step" })).code, "NOT_FOUND");
+}
+
+#[test]
+fn a_kicad_project_arrives_with_what_was_lost_and_what_did_not_fit() {
+    let bench = Bench::new();
+    bench.add_kicad_project();
+    let before = bench.revision();
+    let imported = bench.change("import_kicad", json!({ "path": "vendor/blinker/blinker.kicad_pro" }));
+    assert_eq!(imported["revision"], before + 1);
+    let (left_out, differences) = (&imported["left_out"], &imported["differences"]);
+    assert_eq!((&left_out["total"], &left_out["first"][0]["file"]), (&json!(5), &json!("blinker.kicad_dru")));
+    assert_eq!(differences["total"], 5);
+    let on_pad = json!({ "type": "net", "reference": "D1", "pad": "1", "circuit": "GND", "board": null });
+    assert!(differences["first"].as_array().unwrap().contains(&on_pad), "{differences}");
+
+    let nets = bench.call("get_circuit", json!({ "circuit": imported["circuit"], "list": "nets" })).unwrap();
+    assert_eq!(nets["total"], 3, "{nets}");
+    let board = bench.call("get_board", json!({ "board": imported["board"] })).unwrap();
+    assert_eq!(board["circuit"], imported["circuit"], "{board}");
+}
+
+#[test]
+fn t_tools_12_a_kicad_project_outside_the_project_folder_is_not_read() {
+    let bench = Bench::new();
+    let outside =
+        ["../blinker/blinker.kicad_pro", r"C:\blinker\blinker.kicad_pro", r"\\server\share\blinker.kicad_pro"];
+    for path in outside {
+        for (file, text) in BLINKER {
+            bench.repository.add_external(path.replace("blinker.kicad_pro", file), text);
+        }
+        let error = bench.refused("import_kicad", json!({ "path": path }));
+        assert_eq!(error.code, "PATH_OUTSIDE_PROJECT", "{path}: {error}");
+    }
+    assert_eq!(bench.refused("import_kicad", json!({ "path": "blinker.kicad_pro" })).code, "NOT_FOUND");
+}
+
+#[test]
+fn t_lib_08_an_agent_takes_a_single_footprint_from_inside_the_project() {
+    let bench = Bench::new();
+    let text = r#"(footprint "Clip" (version 20260206) (layer "F.Cu")
+        (pad "1" smd rect (at 0 0) (size 1 0.5) (layers "F.Cu" "F.Mask")))"#;
+    bench.repository.add_external("vendor/clip.kicad_mod", text);
+    let imported = bench.change("import_kicad", json!({ "path": "vendor/clip.kicad_mod" }));
+    assert_eq!((&imported["symbols"], &imported["footprints"]), (&json!([]), &json!(["Own:Clip"])));
+    assert_eq!(imported["left_out"]["total"], 0);
+    let shown = bench.call("get_library_item", json!({ "kind": "footprint", "name": "Own:Clip" })).unwrap();
+    assert_eq!(shown["pads"], json!([{ "number": "1", "at": [0.0, 0.0], "size": [1.0, 0.5], "angle": 0.0 }]));
+    let outside = bench.refused("import_kicad", json!({ "path": "../clip.kicad_mod" }));
+    assert_eq!(outside.code, "PATH_OUTSIDE_PROJECT");
 }

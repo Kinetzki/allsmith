@@ -80,7 +80,7 @@ describe("edges in views", () => {
     const topology: Topology = {
       bodies: [{ body: { feature: "f", index: 0 }, volume: 0, area: 0, bounds_min: [0, 0, 0], bounds_max: [0, 0, 0], faces: [], edges: [info] }],
     };
-    return viewEdges({ axes, section: undefined, parts: [{ instance: null, part: "p", placement }], topologies: { p: topology } });
+    return viewEdges({ axes, section: undefined, members: [{ instance: null, member: { part: "p" }, placement }], topologies: { p: topology } });
   };
 
   it("places an edge like the assembly places its part", () => {

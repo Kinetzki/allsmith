@@ -1,0 +1,186 @@
+import type { SceneRequest } from "../contract";
+import type { Vec2 } from "../geometry/vector";
+import { FrameDrawer } from "../renderer/FrameDrawer";
+import type { FlatRenderer } from "../renderer/types";
+import type { Place } from "../state/itemSelection";
+import { Overlay } from "./Overlay";
+import { SceneFeed } from "./SceneFeed";
+
+/** So many pixels apart, two places tell well enough how large a pixel is. */
+const SPAN = 1000;
+
+/**
+ * Owns one renderer for pages and boards, and draws only after something changed. Once disposed it ignores
+ * every call, because a freed renderer must not be touched again.
+ */
+export class FlatController {
+  /** What the open tool shows over the picture. */
+  readonly overlay: Overlay;
+  private readonly drawer: FrameDrawer;
+  private readonly feed: SceneFeed;
+  private readonly cameraListeners = new Set<() => void>();
+  private readonly overlayListeners = new Set<() => void>();
+  private renderer: FlatRenderer | undefined;
+  private size = { width: 1, height: 1 };
+  private hasPicture = false;
+  /** Until the first picture is there, a frame would only be a white flash. */
+  private isBlank = true;
+
+  /** `onLost` is told why when the picture can no longer be drawn, which is not tried again. */
+  constructor(renderer: FlatRenderer, onLost: (reason: unknown) => void) {
+    this.renderer = renderer;
+    this.drawer = new FrameDrawer(() => this.renderer?.render(), onLost);
+    this.overlay = new Overlay(
+      () => (this.hasPicture ? this.renderer : undefined),
+      () => {
+        tell(this.overlayListeners);
+        this.changed();
+      },
+    );
+    this.feed = new SceneFeed({
+      marks: () => this.renderer?.marks() ?? {},
+      update: (bytes, revision) => {
+        this.update(bytes);
+        this.overlay.follow(revision);
+      },
+      clear: () => this.clear(),
+    });
+  }
+
+  readonly onCamera = (listener: () => void): (() => void) => listen(this.cameraListeners, listener);
+  readonly onOverlay = (listener: () => void): (() => void) => listen(this.overlayListeners, listener);
+
+  /** Opens a page or board, or renews its picture. Resolves to `false` when something else is open by then. */
+  async show(request: SceneRequest): Promise<boolean> {
+    try {
+      return await this.feed.show(request);
+    } catch (cause) {
+      this.overlay.giveUp();
+      throw cause;
+    }
+  }
+
+  /**
+   * Shows an encoded picture that belongs to no page or board, in place of the last one. With `isRenewal` the camera
+   * stays where it is.
+   */
+  showPicture(bytes: Uint8Array, isRenewal = false): void {
+    if (!isRenewal) this.clear();
+    try {
+      this.update(bytes);
+    } catch (cause) {
+      if (isRenewal) this.clear();
+      throw cause;
+    }
+  }
+
+  /** Brings a place into view, as soon as there is a picture. */
+  lookAt(place: Place | "everything"): void {
+    if (place === "everything") return this.fit();
+    this.renderer?.show(...place.at, place.radius, place.isClose ?? false);
+    this.cameraChanged();
+  }
+
+  /** Shows the points of a grid with this distance in millimetres. */
+  setGrid(step: number | undefined): void {
+    this.renderer?.setGrid(step);
+    this.changed();
+  }
+
+  resize(width: number, height: number, pixelRatio: number): void {
+    if (width < 1 || height < 1) return;
+    this.size = { width, height };
+    this.renderer?.resize(width, height, pixelRatio);
+    this.cameraChanged();
+  }
+
+  pan(dx: number, dy: number): void {
+    this.renderer?.pan(dx, dy);
+    this.cameraChanged();
+  }
+
+  zoom(factor: number, x = this.size.width / 2, y = this.size.height / 2): void {
+    this.renderer?.zoom(factor, x, y);
+    this.cameraChanged();
+  }
+
+  fit(): void {
+    this.renderer?.fit();
+    this.cameraChanged();
+  }
+
+  /** The uppermost item below a pixel. */
+  pick(x: number, y: number): string | undefined {
+    return this.renderer?.pick(x, y)[0];
+  }
+
+  /** Where a pixel lies on the page or board, in millimetres. Nothing while there is no picture. */
+  position(x: number, y: number): Vec2 | undefined {
+    const at = this.hasPicture ? this.renderer?.position(x, y) : undefined;
+    return at && [at[0] ?? 0, at[1] ?? 0];
+  }
+
+  /** How many millimetres a pixel shows. */
+  perPixel(): number {
+    const [from, to] = [this.position(0, 0), this.position(SPAN, 0)];
+    return from && to ? Math.abs(to[0] - from[0]) / SPAN : 1;
+  }
+
+  /** The pixel that shows a place. Nothing while there is no picture. */
+  pixelOf([x, y]: Vec2): Vec2 | undefined {
+    const [from, to] = [this.position(0, 0), this.position(SPAN, SPAN)];
+    return from && to && [((x - from[0]) / (to[0] - from[0])) * SPAN, ((y - from[1]) / (to[1] - from[1])) * SPAN];
+  }
+
+  highlight(hover: string | undefined, selected: string[]): void {
+    this.renderer?.setHighlight(hover, selected);
+    this.changed();
+  }
+
+  /** The renderer asks for this itself when it has something to say, such as that its graphics device is lost. */
+  invalidate(): void {
+    this.drawer.invalidate();
+  }
+
+  dispose(): void {
+    this.drawer.stop();
+    this.cameraListeners.clear();
+    this.overlayListeners.clear();
+    this.renderer?.free();
+    this.renderer = undefined;
+  }
+
+  private update(bytes: Uint8Array): void {
+    this.renderer?.update(bytes);
+    this.hasPicture = true;
+    this.isBlank = false;
+    this.cameraChanged();
+  }
+
+  private clear(): void {
+    this.renderer?.clear();
+    this.hasPicture = false;
+    this.overlay.forget();
+    this.cameraChanged();
+  }
+
+  private cameraChanged(): void {
+    tell(this.cameraListeners);
+    this.changed();
+  }
+
+  private changed(): void {
+    if (!this.isBlank) this.invalidate();
+  }
+}
+
+type Listeners = Set<() => void>;
+
+const tell = (listeners: Listeners): void => {
+  for (const listener of [...listeners]) listener();
+};
+
+function listen(listeners: Listeners, listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}

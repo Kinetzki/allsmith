@@ -11,9 +11,16 @@ workspace = true
 
 [dependencies]
 allsmith-doc-model.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+allsmith-flat-scene.workspace = true
+allsmith-ids.workspace = true
 allsmith-kernel-proto.workspace = true
 allsmith-mesh-data.workspace = true
+allsmith-part-library.workspace = true
+allsmith-part-maker.workspace = true
 allsmith-renderer.workspace = true
+allsmith-routing-jobs.workspace = true
 allsmith-script-sandbox.workspace = true
 allsmith-session.workspace = true
 base64 = "0.23"
@@ -26,4 +33,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-kicad-format = { workspace = true, features = ["testing"] }
+allsmith-router-client = { workspace = true, features = ["testing"] }
+allsmith-routing-jobs = { workspace = true, features = ["testing"] }
 allsmith-session = { workspace = true, features = ["testing"] }

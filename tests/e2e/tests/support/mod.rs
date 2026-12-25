@@ -1,6 +1,9 @@
 //! A session on the real storage and the real geometry worker.
 #![allow(dead_code)]
 
+pub mod agent;
+pub mod divider;
+
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -8,16 +11,26 @@ use std::{
 
 use allsmith_doc_model::{Command, Feature, FeatureId, FeatureKind, PartId, ShapeRef};
 use allsmith_kernel_client::KernelClient;
-use allsmith_kernel_proto::{BodyTopology, EdgeInfo};
+use allsmith_kernel_proto::{BodyTopology, EdgeInfo, Kernel};
+use allsmith_part_library::{KicadShapes, PartLibrary, Places};
 use allsmith_project_store::FolderRepository;
 use allsmith_session::{
     Actor, ChangeOutcome, ChangeRequest, HostMode, Session, SessionDeps, SessionError, testing::samples::BoxPart,
 };
 
 pub fn open(folder: &Path, host: HostMode) -> Session {
-    let kernel = Arc::new(KernelClient::new(built("kernel-worker")));
+    open_with(folder, host, Arc::new(real_kernel()), KicadShapes::installed())
+}
+
+pub fn real_kernel() -> KernelClient {
+    KernelClient::new(built("kernel-worker"))
+}
+
+pub fn open_with(folder: &Path, host: HostMode, kernel: Arc<dyn Kernel>, shapes: KicadShapes) -> Session {
     let repository = Arc::new(FolderRepository::open(folder).unwrap());
-    Session::open(SessionDeps { kernel, repository }, host).unwrap()
+    let shipped = built("cad-mcp").with_file_name("library/kicad.parts");
+    let library = Arc::new(PartLibrary::new(Places { shipped, own: None, shapes }));
+    Session::open(SessionDeps { kernel, repository, library }, host).unwrap()
 }
 
 /// A program of this workspace. Cargo builds only the tests' own programs by itself.

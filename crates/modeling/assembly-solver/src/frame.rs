@@ -1,4 +1,4 @@
-//! Where on a part a joint attaches.
+//! Where on a part or board a joint attaches.
 
 use allsmith_doc_model::{FrameRef, Point3};
 use allsmith_kernel_proto::{CurveKind, SurfaceKind, Topology};
@@ -7,11 +7,13 @@ use glam::{DMat3, DQuat, DVec3};
 
 use crate::pose::Pose;
 
-/// The frame in the part's own coordinates, or why there is none.
-pub(crate) fn frame(at: &FrameRef, topology: Option<&Topology>) -> Result<Pose, String> {
+/// The frame in the member's own coordinates, or why there is none.
+pub(crate) fn frame<'a>(
+    at: &FrameRef,
+    topology: impl FnOnce() -> Result<&'a Topology, String>,
+) -> Result<Pose, String> {
     let FrameRef::Shape { shape } = at else { return Ok(Pose::IDENTITY) };
-    let topology = topology.ok_or("the part was deleted")?;
-    match resolve_in(shape, topology).map_err(|error| error.to_string())? {
+    match resolve_in(shape, topology()?).map_err(|error| error.to_string())? {
         ResolvedShape::Face(face) => match face.surface {
             SurfaceKind::Plane | SurfaceKind::Cylinder | SurfaceKind::Cone | SurfaceKind::Torus => {
                 pose(face.origin, face.direction, face.x_direction)

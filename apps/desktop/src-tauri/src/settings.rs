@@ -6,6 +6,7 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+use allsmith_part_library::Folders;
 use allsmith_session::{ErrorCode, SessionError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -31,6 +32,18 @@ pub struct Settings {
     pub agent_access: bool,
     /// Project folders, most recent first.
     pub recent: Vec<String>,
+    pub folders: Folders,
+}
+
+/// Which of the folders outside every project is meant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "desktop/")]
+pub enum FolderKind {
+    /// The user's own library.
+    Library,
+    /// KiCad's 3D shapes.
+    Shapes,
 }
 
 pub struct SettingsFile {
@@ -131,10 +144,10 @@ pub mod commands {
     use std::sync::Arc;
 
     use allsmith_session::SessionError;
-    use tauri::State;
+    use tauri::{AppHandle, Runtime, State};
 
-    use super::{Settings, Theme};
-    use crate::{background, state::Desktop};
+    use super::{FolderKind, Settings, Theme};
+    use crate::{background, dialogs, state::Desktop};
 
     #[tauri::command]
     pub fn settings_get(desktop: State<'_, Arc<Desktop>>) -> Settings {
@@ -154,5 +167,30 @@ pub mod commands {
     ) -> Result<Settings, SessionError> {
         let desktop = Arc::clone(&desktop);
         background::run(move || desktop.settings.forget_project(&folder)).await
+    }
+
+    /// Asks for the folder. `None` when the user has cancelled.
+    #[tauri::command]
+    pub async fn settings_choose_folder<R: Runtime>(
+        app: AppHandle<R>,
+        desktop: State<'_, Arc<Desktop>>,
+        kind: FolderKind,
+    ) -> Result<Option<Settings>, SessionError> {
+        let desktop = Arc::clone(&desktop);
+        background::run(move || {
+            let folder = dialogs::pick_library_folder(&app, kind)?;
+            folder.map(|folder| desktop.use_folder(kind, Some(folder))).transpose()
+        })
+        .await
+    }
+
+    /// Back to where the folder is without a choice.
+    #[tauri::command]
+    pub async fn settings_usual_folder(
+        desktop: State<'_, Arc<Desktop>>,
+        kind: FolderKind,
+    ) -> Result<Settings, SessionError> {
+        let desktop = Arc::clone(&desktop);
+        background::run(move || desktop.use_folder(kind, None)).await
     }
 }

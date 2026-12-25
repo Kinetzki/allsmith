@@ -5,7 +5,7 @@ use allsmith_kernel_proto::{Kernel, KernelError, KernelRequest, KernelResponse, 
 
 use crate::{model::Model, workshop::Workshop};
 
-/// Builds the parts in a request again when the worker lost them, because it restarted or
+/// Builds the parts and boards in a request again when the worker lost them, because it restarted or
 /// because undo brought back a version it has since dropped.
 pub(crate) struct LiveKernel<'a> {
     pub workshop: &'a Workshop,
@@ -42,17 +42,19 @@ impl LiveKernel<'_> {
     fn restore(&self, needed: &[StateId]) -> Result<(), KernelError> {
         let is_needed = |state: Option<StateId>| state.is_some_and(|state| needed.contains(&state));
         let mut parts = self.model.parts().filter(|(_, built)| is_needed(built.final_state));
-        parts.try_for_each(|(part, built)| self.workshop.rebuilder.restore(part, built))
+        parts.try_for_each(|(part, built)| self.workshop.rebuilder.restore(part, built))?;
+        let mut boards = self.model.built.solids.values().flatten();
+        boards.try_for_each(|board| board.restore(needed, self.workshop.loader.shapes()))
     }
 }
 
 fn states(request: &KernelRequest) -> Vec<StateId> {
     match request {
-        KernelRequest::Interference { items }
+        KernelRequest::Interference { items, .. }
         | KernelRequest::ProjectView { items, .. }
         | KernelRequest::Export { items, .. } => items.iter().map(|item| item.state).collect(),
         KernelRequest::Tessellate { state, .. } | KernelRequest::Topology { state } => vec![*state],
         KernelRequest::Build { input, .. } => input.iter().copied().collect(),
-        KernelRequest::Ping => Vec::new(),
+        KernelRequest::Ping | KernelRequest::LoadShape { .. } => Vec::new(),
     }
 }

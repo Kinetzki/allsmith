@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 
 import type { FakeBackend } from "../../src/dev/fakeBackend";
-import type { Command, PartId, ShapeKind, ShapeRef } from "../../src/shared/contract";
+import type { Command, Member, PartId, ShapeKind, ShapeRef } from "../../src/shared/contract";
 import { backend } from "../../src/shared/ipc/backend";
 import { clickShape } from "../../src/shared/state/selection";
 import { settle } from "./open";
@@ -19,7 +19,7 @@ export function fill(label: string, value: string): void {
 export const tick = (label: string) => fireEvent.click(screen.getByLabelText(label));
 export const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
-export async function submit(name: string): Promise<void> {
+export async function submit(name: string | RegExp): Promise<void> {
   press(name);
   await settle();
 }
@@ -59,13 +59,17 @@ function clickThroughSketch(): void {
 }
 
 /** Clicks a face or edge of a part's first body in the 3D view, as part of an assembly or alone. */
-export async function pick(part: PartId, kind: ShapeKind, index: number, instance: string | null = null): Promise<ShapeRef> {
-  const { topology } = await backend.query.topology(part);
+export const pick = (part: PartId, kind: ShapeKind, index: number, instance: string | null = null) =>
+  pickOn({ part }, kind, index, instance);
+
+/** The same for whatever an assembly can place. */
+export async function pickOn(member: Member, kind: ShapeKind, index: number, instance: string | null): Promise<ShapeRef> {
+  const { topology } = await backend.query.topology(member);
   const [first] = topology.bodies;
   const info = first?.[kind === "face" ? "faces" : "edges"][index];
   if (!first || !info) throw new Error(`The part has no ${kind} ${index}.`);
   const sceneBody = `${instance ? `${instance}/` : ""}${first.body.feature}:0`;
   clickThroughSketch();
-  act(() => clickShape({ sceneBody, instance, part, body: first.body, kind, index, info }, false));
+  act(() => clickShape({ sceneBody, instance, member, body: first.body, kind, index, info }, false));
   return info.reference;
 }

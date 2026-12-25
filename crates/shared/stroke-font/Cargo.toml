@@ -1,0 +1,18 @@
+[package]
+name = "allsmith-stroke-font"
+description = "KiCad's stroke font: turns text into the lines that a pen draws."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

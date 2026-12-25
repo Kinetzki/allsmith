@@ -1,0 +1,170 @@
+/* Each tab scrolls on its own, so that the tabs stay in sight and a list is found again where it was left. */
+.pn-checked {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.pn-checked > [role="tabpanel"] {
+  flex: 1;
+  overflow: hidden auto;
+  min-height: 0;
+}
+
+.pn-problems:focus-visible,
+.pn-fold:focus-visible {
+  outline-offset: -2px;
+}
+
+.pn-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pn-error {
+  color: var(--danger);
+}
+
+.pn-warning {
+  color: var(--warning);
+}
+
+/* The plain colour is hard to read on the background of whatever is open or chosen. */
+.pn-mark .pn-error,
+.pn-problem .ui-field-error {
+  color: color-mix(in srgb, var(--danger) 75%, var(--text));
+}
+
+.pn-mark {
+  flex: none;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+.pn-mark:hover {
+  background: var(--surface-active);
+}
+
+/* The room at the end is for the line that says that the app is at work. */
+.pn-problems {
+  min-height: 100%;
+  padding-bottom: 36px;
+}
+
+.pn-problems > .ui-error-note {
+  padding: var(--gap-2) var(--gap-3);
+}
+
+/* Lies over the lower edge of the panel, so that no row moves when it comes or goes. */
+.pn-problems > .ui-settling {
+  position: absolute;
+  inset: auto 0 0;
+  padding: var(--gap-2) var(--gap-3);
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-panel);
+  color: var(--text-muted);
+}
+
+.pn-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 3px var(--gap-3);
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+  text-align: left;
+}
+
+.pn-fold:hover {
+  background: var(--surface-hover);
+}
+
+.pn-rule {
+  padding: 0 4px var(--gap-2);
+}
+
+.pn-rule h3 {
+  display: flex;
+  gap: 6px;
+  padding: 2px 8px 4px;
+}
+
+.pn-rule h3 .ui-icon {
+  margin-top: 1px;
+}
+
+.pn-rule h3 span {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.pn-rule h3 .pn-rule-amount {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.pn-rule > .ui-button {
+  margin-left: 18px;
+}
+
+.pn-problem {
+  border-radius: var(--radius);
+}
+
+/* The usual greys are hard to read on this background. */
+.pn-problem:has([aria-current="true"]) {
+  --text-muted: color-mix(in srgb, var(--text) 80%, var(--surface-active));
+  --text-faint: var(--text-muted);
+  background: var(--surface-active);
+}
+
+.pn-problem > button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 4px 8px 4px 28px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pn-problem > button:not([aria-current="true"]):hover {
+  background: var(--surface-hover);
+}
+
+.pn-problem-place {
+  color: var(--text-muted);
+}
+
+.pn-problem-more {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 2px 8px 8px 28px;
+}
+
+.pn-problem-note {
+  padding-left: 8px;
+  border-left: 2px solid var(--line-strong);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.pn-accept {
+  justify-items: stretch;
+}
+
+.pn-accept .ui-field {
+  grid-template-columns: minmax(0, 1fr);
+}

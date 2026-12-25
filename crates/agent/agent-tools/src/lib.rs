@@ -3,10 +3,12 @@
 mod arguments;
 mod catalog;
 mod changes;
+mod checks;
 mod dispatcher;
 mod errors;
 mod guide;
 mod labels;
+mod pages;
 mod registry;
 mod renderer;
 mod schema;

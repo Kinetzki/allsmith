@@ -11,6 +11,11 @@ use crate::{
     read::{check_size, read_limited},
 };
 
+/// The name that a file with this content has among the imports of any project.
+pub fn stored_name(bytes: &[u8]) -> String {
+    import_name(&digest::of_bytes(bytes))
+}
+
 pub fn store(folder: &ProjectFolder, bytes: &[u8]) -> Result<StoredImport, StoreError> {
     check_size(bytes.len() as u64, "the imported file")?;
     let content = digest::of_bytes(bytes);
@@ -30,7 +35,7 @@ pub fn store(folder: &ProjectFolder, bytes: &[u8]) -> Result<StoredImport, Store
 pub fn read(folder: &ProjectFolder, name: &str) -> Result<Vec<u8>, StoreError> {
     let label = checked_label(folder, name)?;
     let bytes = read_limited(&folder.path(&label), &label)?;
-    if import_name(&digest::of_bytes(&bytes)) != name {
+    if stored_name(&bytes) != name {
         return Err(StoreError::Corrupt { path: label, reason: "its content does not match its name".to_owned() });
     }
     Ok(bytes)

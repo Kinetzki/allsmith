@@ -154,7 +154,9 @@ describe("the window", () => {
     fireEvent.click(screen.getByText("Export STL…"));
     await settle();
     const target = { type: "model", id: { type: "part", id: IDS.joint } };
-    expect(callsOf(fake, "exchange_export")).toEqual([["exchange_export", { target, format: "stl" }]]);
+    expect(callsOf(fake, "exchange_export")).toEqual([
+      ["exchange_export", { target, format: "stl", despiteProblems: false }],
+    ]);
     expect(text("status")).toContain("Exported to C:\\Projects\\Bracket\\bracket.step");
   });
 

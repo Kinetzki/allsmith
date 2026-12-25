@@ -1,44 +1,21 @@
 #include "support.hxx"
 
-#include <BRepCheck_Analyzer.hxx>
-#include <Interface_InterfaceModel.hxx>
 #include <STEPCAFControl_Writer.hxx>
-#include <STEPControl_Reader.hxx>
-#include <ShapeFix_Shape.hxx>
-#include <StepShape_SolidModel.hxx>
 #include <TCollection_ExtendedString.hxx>
 #include <TDF_Label.hxx>
 #include <TDataStd_Name.hxx>
 #include <TDocStd_Document.hxx>
-#include <TopExp_Explorer.hxx>
 #include <TopLoc_Location.hxx>
-#include <TransferBRep.hxx>
-#include <Transfer_TransientProcess.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
 #include <XCAFDoc_ShapeTool.hxx>
-#include <XSControl_WorkSession.hxx>
 
-#include <istream>
 #include <sstream>
 #include <stdexcept>
-#include <streambuf>
 #include <string>
-#include <utility>
 
 namespace allsmith {
 
 namespace {
-
-// Reads from memory that Rust owns, without a copy.
-class ByteBuffer : public std::streambuf
-{
-public:
-  explicit ByteBuffer(rust::Slice<const std::uint8_t> bytes)
-  {
-    char* begin = const_cast<char*>(reinterpret_cast<const char*>(bytes.data()));
-    setg(begin, begin, begin + bytes.size());
-  }
-};
 
 void set_name(const TDF_Label& label, const std::string& name)
 {
@@ -50,55 +27,6 @@ bool is_placed(const Placed& item)
 {
   constexpr std::array<double, 12> at_origin{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
   return item.matrix != at_origin || !item.shape->get().Location().IsIdentity();
-}
-
-// Solids of the model that the reader made nothing of.
-std::uint32_t count_unread(const STEPControl_Reader& reader)
-{
-  const occ::handle<Interface_InterfaceModel> model = reader.Model();
-  const occ::handle<Transfer_TransientProcess> results = reader.WS()->MapReader();
-  std::uint32_t count = 0;
-  for (int i = 1; i <= model->NbEntities(); ++i)
-  {
-    const occ::handle<Standard_Transient>& entity = model->Value(i);
-    if (entity->IsKind(STANDARD_TYPE(StepShape_SolidModel)) && TransferBRep::ShapeResult(results, entity).IsNull())
-      ++count;
-  }
-  return count;
-}
-
-// Surfaces, curves and points that belong to no solid.
-std::uint32_t count_loose(const TopoDS_Shape& shape)
-{
-  constexpr std::pair<TopAbs_ShapeEnum, TopAbs_ShapeEnum> kPartsOfWholes[] = {
-      {TopAbs_SHELL, TopAbs_SOLID},
-      {TopAbs_FACE, TopAbs_SHELL},
-      {TopAbs_WIRE, TopAbs_FACE},
-      {TopAbs_EDGE, TopAbs_WIRE},
-      {TopAbs_VERTEX, TopAbs_EDGE},
-  };
-  std::uint32_t count = 0;
-  for (const auto& [part, whole] : kPartsOfWholes)
-    for (TopExp_Explorer loose(shape, part, whole); loose.More(); loose.Next())
-      ++count;
-  return count;
-}
-
-// Null when the solid is broken beyond repair, which must not cost the user the other solids.
-std::shared_ptr<Shape> usable_solid(const TopoDS_Shape& raw)
-{
-  try
-  {
-    if (BRepCheck_Analyzer(raw).IsValid())
-      return checked_solids(raw);
-    ShapeFix_Shape healer(raw);
-    healer.Perform();
-    return checked_solids(healer.Shape());
-  }
-  catch (const std::exception&)
-  {
-    return nullptr;
-  }
 }
 
 } // namespace
@@ -157,31 +85,6 @@ rust::Vec<std::uint8_t> write_step(rust::Slice<const Placed> items)
   for (const char c : written)
     bytes.push_back(static_cast<std::uint8_t>(c));
   return bytes;
-}
-
-StepContent read_step(rust::Slice<const std::uint8_t> bytes)
-{
-  ByteBuffer buffer(bytes);
-  std::istream stream(&buffer);
-  STEPControl_Reader reader;
-  if (reader.ReadStream("import.step", stream) != IFSelect_RetDone)
-    throw std::runtime_error("this is not a readable STEP file");
-  reader.TransferRoots();
-
-  StepContent content{{}, count_unread(reader)};
-  for (int i = 1; i <= reader.NbShapes(); ++i)
-  {
-    const TopoDS_Shape shape = reader.Shape(i);
-    content.left_out += count_loose(shape);
-    for (TopExp_Explorer solids(shape, TopAbs_SOLID); solids.More(); solids.Next())
-      if (std::shared_ptr<Shape> solid = usable_solid(solids.Current()))
-        content.solids.push_back(Operand{std::move(solid)});
-      else
-        ++content.left_out;
-  }
-  if (content.solids.empty())
-    throw std::runtime_error("the file contains no solid that can be used");
-  return content;
 }
 
 } // namespace allsmith

@@ -1,0 +1,6 @@
+(version 1)
+
+(rule "wide supply"
+	(condition "A.hasNetclass('Supply')")
+	(constraint track_width (min 0.4mm))
+)

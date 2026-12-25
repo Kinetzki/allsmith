@@ -2,6 +2,7 @@
 
 mod assembly;
 mod drawing;
+pub(crate) mod electronics;
 mod feature;
 mod links;
 pub(crate) mod project;
@@ -13,7 +14,7 @@ use values::{Check, Within, ensure, invalid, name, optional_name, transform, unu
 
 use crate::{
     Assembly, Command, DocError, Drawing, Feature, FeatureId, FeatureKind, Part, Project,
-    apply::{edited_sketch, with_edited_view},
+    apply::{edited_board, edited_circuit, edited_footprint, edited_sketch, edited_symbol, with_edited_view},
     lookup::{find, position},
 };
 
@@ -22,6 +23,8 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
     let part = |id| find(&project.parts, id);
     let assembly = |id| find(&project.assemblies, id);
     let drawing = |id| find(&project.drawings, id);
+    let circuit = |id| find(&project.circuits, id);
+    let board = |id| find(&project.boards, id);
     match command {
         Command::RenameProject { name: new } => name("name", new),
         Command::SetUnits { units: _ } => Ok(()),
@@ -117,6 +120,29 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
             drawing::dimension(project, drawing, dimension, links).within("dimension")
         }
         Command::DeleteDimension { drawing: id, dimension } => find(&drawing(*id)?.dimensions, *dimension).map(drop),
+
+        Command::AddCircuit { circuit } => electronics::new_circuit(project, circuit).within("circuit"),
+        Command::RenameCircuit { circuit: id, name: new } => {
+            circuit(*id)?;
+            name("name", new)
+        }
+        Command::DeleteCircuit { circuit: id } => circuit(*id).map(drop),
+        Command::EditCircuit { circuit: id, edits } => edited_circuit(project, *id, edits).map(drop),
+
+        Command::AddBoard { board } => electronics::new_board(project, board).within("board"),
+        Command::RenameBoard { board: id, name: new } => {
+            board(*id)?;
+            name("name", new)
+        }
+        Command::DeleteBoard { board: id } => board(*id).map(drop),
+        Command::EditBoard { board: id, edits } => edited_board(project, *id, edits).map(drop),
+
+        Command::AddSymbol { symbol } => electronics::new_symbol(project, symbol).within("symbol"),
+        Command::EditSymbol { symbol, edits } => edited_symbol(project, *symbol, edits).map(drop),
+        Command::DeleteSymbol { symbol } => electronics::unused_symbol(project, *symbol),
+        Command::AddFootprint { footprint } => electronics::new_footprint(project, footprint).within("footprint"),
+        Command::EditFootprint { footprint, edits } => edited_footprint(project, *footprint, edits).map(drop),
+        Command::DeleteFootprint { footprint } => electronics::unused_footprint(project, *footprint),
     }
 }
 

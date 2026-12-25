@@ -1,17 +1,17 @@
 //! Sends the web view only the bodies it does not have yet.
 //!
-//! The web view keeps a hash for every body it draws and sends them along with its question.
-//! The answer lists every body of the scene with its hash, followed by the bodies whose hash
-//! was missing or different, in the `mesh-data` scene format.
+//! The web view keeps a hash for every body it draws and sends them along with its question. The answer lists every body
+//! of the scene with its hash, followed by the bodies whose hash was missing or different, in the `mesh-data` scene
+//! format. A hash begins with the key of the body's shape, so that a shape is not sent either while a body has it.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     hash::{DefaultHasher, Hasher},
     sync::Arc,
 };
 
 use allsmith_doc_model::ModelRef;
-use allsmith_mesh_data::{SceneBody, encode_scene};
+use allsmith_mesh_data::{SceneBody, ShapeKey, encode_scene};
 use allsmith_session::{ErrorCode, Session, SessionError};
 use serde::Serialize;
 use tauri::{State, ipc::Response};
@@ -39,6 +39,8 @@ pub struct SceneEntry {
 pub struct SceneUpdate {
     pub header: SceneHeader,
     pub changed: Vec<SceneBody>,
+    /// The shapes of the bodies that the web view has.
+    pub known_shapes: HashSet<ShapeKey>,
 }
 
 pub fn scene_update(
@@ -64,13 +66,18 @@ pub fn changed_since(revision: u64, scene: Vec<SceneBody>, known: &HashMap<Strin
             changed.push(body);
         }
     }
-    SceneUpdate { header: SceneHeader { revision, bodies }, changed }
+    let known_shapes = known.values().filter_map(|hash| hash.split_once(BETWEEN)?.0.parse().ok()).collect();
+    SceneUpdate { header: SceneHeader { revision, bodies }, changed, known_shapes }
 }
+
+/// Between the key of the shape and the hash of place and colour.
+const BETWEEN: char = ':';
 
 fn content_hash(body: &SceneBody) -> String {
     let mut hasher = DefaultHasher::new();
-    hasher.write(&encode_scene(std::slice::from_ref(body)));
-    format!("{:016x}", hasher.finish())
+    let numbers = body.transform.iter().chain(&body.color);
+    numbers.for_each(|number| hasher.write_u32(number.to_bits()));
+    format!("{}{BETWEEN}{:016x}", body.shape.key(), hasher.finish())
 }
 
 impl SceneUpdate {
@@ -82,7 +89,7 @@ impl SceneUpdate {
         })?;
         let mut out = (header.len() as u32).to_le_bytes().to_vec();
         out.extend(header);
-        out.extend(encode_scene(&self.changed));
+        out.extend(encode_scene(&self.changed, &self.known_shapes));
         Ok(out)
     }
 }

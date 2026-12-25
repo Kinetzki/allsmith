@@ -33,6 +33,10 @@
   background: var(--surface-hover);
 }
 
+.ui-button[aria-pressed="true"] {
+  background: var(--surface-active);
+}
+
 .ui-button-primary {
   border-color: var(--accent);
   background: var(--accent);
@@ -101,11 +105,24 @@
   background: var(--line-soft);
 }
 
+.ui-locked-when {
+  display: contents;
+}
+
 .ui-field {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
   gap: 2px var(--gap-2);
   align-items: baseline;
+}
+
+/* The baseline of an area for text is its lower edge. */
+.ui-field:has(textarea) {
+  align-items: start;
+}
+
+.ui-field:has(textarea) > label {
+  padding-top: 4px;
 }
 
 .ui-field > label,
@@ -115,6 +132,7 @@
 
 .ui-field input[type="text"],
 .ui-field select,
+.ui-field textarea,
 .ui-text-input {
   width: 100%;
   height: var(--control-height);
@@ -125,18 +143,32 @@
   user-select: text;
 }
 
+.ui-field textarea {
+  height: auto;
+  padding: 3px 6px;
+  resize: vertical;
+}
+
 .ui-field [aria-invalid="true"] {
   border-color: var(--danger);
 }
 
-.ui-field-error {
+.ui-field-error,
+.ui-field-hint {
   padding-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.ui-field-error {
   color: var(--danger);
 }
 
 .ui-field-hint {
-  padding-top: 2px;
   color: var(--text-faint);
+}
+
+.ui-chooser {
+  padding: 4px 0 0 calc(88px + var(--gap-2));
 }
 
 .ui-quantity {

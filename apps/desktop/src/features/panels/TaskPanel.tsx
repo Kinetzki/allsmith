@@ -1,7 +1,12 @@
 import type { Assembly, AssemblyState, Part, PartState, Project } from "../../shared/contract";
+import { useSelection } from "../../shared/state/selection";
 import { useTask } from "../../shared/state/workspace";
-import { BillOfMaterialsPanel, InterferencePanel } from "./assembly/Checks";
+import { BoxesPanel } from "./assembly/Boxes";
+import { BillOfMaterialsPanel } from "./assembly/Checks";
+import { ComponentInfo, type ShowOnBoard } from "./assembly/ComponentInfo";
+import { LostRefusal } from "./assembly/HeightField";
 import { InsertPartForm, PlacementForm } from "./assembly/InstanceForms";
+import { InterferencePanel } from "./assembly/Interference";
 import { JointForm } from "./assembly/JointForm";
 import { hasForm } from "./forms/definitions";
 import { FeatureEditor, FeatureForm } from "./forms/FeatureForm";
@@ -22,10 +27,21 @@ interface AssemblyTaskPanelProps {
   project: Project;
   assembly: Assembly;
   state: AssemblyState | undefined;
+  /** Leads from a component to the board that it is on. */
+  onShowOnBoard: ShowOnBoard;
 }
 
-export function AssemblyTaskPanel({ project, assembly, state }: AssemblyTaskPanelProps) {
+/** The same for an assembly, where a component on a board can be selected as well. */
+export const AssemblyTaskPanel = (props: AssemblyTaskPanelProps) => (
+  <>
+    <LostRefusal />
+    <AssemblyTask {...props} />
+  </>
+);
+
+function AssemblyTask({ project, assembly, state, onShowOnBoard }: AssemblyTaskPanelProps) {
   const task = useTask();
+  const component = useSelection((selected) => selected.component);
   const common = { project, assembly };
   switch (task.type) {
     case "insert_part":
@@ -42,9 +58,15 @@ export function AssemblyTaskPanel({ project, assembly, state }: AssemblyTaskPane
     }
     case "interference":
       return <InterferencePanel {...common} />;
+    case "boxed_components":
+      return <BoxesPanel {...common} />;
     case "bill_of_materials":
       return <BillOfMaterialsPanel assembly={assembly} />;
     default:
-      return <SelectionInfo part={undefined} />;
+      return component ? (
+        <ComponentInfo {...common} picked={component} onShowOnBoard={onShowOnBoard} />
+      ) : (
+        <SelectionInfo part={undefined} />
+      );
   }
 }

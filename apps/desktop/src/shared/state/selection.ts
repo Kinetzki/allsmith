@@ -1,4 +1,4 @@
-import type { BodyId, DimensionTarget, EdgeInfo, FaceInfo, FeatureId, InstanceId, PartId, ShapeKind, ShapeRef } from "../contract";
+import type { BodyId, DimensionTarget, EdgeInfo, FaceInfo, FeatureId, InstanceId, Member, ShapeKind, ShapeRef } from "../contract";
 import { createStore, useStore } from "./store";
 
 /** A face or edge of the shown model. */
@@ -6,12 +6,19 @@ export interface PickedShape {
   /** The body's id in the scene. */
   sceneBody: string;
   instance: InstanceId | null;
-  part: PartId;
+  member: Member;
   body: BodyId;
   kind: ShapeKind;
   /** Position in the body's topology. */
   index: number;
   info: FaceInfo | EdgeInfo;
+}
+
+/** Something on a board that stands in an assembly. It is selected as a whole, with all its bodies. */
+export interface PickedComponent {
+  instance: InstanceId;
+  /** The name that pictures give it. */
+  item: string;
 }
 
 /** While one is open, clicks in the viewport go to a form field instead of the selection. */
@@ -26,11 +33,12 @@ interface PickRequest {
 
 interface SelectionState {
   shapes: PickedShape[];
+  component: PickedComponent | null;
   feature: FeatureId | null;
   request: PickRequest | null;
 }
 
-export const selection = createStore<SelectionState>({ shapes: [], feature: null, request: null });
+export const selection = createStore<SelectionState>({ shapes: [], component: null, feature: null, request: null });
 
 export const useSelection = <S>(select: (state: SelectionState) => S): S => useStore(selection, select);
 
@@ -58,16 +66,29 @@ export function clickShape(shape: PickedShape | null, extend: boolean): void {
   }
   const others = shapes.filter((other) => !isSameShape(other, shape));
   const wasSelected = others.length < shapes.length;
-  if (!extend) selection.set({ shapes: [shape], feature: featureOf(shape.info.reference) });
-  else selection.set({ shapes: wasSelected ? others : [...shapes, shape] });
+  if (!extend) selection.set({ shapes: [shape], component: null, feature: featureOf(shape.info.reference) });
+  else selection.set({ shapes: wasSelected ? others : [...shapes, shape], component: null });
 }
 
-export const selectFeature = (feature: FeatureId | null) => selection.set({ feature, shapes: [] });
-export const clearSelection = () => selection.set({ shapes: [], feature: null });
+const NOTHING = { shapes: [], component: null, feature: null };
+
+export const selectFeature = (feature: FeatureId | null) => selection.set({ ...NOTHING, feature });
+export const selectComponent = (component: PickedComponent) => selection.set({ ...NOTHING, component });
+export const clearSelection = () => selection.set(NOTHING);
+
+export const isSameComponent = (a: PickedComponent, b: PickedComponent | null) =>
+  a.instance === b?.instance && a.item === b.item;
+
 export const requestPicks = (request: PickRequest) => selection.set({ request });
 
 export function stopPicks(owner: string): void {
   if (selection.get().request?.owner === owner) selection.set({ request: null });
+}
+
+/** Drops the selected component when it is gone, for example after an undo. */
+export function keepComponent(isThere: (component: PickedComponent) => boolean): void {
+  const { component } = selection.get();
+  if (component && !isThere(component)) selection.set({ component: null });
 }
 
 /** Follows the selected shapes to their new positions after a rebuild. Lost ones are dropped. */

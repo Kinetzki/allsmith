@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ReactNode, useState } from "react";
 
 import { Icon } from "../../../shared/icons/Icon";
 import type { IconName } from "../../../shared/icons/paths";
-import { IconButton } from "../../../shared/ui";
+import { IconButton, RenameInput } from "../../../shared/ui";
 
 interface RowAction {
   icon: IconName;
@@ -16,15 +16,18 @@ interface RowProps {
   isCurrent: boolean;
   tone?: "failed" | "skipped" | undefined;
   note?: ReactNode;
-  onSelect(): void;
+  onSelect?: (() => void) | undefined;
   onOpen?: (() => void) | undefined;
-  onRename?(name: string): void;
+  onRename?: ((name: string) => void) | undefined;
   onDelete(): void;
   actions?: RowAction[];
+  /** Always in sight at the end of the row. */
+  mark?: ReactNode;
 }
 
 /** One named thing in a list: click selects, double click or Enter opens, F2 renames, Delete deletes. */
-export function Row({ icon, name, isCurrent, tone, note, onSelect, onOpen, onRename, onDelete, actions = [] }: RowProps) {
+export function Row(props: RowProps) {
+  const { icon, name, isCurrent, tone, note, onSelect, onOpen, onRename, onDelete, actions = [], mark } = props;
   const [isRenaming, setRenaming] = useState(false);
 
   if (isRenaming && onRename) {
@@ -76,32 +79,10 @@ export function Row({ icon, name, isCurrent, tone, note, onSelect, onOpen, onRen
           {onRename && <IconButton icon="edit" label={`Rename ${name}`} onClick={() => setRenaming(true)} />}
           <IconButton icon="delete" label={`Delete ${name}`} onClick={onDelete} />
         </span>
+        {mark}
       </div>
       {note && <div className="pn-note">{note}</div>}
     </li>
-  );
-}
-
-/** Gives the new name, or null when it stays. */
-export function RenameInput({ name, onDone }: { name: string; onDone(name: string | null): void }) {
-  const [text, setText] = useState(name);
-  const finish = () => onDone(text.trim() && text.trim() !== name ? text.trim() : null);
-  return (
-    <input
-      className="ui-text-input"
-      aria-label={`New name for ${name}`}
-      autoFocus
-      spellCheck={false}
-      value={text}
-      onFocus={(event) => event.currentTarget.select()}
-      onChange={(event) => setText(event.currentTarget.value)}
-      onBlur={finish}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === "Enter") finish();
-        if (event.key === "Escape") onDone(null);
-      }}
-    />
   );
 }
 

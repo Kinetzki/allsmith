@@ -12,11 +12,15 @@ use std::{
 
 use allsmith_doc_model::{Feature, FeatureId};
 use allsmith_kernel_proto::{
-    ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, Overlap, PlacedState, ProjectedView, StateId,
-    Topology, ViewRequest,
+    ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, Overlap, PlacedState, ProjectedView, ShapeFile,
+    StateId, Topology, ViewRequest,
 };
+use allsmith_mesh_data::Mesh;
 
-use super::{fake_block::Block, fake_part::FakePart};
+use super::{
+    fake_block::Block,
+    fake_part::{FakePart, block_of_file},
+};
 
 /// Every solid is a box: the bounds of its sketch, extruded. Names of faces and edges look like
 /// the real worker's, and the same requests always give the same answers.
@@ -29,21 +33,34 @@ pub struct FakeKernel(Mutex<State>);
 /// Long enough for any test, but an end for one that would hang.
 const PATIENCE: Duration = Duration::from_secs(20);
 
-/// A build that waits, from `FakeKernel::hold_next_build`.
-pub struct HeldBuild {
+/// Comes before the file in the prepared form of a component's shape.
+const PREPARED: &[u8] = b"prepared ";
+/// A component whose file starts like this cannot be read.
+const BROKEN: &[u8] = b"broken";
+const GREY: [u8; 3] = [153; 3];
+
+/// A request that waits, from `FakeKernel::hold_next_build` and the like.
+pub struct HeldCall {
     reached: Receiver<()>,
     go_on: Sender<()>,
 }
 
-impl HeldBuild {
-    /// Returns once the build has begun.
+impl HeldCall {
+    /// Returns once the request has arrived.
     pub fn wait(&self) {
-        self.reached.recv_timeout(PATIENCE).expect("nothing was built");
+        self.reached.recv_timeout(PATIENCE).expect("nothing was asked");
     }
 
     pub fn release(self) {
-        self.go_on.send(()).expect("the build waits");
+        self.go_on.send(()).expect("the request waits");
     }
+}
+
+/// The other end of a `HeldCall`.
+struct Hold {
+    is_meant: fn(&KernelRequest) -> bool,
+    reach: Sender<()>,
+    may_go_on: Receiver<()>,
 }
 
 #[derive(Default)]
@@ -51,9 +68,10 @@ struct State {
     parts: HashMap<StateId, FakePart>,
     broken: BTreeMap<FeatureId, KernelError>,
     next: Option<KernelError>,
-    hold: Option<(Sender<()>, Receiver<()>)>,
+    hold: Option<Hold>,
     built: Vec<FeatureId>,
     calls: usize,
+    portion: Option<u64>,
 }
 
 impl FakeKernel {
@@ -76,11 +94,30 @@ impl FakeKernel {
     }
 
     /// Makes the next build wait, so that a test can do something meanwhile.
-    pub fn hold_next_build(&self) -> HeldBuild {
+    pub fn hold_next_build(&self) -> HeldCall {
+        self.hold(|request| matches!(request, KernelRequest::Build { .. }))
+    }
+
+    /// The same for the next 3D shape of a component.
+    pub fn hold_next_shape(&self) -> HeldCall {
+        self.hold(|request| matches!(request, KernelRequest::LoadShape { .. }))
+    }
+
+    /// The same for the next question about interference.
+    pub fn hold_next_comparison(&self) -> HeldCall {
+        self.hold(|request| matches!(request, KernelRequest::Interference { .. }))
+    }
+
+    fn hold(&self, is_meant: fn(&KernelRequest) -> bool) -> HeldCall {
         let (reach, reached) = channel();
         let (go_on, may_go_on) = channel();
-        self.state().hold = Some((reach, may_go_on));
-        HeldBuild { reached, go_on }
+        self.state().hold = Some(Hold { is_meant, reach, may_go_on });
+        HeldCall { reached, go_on }
+    }
+
+    /// Makes every answer about interference stop after so many pairs. With 0 it never gets on.
+    pub fn compare_in_portions(&self, pairs: u64) {
+        self.state().portion = Some(pairs);
     }
 
     pub fn restart(&self) {
@@ -110,12 +147,10 @@ impl FakeKernel {
 
 impl Kernel for FakeKernel {
     fn call(&self, request: KernelRequest) -> Result<KernelResponse, KernelError> {
-        if matches!(request, KernelRequest::Build { .. }) {
-            let hold = self.state().hold.take();
-            if let Some((reach, may_go_on)) = hold {
-                reach.send(()).expect("the test waits");
-                may_go_on.recv_timeout(PATIENCE).expect("the test lets it go on");
-            }
+        let hold = self.state().hold.take_if(|hold| (hold.is_meant)(&request));
+        if let Some(Hold { reach, may_go_on, .. }) = hold {
+            reach.send(()).expect("the test waits");
+            may_go_on.recv_timeout(PATIENCE).expect("the test lets it go on");
         }
         let mut state = self.state();
         state.calls += 1;
@@ -137,13 +172,14 @@ impl State {
             KernelRequest::Build { input, output, feature, import } => {
                 self.build(input, output, &feature, import.as_deref())?
             }
+            KernelRequest::LoadShape { output, shape } => self.load(output, &shape)?,
             KernelRequest::Tessellate { state, .. } => {
                 KernelResponse::Meshes(self.part(state)?.blocks.iter().map(Block::mesh).collect())
             }
             KernelRequest::Topology { state } => KernelResponse::Topology(Topology {
                 bodies: self.part(state)?.blocks.iter().map(Block::topology).collect(),
             }),
-            KernelRequest::Interference { items } => KernelResponse::Overlaps(self.overlaps(&items)?),
+            KernelRequest::Interference { items, groups, from } => self.overlaps(&items, &groups, from)?,
             KernelRequest::ProjectView { items, view } => KernelResponse::View(self.outlines(&items, &view)?),
             KernelRequest::Export { items, format } => KernelResponse::File(self.listing(&items, format)?),
         })
@@ -171,24 +207,48 @@ impl State {
         Ok(KernelResponse::Built { sketch_plane, remark: None })
     }
 
+    /// Whatever the scale, the shape is the box that an imported part would be.
+    fn load(&mut self, output: StateId, shape: &ShapeFile) -> Result<KernelResponse, KernelError> {
+        let (file, is_prepared) = match shape {
+            ShapeFile::Step { file, .. } => (file.as_slice(), false),
+            ShapeFile::Prepared(form) => (form.strip_prefix(PREPARED).unwrap_or(BROKEN), true),
+        };
+        if file.starts_with(BROKEN) {
+            return Err(KernelError::ImportFailed { reason: "the file is broken".to_owned() });
+        }
+        let block = block_of_file(FeatureId(Default::default()), file)?;
+        let mesh = Mesh { edge_positions: Vec::new(), edges: Vec::new(), ..block.mesh().mesh };
+        let colors = vec![GREY; mesh.faces.len()];
+        let mut part = FakePart::default();
+        part.blocks.push(block);
+        self.parts.insert(output, part);
+        let prepared = (!is_prepared).then(|| [PREPARED, file].concat());
+        Ok(KernelResponse::Shape { mesh, colors, prepared, left_out: 0 })
+    }
+
     fn placed_blocks(&self, item: &PlacedState) -> Result<Vec<Block>, KernelError> {
         Ok(self.part(item.state)?.blocks.iter().map(|block| block.placed(&item.transform)).collect())
     }
 
     /// Compares the boxes around the placed bodies, so rotated ones come out too large.
-    fn overlaps(&self, items: &[PlacedState]) -> Result<Vec<Overlap>, KernelError> {
+    fn overlaps(&self, items: &[PlacedState], groups: &[u32], from: u64) -> Result<KernelResponse, KernelError> {
+        if groups.len() != items.len() {
+            return Err(KernelError::Rejected { reason: "every item needs a group".to_owned() });
+        }
         let placed = items.iter().map(|item| self.placed_blocks(item)).collect::<Result<Vec<_>, _>>()?;
+        let pairs = (0..placed.len()).flat_map(|b| (0..b).map(move |a| (a, b)));
         let mut found = Vec::new();
-        for b in 0..placed.len() {
-            for a in 0..b {
-                let pairs = placed[a].iter().flat_map(|first| placed[b].iter().map(move |second| (first, second)));
-                let volume: f64 = pairs.map(|(first, second)| first.shared_volume(second)).sum();
-                if volume > 0.0 {
-                    found.push(Overlap { a: a as u32, b: b as u32, volume });
-                }
+        for (number, (a, b)) in (0..).zip(pairs).skip(from as usize) {
+            if self.portion.is_some_and(|portion| number - from >= portion) {
+                return Ok(KernelResponse::Overlaps { found, next: Some(number) });
+            }
+            let bodies = placed[a].iter().flat_map(|first| placed[b].iter().map(move |second| (first, second)));
+            let volume: f64 = bodies.map(|(first, second)| first.shared_volume(second)).sum();
+            if groups[a] != groups[b] && volume > 0.0 {
+                found.push(Overlap { a: a as u32, b: b as u32, volume });
             }
         }
-        Ok(found)
+        Ok(KernelResponse::Overlaps { found, next: None })
     }
 
     fn outlines(&self, items: &[PlacedState], view: &ViewRequest) -> Result<ProjectedView, KernelError> {

@@ -100,12 +100,7 @@ impl FakePart {
                     self.combine(tool, operation)?;
                 }
             }
-            FeatureKind::Imported { .. } => {
-                if import.is_none_or(<[u8]>::is_empty) {
-                    return Err(KernelError::ImportFailed { reason: "the file is empty".to_owned() });
-                }
-                self.blocks.push(block(id, DVec3::ZERO, DVec3::splat(10.0), DVec3::Z));
-            }
+            FeatureKind::Imported { .. } => self.blocks.push(block_of_file(id, import.unwrap_or_default())?),
         }
         Ok(())
     }
@@ -211,6 +206,14 @@ impl FakePart {
             self.blocks.push(Block { body, min, max, volume: original.volume, faces, blended: Vec::new() });
         }
     }
+}
+
+/// Every file holds the same box.
+pub(super) fn block_of_file(feature: FeatureId, file: &[u8]) -> Result<Block, KernelError> {
+    if file.is_empty() {
+        return Err(KernelError::ImportFailed { reason: "the file is empty".to_owned() });
+    }
+    Ok(block(feature, DVec3::ZERO, DVec3::splat(10.0), DVec3::Z))
 }
 
 /// `up` points from the start cap to the end cap.

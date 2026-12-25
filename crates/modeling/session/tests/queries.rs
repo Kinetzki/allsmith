@@ -60,14 +60,15 @@ fn a_part_scene_matches_the_topology() {
     assert_eq!(scene[0].id, format!("{}:0", part.extrude));
     assert_eq!(scene[0].transform, SceneBody::IDENTITY);
     for (drawn, body) in scene.iter().zip(&topology.bodies) {
-        assert_eq!((drawn.mesh.faces.len(), drawn.mesh.edges.len()), (body.faces.len(), body.edges.len()));
-        for (face, info) in drawn.mesh.faces.iter().zip(&body.faces) {
-            let first = drawn.mesh.indices[face.start as usize] as usize * 3;
-            assert_eq!(drawn.mesh.normals[first..first + 3], info.direction.map(|value| value as f32));
+        let mesh = drawn.shape.mesh();
+        assert_eq!((mesh.faces.len(), mesh.edges.len()), (body.faces.len(), body.edges.len()));
+        for (face, info) in mesh.faces.iter().zip(&body.faces) {
+            let first = mesh.indices[face.start as usize] as usize * 3;
+            assert_eq!(mesh.normals[first..first + 3], info.direction.map(|value| value as f32));
         }
-        for (edge, info) in drawn.mesh.edges.iter().zip(&body.edges) {
+        for (edge, info) in mesh.edges.iter().zip(&body.edges) {
             let start = edge.start as usize * 3;
-            assert_eq!(drawn.mesh.edge_positions[start..start + 3], info.start.map(|value| value as f32));
+            assert_eq!(mesh.edge_positions[start..start + 3], info.start.map(|value| value as f32));
         }
     }
     let empty = PartId::new();
@@ -112,7 +113,14 @@ fn dxf_lines(rig: &Rig, drawing: DrawingId) -> Vec<String> {
 fn export(rig: &Rig, drawing: DrawingId, format: ExportFormat, path: &str) {
     let target = ExportTarget::Drawing(drawing);
     rig.session
-        .export(ExportRequest { actor: Actor::User, target, format, path: path.into(), overwrite: true })
+        .export(ExportRequest {
+            actor: Actor::User,
+            target,
+            format,
+            path: path.into(),
+            overwrite: true,
+            despite_problems: false,
+        })
         .unwrap();
 }
 

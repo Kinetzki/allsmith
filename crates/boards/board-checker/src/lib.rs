@@ -1,0 +1,59 @@
+//! Finds the rules that a board breaks. Nothing here performs I/O.
+
+mod areas;
+mod clash;
+mod components;
+mod courtyard;
+mod dangling;
+mod edge;
+mod findings;
+mod ground;
+mod holes;
+mod keepouts;
+mod lines;
+mod missing;
+mod names;
+mod nearest;
+mod new_pieces;
+mod off_limits;
+mod overlap;
+mod pairs;
+mod sizes;
+mod spokes;
+
+use std::sync::Arc;
+
+use allsmith_copper_geometry::Copper;
+use allsmith_electronics_model::{Track, Via};
+use allsmith_electronics_state::{BoardProblem, BoardState};
+
+use crate::{findings::Findings, ground::Ground};
+
+/// Every rule that the board breaks, without the links that lead nowhere. Errors come first. The same board always gives
+/// the same list in the same order.
+pub fn check(state: &BoardState, copper: &Copper) -> Vec<BoardProblem> {
+    let ground = Ground::new(state, copper);
+    let mut findings = Findings::default();
+    let checks = [
+        missing::check,
+        pairs::check,
+        holes::check,
+        edge::check,
+        sizes::check,
+        keepouts::check,
+        components::check,
+        areas::check,
+        spokes::check,
+        dangling::check,
+    ];
+    for check in checks {
+        check(&ground, &mut findings);
+    }
+    findings.into_problems()
+}
+
+/// For each of these tracks and vias the first rule that it breaks, with the piece as the first of its items. They may
+/// already lie on the board, or be about to. A warning is only given for a piece without any error.
+pub fn check_new(state: &BoardState, copper: &Copper, tracks: &[Arc<Track>], vias: &[Arc<Via>]) -> Vec<BoardProblem> {
+    new_pieces::check(&Ground::new(state, copper), tracks, vias)
+}

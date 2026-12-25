@@ -10,6 +10,9 @@ use crate::StoreError;
 /// Relative path with forward slashes to file content.
 pub type ProjectFiles = BTreeMap<String, String>;
 
+/// The files of an exported folder: relative path with forward slashes to content.
+pub type FolderFiles = BTreeMap<String, Vec<u8>>;
+
 /// Whether an export may leave the project folder. Agent-supplied paths never may.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExportScope {
@@ -24,6 +27,12 @@ pub struct StoredImport {
     pub name: String,
     /// False when the same content was stored before.
     pub is_new: bool,
+}
+
+/// The folder of a file that another program made. What that file names is read here, and nothing outside.
+pub trait SourceFolder: Send + Sync {
+    /// `None` when there is no such file, or when the path leads out of the folder.
+    fn read(&self, path: &str) -> Result<Option<Vec<u8>>, StoreError>;
 }
 
 /// One open project folder. Holds the write lock until dropped.
@@ -45,6 +54,12 @@ pub trait ProjectRepository: Send + Sync {
     /// Fails once with `Corrupt` when the entries before it are gone. The next entry then starts a new journal,
     /// so it has to hold all the unsaved work.
     fn append_journal(&self, entry: &str) -> Result<(), StoreError>;
+    /// Whether the journal should be started again, because it takes up much more than the work in it.
+    fn is_journal_large(&self) -> bool;
+    /// Durably replaces all entries with this one, which has to hold all the unsaved work.
+    ///
+    /// After a failure or a crash there are either the old entries or this one.
+    fn restart_journal(&self, entry: &str) -> Result<(), StoreError>;
     /// Entries in order. A torn last entry is dropped.
     ///
     /// Fails with `ExternalChange`, and keeps the entries, when they were made on other files than the ones
@@ -58,14 +73,32 @@ pub trait ProjectRepository: Send + Sync {
     fn read_import(&self, name: &str) -> Result<Vec<u8>, StoreError>;
     /// Takes back a stored import that no document uses.
     fn remove_import(&self, name: &str) -> Result<(), StoreError>;
+    /// What was kept under this name, if it is still there. It is no part of the project and can be gone at any time.
+    fn read_prepared_shape(&self, name: &str) -> Option<Vec<u8>>;
+    /// Keeps a 3D shape in a form that loads faster. The oldest ones go when all of them become too large. Failing only
+    /// costs time later, so it is logged and nothing else.
+    fn keep_prepared_shape(&self, name: &str, form: &[u8]);
+
     /// Reads a file the caller wants to import. Relative paths start at the project folder.
     fn read_external(&self, path: &Path, scope: ExportScope) -> Result<Vec<u8>, StoreError>;
+    /// The folder of a file the caller wants to open together with others that it names.
+    fn open_folder_of(&self, path: &Path, scope: ExportScope) -> Result<Box<dyn SourceFolder>, StoreError>;
 
     /// Returns the final path. Relative paths start at the project folder.
     fn write_export(
         &self,
         path: &Path,
         bytes: &[u8],
+        overwrite: bool,
+        scope: ExportScope,
+    ) -> Result<PathBuf, StoreError>;
+    /// Like `write_export`, for a whole folder: all of its files arrive or none.
+    ///
+    /// Fails with `ForeignFiles` when something else has written into the folder that is to be replaced.
+    fn write_export_folder(
+        &self,
+        path: &Path,
+        files: &FolderFiles,
         overwrite: bool,
         scope: ExportScope,
     ) -> Result<PathBuf, StoreError>;

@@ -29,6 +29,14 @@ pub(crate) struct Size {
     pub height: f64,
 }
 
+impl Size {
+    /// Width and height in device pixels, never nothing.
+    pub fn in_pixels(self, pixel_ratio: f64) -> (u32, u32) {
+        let pixels = |css: f64| (css * pixel_ratio).round().max(1.0) as u32;
+        (pixels(self.width), pixels(self.height))
+    }
+}
+
 impl Default for Camera {
     fn default() -> Self {
         Self {

@@ -126,7 +126,7 @@ describe("T-PANEL-02 what an open form takes from the model", () => {
       const fake = await open("millimeters", step);
       fake.statuses.set(step.id, status);
       await fake.emit({ type: "saved", revision: fake.revision });
-      await act(() => loadTopology(IDS.bracket));
+      await act(() => loadTopology({ part: IDS.bracket }));
       edit(step.id);
     };
     const chosenShapes = () => screen.getAllByRole("listitem").map(({ textContent }) => textContent);
@@ -163,7 +163,7 @@ describe("T-PANEL-02 what an open form takes from the model", () => {
 
     it("T-PANEL-02 marks nothing while the model is being read again", async () => {
       await editStep(fillet, LOST);
-      act(() => topology.set({ parts: {} }));
+      act(() => topology.set({ known: {} }));
       expect(chosenShapes()).toEqual(["Edge of Plate", "Edge of Plate"]);
     });
   });

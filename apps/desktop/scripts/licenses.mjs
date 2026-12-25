@@ -86,7 +86,43 @@ const LIBRARIES = [
   },
 ];
 
+/** What the Java archive of the automatic router contains. */
+const IN_ROUTER = [
+  ["Freerouting 2.6.0", "GPL-3.0-only", "freerouting/freerouting/tree/v2.6.0", "freerouting.txt"],
+  ["Apache Log4j 2.26.1", "Apache-2.0", "apache/logging-log4j2/tree/rel/2.26.1", "log4j.txt", "log4j-notice.txt"],
+  ["SLF4J 2.0.20", "MIT", "qos-ch/slf4j/tree/v_2.0.20", "slf4j.txt"],
+  ["Gson 2.15.0", "Apache-2.0", "google/gson/tree/gson-parent-2.15.0", "gson.txt"],
+  [
+    "Apache Commons Numbers 1.3",
+    "Apache-2.0",
+    "apache/commons-numbers/tree/rel/commons-numbers-1.3",
+    "commons-numbers.txt",
+    "commons-numbers-notice.txt",
+  ],
+  ["JTS Topology Suite 1.20.0", "EPL-2.0 OR BSD-3-Clause", "locationtech/jts/tree/1.20.0", "jts.txt"],
+].map(([name, license, source, ...texts]) => ({
+  name: `${name} (in the router)`,
+  license,
+  source: `https://github.com/${source}`,
+  texts: texts.map((text) => `.deps/router/licenses/${text}`),
+}));
+const LEGAL_OF_JAVA = ".deps/router/runtime/legal/java.base";
+
+const KICAD_LIBRARIES = "https://gitlab.com/kicad/libraries";
 const OTHERS = [
+  ...IN_ROUTER,
+  {
+    name: "OpenJDK 25.0.5.1+2 (in the router)",
+    license: "GPL-2.0-only WITH Classpath-exception-2.0",
+    source: "https://github.com/adoptium/jdk25u/tree/jdk-25.0.5.1+2",
+    texts: ["LICENSE", "ASSEMBLY_EXCEPTION", "ADDITIONAL_LICENSE_INFO"].map((name) => `${LEGAL_OF_JAVA}/${name}`),
+  },
+  {
+    name: "KiCad symbol and footprint libraries 10.0.8",
+    license: "CC-BY-SA-4.0 with an exception for designs",
+    source: `${KICAD_LIBRARIES}/kicad-symbols/-/tree/10.0.8 and ${KICAD_LIBRARIES}/kicad-footprints/-/tree/10.0.8`,
+    texts: ["apps/desktop/scripts/licenses/kicad-libraries.txt"],
+  },
   {
     name: "DejaVu Sans Condensed 2.37",
     license: "Bitstream-Vera",
@@ -103,9 +139,11 @@ const OTHERS = [
 ];
 
 const INTRODUCTION = `allsmith contains the work of others: name, license and source.
-The sources of Open CASCADE Technology, FFmpeg and FreeImage are also attached to each release of allsmith.
+The sources of Open CASCADE Technology, FFmpeg, FreeImage, Freerouting and OpenJDK are also attached to each release of
+allsmith.
 The license texts follow below, each with everything that comes under it.
-Those of the Rust standard library are in rust-standard-library.html.`;
+Those of the Rust standard library are in rust-standard-library.html, and those of what OpenJDK contains from others are
+in the folder router/runtime/legal beside the app.`;
 const RULE = "=".repeat(80);
 
 const ask = (program, ...args) => execFileSync(program, args, { cwd: root, encoding: "utf8", maxBuffer: 2 ** 28 }).trim();

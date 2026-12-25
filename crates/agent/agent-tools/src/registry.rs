@@ -2,7 +2,8 @@
 
 use crate::{
     catalog::{
-        assemblies, drawings, exchange, history, items, model, parts, project, render, script, sketches, topology,
+        assemblies, boards, circuits, drawings, electronic_parts, exchange, history, items, library, model, parts,
+        problems, project, render, routing, script, sketches, topology,
     },
     tool::Tool,
 };
@@ -17,6 +18,12 @@ pub fn all() -> Vec<Tool> {
         parts::tools(),
         assemblies::tools(),
         drawings::tools(),
+        library::tools(),
+        electronic_parts::tools(),
+        circuits::tools(),
+        boards::tools(),
+        problems::tools(),
+        routing::tools(),
         history::tools(),
         render::tools(),
         exchange::tools(),

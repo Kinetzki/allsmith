@@ -1,0 +1,32 @@
+[package]
+name = "allsmith-part-library"
+description = "Finds symbols, footprints and 3D shapes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# A library in memory, for the tests of everything that takes parts from one.
+testing = []
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+allsmith-kicad-format.workspace = true
+dirs = "7.0"
+# The backend is named so that a packed library has the same bytes whatever else is built with it.
+flate2 = { version = "1.1", features = ["zlib-rs"] }
+rmp-serde.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+tempfile.workspace = true

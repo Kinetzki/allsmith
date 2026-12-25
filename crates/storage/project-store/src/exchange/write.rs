@@ -34,7 +34,7 @@ pub fn write_whole(target: &Path, scratch: &Path, bytes: &[u8], existing: Existi
 }
 
 /// Writing a large file takes a while, in which someone may put a link in the place of its folder.
-fn refuse_new_links(target: &Path) -> io::Result<()> {
+pub(super) fn refuse_new_links(target: &Path) -> io::Result<()> {
     let folder = target.parent().ok_or(io::ErrorKind::InvalidFilename)?;
     if fs::canonicalize(folder)?.as_os_str().eq_ignore_ascii_case(folder) {
         Ok(())

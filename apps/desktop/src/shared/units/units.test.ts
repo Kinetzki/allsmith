@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatAngle, parseAngle } from "./angle";
+import { namesInWords } from "./count";
 import { formatArea, formatLength, formatLengthWithUnit, formatVolume, parseLength } from "./length";
 
 describe("lengths", () => {
@@ -20,6 +21,10 @@ describe("lengths", () => {
     ["1'", 304.8],
     ["2 ft", 609.6],
     ["-1000 m", -1_000_000],
+    ["10mil", 0.254],
+    ["7.5 mils", 0.1905],
+    ["0.1in", 2.54],
+    ['0.1"', 2.54],
   ])("reads %s as millimetres", (text, mm) => {
     expect(parseLength(text, "millimeters")).toEqual({ ok: true, value: mm });
   });
@@ -28,6 +33,7 @@ describe("lengths", () => {
     ["1", 25.4],
     ["1/16", 1.5875],
     ["10 mm", 10],
+    ["8 mil", 0.2032],
   ])("reads %s in a project in inches", (text, mm) => {
     expect(parseLength(text, "inches")).toEqual({ ok: true, value: mm });
   });
@@ -57,6 +63,19 @@ describe("lengths", () => {
     expect(formatArea(645.16, "inches")).toBe("1\u00a0in²");
     expect(formatVolume(16387.064, "inches")).toBe("1\u00a0in³");
     expect(formatVolume(1234.567, "millimeters")).toBe("1234.57\u00a0mm³");
+  });
+});
+
+describe("names", () => {
+  it.each([
+    [[], ""],
+    [["U3"], "U3"],
+    [["U3", "C7"], "U3 and C7"],
+    [["U3", "C7", "R1"], "U3, C7 and R1"],
+    [["U3", "C7", "R1", "R2"], "U3, C7 and 2 more"],
+    [["U3", "C7", "R1", "R2", "R3", "R4"], "U3, C7 and 4 more"],
+  ])("says %j in words", (names, words) => {
+    expect(namesInWords(names)).toBe(words);
   });
 });
 

@@ -1,7 +1,7 @@
 //! Reading the documents.
 
-use allsmith_doc_model::{Assembly, AssemblyId, Drawing, DrawingId, FeatureKind, ModelRef, Part, PartId};
-use allsmith_session::{ExportTarget, PartState, Snapshot};
+use allsmith_doc_model::{Assembly, AssemblyId, Drawing, DrawingId, FeatureKind, Part, PartId};
+use allsmith_session::{PartState, Snapshot};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -16,10 +16,10 @@ use crate::{
 const GET_MODEL: &str = "\
 Shows what the project contains and its current `revision`. Call it before the first change and after STALE_REVISION.
 
-Without `item` it returns a short overview: id, name and size of every part, assembly and drawing, and `problems`: \
-every feature, joint and instance that is broken, with the reason.
+Without `item` it returns a short overview: id, name and size of every part, assembly, drawing, circuit and board, and \
+`problems`: every feature, joint and instance that is broken, with the reason.
 
-With `item` it returns one of them in full.
+With `item` it returns one of them in full. For circuits and boards use get_circuit and get_board.
 - part: its features in build order with all parameters (`kind`), their `status` (ok, failed with a reason, or skipped \
 because an earlier feature failed) and its bodies. For sketches, `solved` holds the real positions of points and radii \
 of circles after the constraints were applied, by entity id, and the `plane` in the model that they are measured on. \
@@ -37,16 +37,6 @@ pub enum ItemRef {
     Part(PartId),
     Assembly(AssemblyId),
     Drawing(DrawingId),
-}
-
-impl From<ItemRef> for ExportTarget {
-    fn from(item: ItemRef) -> Self {
-        match item {
-            ItemRef::Part(id) => Self::Model(ModelRef::Part(id)),
-            ItemRef::Assembly(id) => Self::Model(ModelRef::Assembly(id)),
-            ItemRef::Drawing(id) => Self::Drawing(id),
-        }
-    }
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -86,12 +76,22 @@ fn overview(snapshot: &Snapshot) -> Outcome {
         let (views, dimensions) = (drawing.views.len(), drawing.dimensions.len());
         json!({ "id": drawing.id, "name": drawing.name, "views": views, "dimensions": dimensions })
     });
+    let circuits = project.circuits.iter().map(|circuit| {
+        let (pages, components) = (circuit.pages.len(), circuit.components.len());
+        json!({ "id": circuit.id, "name": circuit.name, "pages": pages, "components": components })
+    });
+    let boards = project.boards.iter().map(|board| {
+        let (placed, tracks) = (board.placements.len(), board.tracks.len());
+        json!({ "id": board.id, "name": board.name, "circuit": board.circuit, "placed": placed, "tracks": tracks })
+    });
     Ok(json!({
         "revision": snapshot.revision,
         "name": project.name,
         "parts": parts.collect::<Vec<_>>(),
         "assemblies": assemblies.collect::<Vec<_>>(),
         "drawings": drawings.collect::<Vec<_>>(),
+        "circuits": circuits.collect::<Vec<_>>(),
+        "boards": boards.collect::<Vec<_>>(),
         "problems": problems(snapshot)?,
     }))
 }
@@ -129,7 +129,7 @@ fn assembly(snapshot: &Snapshot, assembly: &Assembly) -> Outcome {
     let mut shown = with_revision(snapshot, to_json(assembly)?);
     shown["placements"] = json!(state.map(|state| &state.placements));
     shown["broken_joints"] = json!(state.map(|state| &state.broken_joints));
-    shown["instances_without_part"] = json!(state.map(|state| &state.missing_parts));
+    shown["missing_instances"] = json!(state.map(|state| &state.missing_parts));
     Ok(shown)
 }
 

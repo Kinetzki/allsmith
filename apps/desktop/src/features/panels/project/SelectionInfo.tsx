@@ -4,7 +4,7 @@ import { clearSelection, type PickedShape, useSelection } from "../../../shared/
 import { useProject } from "../../../shared/state/session";
 import { usePartTopology } from "../../../shared/state/topology";
 import { formatArea, formatLengthWithUnit, formatVolume } from "../../../shared/units/length";
-import { IconButton, Section } from "../../../shared/ui";
+import { type Fact, Facts, IconButton, Section } from "../../../shared/ui";
 
 const SURFACES: Record<FaceInfo["surface"], string> = {
   plane: "Flat",
@@ -35,7 +35,7 @@ export function SelectionInfo({ part }: { part: Part | undefined }) {
 }
 
 function ShapeFacts({ shape: { info }, units }: { shape: PickedShape; units: DisplayUnits }) {
-  const facts =
+  const facts: Fact[] =
     "surface" in info
       ? [["Face", SURFACES[info.surface]], ["Area", formatArea(info.area, units)]]
       : [["Edge", CURVES[info.curve]], ["Length", formatLengthWithUnit(info.length, units)]];
@@ -63,17 +63,4 @@ function PartInfo({ part, units }: { part: Part; units: DisplayUnits }) {
       </Section>
     );
   });
-}
-
-function Facts({ facts }: { facts: (string | undefined)[][] }) {
-  return (
-    <dl className="ui-facts">
-      {facts.map(([name, value]) => (
-        <div key={name} style={{ display: "contents" }}>
-          <dt>{name}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
 }

@@ -4,7 +4,7 @@
 
 ## Context
 
-The goal is a production-grade desktop app that creates 3D models and KiCad-style PCB designs, usable by AI coding agents (Claude Code, Codex) over MCP. Release 1 is the 3D CAD half plus MCP. PCB design is release 2, built on the same core.
+The goal is a production-grade desktop app that creates 3D models and KiCad-style PCB designs, usable by AI coding agents (Claude Code, Codex) over MCP. Release 1 is the 3D CAD half plus MCP. PCB design is release 2, built on the same core and designed in [pcb-foundation.md](pcb-foundation.md).
 
 ## Decision brief
 
@@ -436,7 +436,7 @@ sequenceDiagram
 | ID | Default | State |
 |---|---|---|
 | A1 | Agent access off until enabled; local pipe, current user, no port | accepted |
-| A2 | Headless server touches only the project folder | accepted |
+| A2 | Headless server touches only the project folder. From release 2 it also reads three other folders (A149) | accepted |
 | A3 | Scripts all-or-nothing, one undo step, 30 s and 256 MB | accepted |
 | A4 | Imported STEP is a fixed base step | accepted |
 | A5 | Undo lasts the session; journal recovers unsaved work | accepted |
@@ -496,7 +496,7 @@ sequenceDiagram
 | A59 | Sketches that no step uses stay visible in the 3D view | accepted |
 | A60 | Joining two faces that look at each other never leaves a part lying on its side or upside down: a joint's flip turns the child about the upright direction of the two faces, and for faces that look straight up or down about X | accepted |
 | A61 | Revision numbers start at the time the project is opened, so what an agent read in an earlier run always counts as out of date (D20) | accepted |
-| A62 | A file that an agent exports has to end in .step, .stp, .stl, .pdf or .dxf, whichever fits its format; the user may pick any name | accepted |
+| A62 | A file that an agent exports has to end in .step, .stp, .stl, .pdf or .dxf, whichever fits its format; the user may pick any name. Release 2 adds .zip and KiCad folders (A186) | accepted |
 | A63 | A drawing is not exported when the geometry worker crashed or timed out while drawing it. A view that fails for another reason, such as a section beside the model, is exported with the reason in its place | accepted |
 | A64 | "Restore" reads the project files again when they changed since the unsaved work was recorded, in case the user has put them back. If they still differ, the user decides (D28) | accepted |
 | A65 | The documents of a project may take up 1 GiB together, besides the limit per file (A18) | accepted |

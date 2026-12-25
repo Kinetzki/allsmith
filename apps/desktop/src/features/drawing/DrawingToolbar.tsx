@@ -47,8 +47,8 @@ export function DrawingToolbar({ project, drawing, onExported }: DrawingToolbarP
 
   const exportAs = (format: ExportFormat) =>
     run(async () => {
-      const path = await backend.exchange.exportTo({ type: "drawing", id: drawing.id }, format);
-      if (path) onExported(path);
+      const exported = await backend.exchange.exportTo({ type: "drawing", id: drawing.id }, format);
+      if (exported) onExported(exported.path);
     });
 
   useShortcuts({

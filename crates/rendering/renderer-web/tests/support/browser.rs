@@ -1,4 +1,4 @@
-//! Runs a case of `tests/page/cases.js` in Edge, which shares its engine with the web view of the app.
+//! Runs a case of one of the scripts in `tests/page` in Edge, which shares its engine with the web view of the app.
 
 use std::{
     path::{Path, PathBuf},
@@ -7,10 +7,9 @@ use std::{
     time::Duration,
 };
 
-use allsmith_mesh_data::{SceneBody, encode_scene};
 use serde_json::Value;
 
-use super::server::PageServer;
+use super::server::{PageServer, Scene};
 
 const EDGE: &str = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
 const TIME_LIMIT: Duration = Duration::from_secs(120);
@@ -18,11 +17,12 @@ const TIME_LIMIT: Duration = Duration::from_secs(120);
 /// One browser at a time, so that measurements do not disturb each other.
 static BROWSER: Mutex<()> = Mutex::new(());
 
-/// Gives what the page reports. Panics with the page's own error if it has one.
-pub fn run_case(case: &str, backend: &str, scene: &[SceneBody]) -> Value {
+/// Gives what `case` of `script` reports. Panics with the page's own error if it has one.
+pub fn run_case(script: &str, case: &str, backend: &str, scenes: &[Scene]) -> Value {
     let _turn = BROWSER.lock().unwrap_or_else(PoisonError::into_inner);
-    let server = PageServer::start(built_module().to_owned(), encode_scene(scene)).expect("the page server starts");
-    let url = format!("{}/?case={case}&backend={backend}", server.url().expect("the server has an address"));
+    let server = PageServer::start(built_module().to_owned(), scenes).expect("the page server starts");
+    let address = server.url().expect("the server has an address");
+    let url = format!("{address}/?script={script}&case={case}&backend={backend}");
     let profile = tempfile::tempdir().expect("a temporary folder can be made");
     let browser = Browser::open(&url, profile.path());
     let result = server.wait_for_result(TIME_LIMIT).expect("the page reports a result");

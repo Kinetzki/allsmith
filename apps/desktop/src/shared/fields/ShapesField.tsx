@@ -5,10 +5,12 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { DimensionTarget, ShapeKind } from "../contract";
 import { Icon } from "../icons/Icon";
 import { featureName, instanceName, partOf } from "../model/lookup";
+import { instanceIn, partAt } from "../model/members";
 import { featureOf, isSameRef, type PickedShape, requestPicks, selection, stopPicks, useSelection } from "../state/selection";
 import { useProject } from "../state/session";
 import { useDocument } from "../state/workspace";
 import { IconButton } from "../ui";
+import { countsInWords } from "../units/count";
 import type { IsLost } from "./useLostShapes";
 
 interface ShapesFieldProps {
@@ -119,8 +121,10 @@ export function ShapesField(props: ShapesFieldProps) {
 
 function summary(value: DimensionTarget[]): string {
   const count = (kind: ShapeKind) => value.filter(({ shape }) => shape.kind === kind).length;
-  const say = (amount: number, noun: string) => (amount === 0 ? [] : [`${amount} ${noun}${amount === 1 ? "" : "s"}`]);
-  return [...say(count("face"), "face"), ...say(count("edge"), "edge")].join(", ");
+  return countsInWords([
+    [count("face"), "face"],
+    [count("edge"), "edge"],
+  ]);
 }
 
 function TargetName({ target, isLost }: { target: DimensionTarget; isLost: boolean }) {
@@ -128,16 +132,16 @@ function TargetName({ target, isLost }: { target: DimensionTarget; isLost: boole
   const document = useDocument();
   if (!project) return null;
   const assembly = project.assemblies.find(({ id }) => id === document?.id);
-  const part = target.instance
-    ? project.parts.find(({ id }) => id === assembly?.instances.find((one) => one.id === target.instance)?.part)
-    : partOf(project, document);
-  const owner = target.instance && assembly ? `${instanceName(project, assembly, target.instance)}, ` : "";
+  const instance = instanceIn(assembly, target.instance);
+  const part = target.instance ? partAt(project, instance) : partOf(project, document);
+  const owner = target.instance && assembly ? instanceName(project, assembly, target.instance) : undefined;
+  // A board has no steps.
+  const step = instance && "board" in instance ? undefined : featureName(part?.features ?? [], featureOf(target.shape));
   return (
     <span className={isLost ? "fd-name fd-lost" : "fd-name"}>
       <Icon name={target.shape.kind === "face" ? "shell" : "line"} size={14} />
       <span>
-        {target.shape.kind === "face" ? "Face" : "Edge"} of {owner}
-        {featureName(part?.features ?? [], featureOf(target.shape))}
+        {target.shape.kind === "face" ? "Face" : "Edge"} of {[owner, step].filter(Boolean).join(", ")}
         {isLost && ", no longer there"}
       </span>
     </span>

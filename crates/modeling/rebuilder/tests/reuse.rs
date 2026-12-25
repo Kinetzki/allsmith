@@ -53,7 +53,7 @@ fn nothing_changed_means_no_calls_at_all() {
     rig.kernel.reset_counts();
     let again = rig.rebuild(&part, Some(&before), None).unwrap();
     assert_eq!(rig.kernel.calls(), 0);
-    assert!(Arc::ptr_eq(&again.meshes, &before.meshes));
+    assert!(Arc::ptr_eq(&again.bodies, &before.bodies));
     let mut renamed = part.clone();
     renamed.features[1].name = "Plate".into();
     rig.rebuild(&renamed, Some(&before), None).unwrap();
@@ -81,7 +81,7 @@ fn a_part_without_solids_has_no_geometry() {
     let id = sketch.id;
     let built = rig.build(&part([sketch]));
     assert_eq!(built.final_state, None);
-    assert!(built.meshes.is_empty() && is_ok(&built, id));
+    assert!(built.bodies.is_empty() && is_ok(&built, id));
     assert_eq!(built.sketch_points[&id].len(), 4);
 }
 

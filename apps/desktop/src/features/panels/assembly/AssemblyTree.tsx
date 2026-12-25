@@ -1,8 +1,12 @@
-import type { Assembly, AssemblyState, Project } from "../../../shared/contract";
+import type { ReactNode } from "react";
+
+import type { Assembly, AssemblyState, Instance, Project } from "../../../shared/contract";
+import type { IconName } from "../../../shared/icons/paths";
 import { sentence } from "../../../shared/ipc/failure";
+import { whyNoBody } from "../../../shared/model/boxes";
 import { instanceName } from "../../../shared/model/lookup";
-import { startTask, useTask } from "../../../shared/state/workspace";
-import { ErrorNote, IconButton, Section } from "../../../shared/ui";
+import { openDocument, startTask, useTask } from "../../../shared/state/workspace";
+import { Button, ErrorNote, IconButton, Section } from "../../../shared/ui";
 import { Row } from "../project/Row";
 import { useEdits } from "../project/useEdits";
 import { AT_ORIGIN } from "./InstanceForms";
@@ -21,6 +25,25 @@ const MOTION_NAMES = {
   planar: "Planar",
 };
 
+function iconOf(instance: Instance): IconName {
+  if ("board" in instance) return "board";
+  return instance.grounded ? "ground" : "part";
+}
+
+/** `obstacle` is why the board has no body. */
+function noteOf(instance: Instance, isMissing: boolean, obstacle: string | undefined): ReactNode {
+  if (isMissing) return "board" in instance ? "Its board was deleted." : "Its part was deleted.";
+  if (obstacle !== undefined && "board" in instance) {
+    return (
+      <>
+        <p>{whyNoBody(obstacle)}</p>
+        <Button onClick={() => openDocument({ type: "board", id: instance.board })}>Open the board</Button>
+      </>
+    );
+  }
+  return instance.grounded ? "Fixed in place" : undefined;
+}
+
 export function AssemblyTree({ project, assembly, state }: AssemblyTreeProps) {
   const task = useTask();
   const { failure, edit } = useEdits();
@@ -33,16 +56,17 @@ export function AssemblyTree({ project, assembly, state }: AssemblyTreeProps) {
       >
         {assembly.instances.length === 0 && <p className="ui-empty">Insert a part to start.</p>}
         <ul className="pn-list" aria-label="Parts in this assembly">
-          {assembly.instances.map(({ id, grounded, placement }) => {
-            const isMissing = state?.missing_parts.includes(id);
+          {assembly.instances.map((instance) => {
+            const { id, grounded, placement } = instance;
+            const isMissing = state?.missing_parts.includes(id) ?? false;
             const open = () => startTask({ type: "place_instance", instance: id });
             return (
               <Row
                 key={id}
-                icon={isMissing ? "error" : grounded ? "ground" : "part"}
+                icon={isMissing ? "error" : iconOf(instance)}
                 name={nameOf(id)}
                 tone={isMissing ? "failed" : undefined}
-                note={isMissing ? "Its part was deleted." : grounded ? "Fixed in place" : undefined}
+                note={noteOf(instance, isMissing, state?.without_body[id])}
                 isCurrent={task.type === "place_instance" && task.instance === id}
                 onSelect={open}
                 onOpen={open}

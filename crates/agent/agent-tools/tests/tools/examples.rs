@@ -1,34 +1,49 @@
 //! Agents copy the examples in the tool texts, so every one of them has to work.
 
 use allsmith_agent_tools::{ToolDispatcher, ToolOutput, tool_definitions};
+use allsmith_router_client::testing::FakeRouter;
+use allsmith_routing_jobs::testing::round;
 use serde_json::{Value, json};
 
-use crate::support::Bench;
+use crate::{
+    electronics::{TwoResistors, place, two_resistors},
+    support::Bench,
+};
 
 /// Examples that show only a part of a call: the tool, what stands before them in its text, and
 /// the call around them.
-const FRAGMENTS: [(&str, &str, &str); 5] = [
+const FRAGMENTS: [(&str, &str, &str); 7] = [
     ("add_sketch", "\n{", "@"),
     ("add_feature", "\n{", "{base_revision, part, kind: @}"),
     ("edit_sketch", "add_sketch: {", "{base_revision, part, sketch, edits: [@]}"),
     ("edit_assembly", "\nedits: [", "{base_revision, assembly, edits: @}"),
     ("edit_drawing", "\nedits: [", "{base_revision, drawing, edits: @}"),
+    ("edit_circuit", "\nedits: [", "{base_revision, circuit, edits: @}"),
+    ("edit_board", "\nedits: [", "{base_revision, board, edits: @}"),
 ];
 
 /// What the examples leave open, and the name from `scene` that takes its place.
-const PLACEHOLDERS: [(&str, &str); 6] = [
+const PLACEHOLDERS: [(&str, &str); 13] = [
+    ("base_revision: 12", "base_revision"),
+    ("[\"U1\", \"C1\", \"C2\"]", "[\"R1\", \"R2\"]"),
+    ("job: \"<uuid>\"", "job"),
+    ("type: \"circuit\", id: \"<uuid>\"", "type: \"circuit\", id: circuit"),
+    ("type: \"board\", id: \"<uuid>\"", "type: \"board\", id: board"),
     ("id: \"<uuid>\"", "id: part"),
     ("part: \"<uuid>\"", "part"),
     ("sketch: \"<uuid>\"", "sketch"),
     ("constraint: \"<uuid>\"", "constraint"),
+    ("circuit: \"<uuid>\"", "circuit"),
+    ("board: \"<uuid>\"", "board"),
     ("<reference of an edge>", "edge"),
     ("<reference of a face>", "face"),
 ];
 
 /// A project that has everything the examples speak of, and the names they use for it.
 fn scene() -> (Bench, Value) {
-    let bench = Bench::new();
+    let bench = Bench::routed_by(FakeRouter::new(|_, _| Ok(round(&[], 0))));
     bench.repository.add_external("vendor/motor.step", "solid");
+    bench.add_kicad_project();
     let part = bench.add_box("Plate", [40.0, 20.0, 10.0]).part;
     let drawn = bench.change(
         "add_sketch",
@@ -39,14 +54,26 @@ fn scene() -> (Bench, Value) {
             "entities": [{ "id": "spot", "geometry": { "type": "point", "at": [20, 10] } }],
         }),
     );
+    let TwoResistors { circuit: divider, board } = two_resistors(&bench);
+    let ground = json!([{ "type": "connect", "net": "GND", "pins": ["R1.1"] }]);
+    bench.change("edit_circuit", json!({ "circuit": divider, "edits": ground }));
+    let places = [("R1", 10), ("R2", 20)].map(|(reference, x)| place(reference, [f64::from(x), 15.0]));
+    bench.change("edit_board", json!({ "board": board, "edits": places }));
+    // Only in an assembly does a board have faces and edges.
+    let assembly = bench.change("add_assembly", json!({ "name": "Case" }))["assembly"].clone();
+    let inserted = json!([{ "type": "add_instance", "instance": { "board": board, "grounded": true } }]);
+    bench.change("edit_assembly", json!({ "assembly": assembly, "edits": inserted }));
     let mut names = json!({
         "part": part,
         "sketch": drawn["sketch"],
         "constraint": drawn["ids"]["pad.width"],
         "edge": bench.shapes(&part, json!({ "kind": "edge", "direction": [1, 0, 0] }))[0]["reference"],
         "face": bench.face(&part, [0, 0, 1]),
-        "assembly": bench.change("add_assembly", json!({ "name": "Case" }))["assembly"],
+        "assembly": assembly,
         "drawing": bench.change("add_drawing", json!({ "name": "Sheet" }))["drawing"],
+        "circuit": bench.change("add_circuit", json!({ "name": "Empty" }))["circuit"],
+        "board": board,
+        "job": bench.change("route_board", json!({ "board": board }))["job"],
     });
     names["base_revision"] = json!(bench.revision());
     (bench, names)
@@ -95,7 +122,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[test]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 22, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 41, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);
@@ -103,7 +130,7 @@ fn every_example_in_the_tool_texts_works() {
             Ok(ToolOutput::Json { value }) => {
                 assert!(value["problems"].as_array().is_none_or(Vec::is_empty), "{tool} {literal}: {value}");
             }
-            Ok(ToolOutput::Image { .. }) => assert_eq!(tool, "render_view"),
+            Ok(ToolOutput::Image { .. }) => assert!(tool.starts_with("render_"), "{tool}"),
             Err(error) => panic!("{tool} {literal}: {error}"),
         }
     }

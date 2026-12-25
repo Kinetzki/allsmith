@@ -10,11 +10,33 @@ use crate::{
     shapes::{JOIN, add_block, block, extrude},
 };
 
-fn overlaps(kernel: &Kernel, items: Vec<PlacedState>) -> Vec<Overlap> {
-    match kernel.call(KernelRequest::Interference { items }).unwrap() {
-        KernelResponse::Overlaps(overlaps) => overlaps,
+/// Compares every item with every other, in as many portions as the worker makes of it.
+pub fn overlaps(kernel: &Kernel, items: Vec<PlacedState>) -> Vec<Overlap> {
+    let groups = (0..items.len() as u32).collect();
+    overlaps_of_groups(kernel, items, groups)
+}
+
+fn overlaps_of_groups(kernel: &Kernel, items: Vec<PlacedState>, groups: Vec<u32>) -> Vec<Overlap> {
+    let (mut overlaps, mut from) = (Vec::new(), Some(0));
+    while let Some(pair) = from {
+        let (found, next) = portion(kernel, &items, &groups, pair);
+        overlaps.extend(found);
+        from = next;
+    }
+    overlaps
+}
+
+/// One answer: what it found, and the pair that comes next.
+fn portion(kernel: &Kernel, items: &[PlacedState], groups: &[u32], from: u64) -> (Vec<Overlap>, Option<u64>) {
+    let request = KernelRequest::Interference { items: items.to_vec(), groups: groups.to_vec(), from };
+    match kernel.call(request).unwrap() {
+        KernelResponse::Overlaps { found, next } => (found, next),
         other => panic!("{other:?}"),
     }
+}
+
+fn pairs(overlaps: &[Overlap]) -> Vec<(u32, u32)> {
+    overlaps.iter().map(|overlap| (overlap.a, overlap.b)).collect()
 }
 
 /// The block is 10 x 20 x 30 mm.
@@ -44,8 +66,7 @@ fn t_worker_05_every_pair_is_compared() {
     let (part, _) = block();
     let row = [0.0, 100.0, 105.0, 5.0, 108.0].map(|x| part.placed("block", [x, 0.0, 0.0]));
     let found = overlaps(&part.kernel, row.to_vec());
-    let pairs: Vec<(u32, u32)> = found.iter().map(|overlap| (overlap.a, overlap.b)).collect();
-    assert_eq!(pairs, [(0, 3), (1, 2), (1, 4), (2, 4)]);
+    assert_eq!(pairs(&found), [(0, 3), (1, 2), (1, 4), (2, 4)]);
     for (overlap, width) in found.iter().zip([5.0, 5.0, 2.0, 7.0]) {
         assert_close(overlap.volume, width * 20.0 * 30.0);
     }
@@ -117,6 +138,68 @@ fn placements_turn_and_are_checked() {
     assert_close(found[0].volume, 8.0);
 
     turned.transform.rotation = [0.0; 4];
-    let refused = kernel.call(KernelRequest::Interference { items: vec![turned] });
+    let refused = kernel.call(KernelRequest::Interference { items: vec![turned], groups: vec![0], from: 0 });
     assert!(matches!(refused, Err(KernelError::Rejected { .. })), "{refused:?}");
+}
+
+/// Four blocks at the same place.
+#[test]
+fn t_worker_11_only_bodies_of_different_groups_are_compared() {
+    let (part, _) = block();
+    let items = vec![part.placed("block", [0.0; 3]); 4];
+    let every = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+    for (groups, expected) in [
+        ([1, 1, 1, 1], vec![]),
+        ([7, 7, 2, 2], vec![(0, 2), (0, 3), (1, 2), (1, 3)]),
+        ([1, 2, 1, 2], vec![(0, 1), (0, 3), (1, 2), (2, 3)]),
+        ([0, 0, 0, u32::MAX], vec![(0, 3), (1, 3), (2, 3)]),
+        ([1, 2, 3, 4], every.to_vec()),
+    ] {
+        assert_eq!(pairs(&overlaps_of_groups(&part.kernel, items.clone(), groups.to_vec())), expected, "{groups:?}");
+    }
+    for groups in [vec![], vec![1, 2, 3], vec![1, 2, 3, 4, 5]] {
+        let refused = part.kernel.call(KernelRequest::Interference { items: items.clone(), groups, from: 0 });
+        assert!(matches!(refused, Err(KernelError::Rejected { .. })), "{refused:?}");
+    }
+}
+
+#[test]
+fn a_comparison_goes_on_from_any_pair() {
+    let (part, _) = block();
+    let (items, groups) = (vec![part.placed("block", [0.0; 3]); 4], [1, 2, 3, 3]);
+    let all = overlaps_of_groups(&part.kernel, items.clone(), groups.to_vec());
+    assert_eq!(pairs(&all), [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3)]);
+    for from in 0..=5 {
+        assert_eq!(portion(&part.kernel, &items, &groups, from), (all[from as usize..].to_vec(), None));
+    }
+    for from in [6, u64::MAX] {
+        assert_eq!(portion(&part.kernel, &items, &groups, from), (vec![], None));
+    }
+}
+
+/// Comparing parts meshes them, which must not leak into the meshes that others ask for.
+#[test]
+fn t_worker_04_a_mesh_is_the_same_before_and_after_a_comparison() {
+    let mut part = Part::new();
+    let sketch = part.sketch(GROUND, |draw| {
+        draw.circle([0.0, 0.0], 7.0);
+    });
+    part.add(extrude(sketch, 10.0, BodyOperation::NewBody));
+    let before = (part.meshes(0.1, 15.0), part.meshes(2.0, 40.0));
+    let found = overlaps(&part.kernel, vec![part.placed("a", [0.0; 3]), part.placed("b", [13.9, 0.0, 0.0])]);
+    assert_eq!(found.len(), 1);
+    assert_eq!((part.meshes(0.1, 15.0), part.meshes(2.0, 40.0)), before);
+}
+
+/// The part changes after it was compared, so what the check remembers of it is out of date.
+#[test]
+fn t_worker_05_a_changed_part_is_compared_as_it_is_now() {
+    let (mut part, _) = block();
+    let beside = |part: &Part| {
+        let items = vec![part.placed("a", [0.0; 3]), part.placed("b", [12.0, 0.0, 0.0])];
+        overlaps(&part.kernel, items).iter().map(|overlap| overlap.volume).sum::<f64>()
+    };
+    assert_eq!(beside(&part), 0.0);
+    add_block(&mut part, [0.0, 0.0], [15.0, 20.0], 30.0, JOIN);
+    assert_close(beside(&part), 3.0 * 20.0 * 30.0);
 }

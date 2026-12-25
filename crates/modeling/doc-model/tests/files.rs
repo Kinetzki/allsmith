@@ -1,10 +1,14 @@
 mod common;
 
+use std::sync::Arc;
+
 use allsmith_doc_model::{
     Command, DocError, FeatureId, Part, PartId, Project, SCHEMA_VERSION, apply,
     files::{ProjectFiles, from_files, from_mixed_files, to_files},
 };
+use allsmith_electronics_model::check::{BrokenLink, LinkOwner, broken_board_links, broken_circuit_links};
 use common::*;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[test]
@@ -41,15 +45,84 @@ fn load_with(file: &str, from: &str, to: &str) -> Result<Project, DocError> {
 #[test]
 fn t_doc_02_newer_versions_are_refused_even_with_unknown_fields() {
     let newer = SCHEMA_VERSION + 1;
-    let result = load_with("project.json", "\"schema_version\": 1,", "\"schema_version\": 2, \"materials\": [],");
+    let (from, to) = (version(SCHEMA_VERSION), version(newer) + ", \"materials\": []");
+    let result = load_with("project.json", &from, &to);
     assert_eq!(result, Err(DocError::UnsupportedSchemaVersion { found: newer, supported: SCHEMA_VERSION }));
+}
+
+fn version(number: u32) -> String {
+    format!("\"schema_version\": {number}")
 }
 
 #[test]
 fn t_doc_02_older_versions_are_upgraded() {
-    let project = load_with("project.json", "\"schema_version\": 1", "\"schema_version\": 0").unwrap();
+    let project = load_with("project.json", &version(SCHEMA_VERSION), &version(0)).unwrap();
     assert_eq!(project, full_project());
-    assert!(to_files(&project)["project.json"].contains("\"schema_version\": 1"));
+    assert!(to_files(&project)["project.json"].contains(&version(SCHEMA_VERSION)));
+}
+
+/// Files as version 0.1.0 wrote them: the same documents, and a list without the kinds that came later.
+fn files_of_version_1(project: &Project) -> ProjectFiles {
+    let mut files = to_files(project);
+    let index = files["project.json"].replace(&version(SCHEMA_VERSION), &version(1));
+    let (known, _) = index.split_once(",\n  \"circuits\"").unwrap();
+    files.insert("project.json".into(), format!("{known}\n}}\n"));
+    files
+}
+
+/// `version-1` was saved by the released 0.1.0.
+fn saved_by_0_1_0() -> ProjectFiles {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/version-1");
+    let mut files = ProjectFiles::new();
+    for folder in ["", "parts", "drawings"] {
+        for entry in std::fs::read_dir(root.join(folder)).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_type().unwrap().is_file() {
+                let name = entry.file_name().into_string().unwrap();
+                let path = if folder.is_empty() { name } else { format!("{folder}/{name}") };
+                files.insert(path, std::fs::read_to_string(entry.path()).unwrap().replace("\r\n", "\n"));
+            }
+        }
+    }
+    files
+}
+
+#[test]
+fn t_doc_09_projects_of_version_0_1_0_open_unchanged() {
+    let saved = saved_by_0_1_0();
+    assert!(saved["project.json"].contains(&version(1)));
+    let cases = [saved, files_of_version_1(&full_project()), files_of_version_1(&Project::new("Empty"))];
+    for files in cases {
+        let project = from_files(&files).unwrap();
+        assert!(project.circuits.is_empty() && project.boards.is_empty());
+        assert!(project.symbols.is_empty() && project.footprints.is_empty());
+        let mut again = to_files(&project);
+        assert_eq!(files_of_version_1(&project), files, "nothing but the list of documents gets another text");
+        assert_eq!(from_files(&again).unwrap(), project);
+        again.remove("project.json");
+        assert!(again.iter().all(|(path, text)| files[path] == *text));
+    }
+}
+
+#[test]
+fn t_doc_10_circuits_boards_symbols_and_footprints_round_trip() {
+    let project = electronic_project();
+    let files = to_files(&project);
+    let loaded = from_files(&files).unwrap();
+    assert_eq!(loaded, project);
+    assert_eq!(to_files(&loaded), files);
+    let count = |folder: &str| files.keys().filter(|path| path.starts_with(folder)).count();
+    assert_eq!([count("circuits/"), count("boards/")], [1, 1]);
+    assert_eq!([count("symbols/"), count("footprints/")], [project.symbols.len(), project.footprints.len()]);
+    assert_eq!(from_mixed_files(&files).unwrap(), project);
+}
+
+#[test]
+fn a_project_file_that_is_not_an_object_is_damaged() {
+    for text in ["[1]", "[1, \"Name\", \"millimeters\", [], [], []]", "3", "null"] {
+        let files = ProjectFiles::from([("project.json".to_owned(), text.to_owned())]);
+        assert!(matches!(from_files(&files), Err(DocError::CorruptFile { .. })), "{text}");
+    }
 }
 
 #[test]
@@ -87,6 +160,49 @@ fn t_doc_03_damaged_files_are_named() {
             Err(DocError::CorruptFile { file: named, reason }) => {
                 assert_eq!(named, file, "{case}");
                 assert!(!reason.is_empty(), "{case}");
+            }
+            other => panic!("{case}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn t_doc_11_damaged_circuits_boards_and_parts_are_named() {
+    type Damage = fn(&mut Value);
+    let cases: [(&str, &str, Damage); 13] = [
+        ("no pages", "circuits/", |circuit| circuit["pages"] = json!([])),
+        ("pin without a number", "circuits/", |circuit| {
+            circuit["components"][0]["pins"][""] = json!({ "type": "unused" })
+        }),
+        ("unknown kind", "circuits/", |circuit| circuit["components"][0]["pins"]["1"] = json!({ "type": "wire" })),
+        ("wire out of range", "circuits/", |circuit| circuit["pages"][1]["wires"][0]["to"] = json!([2500, 0])),
+        ("component twice", "circuits/", |circuit| {
+            circuit["components"][1]["id"] = circuit["components"][0]["id"].clone()
+        }),
+        ("unknown layer", "boards/", |board| board["tracks"][0]["layer"] = json!("F.Copper")),
+        ("negative width", "boards/", |board| board["tracks"][0]["width"] = json!(-0.2)),
+        ("via out of range", "boards/", |board| board["vias"][0]["at"] = json!([0, 1500])),
+        ("track twice", "boards/", |board| board["tracks"][1]["id"] = board["tracks"][0]["id"].clone()),
+        ("three layers", "boards/", |board| board["copper_layers"] = json!(3)),
+        ("pin without a number", "symbols/", |symbol| symbol["units"][0]["pins"][0]["number"] = json!(" ")),
+        ("missing number", "symbols/", |symbol| {
+            drop(symbol["units"][0]["pins"][0].as_object_mut().unwrap().remove("number"))
+        }),
+        ("negative pad", "footprints/", |footprint| {
+            footprint["pads"][0]["shape"] = json!({ "type": "circle", "diameter": -1 })
+        }),
+    ];
+    let whole = to_files(&electronic_project());
+    for (case, folder, damage) in cases {
+        let mut files = whole.clone();
+        let (path, text) = files.iter_mut().find(|(path, _)| path.starts_with(folder)).unwrap();
+        let path = path.clone();
+        let mut document = serde_json::from_str(text).unwrap();
+        damage(&mut document);
+        *text = document.to_string();
+        match from_files(&files) {
+            Err(DocError::CorruptFile { file, reason }) => {
+                assert!(file == path && !reason.is_empty(), "{case}: {file}")
             }
             other => panic!("{case}: {other:?}"),
         }
@@ -157,6 +273,50 @@ fn t_doc_08_files_from_two_versions_make_a_project_of_every_document_that_is_the
     for files in [mine, theirs] {
         assert_eq!(from_mixed_files(&files), from_files(&files), "files of one version are read as usual");
     }
+}
+
+#[test]
+fn t_doc_12_a_reference_that_leads_nowhere_is_kept_and_listed() {
+    let mut project = electronic_project();
+    let (r1, circuit) = (project.circuits[0].components[0].id, project.circuits[0].id);
+    let board = project.boards[0].clone();
+    let loose: Vec<_> = board.loose.iter().map(|loose| LinkOwner::Loose(loose.id)).collect();
+    assert!(!loose.is_empty() && !board.placements.is_empty());
+
+    project.footprints.clear();
+    let read = |project: &Project| {
+        let read = from_files(&to_files(project)).unwrap();
+        assert_eq!(read, *project);
+        read
+    };
+    let owners = |broken: Vec<BrokenLink>| broken.into_iter().map(|link| link.of).collect::<Vec<_>>();
+    let on_board = |project: &Project| {
+        let circuit = project.circuit_of(&project.boards[0]).map(AsRef::as_ref);
+        owners(broken_board_links(&project.boards[0], circuit, project.catalog()))
+    };
+    let without_footprints = read(&project);
+    assert_eq!(on_board(&without_footprints), loose);
+    let broken = broken_circuit_links(&without_footprints.circuits[0], without_footprints.catalog());
+    assert!(broken.iter().any(|link| link.of == LinkOwner::Component(r1)));
+    assert!(
+        broken.iter().all(|link| matches!(link.reason, DocError::NotFound { what: "footprint", .. })),
+        "{broken:?}"
+    );
+
+    project.symbols.clear();
+    let without_symbols = read(&project);
+    let broken = broken_circuit_links(&without_symbols.circuits[0], without_symbols.catalog());
+    let supplies = without_symbols.circuits[0].pages.iter().flat_map(|page| &page.supplies);
+    let supplies: Vec<_> = supplies.map(|supply| LinkOwner::Supply(supply.id)).collect();
+    assert!(!supplies.is_empty() && owners(broken).ends_with(&supplies));
+
+    Arc::make_mut(&mut project.circuits[0]).components.remove(0);
+    assert_eq!(on_board(&read(&project)), [vec![LinkOwner::Placement(r1)], loose.clone()].concat());
+
+    project.circuits.clear();
+    let without_circuit = read(&project);
+    assert_eq!(without_circuit.boards[0].circuit, Some(circuit));
+    assert_eq!(on_board(&without_circuit), [vec![LinkOwner::Board], loose].concat());
 }
 
 #[test]

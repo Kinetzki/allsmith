@@ -16,10 +16,13 @@ interface DimensionMarksProps {
   units: DisplayUnits;
   selected: string[];
   conflicts: string[];
+  /** Whether the numbers can only be read. */
+  isLocked: boolean;
 }
 
 /** Dimensions with their numbers. A click selects one, a double click or Enter edits it. */
-export function DimensionMarks({ sketch, figure, view, centre, units, selected, conflicts }: DimensionMarksProps) {
+export function DimensionMarks(props: DimensionMarksProps) {
+  const { sketch, figure, view, centre, units, selected, conflicts, isLocked } = props;
   return sketch.constraints.map(({ id, rule }) => {
     const value = ruleValue(rule);
     const layout = value && layoutDimension(rule, figure, view.toScreen, centre);
@@ -27,7 +30,9 @@ export function DimensionMarks({ sketch, figure, view, centre, units, selected, 
     const number = value.isAngle ? `${formatAngle(value.amount)}°` : formatLength(Math.abs(value.amount), units);
     const text = rule.type === "radius" ? `R${number}` : number;
     const state = conflicts.includes(id) ? "sk-conflict" : selected.includes(id) ? "sk-selected" : "";
-    const edit = () => openInput({ rule, constraint: id });
+    const edit = () => {
+      if (!isLocked) openInput({ rule, constraint: id });
+    };
     return (
       <g
         key={id}

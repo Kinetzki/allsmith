@@ -14,8 +14,8 @@ use std::{
 use allsmith_doc_model::{AxisRef, BodyOperation, ExtrudeDirection, FeatureKind, PlaneRef};
 use allsmith_kernel_client::KernelClient;
 use allsmith_kernel_proto::{
-    ExchangeFormat, Kernel as _, KernelError, KernelRequest, KernelResponse, RequestFrame, ResponseFrame, Tolerance,
-    ViewRequest, read_frame, write_frame,
+    ExchangeFormat, Kernel as _, KernelError, KernelRequest, KernelResponse, RequestFrame, ResponseFrame, ShapeFile,
+    StateId, Tolerance, ViewRequest, read_frame, write_frame,
 };
 use part::{GROUND, Kernel, Part};
 
@@ -93,6 +93,24 @@ fn occt_messages_stay_out_of_the_protocol() {
     assert!((copy.volume() - 6000.0).abs() < 1e-3);
     let broken = import(b"ISO-10303-21; nonsense", &mut Part::on(&kernel));
     assert!(matches!(broken, Err(KernelError::ImportFailed { .. })), "{broken:?}");
+    assert_eq!(kernel.call(KernelRequest::Ping), Ok(KernelResponse::Pong));
+}
+
+/// Colours are read by another part of OCCT, and so is the prepared form.
+#[test]
+fn occt_messages_about_components_stay_out_of_the_protocol() {
+    let kernel = client(PATIENCE);
+    let step = |file: &[u8]| ShapeFile::Step { file: file.to_vec(), scale: [1.0; 3] };
+    let load = |shape: ShapeFile| kernel.call(KernelRequest::LoadShape { output: StateId([1; 32]), shape });
+    let module = include_bytes!("worker/files/module.step");
+    let Ok(KernelResponse::Shape { colors, prepared: Some(form), .. }) = load(step(module)) else { panic!("no shape") };
+    assert_eq!(colors.len(), 48);
+    let cut_off = ShapeFile::Prepared(form[..form.len() / 2].to_vec());
+    for broken in [step(b"ISO-10303-21; nonsense"), step(&module[..module.len() / 2]), cut_off] {
+        let answer = load(broken);
+        assert!(matches!(answer, Err(KernelError::ImportFailed { .. })), "{answer:?}");
+    }
+    assert!(load(ShapeFile::Prepared(form)).is_ok());
     assert_eq!(kernel.call(KernelRequest::Ping), Ok(KernelResponse::Pong));
 }
 

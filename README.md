@@ -1,18 +1,26 @@
 # Allsmith
 
-Allsmith is a 3D CAD program for Windows that you and an AI agent can use on the same model. You sketch, build parts step by step, join them into assemblies and make drawings. An agent such as Claude Code or Codex does the same through [MCP](https://modelcontextprotocol.io). You see each of its changes as it happens and can undo it.
+Allsmith is a CAD program for Windows in which you and an AI agent design mechanics and electronics in the same project. You build 3D parts and assemblies, draw schematics, lay out circuit boards, and see the finished board inside its case. An agent such as Claude Code or Codex does the same through [MCP](https://modelcontextprotocol.io). You see each of its changes as it happens and can undo it.
 
 ![A drill press vise in Allsmith, assembled from eight different parts](docs/images/assembly.png)
 
-**State:** version 0.1.0 is complete but there is no download yet, so you [build it yourself](#build-it). PCB design is planned for release 2.
+![A schematic and its board side by side](docs/images/board.png)
+
+**State:** version 0.2.0 is complete but there is no download yet, so you [build it yourself](#build-it).
 
 ## What it can do
 
 - **Parts:** sketches with constraints and dimensions, then extrude, revolve, sweep, loft, hole, fillet, chamfer, shell, pattern, mirror and combine. Every step stays editable. If a change breaks a later step, that step is kept and marked with the reason.
 - **Assemblies:** rigid, revolute, slider, cylindrical and planar joints, an interference check and a bill of materials.
 - **Drawings:** base, projected and section views with dimensions that follow the model, exported as PDF or DXF.
-- **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP and STL.
-- **Agents:** 25 MCP tools and sandboxed JavaScript. Agent access is off until you switch it on, and Allsmith opens no network port.
+- **Schematics:** symbols from KiCad's library, wires, net names and several pages, with a check for mistakes such as pins that lead nowhere.
+- **Boards:** components, tracks, vias and copper areas on 2 or 4 copper layers. A rule check runs along with every change. Allsmith can suggest places for the components and draws the remaining tracks with [Freerouting](https://github.com/freerouting/freerouting).
+- **Boards in the case:** a board takes its outline from a sketch, stands in an assembly with all its components, and the interference check covers both.
+- **Making a board:** Gerber and drill files, placement list and bill of materials in one step. Mistakes on the board stop the export until you accept them.
+- **KiCad:** Allsmith opens projects of KiCad 8 to 10 with up to 32 copper layers and saves projects for KiCad 10. What the other side has no place for is listed, never dropped in silence.
+- **Your own parts:** import a KiCad symbol or footprint, or have an agent describe one from its data sheet, and keep it in your library.
+- **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP, STL, PDF and DXF.
+- **Agents:** 40 MCP tools and sandboxed JavaScript. Agent access is off until you switch it on, and Allsmith opens no network port.
 
 ## Build it
 
@@ -20,6 +28,8 @@ You need Windows 11, [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 22
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\fetch-occt.ps1
+powershell -ExecutionPolicy Bypass -File scripts\fetch-libraries.ps1
+powershell -ExecutionPolicy Bypass -File scripts\fetch-router.ps1
 rustup target add wasm32-unknown-unknown
 cd apps\desktop
 npm install
@@ -27,7 +37,7 @@ npm run portable
 ..\..\target\release\bundle\portable\allsmith\allsmith-desktop.exe
 ```
 
-The first line downloads the geometry library [OCCT](https://dev.opencascade.org) into `.deps`. The last line starts Allsmith, and nothing is installed.
+The first line downloads the geometry library [OCCT](https://dev.opencascade.org) into `.deps`, the second KiCad's [symbols](https://gitlab.com/kicad/libraries/kicad-symbols) and [footprints](https://gitlab.com/kicad/libraries/kicad-footprints), the third the router with the Java runtime that it needs. The last line starts Allsmith, and nothing is installed.
 
 - **New version:** close Allsmith and your agents, then run `npm run portable` again. It updates the folder in place.
 - **Installer:** `npm run bundle` puts one into `target\release\bundle\nsis`.
@@ -58,11 +68,11 @@ Before the last two, run `npm run renderer` in `apps/desktop` and `cargo build -
 
 | Folder | Contents |
 |---|---|
-| `crates` | Modeling, drawings, geometry, storage, rendering and agent access, one crate per component |
+| `crates` | Modeling, circuits, boards, part library, routing, drawings, geometry, storage, rendering and agent access, one crate per component |
 | `apps/desktop` | The Tauri app: the Rust side in `src-tauri`, the React interface in `src` |
 | `tests` | Tests that span several components |
-| `docs/design` | [The design](docs/design/cad-foundation.md) with all requirements and decisions, and [the cases that must pass](docs/design/cad-foundation.tests.md) |
+| `docs/design` | The design of [mechanics](docs/design/cad-foundation.md) and [electronics](docs/design/pcb-foundation.md) with all requirements and decisions, and the cases that must pass |
 
 ## License
 
-Allsmith is free software under the [GNU General Public License, version 3](LICENSE). The built program contains other libraries, among them OCCT, FFmpeg and FreeImage. Their licenses are in its `licenses` folder, and `scripts/fetch-sources.ps1` downloads the sources that have to accompany a release.
+Allsmith is free software under the [GNU General Public License, version 3](LICENSE). The built program contains other libraries, among them OCCT, FFmpeg, FreeImage, Freerouting and OpenJDK, and KiCad's symbols and footprints. Their licenses are in its `licenses` folder, and `scripts/fetch-sources.ps1` downloads the sources that have to accompany a release.

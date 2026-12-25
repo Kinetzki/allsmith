@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     fmt::Debug,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -11,10 +12,13 @@ use allsmith_desktop_lib::{
     state::Desktop,
     window::{Answer, Ask, MAIN, StandIn},
 };
+use allsmith_electronics_model::testing::Sample;
+use allsmith_flat_scene::{Mark, SceneUpdate};
+use allsmith_router_client::{RouterError, testing::FakeRouter};
 use allsmith_session::{
     Session, SessionDeps,
     testing::{
-        FakeKernel, MemoryRepository,
+        FakeKernel, MemoryLibrary, MemoryRepository,
         samples::{BoxPart, box_part},
     },
 };
@@ -49,6 +53,7 @@ pub struct Rig {
 pub fn build(
     disk: &TempDir,
     connect: Connect,
+    router: FakeRouter,
     agent_access: bool,
     recent: &[&Path],
     ask: Ask<MockRuntime>,
@@ -61,12 +66,18 @@ pub fn build(
     // The window is made here instead, because its data belongs into the test's own folder.
     context.config_mut().app.windows.clear();
     let app = app::build(mock_builder().manage(StandIn::new(ask)), context, |_, events| {
-        Ok(Desktop::new(connect, production::listen(), SettingsFile::load(file), events))
+        let library = Arc::new(MemoryLibrary::default());
+        Ok(Desktop::new(connect, library, Arc::new(router), production::listen(), SettingsFile::load(file), events))
     })
     .unwrap();
     let page = WebviewWindowBuilder::new(&app, MAIN, Default::default()).data_directory(disk.path().join("web"));
     let page = page.build().unwrap();
     (app, page)
+}
+
+/// For whoever routes nothing.
+pub fn no_router() -> FakeRouter {
+    FakeRouter::new(|_, _| Err(RouterError::Stopped))
 }
 
 pub fn settings_file(disk: &TempDir) -> PathBuf {
@@ -75,15 +86,27 @@ pub fn settings_file(disk: &TempDir) -> PathBuf {
 
 /// Real project folders with the stand-in for the geometry kernel.
 pub fn on_disk() -> Connect {
-    production::connect(Arc::new(FakeKernel::new()))
+    on_disk_with(Arc::new(FakeKernel::new()))
+}
+
+pub fn on_disk_with(kernel: Arc<FakeKernel>) -> Connect {
+    production::connect(kernel, Arc::new(MemoryLibrary::default()))
 }
 
 impl Window {
     pub fn new(connect: impl FnOnce(&Path) -> (Connect, Vec<PathBuf>), agent_access: bool) -> Self {
+        Self::routed_by(no_router(), connect, agent_access)
+    }
+
+    pub fn routed_by(
+        router: FakeRouter,
+        connect: impl FnOnce(&Path) -> (Connect, Vec<PathBuf>),
+        agent_access: bool,
+    ) -> Self {
         let disk = TempDir::new().unwrap();
         let (connect, recent) = connect(disk.path());
         let recent: Vec<_> = recent.iter().map(PathBuf::as_path).collect();
-        let (app, page) = build(&disk, connect, agent_access, &recent, Box::new(|_, _| Answer::Cancel));
+        let (app, page) = build(&disk, connect, router, agent_access, &recent, Box::new(|_, _| Answer::Cancel));
         Self { app, page, disk }
     }
 
@@ -152,7 +175,8 @@ impl Rig {
     /// The project is in the recent list, but not open yet.
     pub fn closed(agent_access: bool) -> Self {
         let repository = Arc::new(MemoryRepository::new());
-        let deps = SessionDeps { kernel: Arc::new(FakeKernel::new()), repository: repository.clone() };
+        let (kernel, library) = (Arc::new(FakeKernel::new()), Arc::new(library()));
+        let deps = SessionDeps { kernel, repository: repository.clone(), library };
         let connect: Connect = Box::new(move |_| Ok(deps.clone()));
         let mut folder = PathBuf::new();
         let window = Window::new(
@@ -172,8 +196,22 @@ impl Rig {
     }
 
     pub fn snapshot(&self) -> Value {
-        self.window.call("query_snapshot", json!({}))
+        self.window.call("query_snapshot", json!({ "known": null }))["snapshot"].take()
     }
+
+    /// With the pieces that the web view does not have.
+    pub fn flat_scene(&self, request: &Value, known: &BTreeMap<String, Mark>) -> SceneUpdate {
+        let answer = self.window.answer("flat_scene_changes", json!({ "request": request, "known": known })).unwrap();
+        let InvokeResponseBody::Raw(bytes) = answer else { panic!("scenes must not travel as JSON") };
+        SceneUpdate::decode(&bytes).unwrap()
+    }
+}
+
+/// With the parts of the sample circuit.
+fn library() -> MemoryLibrary {
+    let Sample { symbols, footprints, .. } = Sample::new();
+    let symbols = symbols.into_iter().map(Arc::unwrap_or_clone);
+    MemoryLibrary::new(symbols, footprints.into_iter().map(Arc::unwrap_or_clone))
 }
 
 /// The project as a crash would leave it on disk. The running app keeps its lock on the original.

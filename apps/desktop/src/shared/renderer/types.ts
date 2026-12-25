@@ -1,0 +1,93 @@
+import type { ShapeKind } from "../contract";
+
+export type StandardView = "front" | "back" | "left" | "right" | "top" | "bottom" | "isometric";
+export type Projection = "orthographic" | "perspective";
+
+/** `index` is the position among the faces or edges of the body's topology. */
+export interface Pick {
+  body: string;
+  kind: ShapeKind;
+  index: number;
+}
+
+/** What can be lit up: a face, an edge, or all faces of a body. */
+export type Highlight = Pick | { body: string; kind: "body"; index: 0 };
+
+/** What both kinds of view can do. Positions are CSS pixels from the top left. */
+interface CanvasRenderer {
+  readonly backend: "webgpu" | "webgl2";
+  resize(cssWidth: number, cssHeight: number, pixelRatio: number): void;
+  pan(dx: number, dy: number): void;
+  zoom(factor: number, x: number, y: number): void;
+  fit(): void;
+  render(): void;
+  free(): void;
+}
+
+/** Shows solid bodies. */
+export interface Renderer extends CanvasRenderer {
+  setScene(bytes: Uint8Array): void;
+  updateBodies(bytes: Uint8Array): void;
+  removeBody(id: string): void;
+  orbit(dx: number, dy: number): void;
+  setStandardView(name: StandardView): void;
+  setProjection(projection: Projection): void;
+  lookAtPlane(origin: Float32Array, normal: Float32Array, up: Float32Array): void;
+  pick(x: number, y: number): Pick | undefined;
+  setHighlight(hover: Highlight | undefined, selected: Highlight[]): void;
+  viewProjection(): Float32Array;
+}
+
+/** Shows a page or a board, in millimetres with y pointing up. */
+export interface FlatRenderer extends CanvasRenderer {
+  /**
+   * Shows the scene that an update leads to. Only the first one, and the first after `clear`, moves the
+   * camera, to show all of it. Throws and changes nothing when the update does not follow on `marks`.
+   */
+  update(bytes: Uint8Array): void;
+  /** Tells which content each piece of the picture has, by the piece's name. */
+  marks(): Record<string, string>;
+  /** Forgets the scene, the highlight, the preview and the lines above it. */
+  clear(): void;
+  /** Brings a place into view, as soon as there is a scene. With `isClose` it also comes as near as `radius`. */
+  show(x: number, y: number, radius: number, isClose: boolean): void;
+  /** The names of the items there, uppermost first. */
+  pick(x: number, y: number): string[];
+  /** Where a pixel lies on the page or board. */
+  position(x: number, y: number): Float64Array;
+  /** Stays over updates, and waits for items that are not in the scene yet. */
+  setHighlight(hover: string | undefined, selected: string[]): void;
+  /** Shows an encoded scene above the picture, in place of the last preview. Throws when it is damaged. */
+  setPreview(bytes: Uint8Array): void;
+  /** Takes items out of the picture and shows them as the preview instead, also over updates. */
+  lift(items: string[]): void;
+  /**
+   * Where the preview lies, counted from where it lay at first: mirrored left to right at the vertical line
+   * through (x, y), then turned counterclockwise around (x, y), then moved.
+   */
+  placePreview(dx: number, dy: number, degrees: number, mirrored: boolean, x: number, y: number): void;
+  /** What was lifted is back in the picture with the same frame. */
+  clearPreview(): void;
+  /**
+   * Lines above everything else, each as x and y of both ends and its width. `counts` says how many of them have
+   * each of the colours, which are four bytes each. A width of 0 is as thin as the screen allows.
+   */
+  setGuides(colors: Uint8Array, counts: Uint32Array, strokes: Float32Array): void;
+  /** Points with this distance, starting at (0, 0). Stays over `clear`. */
+  setGrid(step: number | undefined): void;
+}
+
+/**
+ * The renderer calls `redraw` when a frame is due that nobody asked for. `render` then shows the picture
+ * on a graphics device that replaced a lost one, or throws why it no longer can.
+ */
+export type Create<R> = (canvas: HTMLCanvasElement, redraw: () => void) => Promise<R>;
+
+export type CreateRenderer = Create<Renderer>;
+export type CreateFlatRenderer = Create<FlatRenderer>;
+
+export interface RendererModule {
+  default(): Promise<unknown>;
+  Viewport: { create: CreateRenderer };
+  FlatViewport: { create: CreateFlatRenderer };
+}

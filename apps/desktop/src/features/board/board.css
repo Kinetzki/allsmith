@@ -1,0 +1,204 @@
+/* With all names, the tools would not fit beside each other. The tooltip still says what they are called. */
+@media (max-width: 1200px) {
+  .bd-toolbar .ui-tool-button {
+    position: relative;
+    min-width: 34px;
+  }
+
+  .bd-toolbar .ui-tool-button > span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
+/* A board can have dozens of layers, and what is selected should stay in sight below them. */
+.bd-layers {
+  overflow: hidden auto;
+  max-height: clamp(120px, 100vh - 440px, 45vh);
+  padding: 0 4px;
+}
+
+.bd-layers li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+  border-radius: var(--radius);
+}
+
+.bd-layers li:hover {
+  background: var(--surface-hover);
+}
+
+.bd-layers li:has([aria-pressed="true"]) {
+  background: var(--surface-active);
+}
+
+.bd-layers input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.bd-color {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.bd-layers button {
+  flex: 1;
+  overflow: hidden;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bd-connections {
+  padding: 2px var(--gap-3) var(--gap-2);
+}
+
+.bd-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.bd-chosen {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bd-chosen select {
+  height: 22px;
+  max-width: 128px;
+  padding: 0 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-input);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.bd-options {
+  display: grid;
+  gap: var(--gap-2);
+  width: 220px;
+  padding: var(--gap-2) var(--gap-3);
+}
+
+.bd-options + .bd-options {
+  border-top: 1px solid var(--line-soft);
+}
+
+/* As high for every tab, so that the tabs stay where they are. */
+.bd-setup {
+  display: flex;
+  flex-direction: column;
+  height: min(560px, calc(100vh - 200px));
+}
+
+.bd-setup > [role="tabpanel"] {
+  flex: 1;
+  overflow: hidden auto;
+  min-height: 0;
+}
+
+.bd-settings {
+  display: grid;
+  gap: var(--gap-3);
+  padding: var(--gap-3) var(--gap-1);
+}
+
+.bd-settings fieldset {
+  display: grid;
+  gap: var(--gap-2);
+  margin: 0;
+  padding: var(--gap-2) var(--gap-3) var(--gap-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+.bd-settings legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.bd-settings p {
+  margin: 0;
+}
+
+.bd-settings .ui-field {
+  grid-template-columns: 128px minmax(0, 1fr);
+}
+
+.bd-settings .ui-button {
+  justify-self: start;
+}
+
+.bd-settings .bd-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-2) var(--gap-4);
+}
+
+.bd-nets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-nets li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+.bd-router {
+  width: 300px;
+}
+
+.bd-router .ui-facts {
+  padding: 0;
+}
+
+.bd-router p > .ui-icon {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+
+.bd-warning > .ui-icon {
+  color: var(--warning);
+}
+
+.bd-result {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.bd-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}

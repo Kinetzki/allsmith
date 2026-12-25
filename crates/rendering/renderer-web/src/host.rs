@@ -8,7 +8,7 @@ use std::{
     task::Poll,
 };
 
-use allsmith_renderer::{Backend, RenderError, Screen, Trouble, Viewport};
+use allsmith_renderer::{Backend, Drawable, RenderError, Screen, Trouble};
 use js_sys::{Function, Promise};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -20,23 +20,23 @@ const FRAME_BUDGET_MS: f64 = 1000.0 / 60.0;
 /// How long the last picture may stand still before the user is told that the graphics device is gone.
 const REPLACEMENT_LIMIT_MS: i32 = 5000;
 
-pub struct Host {
-    pub viewport: Viewport,
+pub struct Host<V: Drawable> {
+    pub viewport: V,
     pub backend: Backend,
     canvas: HtmlCanvasElement,
     /// Absent while a lost device is being replaced.
-    screen: Option<Screen>,
+    screen: Option<Screen<V>>,
     /// Why nothing more is drawn. Only a new host helps.
     failure: Option<RenderError>,
 }
 
-impl Host {
+impl<V: Drawable + Default> Host<V> {
     /// Calls `redraw` when a frame is due that nobody asked for.
     pub async fn open(canvas: HtmlCanvasElement, redraw: Function) -> Result<Rc<RefCell<Self>>, RenderError> {
         let screen = Screen::open(&canvas).await?;
         console::info_1(&format!("allsmith: drawing with {}", screen.adapter()).into());
         let host = Rc::new(RefCell::new(Self {
-            viewport: Viewport::default(),
+            viewport: V::default(),
             backend: screen.backend(),
             canvas,
             screen: Some(screen),
@@ -65,7 +65,7 @@ impl Host {
 
 /// Replaces the screen after every loss, until the host is gone or nothing more can be drawn. Either way a
 /// frame is due, which shows the picture again or reports the failure.
-async fn keep_drawable(host: Weak<RefCell<Host>>, redraw: Function) {
+async fn keep_drawable<V: Drawable>(host: Weak<RefCell<Host<V>>>, redraw: Function) {
     while let Some(trouble) = watch(&host) {
         let outcome = match trouble.await {
             Trouble::Lost(reason) => replace_screen(&host, &reason).await,
@@ -81,7 +81,7 @@ async fn keep_drawable(host: Weak<RefCell<Host>>, redraw: Function) {
     }
 }
 
-async fn replace_screen(host: &Weak<RefCell<Host>>, reason: &str) -> Result<(), RenderError> {
+async fn replace_screen<V: Drawable>(host: &Weak<RefCell<Host<V>>>, reason: &str) -> Result<(), RenderError> {
     let Some((canvas, backend)) = host.upgrade().map(|host| {
         let mut host = host.borrow_mut();
         host.screen = None;
@@ -102,7 +102,7 @@ async fn replace_screen(host: &Weak<RefCell<Host>>, reason: &str) -> Result<(), 
 }
 
 /// Nothing when there is no device in time.
-async fn reopen(canvas: &HtmlCanvasElement, backend: Backend) -> Option<Screen> {
+async fn reopen<V: Drawable>(canvas: &HtmlCanvasElement, backend: Backend) -> Option<Screen<V>> {
     let screen = within(REPLACEMENT_LIMIT_MS, async {
         if backend == Backend::WebGl2 {
             context_restored(canvas).await;
@@ -137,7 +137,7 @@ fn now() -> f64 {
 }
 
 /// Nothing when the host is gone or has given up.
-fn watch(host: &Weak<RefCell<Host>>) -> Option<impl Future<Output = Trouble> + use<>> {
+fn watch<V: Drawable>(host: &Weak<RefCell<Host<V>>>) -> Option<impl Future<Output = Trouble> + use<V>> {
     let host = host.upgrade()?;
     let host = host.borrow();
     let screen = host.screen.as_ref().filter(|_| host.failure.is_none())?;

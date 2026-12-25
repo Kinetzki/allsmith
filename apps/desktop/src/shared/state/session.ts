@@ -1,14 +1,24 @@
 import type {
+  BoardId,
   ChangedItem,
   ChangeOutcome,
+  CheckedItem,
+  CircuitId,
+  CircuitStep,
   Command,
+  ComponentId,
+  Motion,
   PartId,
+  Problem,
   ProjectInfo,
   RecoveryAnswer,
   SessionEvent,
   Snapshot,
 } from "../contract";
 import { backend } from "../ipc/backend";
+import { type Failure, toFailure } from "../ipc/failure";
+import type { ProjectItem } from "../model/projectItems";
+import { oneAtATime } from "./oneAtATime";
 import { createStore, useStore } from "./store";
 
 interface AgentChange {
@@ -30,6 +40,7 @@ interface SessionState {
 }
 
 type ChangedListener = (changed: ChangedItem[], revision: number) => void;
+type ShapesListener = (boards: BoardId[]) => void;
 
 const NO_PROJECT = { project: null, snapshot: null, agentRunning: null, agentChange: null };
 
@@ -37,37 +48,52 @@ export const session = createStore<SessionState>({ ...NO_PROJECT, epoch: 0, pend
 
 export const useSession = <S>(select: (state: SessionState) => S): S => useStore(session, select);
 export const useProject = () => useSession((state) => state.snapshot?.project ?? null);
+/** Whether a change of the user is still on its way. */
+export const isChanging = (): boolean => session.get().pending > 0;
 
 const changedListeners = new Set<ChangedListener>();
 
-/** Tells what was changed, by anyone, after the snapshot was refreshed. */
+/**
+ * Tells what was changed, by anyone, after the snapshot was refreshed. A board is named once more when its
+ * copper areas and its check have caught up with the change.
+ */
 export function onChanged(listener: ChangedListener): () => void {
   changedListeners.add(listener);
   return () => changedListeners.delete(listener);
 }
 
-let refreshing: Promise<void> | null = null;
-let refreshAgain = false;
+export const onItemChanged = (item: ProjectItem, listener: () => void): (() => void) =>
+  onChanged((changed) => {
+    if (changed.some((one) => one.type === item.type && one.id === item.id)) listener();
+  });
 
-/** Fetches the current snapshot. Calls that overlap share one more fetch. */
-function refresh(): Promise<void> {
-  if (refreshing) {
-    refreshAgain = true;
-    return refreshing;
-  }
-  refreshing = (async () => {
-    try {
-      do {
-        refreshAgain = false;
-        const snapshot = await backend.query.snapshot();
-        if (session.get().project) session.set({ snapshot });
-      } while (refreshAgain);
-    } finally {
-      refreshing = null;
-    }
-  })();
-  return refreshing;
+function tellChanged(changed: ChangedItem[], revision: number): void {
+  for (const listener of [...changedListeners]) listener(changed, revision);
 }
+
+type RefusedListener = (failure: Failure) => void;
+
+const refusedListeners = new Set<RefusedListener>();
+
+/** Tells what the app said to a change of the user that it did not carry out. The one who sent it hears it as well. */
+export function onRefused(listener: RefusedListener): () => void {
+  refusedListeners.add(listener);
+  return () => refusedListeners.delete(listener);
+}
+
+const shapesListeners = new Set<ShapesListener>();
+
+/** Tells when 3D shapes of components are ready, so that assemblies with these boards look different now. */
+export function onShapesLoaded(listener: ShapesListener): () => void {
+  shapesListeners.add(listener);
+  return () => shapesListeners.delete(listener);
+}
+
+/** Fetches the current snapshot. */
+const refresh = oneAtATime(async () => {
+  const snapshot = await backend.query.snapshot(session.get().snapshot);
+  if (session.get().project) session.set({ snapshot });
+});
 
 export async function enterProject(project: ProjectInfo): Promise<void> {
   session.set({ ...NO_PROJECT, project });
@@ -91,12 +117,16 @@ export async function recover(answer: RecoveryAnswer): Promise<void> {
 }
 
 /** Resolves when the window shows the result, not merely when the session accepted it. */
-async function userChange<T extends ChangeOutcome | null>(change: () => Promise<T>): Promise<T> {
+async function userChange<T>(change: () => Promise<T>): Promise<T> {
   session.set((state) => ({ pending: state.pending + 1 }));
   try {
     const outcome = await change();
     await refresh();
     return outcome;
+  } catch (cause) {
+    const failure = toFailure(cause);
+    for (const listener of [...refusedListeners]) listener(failure);
+    throw failure;
   } finally {
     session.set((state) => ({ pending: state.pending - 1 }));
   }
@@ -108,18 +138,45 @@ let latestChange: Promise<unknown> = Promise.resolve();
  * Sends the user's changes in the order they were asked for, so that undo takes back the last one
  * and saving includes it.
  */
-function inTurn<T>(change: () => Promise<T>): Promise<T> {
+export function inTurn<T>(change: () => Promise<T>): Promise<T> {
   const answer = latestChange.then(change, change);
   latestChange = answer;
   return answer;
 }
 
-export const apply = (commands: Command[], label?: string) =>
-  userChange(() => inTurn(() => backend.change.apply(commands, label)));
-export const undo = () => userChange(() => inTurn(backend.change.undo));
-export const redo = () => userChange(() => inTurn(backend.change.redo));
+type Accepted = (outcome: ChangeOutcome) => void;
+
+/** `onAccepted` hears of the outcome at once, and the caller only when the window shows it. */
+const change = (ask: () => Promise<ChangeOutcome>, onAccepted?: Accepted) =>
+  userChange(() =>
+    inTurn(async () => {
+      const outcome = await ask();
+      onAccepted?.(outcome);
+      return outcome;
+    }),
+  );
+
+export const apply = (commands: Command[], label?: string, onAccepted?: Accepted) =>
+  change(() => backend.change.apply(commands, label), onAccepted);
+export const changeDraft = (circuit: CircuitId, steps: CircuitStep[], label: string, onAccepted?: Accepted) =>
+  change(() => backend.change.draft(circuit, steps, label), onAccepted);
+export const moveOnBoard = (board: BoardId, items: string[], motion: Motion, label: string, onAccepted?: Accepted) =>
+  change(() => backend.change.move(board, items, motion, label), onAccepted);
+/** Finds places for components, or for all that have none. */
+export const arrange = (board: BoardId, components: ComponentId[] | null) =>
+  userChange(() => inTurn(() => backend.change.arrange(board, components)));
+export const undo = () => change(backend.change.undo);
+export const redo = () => change(backend.change.redo);
+export const acceptProblem = (item: CheckedItem, { rule, items }: Problem, note: string) =>
+  userChange(() => inTurn(() => backend.change.acceptProblem(item, rule, items, note)));
+export const takeBackAccepted = (item: CheckedItem, { rule, items }: Problem) =>
+  userChange(() => inTurn(() => backend.change.takeBackAccepted(item, rule, items)));
 /** Asks for the file. Without a part the geometry becomes a new one. */
 export const importStep = (part: PartId | null) => userChange(() => backend.exchange.importStep(part));
+/** Asks for the project and adds what it has to this one. */
+export const openKicad = () => userChange(backend.exchange.openKicad);
+/** Asks for a file with symbols or a footprint and adds them to the project. */
+export const importParts = () => userChange(backend.exchange.importParts);
 
 export async function save(): Promise<void> {
   await inTurn(backend.project.save);
@@ -146,6 +203,12 @@ export async function handleSessionEvent(event: SessionEvent): Promise<void> {
         agentChange: event.actor === "agent" ? { revision: event.revision, label: event.label } : null,
       });
       await refresh();
-      for (const listener of [...changedListeners]) listener(event.changed, event.revision);
+      tellChanged(event.changed, event.revision);
+      return;
+    case "settled":
+      tellChanged([{ type: "board", id: event.board }], event.revision);
+      return;
+    case "shapes_loaded":
+      for (const listener of [...shapesListeners]) listener(event.boards);
   }
 }

@@ -93,12 +93,24 @@
 }
 
 /* Lies over the view, so that the model does not jump each time an agent changes something. */
-.ap-agent {
+.ap-banners {
   position: absolute;
   z-index: 4;
   top: var(--gap-2);
   left: var(--gap-2);
+  display: grid;
+  gap: var(--gap-2);
+  justify-items: start;
   max-width: calc(100% - 150px);
+}
+
+/* What the open tool has to be told takes the upper corner. */
+.ap-main:has(.fl-options) .ap-banners {
+  top: auto;
+  bottom: 40px;
+}
+
+.ap-agent {
   border: 1px solid var(--agent);
   border-radius: 4px;
   background: var(--agent-surface);
@@ -160,6 +172,18 @@
 
 .ap-document {
   min-width: 0;
+  min-height: 0;
+}
+
+/* A line can stand above the view, which takes what is left. */
+.ap-lined {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.ap-lined > :last-child {
+  flex: 1;
   min-height: 0;
 }
 
@@ -290,6 +314,20 @@
   background: var(--surface-input);
   font-family: Consolas, monospace;
   user-select: text;
+}
+
+.ap-errors {
+  display: grid;
+  gap: 6px;
+  max-height: min(280px, 40vh);
+  overflow: auto;
+  padding: var(--gap-2);
+  background: var(--surface-input);
+  user-select: text;
+}
+
+.ap-errors h3 {
+  color: var(--danger);
 }
 
 .ap-broken {

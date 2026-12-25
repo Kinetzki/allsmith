@@ -1,5 +1,6 @@
 export { Button, ErrorNote, IconButton, Section, ToolButton } from "./controls";
 export { Dialog } from "./Dialog";
+export { type Fact, Facts } from "./Facts";
 export { Field, type FieldIds } from "./Field";
 export {
   AngleInput,
@@ -7,9 +8,28 @@ export {
   CountInput,
   LengthInput,
   type Option,
+  PercentInput,
   Select,
   TextInput,
+  type TextInputProps,
 } from "./inputs";
-export { Menu, type MenuEntry } from "./Menu";
+export { LockedWhen } from "./LockedWhen";
+export { Menu } from "./Menu";
+export { type MenuEntry, MenuList } from "./MenuList";
+export { Settling } from "./Settling";
+export {
+  AngleProperty,
+  CheckProperty,
+  CountProperty,
+  LengthProperty,
+  OptionalLengthProperty,
+  PercentProperty,
+  SelectProperty,
+  type Send,
+  TextProperty,
+} from "./properties";
+export { RenameInput } from "./RenameInput";
+export { SkippedFiles } from "./SkippedFiles";
+export { Tabs } from "./Tabs";
 export { useAction } from "./useAction";
 export { isTyping, type Shortcuts, useShortcuts } from "./useShortcuts";

@@ -1,45 +1,52 @@
-import type { BodyId, BodyTopology, PartId, PartTopology } from "../contract";
+import type { BodyId, BodyTopology, Member, PartId, ShownTopology } from "../contract";
 import { backend } from "../ipc/backend";
+import { memberId } from "../model/members";
 import { session } from "./session";
 import { createStore, useStore } from "./store";
 
 interface TopologyState {
-  /** Only what is current. A part is missing while its topology is being read again. */
-  parts: Record<PartId, PartTopology>;
+  /**
+   * By the id of the part or board. Only what is current: one is missing while its topology is being read
+   * again.
+   */
+  known: Record<string, ShownTopology>;
 }
 
-export const topology = createStore<TopologyState>({ parts: {} });
+export const topology = createStore<TopologyState>({ known: {} });
+
+export const topologyOf = (member: Member): ShownTopology | undefined => topology.get().known[memberId(member)];
 
 export const usePartTopology = (part: PartId | undefined) =>
-  useStore(topology, (state) => (part ? state.parts[part]?.topology : undefined));
+  useStore(topology, (state) => (part ? state.known[part]?.topology : undefined));
 
-const wanted = new Map<PartId, number>();
+const wanted = new Map<string, number>();
 
-/** Reads the topology of a part again. The latest call for a part wins. */
-export async function loadTopology(part: PartId): Promise<void> {
-  const ticket = (wanted.get(part) ?? 0) + 1;
-  wanted.set(part, ticket);
-  forget(part);
-  const loaded = await backend.query.topology(part);
-  if (wanted.get(part) === ticket) topology.set(({ parts }) => ({ parts: { ...parts, [part]: loaded } }));
+/** Reads the topology of a part or of a board's plate again. The latest call for one wins. */
+export async function loadTopology(of: Member): Promise<void> {
+  const id = memberId(of);
+  const ticket = (wanted.get(id) ?? 0) + 1;
+  wanted.set(id, ticket);
+  forget(id);
+  const loaded = await backend.query.topology(of);
+  if (wanted.get(id) === ticket) topology.set(({ known }) => ({ known: { ...known, [id]: loaded } }));
 }
 
-function forget(part: PartId): void {
-  topology.set(({ parts }) => {
-    const { [part]: _, ...rest } = parts;
-    return { parts: rest };
+function forget(id: string): void {
+  topology.set(({ known }) => {
+    const { [id]: _, ...rest } = known;
+    return { known: rest };
   });
 }
 
 export const isSameBody = (a: BodyId, b: BodyId) => a.feature === b.feature && a.index === b.index;
 
-export const bodyTopology = (part: PartId, body: BodyId): BodyTopology | undefined =>
-  topology.get().parts[part]?.topology.bodies.find((candidate) => isSameBody(candidate.body, body));
+export const bodyTopology = (member: Member, body: BodyId): BodyTopology | undefined =>
+  topologyOf(member)?.topology.bodies.find((candidate) => isSameBody(candidate.body, body));
 
 let epoch = session.get().epoch;
 session.subscribe(() => {
   const next = session.get();
   if (next.epoch === epoch && next.project) return;
   epoch = next.epoch;
-  if (Object.keys(topology.get().parts).length > 0) topology.set({ parts: {} });
+  if (Object.keys(topology.get().known).length > 0) topology.set({ known: {} });
 });

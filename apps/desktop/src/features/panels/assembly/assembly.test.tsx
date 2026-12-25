@@ -6,6 +6,7 @@ import { fill, holdBackChanges, press, submit } from "../../../../test/support/f
 import { readable } from "../../../../test/support/ids";
 import { settle } from "../../../../test/support/open";
 import { IDS } from "../../../dev/sample";
+import { completeUpdate } from "../../../dev/snapshotUpdate";
 import { startTask, workspace } from "../../../shared/state/workspace";
 import { type Quaternion, toQuaternion, toTurns, type Turns } from "./rotation";
 
@@ -61,7 +62,7 @@ describe("T-PANEL-04 parts", () => {
     if (isBroken) {
       const snapshot = fake.snapshot();
       snapshot.assemblies[ASSEMBLY]!.broken_joints[IDS.joint] = "The face it used is gone.";
-      fake.on("query_snapshot", () => snapshot);
+      fake.on("query_snapshot", () => completeUpdate(snapshot));
       await fake.emit({ type: "saved", revision: fake.revision });
       await settle();
     }
@@ -140,7 +141,8 @@ describe("T-PANEL-04 checks", () => {
 
   it("T-PANEL-04 lists overlaps with names and volumes, and marks them once they are outdated", async () => {
     const fake = await open();
-    fake.on("query_interference", () => [{ a: BRACKET, b: PIN, volume: 1234.5 }]);
+    const overlap = { a: BRACKET, a_component: null, b: PIN, b_component: null, volume: 1234.5 };
+    fake.on("query_interference", () => ({ overlaps: [overlap], unknown_heights: [], boxes: [], without_body: {} }));
     press("Interference");
     await settle();
     expect(fake.calls.at(-1)?.args).toEqual({ assembly: ASSEMBLY });

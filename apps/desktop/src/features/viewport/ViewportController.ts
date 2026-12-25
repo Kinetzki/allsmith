@@ -1,6 +1,7 @@
 import type { ModelRef } from "../../shared/contract";
 import { type Camera, type Focus, projectToScreen } from "../../shared/geometry/camera";
-import type { Pick, Projection, Renderer, StandardView } from "./renderer/types";
+import { FrameDrawer } from "../../shared/renderer/FrameDrawer";
+import type { Highlight, Pick, Projection, Renderer, StandardView } from "../../shared/renderer/types";
 import { SceneSync, type SyncResult } from "./scene/SceneSync";
 
 /** How much of the window something fills when the camera frames it. */
@@ -13,21 +14,18 @@ const FILL = 0.6;
 export class ViewportController {
   private readonly scene: SceneSync;
   private readonly cameraListeners = new Set<() => void>();
-  private frame: number | undefined;
+  private readonly drawer: FrameDrawer;
   private size = { width: 1, height: 1 };
   private camera: Camera;
   private isEmpty = true;
   private renderer: Renderer | undefined;
-  private isBroken = false;
   /** Revisions of the bodies on screen, of the last change to their model and of the last change to anything. */
   private revisions = { picture: -1, model: 0, project: 0 };
 
   /** `onLost` is told why when the picture can no longer be drawn, which is not tried again. */
-  constructor(
-    renderer: Renderer,
-    private readonly onLost: (reason: unknown) => void,
-  ) {
+  constructor(renderer: Renderer, onLost: (reason: unknown) => void) {
     this.renderer = renderer;
+    this.drawer = new FrameDrawer(() => this.renderer?.render(), onLost);
     this.scene = new SceneSync({
       setScene: (bytes) => this.renderer?.setScene(bytes),
       updateBodies: (bytes) => this.renderer?.updateBodies(bytes),
@@ -50,6 +48,11 @@ export class ViewportController {
     if (result.isNewModel) this.renderer?.fit();
     this.cameraChanged();
     return result;
+  }
+
+  /** The ids of all bodies in the picture that start like this. */
+  bodiesOf(start: string): string[] {
+    return this.scene.bodiesOf(start);
   }
 
   /** To be called first with the state that a model is opened at, and then for every change in order. */
@@ -117,27 +120,17 @@ export class ViewportController {
     return this.renderer?.pick(x, y);
   }
 
-  highlight(hover: Pick | undefined, selected: Pick[]): void {
+  highlight(hover: Highlight | undefined, selected: Highlight[]): void {
     this.renderer?.setHighlight(hover, selected);
     this.invalidate();
   }
 
-  /** Draws with the next frame. */
   invalidate(): void {
-    if (!this.renderer || this.isBroken) return;
-    this.frame ??= requestAnimationFrame(() => {
-      this.frame = undefined;
-      try {
-        this.renderer?.render();
-      } catch (cause) {
-        this.isBroken = true;
-        this.onLost(cause);
-      }
-    });
+    this.drawer.invalidate();
   }
 
   dispose(): void {
-    if (this.frame !== undefined) cancelAnimationFrame(this.frame);
+    this.drawer.stop();
     this.cameraListeners.clear();
     this.renderer?.free();
     this.renderer = undefined;

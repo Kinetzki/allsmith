@@ -3,8 +3,9 @@
 use std::collections::BTreeMap;
 
 use allsmith_doc_model::{AxisRef, EntityId, ExtrudeDirection, FeatureId};
-use allsmith_occt_bridge::{Built, Frame, Origin, Profile, Relation, Segment, SegmentKind, Shape};
+use allsmith_occt_bridge::{Built, Frame, Origin, Profile, Relation, Shape};
 use allsmith_shape_refs::names::blend_name;
+use allsmith_sketch_outline::{Segment, SegmentKind, range};
 use glam::DVec3;
 
 use super::combine;
@@ -30,17 +31,17 @@ struct Outline {
 impl Outline {
     fn new(state: &PartState, sketch: FeatureId, shift: f64) -> Result<(Self, Frame)> {
         let placed = state.sketch(sketch)?;
-        let profile = sketch::profile(&placed.sketch).map_err(Rejection::from)?;
+        let regions = allsmith_sketch_outline::profile(&placed.sketch).map_err(Rejection::from)?;
         let origin = DVec3::from_array(placed.frame.origin) + DVec3::from_array(placed.frame.normal) * shift;
         let frame = Frame { origin: origin.to_array(), ..placed.frame };
         let Profile { shape, edges } =
-            allsmith_occt_bridge::profile(&frame, &profile.regions).map_err(Rejection::from)?;
-        let mut entities = profile.entities.clone();
-        for (entity, edge) in profile.entities.iter().zip(edges) {
-            entities[edge as usize] = *entity;
+            allsmith_occt_bridge::profile(&frame, &sketch::regions(&regions)).map_err(Rejection::from)?;
+        let (segments, mut entities): (Vec<Segment>, Vec<EntityId>) =
+            sketch::curves(&regions).map(|curve| (curve.segment, curve.entity)).unzip();
+        for (curve, edge) in sketch::curves(&regions).zip(edges) {
+            entities[edge as usize] = curve.entity;
         }
-        let segments = profile.regions.into_iter().flat_map(|region| region.loops).flat_map(|line| line.segments);
-        Ok((Self { shape, segments: segments.collect(), entities }, frame))
+        Ok((Self { shape, segments, entities }, frame))
     }
 
     /// The sketch entity behind the edge that a face comes from.
@@ -50,7 +51,7 @@ impl Outline {
 
     fn middle(&self, frame: &Frame) -> DVec3 {
         let middle = [0, 1].map(|axis| {
-            let (low, high) = sketch::range(&self.segments, |at| at[axis]);
+            let (low, high) = range(&self.segments, |at| at[axis]);
             low.midpoint(high)
         });
         on_plane(frame, middle)
@@ -120,7 +121,7 @@ fn check_beside_axis(segments: &[Segment], frame: &Frame, axis: &Axis) -> Result
     }
     let outward = direction.cross(normal);
     let side = |at: [f64; 2]| (on_plane(frame, at) - from).dot(outward);
-    let (low, high) = sketch::range(segments, side);
+    let (low, high) = range(segments, side);
     if low < -FLAT && high > FLAT {
         return Err(rejected("the profile crosses the axis"));
     }
@@ -134,9 +135,10 @@ pub fn sweep(state: &PartState, feature: FeatureId, profile: FeatureId, path: Fe
     let height = |at| (on_plane(&placed.frame, at) - origin).dot(normal);
     let middle = outline.middle(&frame);
     let from_middle = |at| on_plane(&placed.frame, at).distance(middle);
-    let path = sketch::path(&placed.sketch, height, from_middle).map_err(Rejection::from)?;
+    let path = allsmith_sketch_outline::path(&placed.sketch, height, from_middle).map_err(Rejection::from)?;
     check_turns(&outline.segments, &frame, &path.segments, &placed.frame)?;
-    let spine = allsmith_occt_bridge::path(&placed.frame, &path.segments).map_err(Rejection::from)?;
+    let spine =
+        allsmith_occt_bridge::path(&placed.frame, &sketch::segments(&path.segments)).map_err(Rejection::from)?;
     let built =
         allsmith_occt_bridge::sweep(&outline.shape, &spine).attempt("the profile could not be swept along the path")?;
     let swept = name_swept(built, feature, |origin| {
@@ -156,12 +158,12 @@ pub fn sweep(state: &PartState, feature: FeatureId, profile: FeatureId, path: Fe
 /// complaint.
 fn check_turns(profile: &[Segment], frame: &Frame, path: &[Segment], path_frame: &Frame) -> Result<()> {
     let start = on_plane(path_frame, path[0].start);
-    let tangent = on_plane(path_frame, sketch::direction(&path[0])) - on_plane(path_frame, [0.0; 2]);
+    let tangent = on_plane(path_frame, path[0].direction()) - on_plane(path_frame, [0.0; 2]);
     let left = DVec3::from_array(path_frame.normal).cross(tangent);
     let normal = DVec3::from_array(frame.normal);
     // Towards the centre within the profile's plane, which may stand at an angle to the path.
     let inward = left - tangent * (normal.dot(left) / normal.dot(tangent));
-    let (low, high) = sketch::range(profile, |at| (on_plane(frame, at) - start).dot(inward));
+    let (low, high) = range(profile, |at| (on_plane(frame, at) - start).dot(inward));
     for turn in path.iter().filter(|segment| segment.kind != SegmentKind::Line) {
         let reach = if turn.clockwise { -low } else { high };
         if reach > turn.radius + FLAT {

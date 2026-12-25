@@ -1,0 +1,25 @@
+[package]
+name = "allsmith-circuit-drafter"
+description = "Turns names of parts and pins into edits of a schematic."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-doc-model.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+schemars.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-flat-view.workspace = true
+allsmith-netlister.workspace = true
+serde_json.workspace = true

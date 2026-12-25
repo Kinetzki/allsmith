@@ -1,0 +1,22 @@
+[package]
+name = "allsmith-copper-geometry"
+description = "Answers where copper lies."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Boards that are drawn piece by piece, for the tests of everything that works with copper.
+testing = ["allsmith-electronics-model/testing"]
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+rstar = "0.14"
+
+[dev-dependencies]
+allsmith-copper-geometry = { path = ".", features = ["testing"] }

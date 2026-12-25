@@ -1,7 +1,10 @@
+import { useEffect } from "react";
+
 import type { IconName } from "../../shared/icons/paths";
 import { Button, IconButton, ToolButton, useShortcuts } from "../../shared/ui";
-import { chooseTool, type SketchRef, type SketchTool, useEditor } from "./editor";
+import { chooseTool, editor, type SketchRef, type SketchTool, useEditor } from "./editor";
 import { CONSTRAINT_TOOLS } from "./model/constraints";
+import { NO_DRAFT } from "./model/drafting";
 import { useSketchCommands } from "./useSketchCommands";
 
 const TOOLS: { tool: SketchTool & IconName; label: string; key: string }[] = [
@@ -18,11 +21,18 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
   const construction = useEditor((state) => state.construction);
   const commands = useSketchCommands(target);
 
+  const { isLocked } = commands;
+
+  useEffect(() => {
+    if (isLocked) editor.set({ tool: "select", draft: NO_DRAFT, input: null, isMoving: false });
+  }, [isLocked]);
   useShortcuts({
-    ...Object.fromEntries(TOOLS.map(({ tool, key }) => [key.toLowerCase(), () => chooseTool(tool)])),
-    d: commands.addDimension,
-    x: commands.toggleConstruction,
-    Delete: commands.remove,
+    ...(!isLocked && {
+      ...Object.fromEntries(TOOLS.map(({ tool, key }) => [key.toLowerCase(), () => chooseTool(tool)])),
+      d: commands.addDimension,
+      x: commands.toggleConstruction,
+      Delete: commands.remove,
+    }),
     Escape: commands.stepBack,
   });
 
@@ -35,6 +45,7 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
           label={label}
           shortcut={key}
           active={active === tool}
+          disabled={isLocked}
           onClick={() => chooseTool(tool)}
         />
       ))}
@@ -43,6 +54,7 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
         label="Construction"
         shortcut="X"
         active={construction}
+        disabled={isLocked}
         onClick={() => void commands.toggleConstruction()}
       />
       <span className="ui-toolbar-divider" />

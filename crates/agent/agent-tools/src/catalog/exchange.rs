@@ -2,17 +2,22 @@
 
 use std::{collections::BTreeSet, path::Path};
 
-use allsmith_doc_model::PartId;
-use allsmith_session::{Actor, ExportFormat, ExportRequest, Snapshot};
+use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, DrawingId, ModelRef, PartId};
+use allsmith_session::{
+    Actor, ExportFormat, ExportRequest, ExportTarget, ImportedParts, OpenedKicad, Snapshot, is_part_file,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::model::ItemRef;
+use super::assemblies::boxed;
 use crate::{
     AgentTools, ToolOutput,
     changes::{self, to_json},
+    checks::Earlier,
+    pages,
     tool::{Outcome, Tool},
+    workspace::Live,
 };
 
 const IMPORT_STEP: &str = "\
@@ -23,10 +28,35 @@ change afterwards.
 
 Example: import_step {base_revision, path: \"vendor/motor.step\"}";
 
+const IMPORT_KICAD: &str = "\
+Brings in a project of KiCad 8, 9 or 10: the schematic with all sheets as a circuit, the board, and the symbols and \
+footprints that they use. `path` names its .kicad_pro, .kicad_sch or .kicad_pcb file. Like every file that it refers \
+to, it must lie inside the project folder. The files of KiCad are only read.
+
+The reply has the new `circuit` and `board`, null where there is none, and two lists, each with its `total` and the \
+`first` entries. `left_out`: what allsmith does not know, how often it is there, and where first. `differences`: where \
+schematic and board contradicted each other. Footprints are now those of the board, everything else follows the \
+schematic.
+
+A .kicad_sym or .kicad_mod file gives its symbols (at most 100) or its footprint instead. They are called `Own:` and \
+their name, as listed in `symbols` and `footprints`, and are used like parts of the library.
+
+Errors: KICAD_UNREADABLE and KICAD_VERSION, with the file in the details.
+
+Example: import_kicad {base_revision, path: \"vendor/blinker/blinker.kicad_pro\"}";
+
 const EXPORT_FILE: &str = "\
-Writes a file inside the project folder and returns its `path`. Formats: step and stl for a part or assembly, pdf and \
-dxf for a drawing. The file name has to end in .step or .stp, .stl, .pdf or .dxf to match. Relative paths start at the \
-project folder. An existing file is only replaced with `overwrite` true. This does not save the project.
+Writes a file inside the project folder and returns its `path`. Formats: step and stl for a part or assembly, pdf for \
+a drawing or circuit, dxf for a drawing, fabrication for a board: one zip file with all that a manufacturer needs. The \
+file name has to end in .step or .stp, .stl, .pdf, .dxf or .zip to match. Relative paths start at the project folder. \
+An existing file is only replaced with `overwrite` true. This does not save the project.
+
+Format kicad writes a circuit and its board, whichever of them you name, as a project of KiCad 10. `path` names its new \
+folder, after which its files are called. The reply lists as `left_out` what KiCad has no place for. A folder with \
+files that allsmith did not write is never replaced.
+
+BOARD_HAS_PROBLEMS: a board or its schematic with errors gives no factory files. Correct them, get_problems lists \
+all. Set `despite_problems` only when the user wants the files anyway.
 
 Example: export_file {item: {type: \"part\", id: \"<uuid>\"}, format: \"step\", path: \"exports/bracket.step\"}";
 
@@ -42,17 +72,51 @@ struct ImportStep {
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct ImportKicad {
+    /// The `revision` of the last result you read.
+    base_revision: u64,
+    path: String,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", content = "id", rename_all = "snake_case")]
+enum Exported {
+    Part(PartId),
+    Assembly(AssemblyId),
+    Drawing(DrawingId),
+    Circuit(CircuitId),
+    Board(BoardId),
+}
+
+impl From<Exported> for ExportTarget {
+    fn from(item: Exported) -> Self {
+        match item {
+            Exported::Part(id) => Self::Model(ModelRef::Part(id)),
+            Exported::Assembly(id) => Self::Model(ModelRef::Assembly(id)),
+            Exported::Drawing(id) => Self::Drawing(id),
+            Exported::Circuit(id) => Self::Circuit(id),
+            Exported::Board(id) => Self::Board(id),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ExportFile {
-    item: ItemRef,
+    item: Exported,
     format: ExportFormat,
     path: String,
     #[serde(default)]
     overwrite: bool,
+    /// For fabrication.
+    #[serde(default)]
+    despite_problems: bool,
 }
 
 pub fn tools() -> Vec<Tool> {
     vec![
         Tool::app("import_step", IMPORT_STEP, import_step).additive(),
+        Tool::app("import_kicad", IMPORT_KICAD, import_kicad).additive(),
         Tool::app("export_file", EXPORT_FILE, export_file),
     ]
 }
@@ -75,19 +139,55 @@ fn import_step(tools: &AgentTools, arguments: ImportStep) -> Outcome<ToolOutput>
     Ok(ToolOutput::Json { value: changes::describe(&snapshot, &outcome, vec![("features", json!(new))])? })
 }
 
+fn import_kicad(tools: &AgentTools, arguments: ImportKicad) -> Outcome<ToolOutput> {
+    let ImportKicad { base_revision, path } = arguments;
+    let (session, path) = (tools.session(), Path::new(&path));
+    if is_part_file(path) {
+        let imported = session.import_parts(Actor::Agent, Some(base_revision), path)?;
+        let ImportedParts { outcome, symbols, footprints, left_out } = imported;
+        let more = vec![
+            ("symbols", json!(symbols)),
+            ("footprints", json!(footprints)),
+            ("left_out", pages::first_of(&left_out)?),
+        ];
+        return Ok(ToolOutput::Json { value: changes::describe(&session.snapshot(), &outcome, more)? });
+    }
+    let opened = session.open_kicad(Actor::Agent, Some(base_revision), path)?;
+    let OpenedKicad { outcome, circuit, board, left_out, differences } = opened;
+    let more = vec![
+        ("circuit", json!(circuit)),
+        ("board", json!(board)),
+        ("left_out", pages::first_of(&left_out)?),
+        ("differences", pages::first_of(&differences)?),
+    ];
+    let mut value = changes::describe(&session.snapshot(), &outcome, more)?;
+    Earlier::default().compare(&Live(session), &outcome, &mut value)?;
+    Ok(ToolOutput::Json { value })
+}
+
 fn features(snapshot: &Snapshot) -> impl Iterator<Item = (PartId, allsmith_doc_model::FeatureId)> {
     let parts = snapshot.project.parts.iter();
     parts.flat_map(|part| part.features.iter().map(|feature| (part.id, feature.id)))
 }
 
 fn export_file(tools: &AgentTools, arguments: ExportFile) -> Outcome<ToolOutput> {
-    let ExportFile { item, format, path, overwrite } = arguments;
-    let path = tools.session().export(ExportRequest {
+    let ExportFile { item, format, path, overwrite, despite_problems } = arguments;
+    let written = tools.session().export(ExportRequest {
         actor: Actor::Agent,
         target: item.into(),
         format,
         path: path.into(),
         overwrite,
+        despite_problems,
     })?;
-    Ok(ToolOutput::Json { value: json!({ "path": path }) })
+    let mut value = json!({ "path": written.path });
+    for (name, components) in [("unknown_heights", &written.unknown_heights), ("boxes", &written.boxes)] {
+        if !components.is_empty() {
+            value[name] = json!(boxed(components));
+        }
+    }
+    if !written.left_out.is_empty() {
+        value["left_out"] = pages::first_of(&written.left_out)?;
+    }
+    Ok(ToolOutput::Json { value })
 }

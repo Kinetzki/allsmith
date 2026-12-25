@@ -1,18 +1,25 @@
 //! Carries out validated commands on a copy of the project.
 
+mod electronics;
 mod sketch;
 mod views;
 
+pub(crate) use electronics::{edited_board, edited_circuit, edited_footprint, edited_symbol};
 pub(crate) use sketch::edited_sketch;
 pub(crate) use views::with_edited_view;
+
+use std::{collections::BTreeSet, sync::Arc};
+
+use allsmith_electronics_model::{Circuit, ComponentId};
 
 use crate::{
     Assembly, Command, DocError, Drawing, Feature, FeatureId, FeatureKind, Instance, Joint, JointMotion, Part, Project,
     TitleBlock, Transform,
-    lookup::{find, find_mut, position, remove},
+    lookup::{find_mut, member_name, position, remove},
     naming::name_or_next,
     validate,
 };
+use electronics::renumber_pins;
 use views::delete_view;
 
 /// Validates the command and returns the changed project. The input is never modified.
@@ -62,7 +69,7 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
         }
         Command::DeleteAssembly { assembly } => drop(remove(&mut project.assemblies, *assembly)?),
         Command::AddInstance { assembly, instance } => {
-            let label = find(&project.parts, instance.part)?.name.clone();
+            let label = member_name(project, instance.member)?.to_owned();
             add_instance(find_mut(&mut project.assemblies, *assembly)?, instance, &label);
         }
         Command::DeleteInstance { assembly, instance } => {
@@ -121,8 +128,58 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
         Command::DeleteDimension { drawing, dimension } => {
             remove(&mut find_mut(&mut project.drawings, *drawing)?.dimensions, *dimension)?;
         }
+
+        Command::AddCircuit { circuit } => project.circuits.push(circuit.clone()),
+        Command::RenameCircuit { circuit, name } => {
+            rename(&mut Arc::make_mut(find_mut(&mut project.circuits, *circuit)?).name, name);
+        }
+        Command::DeleteCircuit { circuit } => {
+            remove(&mut project.circuits, *circuit)?;
+            project.boards.retain(|board| board.circuit != Some(*circuit));
+        }
+        Command::EditCircuit { circuit, edits } => {
+            let edited = Arc::new(edited_circuit(project, *circuit, edits)?);
+            let before = std::mem::replace(find_mut(&mut project.circuits, *circuit)?, Arc::clone(&edited));
+            take_off_board(project, &before, &edited);
+        }
+
+        Command::AddBoard { board } => project.boards.push(board.clone()),
+        Command::RenameBoard { board, name } => {
+            rename(&mut Arc::make_mut(find_mut(&mut project.boards, *board)?).name, name);
+        }
+        Command::DeleteBoard { board } => drop(remove(&mut project.boards, *board)?),
+        Command::EditBoard { board, edits } => {
+            let edited = edited_board(project, *board, edits)?;
+            *find_mut(&mut project.boards, *board)? = Arc::new(edited);
+        }
+
+        Command::AddSymbol { symbol } => project.symbols.push(symbol.clone()),
+        Command::EditSymbol { symbol, edits } => {
+            let (corrected, renumbered) = edited_symbol(project, *symbol, edits)?;
+            *find_mut(&mut project.symbols, *symbol)? = Arc::new(corrected);
+            renumber_pins(project, *symbol, &renumbered);
+        }
+        Command::DeleteSymbol { symbol } => drop(remove(&mut project.symbols, *symbol)?),
+        Command::AddFootprint { footprint } => project.footprints.push(footprint.clone()),
+        Command::EditFootprint { footprint, edits } => {
+            let corrected = edited_footprint(project, *footprint, edits)?;
+            *find_mut(&mut project.footprints, *footprint)? = Arc::new(corrected);
+        }
+        Command::DeleteFootprint { footprint } => drop(remove(&mut project.footprints, *footprint)?),
     }
     Ok(())
+}
+
+/// Components that are gone from a circuit lose their place on its board. Their tracks stay (A129).
+fn take_off_board(project: &mut Project, before: &Circuit, after: &Circuit) {
+    let left: BTreeSet<ComponentId> = after.components.iter().map(|component| component.id).collect();
+    let ids = before.components.iter().map(|component| component.id);
+    let gone: BTreeSet<ComponentId> = ids.filter(|id| !left.contains(id)).collect();
+    for board in project.boards.iter_mut().filter(|board| board.circuit == Some(after.id)) {
+        if board.placements.iter().any(|placement| gone.contains(&placement.component)) {
+            Arc::make_mut(board).placements.retain(|placement| !gone.contains(&placement.component));
+        }
+    }
 }
 
 fn rename(name: &mut String, new: &str) {

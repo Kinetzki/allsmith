@@ -8,5 +8,6 @@ mod fake_sketch;
 mod memory_repository;
 pub mod samples;
 
-pub use fake_kernel::{FakeKernel, HeldBuild};
+pub use allsmith_part_library::testing::MemoryLibrary;
+pub use fake_kernel::{FakeKernel, HeldCall};
 pub use memory_repository::MemoryRepository;

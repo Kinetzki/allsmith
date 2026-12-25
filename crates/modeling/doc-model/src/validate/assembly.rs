@@ -2,10 +2,10 @@
 
 use super::{
     links::Links,
-    values::{Check, Within, coordinate, finite, optional_name, shape_ref, transform, unique_ids},
+    values::{Check, Within, coordinate, ensure, finite, optional_name, shape_ref, transform, unique_ids},
 };
 use crate::{
-    Assembly, FrameRef, Instance, Joint, JointFrame, JointMotion, PartId, Project, ShapeKind, ShapeRef, lookup,
+    Assembly, FrameRef, Instance, Joint, JointFrame, JointMotion, Member, Project, ShapeKind, ShapeRef, lookup,
 };
 
 pub(crate) fn assembly(project: &Project, assembly: &Assembly, links: Links) -> Check {
@@ -24,7 +24,7 @@ pub(crate) fn instance(project: &Project, instance: &Instance, links: Links) -> 
     optional_name("name", &instance.name)?;
     transform("placement", &instance.placement)?;
     if links == Links::Live {
-        lookup::find(&project.parts, instance.part)?;
+        lookup::member_name(project, instance.member)?;
     }
     Ok(())
 }
@@ -41,7 +41,7 @@ fn frame(project: &Project, assembly: &Assembly, frame: &JointFrame, links: Link
     let instance = lookup::find(&assembly.instances, frame.instance)?;
     match &frame.at {
         FrameRef::Origin => Ok(()),
-        FrameRef::Shape { shape } => model_shape(project, instance.part, "at.shape", shape, links),
+        FrameRef::Shape { shape } => model_shape(project, instance.member, "at.shape", shape, links),
     }
 }
 
@@ -62,12 +62,22 @@ fn motion(motion: &JointMotion) -> Check {
     }
 }
 
-/// A face or edge of a finished part, as joints and dimensions use them.
-pub(crate) fn model_shape(project: &Project, part: PartId, field: &str, shape: &ShapeRef, links: Links) -> Check {
+/// A face or edge of a finished part or of a board's plate, as joints and dimensions use them.
+pub(crate) fn model_shape(project: &Project, of: Member, field: &str, shape: &ShapeRef, links: Links) -> Check {
     shape_ref(field, shape, &[ShapeKind::Face, ShapeKind::Edge])?;
     if links == Links::MayBeBroken {
         return Ok(());
     }
-    let part = lookup::find(&project.parts, part)?;
-    shape.features().into_iter().try_for_each(|creator| lookup::find(&part.features, creator).map(drop))
+    match of {
+        Member::Part(part) => {
+            let part = lookup::find(&project.parts, part)?;
+            shape.features().into_iter().try_for_each(|creator| lookup::find(&part.features, creator).map(drop))
+        }
+        Member::Board(board) => {
+            lookup::find(&project.boards, board)?;
+            // The whole plate is named after its board, as if that were the only step in it.
+            let is_its_own = shape.features().iter().all(|creator| creator.0 == board.0);
+            ensure(is_its_own, field, "must be a face or edge of the board")
+        }
+    }
 }

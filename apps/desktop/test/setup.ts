@@ -2,13 +2,16 @@ import { clearMocks } from "@tauri-apps/api/mocks";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
+import { createWasmFlatRenderer, createWasmRenderer } from "../src/shared/renderer/wasm";
+import { dropPartRequest } from "../src/shared/state/partRequest";
 import { selection } from "../src/shared/state/selection";
 import { leaveProject } from "../src/shared/state/session";
 import { openDocument } from "../src/shared/state/workspace";
 
-vi.mock("../src/features/viewport/renderer/wasm", () => ({
-  createWasmRenderer: vi.fn(() => Promise.reject(new Error("There is no graphics device in a test."))),
-}));
+vi.mock("../src/shared/renderer/wasm", () => {
+  const refuse = () => Promise.reject(new Error("There is no graphics device in a test."));
+  return { createWasmRenderer: vi.fn(refuse), createWasmFlatRenderer: vi.fn(refuse) };
+});
 
 afterEach(async () => {
   cleanup();
@@ -17,7 +20,11 @@ afterEach(async () => {
   leaveProject();
   openDocument(null);
   selection.set({ request: null });
+  dropPartRequest();
   clearMocks();
+  // A renderer that no view took must not reach the next test.
+  vi.mocked(createWasmRenderer).mockReset();
+  vi.mocked(createWasmFlatRenderer).mockReset();
 });
 
 // jsdom lays nothing out and has no modal dialogs, so what the app needs of them is filled in here.
@@ -28,14 +35,19 @@ window.ResizeObserver ??= class {
 };
 window.matchMedia ??= (query: string) =>
   ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
+const focusedBefore = new WeakMap<HTMLDialogElement, Element | null>();
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
+  focusedBefore.set(this, document.activeElement);
   this.querySelector<HTMLElement>("button:enabled, input:enabled, select:enabled, textarea:enabled")?.focus();
 };
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   if (!this.open) return;
   this.open = false;
+  const before = focusedBefore.get(this);
+  if (this.isConnected && before instanceof HTMLElement) before.focus();
   setTimeout(() => this.dispatchEvent(new Event("close")));
 };
+Element.prototype.scrollIntoView ??= () => undefined;
 Element.prototype.setPointerCapture ??= () => undefined;
 Element.prototype.releasePointerCapture ??= () => undefined;

@@ -3,13 +3,14 @@ use std::{
     time::Instant,
 };
 
+use allsmith_flat_scene::FlatScene;
 use allsmith_mesh_data::SceneBody;
 use wgpu::{Backends, Instance, InstanceDescriptor, Limits, PowerPreference, RequestAdapterOptions, TextureFormat};
 
 use crate::{
-    RenderError, ViewSpec, Viewport,
+    FlatViewport, RenderError, ViewSpec, Viewport,
     error::MAX_IMAGE_SIZE,
-    gpu::{Gpu, Painter},
+    gpu::{Drawable, FlatPainter, Gpu, Painter},
     image::{encode_png, read_pixels, target_texture},
 };
 
@@ -30,8 +31,18 @@ pub struct OffscreenRenderer {
 
 struct Studio {
     gpu: Gpu,
-    painter: Painter,
+    painters: Painters,
 }
+
+/// One for each kind of view, made when it is first needed.
+#[derive(Default)]
+struct Painters {
+    bodies: Option<Painter>,
+    flat: Option<FlatPainter>,
+}
+
+/// Where the painter for a kind of view is kept.
+type PainterOf<V> = fn(&mut Painters) -> &mut Option<<V as Drawable>::Painter>;
 
 impl OffscreenRenderer {
     pub fn new() -> Result<Self, RenderError> {
@@ -57,17 +68,35 @@ impl OffscreenRenderer {
         self.render_viewport(&viewport)
     }
 
+    /// Draws the whole view of a flat scene with a small margin.
+    pub fn render_flat_png(&self, scene: &FlatScene, width: u32, height: u32) -> Result<Vec<u8>, RenderError> {
+        check_size(width, height)?;
+        let mut viewport = FlatViewport::default();
+        viewport.resize(width.into(), height.into(), 1.0);
+        viewport.update(scene.update_for(&viewport.marks()))?;
+        self.render_flat_viewport(&viewport)
+    }
+
     /// Draws a viewport at its own size, highlights included, as a PNG.
     pub fn render_viewport(&self, viewport: &Viewport) -> Result<Vec<u8>, RenderError> {
-        let (width, height) = viewport.pixel_size();
+        self.render(viewport, |painters| &mut painters.bodies)
+    }
+
+    /// Draws a viewport at its own size, highlights included, as a PNG.
+    pub fn render_flat_viewport(&self, viewport: &FlatViewport) -> Result<Vec<u8>, RenderError> {
+        self.render(viewport, |painters| &mut painters.flat)
+    }
+
+    fn render<V: Drawable>(&self, view: &V, painter: PainterOf<V>) -> Result<Vec<u8>, RenderError> {
+        let (width, height) = view.pixel_size();
         check_size(width, height)?;
         let start = Instant::now();
         let mut studio = self.studio.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut result = studio.photograph(viewport);
+        let mut result = studio.photograph(view, painter);
         if result.is_err() || studio.gpu.loss.is_raised() {
             tracing::warn!(error = ?result.as_ref().err(), "the graphics device failed, opening a new one");
             *studio = Studio::open(self.adapters)?;
-            result = studio.photograph(viewport);
+            result = studio.photograph(view, painter);
         }
         let png = encode_png(&result?, width, height)?;
         tracing::debug!(width, height, duration = ?start.elapsed(), "picture rendered");
@@ -93,17 +122,18 @@ impl Studio {
         let mut reason = "none was tried".to_owned();
         for adapter in adapters {
             match pollster::block_on(open_gpu(&instance, *adapter)) {
-                Ok(gpu) => return Ok(Self { painter: Painter::new(&gpu, FORMAT), gpu }),
+                Ok(gpu) => return Ok(Self { gpu, painters: Painters::default() }),
                 Err(error) => reason = format!("{adapter:?}: {error}"),
             }
         }
         Err(RenderError::Unavailable(reason))
     }
 
-    fn photograph(&mut self, viewport: &Viewport) -> Result<Vec<u8>, RenderError> {
-        let picture = viewport.picture(viewport.pixel_size());
-        let texture = target_texture(&self.gpu, FORMAT, picture.width, picture.height);
-        self.painter.paint(&self.gpu, &picture, &texture.create_view(&Default::default()));
+    fn photograph<V: Drawable>(&mut self, view: &V, painter: PainterOf<V>) -> Result<Vec<u8>, RenderError> {
+        let (width, height) = view.pixel_size();
+        let texture = target_texture(&self.gpu, FORMAT, width, height);
+        let painter = painter(&mut self.painters).get_or_insert_with(|| V::new_painter(&self.gpu, FORMAT));
+        view.paint(painter, &self.gpu, (width, height), &texture.create_view(&Default::default()));
         let pixels = read_pixels(&self.gpu, &texture);
         self.gpu.take_error()?;
         pixels

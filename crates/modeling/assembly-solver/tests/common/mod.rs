@@ -1,17 +1,15 @@
 //! Assemblies of one made-up part, and positions worked out without the solver.
 
-use std::collections::BTreeMap;
-
 use allsmith_doc_model::{
     Assembly, AssemblyId, BodyId, FeatureId, FrameRef, Instance, InstanceId, Joint, JointFrame, JointId, JointMotion,
-    PartId, Point3, ShapeKind, ShapeRef, Transform,
+    Member, PartId, Point3, ShapeKind, ShapeRef, Transform,
 };
 use allsmith_kernel_proto::{BodyTopology, CurveKind, EdgeInfo, FaceInfo, SurfaceKind, Topology};
 
 pub const QUARTER_TURN_Z: [f64; 4] = [0.0, 0.0, std::f64::consts::FRAC_1_SQRT_2, std::f64::consts::FRAC_1_SQRT_2];
 
 pub struct Fixture {
-    pub part: PartId,
+    pub part: Member,
     pub topology: Topology,
     pub assembly: Assembly,
 }
@@ -42,7 +40,7 @@ impl Fixture {
             edges,
         };
         Self {
-            part: PartId::new(),
+            part: Member::Part(PartId::new()),
             topology: Topology { bodies: vec![body] },
             assembly: Assembly { id: AssemblyId::new(), name: "A".into(), instances: vec![], joints: vec![] },
         }
@@ -59,7 +57,7 @@ impl Fixture {
 
     pub fn instance(&mut self, grounded: bool, placement: Transform) -> InstanceId {
         let id = InstanceId::new();
-        self.assembly.instances.push(Instance { id, name: String::new(), part: self.part, grounded, placement });
+        self.assembly.instances.push(Instance { id, name: String::new(), member: self.part, grounded, placement });
         id
     }
 
@@ -78,7 +76,9 @@ impl Fixture {
     }
 
     pub fn solve(&self) -> Result<allsmith_assembly_solver::SolvedAssembly, allsmith_assembly_solver::JointCycle> {
-        allsmith_assembly_solver::solve(&self.assembly, &BTreeMap::from([(self.part, &self.topology)]))
+        let is_there = |member| (member == self.part).then_some(&self.topology);
+        let shape_of = |member| is_there(member).ok_or_else(|| "the part was deleted".to_owned());
+        allsmith_assembly_solver::solve(&self.assembly, &shape_of)
     }
 }
 

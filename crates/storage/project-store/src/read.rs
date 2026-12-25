@@ -4,8 +4,8 @@ use crate::StoreError;
 
 /// The largest project file or STEP file that is read or stored.
 pub const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
-/// The most that the documents of a project take up together, because all of them are kept in memory.
-const MAX_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
+/// The most that the files of a project take up together, because all of them are kept in memory.
+pub const MAX_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// `label` names the file in errors.
 pub fn read_limited(path: &Path, label: &str) -> Result<Vec<u8>, StoreError> {

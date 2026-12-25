@@ -1,9 +1,12 @@
 //! Small documents to test with.
 
+use std::sync::Arc;
+
 use allsmith_doc_model::{
     BodyOperation, Command, EntityId, ExtrudeDirection, Feature, FeatureId, FeatureKind, PartId, PlaneRef, Point2,
     Sketch, SketchEntity, SketchGeometry,
 };
+use allsmith_electronics_model::{Board, testing::Sample};
 
 /// A fully drawn but unconstrained rectangle with one corner at the plane's origin.
 pub fn rectangle(plane: PlaneRef, width: f64, height: f64) -> Sketch {
@@ -43,4 +46,12 @@ pub fn box_part(name: &str, size: [f64; 3]) -> BoxPart {
     let add = |feature| Command::AddFeature { part, feature, after: None };
     let commands = vec![Command::AddPart { id: part, name: name.to_owned() }, add(sketch), add(extrude)];
     BoxPart { part, sketch: sketch_id, extrude: extrude_id, commands }
+}
+
+/// The commands that bring a circuit into a project, with its symbols and footprints and with this board of it.
+pub fn electronics(sample: &Sample, board: Board) -> Vec<Command> {
+    let symbols = sample.symbols.iter().map(|symbol| Command::AddSymbol { symbol: Arc::clone(symbol) });
+    let footprints = sample.footprints.iter().map(|part| Command::AddFootprint { footprint: Arc::clone(part) });
+    let circuit = Command::AddCircuit { circuit: Arc::new(sample.circuit.clone()) };
+    symbols.chain(footprints).chain([circuit, Command::AddBoard { board: Arc::new(board) }]).collect()
 }

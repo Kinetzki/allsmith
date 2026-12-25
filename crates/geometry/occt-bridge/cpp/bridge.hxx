@@ -72,12 +72,15 @@ struct Traced;
 struct Operand;
 struct Placed;
 struct StepContent;
+struct ColoredContent;
 struct FaceData;
 struct EdgeData;
 struct Measures;
 struct MeshData;
 struct ViewData;
 struct Line2;
+struct Bounds;
+struct BodyPair;
 enum class BooleanKind : std::uint8_t;
 
 void prepare_process();
@@ -106,9 +109,19 @@ rust::Vec<EdgeData> describe_edges(const Shape& shape);
 Measures measure(const Shape& shape);
 
 MeshData tessellate(const Shape& shape, double linear, double degrees);
+std::shared_ptr<Shape> meshed(const Shape& shape, double linear, double degrees);
+std::shared_ptr<Shape> without_triangles(const Shape& shape);
+MeshData stored_mesh(rust::Slice<const Operand> bodies);
 
 rust::Vec<std::uint8_t> write_step(rust::Slice<const Placed> items);
 StepContent read_step(rust::Slice<const std::uint8_t> bytes);
+ColoredContent read_colored_step(rust::Slice<const std::uint8_t> bytes, const Point& scale);
+std::unique_ptr<std::string> write_meshed(rust::Slice<const Operand> bodies);
+rust::Vec<Operand> read_meshed(rust::Slice<const std::uint8_t> bytes);
+
+Bounds bounds(rust::Slice<const Operand> bodies);
+rust::Vec<BodyPair> near_bodies(rust::Slice<const Operand> first, rust::Slice<const Operand> second,
+                                const std::array<double, 12>& matrix, double tolerance);
 
 ViewData project(rust::Slice<const Placed> items, const Frame& view, double tolerance);
 rust::Vec<Line2> outline(const Shape& shape, std::uint32_t face, const Frame& view, double tolerance);

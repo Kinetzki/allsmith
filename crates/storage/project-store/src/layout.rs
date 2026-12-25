@@ -1,18 +1,23 @@
 //! The names a project folder is made of.
 
-use crate::digest::Digest;
+use crate::digest::{self, Digest};
 
 pub const PROJECT_FILE: &str = "project.json";
 /// Each holds one JSON file per document, named by its id.
-pub const DOCUMENT_FOLDERS: [&str; 3] = ["assemblies", "drawings", "parts"];
+pub const DOCUMENT_FOLDERS: [&str; 7] =
+    ["assemblies", "boards", "circuits", "drawings", "footprints", "parts", "symbols"];
 pub const IMPORTS_FOLDER: &str = "imports";
 
 pub const PRIVATE_FOLDER: &str = ".allsmith";
 pub const LOCK_FILE: &str = ".allsmith/lock";
 pub const JOURNAL_FILE: &str = ".allsmith/journal";
 pub const SAVE_FOLDER: &str = ".allsmith/save";
+/// 3D shapes in the form that loads fastest.
+pub const SHAPES_FOLDER: &str = ".allsmith/shapes";
 /// Unfinished exports and imports. Emptied when the project is opened.
 pub const SCRATCH_FOLDER: &str = ".allsmith/tmp";
+/// Becomes the journal once it is whole.
+pub const NEXT_JOURNAL_FILE: &str = ".allsmith/tmp/journal";
 
 pub fn is_document_path(path: &str) -> bool {
     path == PROJECT_FILE
@@ -33,12 +38,19 @@ pub fn is_document_name(name: &str) -> bool {
 }
 
 pub fn import_name(digest: &Digest) -> String {
-    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
-    hex + ".step"
+    digest::hex(digest) + ".step"
 }
 
 pub fn is_import_name(name: &str) -> bool {
-    name.strip_suffix(".step").is_some_and(|stem| stem.len() == 64 && stem.bytes().all(is_lower_hex))
+    name.strip_suffix(".step").is_some_and(is_digest)
+}
+
+pub fn shape_name(digest: &Digest) -> String {
+    digest::hex(digest) + ".shape"
+}
+
+pub fn is_shape_name(name: &str) -> bool {
+    name.strip_suffix(".shape").is_some_and(is_digest)
 }
 
 /// Whether a direct child of the project folder belongs to the project itself, so exports must not touch it.
@@ -48,6 +60,10 @@ pub fn is_reserved_entry(name: &str) -> bool {
         .into_iter()
         .chain([PROJECT_FILE, IMPORTS_FOLDER, PRIVATE_FOLDER])
         .any(|reserved| reserved.to_uppercase() == name)
+}
+
+fn is_digest(name: &str) -> bool {
+    name.len() == 64 && name.bytes().all(is_lower_hex)
 }
 
 fn is_lower_hex(byte: u8) -> bool {
@@ -62,7 +78,8 @@ mod tests {
 
     #[test]
     fn only_the_documented_files_are_documents() {
-        for path in ["project.json".to_owned(), format!("parts/{ID}.json"), format!("drawings/{ID}.json")] {
+        let folders = ["parts", "assemblies", "drawings", "circuits", "boards", "symbols", "footprints"];
+        for path in folders.map(|folder| format!("{folder}/{ID}.json")).into_iter().chain(["project.json".to_owned()]) {
             assert!(is_document_path(&path), "{path}");
         }
         let refused = [
@@ -100,7 +117,9 @@ mod tests {
 
     #[test]
     fn reserved_entries_ignore_case() {
-        for name in ["project.json", "PROJECT.JSON", "Parts", "assemblies", "drawings", "imports", ".Allsmith"] {
+        for name in
+            ["project.json", "PROJECT.JSON", "Parts", "assemblies", "drawings", "Circuits", "imports", ".Allsmith"]
+        {
             assert!(is_reserved_entry(name), "{name}");
         }
         for name in ["exports", "parts2", "project.json.step"] {

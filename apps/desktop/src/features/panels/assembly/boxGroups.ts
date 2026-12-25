@@ -1,0 +1,40 @@
+import type { Assembly, BoxedComponent, Footprint, Project } from "../../../shared/contract";
+import { compareNames } from "../../../shared/flat/listing";
+import { componentIn, nameOnBoard } from "../../../shared/model/boardComponents";
+import { instanceName } from "../../../shared/model/lookup";
+import type { PickedComponent } from "../../../shared/state/selection";
+
+export interface NamedBox extends PickedComponent {
+  name: string;
+}
+
+/** Boxes with the same footprint share their height. */
+interface SameFootprint {
+  /** Missing when the project has lost it. */
+  footprint: Footprint | undefined;
+  boxes: NamedBox[];
+}
+
+interface SameReason {
+  reason: string;
+  amount: number;
+  kinds: SameFootprint[];
+}
+
+/** The boxes by what keeps their 3D shapes away. Those that only wait for them come last. */
+export function groupBoxes(project: Project, assembly: Assembly, boxes: BoxedComponent[]): SameReason[] {
+  const areOnSeveral = new Set(boxes.map(({ instance }) => instance)).size > 1;
+  const named = boxes.map(({ instance, component: { item, reference }, reason }) => {
+    const component = componentIn(project, assembly, { instance, item })?.component;
+    const name = component ? nameOnBoard(component) : reference;
+    const place = areOnSeveral ? ` on ${instanceName(project, assembly, instance)}` : "";
+    return { instance, item, reason, footprint: component?.footprint, name: `${name}${place}` };
+  });
+  const reasons = boxes.toSorted((a, b) => Number(a.is_loading) - Number(b.is_loading)).map(({ reason }) => reason);
+  return [...new Set(reasons)].map((reason) => {
+    const members = named.filter((box) => box.reason === reason).toSorted((a, b) => compareNames(a.name, b.name));
+    const footprints = [...new Set(members.map(({ footprint }) => footprint))];
+    const kinds = footprints.map((footprint) => ({ footprint, boxes: members.filter((box) => box.footprint === footprint) }));
+    return { reason, amount: members.length, kinds };
+  });
+}

@@ -60,7 +60,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::{KernelRequest, RequestFrame, StateId};
+    use crate::{KernelRequest, KernelResponse, RequestFrame, ResponseFrame, ShapeFile, StateId};
 
     fn build(kind: FeatureKind) -> RequestFrame {
         RequestFrame {
@@ -97,6 +97,32 @@ mod tests {
             let mut pipe = Vec::new();
             write_frame(&mut pipe, &frame).unwrap();
             assert_eq!(read_frame::<RequestFrame>(&mut pipe.as_slice()).unwrap(), frame);
+        }
+    }
+
+    /// As a list of numbers every byte from 128 on would take two.
+    #[test]
+    fn files_cross_the_pipe_byte_by_byte() {
+        let file = vec![0xff; 10_000];
+        let load =
+            |shape| RequestFrame { id: 7, request: KernelRequest::LoadShape { output: StateId([1; 32]), shape } };
+        for frame in [
+            load(ShapeFile::Step { file: file.clone(), scale: [1.0, -2.0, 0.5] }),
+            load(ShapeFile::Prepared(file.clone())),
+        ] {
+            let mut pipe = Vec::new();
+            write_frame(&mut pipe, &frame).unwrap();
+            assert!(pipe.len() < 10_200, "{} bytes", pipe.len());
+            assert_eq!(read_frame::<RequestFrame>(&mut pipe.as_slice()).unwrap(), frame);
+        }
+        for prepared in [Some(file), None] {
+            let size = prepared.as_ref().map_or(0, Vec::len);
+            let mesh = Default::default();
+            let shape = KernelResponse::Shape { mesh, colors: vec![[1, 2, 255]], prepared, left_out: 3 };
+            let (mut pipe, frame) = (Vec::new(), ResponseFrame { id: 7, result: Ok(shape) });
+            write_frame(&mut pipe, &frame).unwrap();
+            assert!(pipe.len() < size + 200, "{} bytes", pipe.len());
+            assert_eq!(read_frame::<ResponseFrame>(&mut pipe.as_slice()).unwrap(), frame);
         }
     }
 

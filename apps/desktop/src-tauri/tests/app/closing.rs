@@ -13,18 +13,21 @@ use std::{
 use allsmith_desktop_lib::{
     app::on_run_event,
     events::{CLOSE_CANCELLED, CLOSE_REQUESTED},
-    production,
     project::Connect,
     state::Desktop,
     window::{Answer, Ask, window_is_asking},
 };
 use allsmith_doc_model::Command;
 use allsmith_project_store::{FolderRepository, StoreError};
+use allsmith_routing_jobs::testing::endless;
 use allsmith_session::{Actor, ChangeRequest, testing::FakeKernel, testing::samples::box_part};
 use tauri::{AppHandle, Listener, Manager, RunEvent, WebviewWindow, test::MockRuntime};
 use tempfile::TempDir;
 
-use crate::support::{after_a_crash, build, on_disk};
+use crate::{
+    routing::{TRACK, begin, saved_tracks, two_resistors},
+    support::{after_a_crash, build, on_disk, on_disk_with},
+};
 
 /// The mocked event loop handles one message a second.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -80,7 +83,7 @@ fn run(folder: &Path, connect: Connect, user: impl FnOnce(&Desk) + Send + 'stati
 /// The web view of these tests never says that it asks, so the app does it after a while.
 fn run_with(answer: Ask<MockRuntime>, folder: &Path, connect: Connect, user: impl FnOnce(&Desk) + Send + 'static) {
     let disk = TempDir::new().unwrap();
-    let (app, window) = build(&disk, connect, false, &[], answer);
+    let (app, window) = build(&disk, connect, endless(TRACK), false, &[], answer);
     let (ask, asked) = channel();
     app.listen_any(CLOSE_REQUESTED, move |_| ask.send(()).unwrap());
     let (stay, stays) = channel();
@@ -170,8 +173,7 @@ fn t_shell_04_unsaved_work_keeps_the_window_open_until_the_user_answers() {
 fn t_shell_04_a_first_change_that_is_still_being_built_counts_as_unsaved_work() {
     let folder = TempDir::new().unwrap();
     let kernel = Arc::new(FakeKernel::new());
-    let connect = production::connect(kernel.clone());
-    run(folder.path(), connect, move |desk| {
+    run(folder.path(), on_disk_with(Arc::clone(&kernel)), move |desk| {
         let build = kernel.hold_next_build();
         let session = desk.desktop.projects.session().unwrap();
         let commands = box_part("Base", [30.0, 20.0, 10.0]).commands;
@@ -201,6 +203,26 @@ fn t_shell_04_the_app_asks_once_when_the_web_view_does_not() {
         });
         assert_eq!(*told.lock().unwrap(), [None]);
         assert_eq!(saved_name(folder.path()).as_deref(), Some(expected));
+        assert!(!has_unsaved_work(folder.path()));
+    }
+}
+
+#[test]
+fn t_shell_07_a_window_is_not_closed_over_a_running_router_without_an_answer() {
+    for (answer, expected) in [(Answer::Save, 1), (Answer::Discard, 0)] {
+        let folder = TempDir::new().unwrap();
+        let (ask, told) = answers([answer]);
+        run_with(ask, folder.path(), on_disk(), |desk| {
+            let project = desk.desktop.projects.opened().unwrap();
+            let board = two_resistors(&project.session);
+            project.session.save().unwrap();
+            begin(&project, board, Actor::User);
+            drop(project);
+            assert!(desk.is_asked());
+            desk.ended.recv_timeout(PATIENCE).expect("the answer closes the window");
+        });
+        assert_eq!(*told.lock().unwrap(), [None]);
+        assert_eq!(saved_tracks(folder.path()), expected, "{answer:?}");
         assert!(!has_unsaved_work(folder.path()));
     }
 }

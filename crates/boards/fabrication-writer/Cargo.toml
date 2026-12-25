@@ -1,0 +1,23 @@
+[package]
+name = "allsmith-fabrication-writer"
+description = "Writes the files that manufacturers of boards need."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+crc32fast = "1.5"
+flate2 = "1.1"
+i_overlay = "9.4"
+thiserror.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+gerber_parser = "0.5.0"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }

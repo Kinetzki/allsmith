@@ -17,11 +17,13 @@ mod imports;
 mod journal;
 mod layout;
 mod lock;
+mod prepared_shapes;
 mod read;
 mod repository;
 mod save;
 
 pub use error::StoreError;
 pub use folder_repository::FolderRepository;
+pub use imports::stored_name;
 pub use read::MAX_FILE_BYTES;
-pub use repository::{ExportScope, ProjectFiles, ProjectRepository, StoredImport};
+pub use repository::{ExportScope, FolderFiles, ProjectFiles, ProjectRepository, SourceFolder, StoredImport};

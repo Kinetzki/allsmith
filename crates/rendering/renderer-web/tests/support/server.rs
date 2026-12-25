@@ -9,10 +9,13 @@ use std::{
 
 use serde_json::Value;
 
-pub struct PageServer {
+/// What the page can fetch as `/scene/<name>`.
+pub type Scene = (&'static str, Vec<u8>);
+
+pub struct PageServer<'a> {
     listener: TcpListener,
     wasm: PathBuf,
-    scene: Vec<u8>,
+    scenes: &'a [Scene],
 }
 
 struct Request {
@@ -20,11 +23,11 @@ struct Request {
     body: Vec<u8>,
 }
 
-impl PageServer {
-    pub fn start(wasm: PathBuf, scene: Vec<u8>) -> io::Result<Self> {
+impl<'a> PageServer<'a> {
+    pub fn start(wasm: PathBuf, scenes: &'a [Scene]) -> io::Result<Self> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         listener.set_nonblocking(true)?;
-        Ok(Self { listener, wasm, scene })
+        Ok(Self { listener, wasm, scenes })
     }
 
     pub fn url(&self) -> io::Result<String> {
@@ -63,7 +66,10 @@ impl PageServer {
             Some(("", "")) => std::fs::read(page.join("index.html")),
             Some(("/page", name)) => std::fs::read(page.join(name)),
             Some(("/wasm", name)) => std::fs::read(self.wasm.join(name)),
-            Some(("/scene", _)) => Ok(self.scene.clone()),
+            Some(("/scene", name)) => {
+                let scene = self.scenes.iter().find(|(known, _)| *known == name);
+                scene.map(|(_, bytes)| bytes.clone()).ok_or(io::ErrorKind::NotFound.into())
+            }
             _ => Err(io::ErrorKind::NotFound.into()),
         };
         match content {

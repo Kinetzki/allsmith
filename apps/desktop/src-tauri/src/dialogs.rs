@@ -8,13 +8,24 @@ use tauri_plugin_dialog::{
     DialogExt, FileDialogBuilder, FilePath, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
 };
 
-use crate::window::{Answer, MAIN};
+use crate::{
+    settings::FolderKind,
+    window::{Answer, MAIN},
+};
 
 const FALLBACK_NAME: &str = "untitled";
 
 pub fn pick_project_folder<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
     let picked = over_main_window(app).set_title("Open a project folder").blocking_pick_folder();
     picked.map(local_path).transpose()
+}
+
+pub fn pick_library_folder<R: Runtime>(app: &AppHandle<R>, kind: FolderKind) -> Result<Option<PathBuf>, SessionError> {
+    let title = match kind {
+        FolderKind::Library => "The folder of your own library",
+        FolderKind::Shapes => "KiCad's folder of 3D shapes, called 3dmodels",
+    };
+    over_main_window(app).set_title(title).blocking_pick_folder().map(local_path).transpose()
 }
 
 /// Asks for the place and name of a folder that does not exist yet.
@@ -32,6 +43,31 @@ pub fn pick_step_file<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>,
     picked.map(local_path).transpose()
 }
 
+pub fn pick_kicad_project<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
+    let picked = over_main_window(app)
+        .set_title("Open a KiCad project")
+        .add_filter("KiCad projects", &["kicad_pro", "kicad_sch", "kicad_pcb"])
+        .blocking_pick_file();
+    picked.map(local_path).transpose()
+}
+
+pub fn pick_kicad_part<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
+    let picked = over_main_window(app)
+        .set_title("Import a symbol or footprint of KiCad")
+        .add_filter("Symbols and footprints of KiCad", &["kicad_sym", "kicad_mod"])
+        .blocking_pick_file();
+    picked.map(local_path).transpose()
+}
+
+/// Asks for the place and name of the folder that becomes a project of KiCad.
+pub fn pick_new_kicad_folder<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<Option<PathBuf>, SessionError> {
+    let picked = over_main_window(app)
+        .set_title("Save as KiCad project: choose a place and a name for its folder")
+        .set_file_name(file_stem(name))
+        .blocking_save_file();
+    picked.map(local_path).transpose()
+}
+
 /// The dialog itself asks before an existing file is replaced.
 pub fn pick_export_file<R: Runtime>(
     app: &AppHandle<R>,
@@ -43,6 +79,8 @@ pub fn pick_export_file<R: Runtime>(
         ExportFormat::Stl => ("STL", "stl"),
         ExportFormat::Pdf => ("PDF", "pdf"),
         ExportFormat::Dxf => ("DXF", "dxf"),
+        ExportFormat::Fabrication => ("factory files", "zip"),
+        ExportFormat::Kicad => ("KiCad", "kicad_pro"),
     };
     let picked = over_main_window(app)
         .set_title(format!("Export {label}"))

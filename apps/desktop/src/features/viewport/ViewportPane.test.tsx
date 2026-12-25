@@ -6,9 +6,9 @@ import { openSample, settle } from "../../../test/support/open";
 import { IDS } from "../../dev/sample";
 import type { Command } from "../../shared/contract";
 import { backend } from "../../shared/ipc/backend";
+import type { CreateRenderer } from "../../shared/renderer/types";
 import { selection } from "../../shared/state/selection";
 import type { DocumentRef } from "../../shared/state/workspace";
-import type { CreateRenderer } from "./renderer/types";
 import { ViewportPane } from "./ViewportPane";
 
 type Shown = Extract<DocumentRef, { type: "part" | "assembly" }>;

@@ -1,6 +1,6 @@
 //! What an agent is told after a change, and about anything that is broken.
 
-use allsmith_doc_model::{self as doc_model, BodyId, Command, DocError, FeatureId, PartId, Project};
+use allsmith_doc_model::{self as doc_model, BodyId, Command, DocError, FeatureId, Member, PartId, Project};
 use allsmith_session::{AssemblyState, ChangeOutcome, SessionError, Snapshot};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -101,8 +101,14 @@ pub fn problems(snapshot: &Snapshot) -> Outcome<Vec<Value>> {
         };
         let about = |field: &str, id: Value, reason: &str| json!({ "assembly": assembly.id, "assembly_name": assembly.name, field: id, "reason": reason });
         problems.extend(broken_joints.iter().map(|(joint, reason)| about("joint", json!(joint), reason)));
-        let deleted = "its part was deleted, so it cannot be shown";
-        problems.extend(missing_parts.iter().map(|instance| about("instance", json!(instance), deleted)));
+        let missing = assembly.instances.iter().filter(|instance| missing_parts.contains(&instance.id));
+        problems.extend(missing.map(|instance| {
+            let what = match instance.member {
+                Member::Part(_) => "part",
+                Member::Board(_) => "board",
+            };
+            about("instance", json!(instance.id), &format!("its {what} was deleted, so it cannot be shown"))
+        }));
     }
     Ok(problems)
 }

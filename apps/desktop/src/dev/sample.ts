@@ -199,5 +199,9 @@ export function sampleProject(): Project {
         ],
       },
     ],
+    circuits: [],
+    boards: [],
+    symbols: [],
+    footprints: [],
   };
 }

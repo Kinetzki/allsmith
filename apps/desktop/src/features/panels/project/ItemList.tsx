@@ -1,0 +1,39 @@
+import type { ReactNode } from "react";
+
+import type { Command, Project } from "../../../shared/contract";
+import { itemsOf, type ItemType, type ProjectItem } from "../../../shared/model/projectItems";
+import { openDocument, useDocument } from "../../../shared/state/workspace";
+import { KINDS } from "./kinds";
+import { Row } from "./Row";
+
+interface ItemListProps {
+  project: Project;
+  type: ItemType;
+  change(command: Command): void;
+  /** Always in sight at the end of a row. */
+  mark?(item: ProjectItem, name: string): ReactNode;
+}
+
+/** All of one kind. A click opens. */
+export function ItemList({ project, type, change, mark }: ItemListProps) {
+  const current = useDocument();
+  const { icon, rename, remove } = KINDS[type];
+  const items = itemsOf(project, type);
+  if (items.length === 0) return null;
+  return (
+    <ul className="pn-list">
+      {items.map(({ id, name }) => (
+        <Row
+          key={id}
+          icon={icon}
+          name={name}
+          isCurrent={current?.id === id}
+          onSelect={() => openDocument({ type, id })}
+          onRename={rename && ((next) => change(rename(id, next)))}
+          onDelete={() => change(remove(id))}
+          mark={mark?.({ type, id }, name)}
+        />
+      ))}
+    </ul>
+  );
+}

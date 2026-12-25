@@ -1,10 +1,15 @@
 use std::time::{Duration, Instant};
 
-use wgpu::{BufferUsages, PollType};
+use wgpu::{BufferUsages, PollType, TextureView};
 
 use super::*;
 use crate::{Projection, StandardView};
 
+#[path = "../../tests/support/components.rs"]
+#[allow(dead_code, reason = "shared with the integration tests")]
+mod components;
+#[path = "../../tests/support/scenes.rs"]
+mod scenes;
 #[path = "../../tests/support/shapes.rs"]
 #[allow(dead_code, reason = "shared with the integration tests")]
 mod shapes;
@@ -12,6 +17,16 @@ mod shapes;
 fn cube_picture(renderer: &OffscreenRenderer) -> Vec<u8> {
     let view = ViewSpec::Fit { from: StandardView::Isometric, projection: Projection::Perspective };
     renderer.render_png(&[shapes::body("cube", shapes::cuboid([20.0; 3]))], &view, 200, 200).unwrap()
+}
+
+fn flat_picture(renderer: &OffscreenRenderer) -> Vec<u8> {
+    let mut pen = allsmith_flat_scene::Pen::new("area", [200, 52, 52, 255]);
+    scenes::rectangle(&mut pen, [-100.0; 2], [100.0; 2]);
+    renderer.render_flat_png(&scenes::scene(pen.finish()), 200, 200).unwrap()
+}
+
+fn is_shown(picture: &[u8], color: [u8; 3]) -> bool {
+    png_pixels(picture).as_chunks::<4>().0.iter().any(|pixel| pixel[..3] == color)
 }
 
 #[test]
@@ -37,50 +52,139 @@ fn t_render_05_the_software_adapter_draws_when_there_is_no_hardware() {
 
 #[test]
 fn t_render_05_a_lost_device_is_recreated() {
-    let renderer = OffscreenRenderer::new().unwrap();
-    let before = cube_picture(&renderer);
-    {
-        let studio = renderer.studio.lock().unwrap();
-        studio.gpu.device.destroy();
-        studio.gpu.device.poll(PollType::Poll).unwrap();
+    for picture in [cube_picture, flat_picture] {
+        let renderer = OffscreenRenderer::new().unwrap();
+        let before = picture(&renderer);
+        {
+            let studio = renderer.studio.lock().unwrap();
+            studio.gpu.device.destroy();
+            studio.gpu.device.poll(PollType::Poll).unwrap();
+        }
+        assert!(picture(&renderer) == before, "the picture changed");
+        assert!(!renderer.studio.lock().unwrap().gpu.loss.is_raised());
     }
-    assert!(cube_picture(&renderer) == before, "the picture changed");
-    assert!(!renderer.studio.lock().unwrap().gpu.loss.is_raised());
 }
 
 #[test]
 fn t_render_05_a_device_that_reports_an_error_is_replaced() {
+    for picture in [cube_picture, flat_picture] {
+        let renderer = OffscreenRenderer::new().unwrap();
+        let before = picture(&renderer);
+        let contradiction = BufferUsages::MAP_READ | BufferUsages::MAP_WRITE;
+        renderer.studio.lock().unwrap().gpu.buffer("impossible", &[0; 4], contradiction);
+        assert!(picture(&renderer) == before, "the picture changed");
+    }
+}
+
+#[test]
+fn both_kinds_of_view_share_a_device_and_each_painter_is_made_when_it_is_needed() {
     let renderer = OffscreenRenderer::new().unwrap();
-    let before = cube_picture(&renderer);
-    let contradiction = BufferUsages::MAP_READ | BufferUsages::MAP_WRITE;
-    renderer.studio.lock().unwrap().gpu.buffer("impossible", &[0; 4], contradiction);
-    assert!(cube_picture(&renderer) == before, "the picture changed");
+    let is_made = || {
+        let painters = &renderer.studio.lock().unwrap().painters;
+        (painters.bodies.is_some(), painters.flat.is_some())
+    };
+    assert_eq!(is_made(), (false, false));
+    let flat = flat_picture(&renderer);
+    assert!(is_shown(&flat, [200, 52, 52]));
+    assert_eq!(is_made(), (false, true));
+    let cube = cube_picture(&renderer);
+    assert_eq!(is_made(), (true, true));
+    assert!(flat_picture(&renderer) == flat && cube_picture(&renderer) == cube, "one kind disturbs the other");
+}
+
+/// Draws a viewport and waits until the graphics device has finished.
+struct Stage {
+    studio: Studio,
+    painter: Painter,
+    into: TextureView,
+}
+
+impl Stage {
+    fn new((width, height): (u32, u32)) -> Self {
+        let studio = Studio::open(&[Adapter::Hardware]).unwrap();
+        let painter = Viewport::new_painter(&studio.gpu, FORMAT);
+        let into = target_texture(&studio.gpu, FORMAT, width, height).create_view(&Default::default());
+        Self { studio, painter, into }
+    }
+
+    fn draw(&mut self, viewport: &Viewport) {
+        let gpu = &self.studio.gpu;
+        viewport.paint(&mut self.painter, gpu, viewport.pixel_size(), &self.into);
+        gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+        gpu.take_error().unwrap();
+    }
+
+    /// How many buffers with this label are in graphics memory.
+    fn count(&self, label: &str) -> usize {
+        let report = self.studio.gpu.device.generate_allocator_report().expect("the device knows what it holds");
+        report.allocations.iter().filter(|allocation| allocation.name == label).count()
+    }
+}
+
+#[test]
+fn t_render_08_a_shape_is_in_graphics_memory_once_and_as_long_as_a_body_has_it() {
+    let mut stage = Stage::new((400, 400));
+    let mut viewport = Viewport::default();
+    viewport.resize(400.0, 400.0, 1.0);
+    let board = components::board_with_components(2);
+    viewport.set_scene(board.clone()).unwrap();
+    viewport.set_standard_view(StandardView::Top);
+    let mut held = |viewport: &Viewport| {
+        stage.draw(viewport);
+        ["positions", "normals", "colors", "indices", "body"].map(|label| stage.count(label))
+    };
+    assert_eq!(held(&viewport), [41, 41, 41, 41, 301]);
+    viewport.update_bodies(vec![shapes::moved(board[1].clone(), [1.0, 0.0, 0.0])]).unwrap();
+    assert_eq!(held(&viewport), [41, 41, 41, 41, 301]);
+
+    let alike: Vec<&SceneBody> = board.iter().filter(|body| body.shape.key() == board[1].shape.key()).collect();
+    let (last, others) = alike.split_last().unwrap();
+    others.iter().for_each(|body| viewport.remove_body(&body.id));
+    let bodies_left = 301 - others.len();
+    assert_eq!(held(&viewport), [41, 41, 41, 41, bodies_left]);
+    viewport.remove_body(&last.id);
+    assert_eq!(held(&viewport), [40, 40, 40, 40, bodies_left - 1]);
+    viewport.set_scene(Vec::new()).unwrap();
+    assert_eq!(held(&viewport), [0; 5]);
+}
+
+fn orbits_at_60_fps(bodies: Vec<SceneBody>) {
+    const FRAMES: u32 = 60;
+    let mut stage = Stage::new((1920, 1080));
+    let triangles: usize = bodies.iter().map(|body| body.shape.mesh().indices.len() / 3).sum();
+    let one = shapes::moved(bodies[1].clone(), [1.0, 0.0, 0.0]);
+    let mut viewport = Viewport::default();
+    viewport.resize(1920.0, 1080.0, 1.0);
+    stage.draw(&viewport);
+
+    let start = Instant::now();
+    viewport.set_scene(bodies).unwrap();
+    viewport.set_standard_view(StandardView::Isometric);
+    stage.draw(&viewport);
+    let first = start.elapsed();
+    let start = Instant::now();
+    viewport.update_bodies(vec![one]).unwrap();
+    stage.draw(&viewport);
+    let moved = start.elapsed();
+
+    let start = Instant::now();
+    for _ in 0..FRAMES {
+        viewport.orbit(3.0, 0.5);
+        stage.draw(&viewport);
+    }
+    let frame = start.elapsed() / FRAMES;
+    println!("{triangles} triangles: {first:?} for the first scene, {moved:?} for a moved body, {frame:?} per frame");
+    assert!(frame < Duration::from_secs(1) / 60, "{frame:?} per frame");
 }
 
 #[test]
 fn t_render_03_a_large_assembly_orbits_at_60_fps() {
-    const FRAMES: u32 = 60;
-    let mut studio = Studio::open(&[Adapter::Hardware]).unwrap();
-    let mut viewport = Viewport::default();
-    viewport.resize(1920.0, 1080.0, 1.0);
-    viewport.set_scene(shapes::large_assembly()).unwrap();
-    viewport.set_standard_view(StandardView::Isometric);
-    let texture = target_texture(&studio.gpu, FORMAT, 1920, 1080);
-    let view = texture.create_view(&Default::default());
-    let mut draw = |viewport: &Viewport| {
-        studio.painter.paint(&studio.gpu, &viewport.picture(viewport.pixel_size()), &view);
-        studio.gpu.device.poll(PollType::wait_indefinitely()).unwrap();
-        studio.gpu.take_error().unwrap();
-    };
-    draw(&viewport);
-    let start = Instant::now();
-    for _ in 0..FRAMES {
-        viewport.orbit(3.0, 0.5);
-        draw(&viewport);
-    }
-    let frame = start.elapsed() / FRAMES;
-    println!("{frame:?} per frame, finished on the GPU");
-    assert!(frame < Duration::from_secs(1) / 60, "{frame:?} per frame");
+    orbits_at_60_fps(shapes::large_assembly());
+}
+
+#[test]
+fn t_render_08_a_board_with_300_components_orbits_at_60_fps() {
+    orbits_at_60_fps(components::board_with_components(140));
 }
 
 fn png_pixels(png: &[u8]) -> Vec<u8> {

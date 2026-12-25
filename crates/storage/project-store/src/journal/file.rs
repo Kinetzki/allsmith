@@ -1,4 +1,7 @@
-use std::{fs, io, path::PathBuf};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 use super::frame;
 use crate::{
@@ -12,6 +15,8 @@ use crate::{
 
 /// Caps the memory that reading a journal takes.
 const MAX_JOURNAL_BYTES: u64 = 1024 * 1024 * 1024;
+/// Every entry repeats whole documents, so a journal outgrows the work in it.
+const LARGE_JOURNAL_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The record of unsaved work, kept in the project's private folder. It starts with the digests of the saved
 /// files, because its entries fit no others.
@@ -19,24 +24,36 @@ pub struct Journal {
     path: PathBuf,
     /// Where the last whole entry ends, once known.
     end: Option<u64>,
+    /// Where the first entry ends, which `restart` puts all the work into.
+    first_end: u64,
 }
 
 struct Contents {
     entries: Vec<String>,
+    first_end: u64,
     end: u64,
+}
+
+impl Contents {
+    const EMPTY: Self = Self { entries: Vec::new(), first_end: 0, end: 0 };
 }
 
 impl Journal {
     pub fn new(folder: &ProjectFolder) -> Self {
-        Self { path: folder.path(JOURNAL_FILE), end: None }
+        Self { path: folder.path(JOURNAL_FILE), end: None, first_end: 0 }
     }
 
     /// Fails with `ExternalChange` when the entries build on other files than `saved`. Without it they are read
     /// whatever they build on, and later ones follow them.
     pub fn read(&mut self, saved: Option<&Baseline>) -> Result<Vec<String>, StoreError> {
-        let Contents { entries, end } = self.contents(saved)?;
-        self.end = Some(end);
+        let Contents { entries, first_end, end } = self.contents(saved)?;
+        (self.first_end, self.end) = (first_end, Some(end));
         Ok(entries)
+    }
+
+    /// Whether `restart` is worth its while. Work that is large by itself has to be repeated once for that.
+    pub fn is_large(&self) -> bool {
+        self.end.is_some_and(|end| end > LARGE_JOURNAL_BYTES.max(2 * self.first_end))
     }
 
     /// Fails once when known entries are gone. The next one then starts a new journal.
@@ -48,14 +65,13 @@ impl Journal {
                 return Err(lost());
             }
             Some(end) => end,
-            None => self.contents(Some(saved))?.end,
+            None => {
+                let contents = self.contents(Some(saved))?;
+                self.first_end = contents.first_end;
+                contents.end
+            }
         };
-        let mut frames = Vec::new();
-        if end == 0 {
-            let base = serde_json::to_string(saved).map_err(|error| io_error(io::Error::other(error)))?;
-            frames = frame::encode(&base).ok_or_else(too_large)?;
-        }
-        frames.extend(frame::encode(entry).ok_or_else(too_large)?);
+        let frames = if end == 0 { beginning(saved, entry)? } else { frame::encode(entry).ok_or_else(too_large)? };
         let next_end = end + frames.len() as u64;
         if next_end > MAX_JOURNAL_BYTES {
             return Err(too_large());
@@ -69,7 +85,34 @@ impl Journal {
             return Err(io_error(source));
         }
         self.end = Some(next_end);
+        if end == 0 {
+            self.first_end = next_end;
+        }
         Ok(())
+    }
+
+    /// Replaces all entries with this one, which has to hold all the unsaved work. A failure leaves either the old
+    /// ones or this one. `scratch` names a file on the same volume.
+    pub fn restart(
+        &mut self,
+        disk: &dyn Disk,
+        scratch: &Path,
+        saved: &Baseline,
+        entry: &str,
+    ) -> Result<(), StoreError> {
+        check_size(entry.len() as u64, JOURNAL_FILE)?;
+        let frames = beginning(saved, entry)?;
+        if let Err(source) = disk.write_file(scratch, &frames).and_then(|()| disk.rename(scratch, &self.path)) {
+            // Its space may be what the old journal needs to go on.
+            if let Err(error) = disk.remove_file(scratch) {
+                tracing::warn!(%error, "could not remove an unfinished journal");
+            }
+            return Err(io_error(source));
+        }
+        self.first_end = frames.len() as u64;
+        self.end = Some(self.first_end);
+        // Until then a power loss can bring the old entries back, which lack the latest change.
+        disk.sync_file(&self.path).map_err(io_error)
     }
 
     pub fn clear(&mut self, disk: &dyn Disk) -> Result<(), StoreError> {
@@ -77,7 +120,7 @@ impl Journal {
         if self.path.try_exists().map_err(io_error)? {
             disk.write_from(&self.path, 0, &[]).map_err(io_error)?;
         }
-        self.end = Some(0);
+        (self.first_end, self.end) = (0, Some(0));
         Ok(())
     }
 
@@ -103,17 +146,16 @@ impl Journal {
             entry => corrupt(format!("entry {entry} cannot be read, but more entries follow")),
         })?;
         let mut frames = decoded.entries.into_iter();
-        let Some(base) = frames.next() else { return Ok(Contents { entries: Vec::new(), end: 0 }) };
-        let base = parse_base(&base)?;
+        let Some(beginning) = frames.next() else { return Ok(Contents::EMPTY) };
+        let base = parse_base(&beginning)?;
         let entries: Vec<String> = frames.collect();
-        if entries.is_empty() {
-            return Ok(Contents { entries, end: 0 });
-        }
+        let Some(first) = entries.first() else { return Ok(Contents::EMPTY) };
+        let first_end = (frame::encoded_length(&beginning) + frame::encoded_length(first)) as u64;
         let paths = saved.map(|saved| base.differences(saved)).unwrap_or_default();
         if !paths.is_empty() {
             return Err(StoreError::ExternalChange { paths });
         }
-        Ok(Contents { entries, end: decoded.valid_length as u64 })
+        Ok(Contents { entries, first_end, end: decoded.valid_length as u64 })
     }
 
     fn length(&self) -> Result<u64, StoreError> {
@@ -123,6 +165,14 @@ impl Journal {
             Err(error) => Err(io_error(error)),
         }
     }
+}
+
+/// What a journal with one entry holds.
+fn beginning(saved: &Baseline, entry: &str) -> Result<Vec<u8>, StoreError> {
+    let base = serde_json::to_string(saved).map_err(|error| io_error(io::Error::other(error)))?;
+    let mut frames = frame::encode(&base).ok_or_else(too_large)?;
+    frames.extend(frame::encode(entry).ok_or_else(too_large)?);
+    Ok(frames)
 }
 
 /// A project can come from anyone, and these paths end up in messages.
@@ -154,13 +204,21 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::{disk::RealDisk, faulty_disk::FaultyDisk, layout::PRIVATE_FOLDER};
+    use crate::{
+        disk::RealDisk,
+        faulty_disk::FaultyDisk,
+        layout::{NEXT_JOURNAL_FILE, SCRATCH_FOLDER},
+    };
 
     fn folder() -> (TempDir, ProjectFolder) {
         let place = TempDir::new().expect("temp folder");
         let folder = ProjectFolder::open(place.path()).expect("opens");
-        folder.ensure_folder(PRIVATE_FOLDER).expect("creates");
+        folder.ensure_folder(SCRATCH_FOLDER).expect("creates");
         (place, folder)
+    }
+
+    fn read_again(folder: &ProjectFolder) -> Vec<String> {
+        Journal::new(folder).read(Some(&Baseline::default())).expect("reads")
     }
 
     #[test]
@@ -202,6 +260,73 @@ mod tests {
         let error = journal.append(&RealDisk, &Baseline::default(), "one more").expect_err("full");
         assert!(matches!(error, StoreError::TooLarge { .. }), "{error:?}");
         assert_eq!(file.metadata().expect("exists").len(), MAX_JOURNAL_BYTES);
+    }
+
+    #[test]
+    fn t_store_12_a_restart_that_stops_anywhere_loses_nothing() {
+        let saved = Baseline::default();
+        let old = ["first", "second"];
+        for is_killed in [false, true] {
+            for call in 0.. {
+                let context = format!("call {call}, killed: {is_killed}");
+                let (_place, folder) = folder();
+                let mut journal = Journal::new(&folder);
+                for entry in old {
+                    journal.append(&RealDisk, &saved, entry).expect("journals");
+                }
+                let disk = if is_killed { FaultyDisk::killed_at(call) } else { FaultyDisk::new(move |c| c == call) };
+                let scratch = folder.path(NEXT_JOURNAL_FILE);
+                let restarted = journal.restart(&disk, &scratch, &saved, "all work");
+
+                let left = read_again(&folder);
+                assert!(left == old || left == ["all work"], "{context}: {left:?}");
+                if restarted.is_ok() {
+                    assert_eq!(left, ["all work"], "{context}");
+                    assert!(call >= 3, "written, renamed and made durable");
+                }
+                assert_eq!(scratch.exists(), is_killed && call < 2, "{context}: an unfinished journal is in the way");
+
+                journal.append(&RealDisk, &saved, "next").expect("journals again");
+                assert_eq!(read_again(&folder), [left, vec!["next".to_owned()]].concat(), "{context}");
+                if restarted.is_ok() {
+                    break;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn t_store_12_a_journal_is_large_over_64_mb_or_when_it_repeats_larger_work() {
+        const MB: u64 = 1024 * 1024;
+        let (_place, folder) = folder();
+        let mut journal = Journal::new(&folder);
+        assert!(!journal.is_large(), "nothing is known about it yet");
+        let cases =
+            [(1, 64 * MB, false), (1, 64 * MB + 1, true), (50 * MB, 100 * MB, false), (50 * MB, 100 * MB + 1, true)];
+        for (first_end, end, expected) in cases {
+            (journal.first_end, journal.end) = (first_end, Some(end));
+            assert_eq!(journal.is_large(), expected, "{first_end} of {end}");
+        }
+    }
+
+    #[test]
+    fn t_store_12_the_size_of_the_work_is_known_again_after_reopening() {
+        let (_place, folder) = folder();
+        let saved = Baseline::default();
+        let mut journal = Journal::new(&folder);
+        journal.append(&RealDisk, &saved, "first").expect("journals");
+        let first_end = journal.first_end;
+        assert_eq!(Some(first_end), journal.end);
+        journal.append(&RealDisk, &saved, "second").expect("journals");
+        assert_eq!(journal.first_end, first_end);
+
+        let mut read = Journal::new(&folder);
+        read.read(Some(&saved)).expect("reads");
+        let mut appended = Journal::new(&folder);
+        appended.append(&RealDisk, &saved, "third").expect("journals");
+        for reopened in [read, appended] {
+            assert_eq!(reopened.first_end, first_end);
+        }
     }
 
     #[test]

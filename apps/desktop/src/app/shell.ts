@@ -1,8 +1,9 @@
-import type { AgentStatus, Settings } from "../shared/contract";
+import type { KicadRemarks } from "../features/panels";
+import type { AgentStatus, BoardId, ExportTarget, LeftOut, Problem, Settings } from "../shared/contract";
 import { type Failure, toFailure } from "../shared/ipc/failure";
 import { createStore, useStore } from "../shared/state/store";
 
-/** What the user has to answer before anything else happens. */
+/** What the user has to answer or read before anything else happens. */
 export type Question =
   /** `proceed` continues with whatever would lose the unsaved work. */
   | { type: "unsaved"; proceed(discard: boolean): Promise<void> }
@@ -11,11 +12,29 @@ export type Question =
   /** Restoring would replace what another program wrote into `files`. */
   | { type: "restore_over_changes"; files: string[]; saveAfter?: () => Promise<void> }
   | { type: "external_change"; files: string[] }
+  | { type: "kicad_remarks"; remarks: KicadRemarks }
+  /** What a file with symbols or a footprint has that the project cannot have. */
+  | { type: "left_out_of_parts"; left_out: LeftOut[] }
+  | { type: "left_out_for_kicad"; path: string; left_out: LeftOut[] }
+  /** `failure` names the folder and what is wrong with it. */
+  | { type: "kicad_folder_refused"; target: ElectronicsRef; failure: Failure }
+  /** Factory files were refused. `problems` are the first of all errors of the board and its circuit. */
+  | { type: "board_problems"; board: BoardId; total: number; problems: Problem[] }
   | { type: "settings" };
+
+/** What KiCad has files for, too. */
+export type ElectronicsRef = Extract<ExportTarget, { type: "circuit" | "board" }>;
 
 interface Notice {
   tone: "error" | "warning" | "info";
   text: string;
+  /** What the user can do about it. */
+  action?: NoticeAction | undefined;
+}
+
+export interface NoticeAction {
+  label: string;
+  run(): void;
 }
 
 interface ShellState {
@@ -46,8 +65,8 @@ export const closeQuestion = () => shell.set({ question: null });
 export const closeQuestionOf = (type: Question["type"]) => {
   if (shell.get().question?.type === type) closeQuestion();
 };
-export const inform = (text: string) => shell.set({ notice: { tone: "info", text } });
-export const warn = (text: string) => shell.set({ notice: { tone: "warning", text } });
+export const inform = (text: string, action?: NoticeAction) => shell.set({ notice: { tone: "info", text, action } });
+export const warn = (text: string, action?: NoticeAction) => shell.set({ notice: { tone: "warning", text, action } });
 export const complain = (cause: unknown) => shell.set({ notice: { tone: "error", text: toFailure(cause).message } });
 export const dismissNotice = () => shell.set({ notice: null });
 

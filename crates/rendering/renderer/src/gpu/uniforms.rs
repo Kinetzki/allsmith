@@ -59,7 +59,7 @@ impl BodyUniform {
             transform: body.to_world.as_mat4().to_cols_array(),
             normal: [normal.x_axis, normal.y_axis, normal.z_axis].map(|axis| axis.as_vec3().extend(0.0).to_array()),
             color: body.color,
-            is_mirrored: (body.to_world.determinant() < 0.0).into(),
+            is_mirrored: body.is_mirrored().into(),
             padding: [0; 3],
         }
     }

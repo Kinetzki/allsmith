@@ -1,0 +1,150 @@
+//! What stands in an assembly, body by body, as the geometry worker needs it.
+
+use allsmith_board_solid::{BoardSolid, Body, ComponentSolid, Reason, StandIn};
+use allsmith_doc_model::{AssemblyId, InstanceId, Transform};
+use allsmith_kernel_proto::PlacedState;
+use glam::{DQuat, DVec3};
+
+use crate::{
+    BoxedComponent, ComponentName, SessionError,
+    model::{Model, Placed, Shown},
+};
+
+/// Bodies of the same component in the same instance belong together.
+pub(crate) struct AssemblyBody {
+    pub instance: InstanceId,
+    /// `None` for a part and for the plate of a board.
+    pub component: Option<ComponentName>,
+    pub placed: PlacedState,
+}
+
+/// Everything in an assembly whose shape is known at least roughly.
+#[derive(Default)]
+pub(crate) struct AssemblyBodies {
+    pub bodies: Vec<AssemblyBody>,
+    /// Components that are left out, because nobody knows how high they are (D47).
+    pub unknown_heights: Vec<BoxedComponent>,
+    /// Components that are among the bodies as a box although they have a 3D shape.
+    pub boxes: Vec<BoxedComponent>,
+}
+
+impl Model {
+    pub fn assembly_bodies(&self, assembly: AssemblyId) -> Result<AssemblyBodies, SessionError> {
+        let mut all = AssemblyBodies::default();
+        for placed in self.placed(self.assembly(assembly)?) {
+            match placed.shown {
+                Shown::Part(built) => all.bodies.extend(built.final_state.map(|state| {
+                    let name = placed.instance.name.clone();
+                    let body = PlacedState { name, state, transform: placed.transform };
+                    AssemblyBody { instance: placed.instance.id, component: None, placed: body }
+                })),
+                Shown::Board(board) => all.add_board(&placed, board),
+            }
+        }
+        Ok(all)
+    }
+
+    /// The components of its boards that a box stands in for.
+    pub fn boxed_components(&self, assembly: AssemblyId) -> Result<Vec<BoxedComponent>, SessionError> {
+        let mut boxed = Vec::new();
+        for placed in self.placed(self.assembly(assembly)?) {
+            let Shown::Board(board) = placed.shown else { continue };
+            let stand_ins = board.components.iter().filter_map(|component| {
+                Some(boxed_component(placed.instance.id, component, component.stand_in.as_ref()?))
+            });
+            boxed.extend(stand_ins);
+        }
+        Ok(boxed)
+    }
+
+    /// Whether a box stands in for some of its components only because their 3D shapes are not loaded yet.
+    pub fn is_waiting_for_shapes(&self, assembly: AssemblyId) -> bool {
+        let Some(assembly) = self.project.assembly(assembly) else { return false };
+        let is_loading = |component: &ComponentSolid| {
+            component.stand_in.as_ref().is_some_and(|stand_in| stand_in.reason == Reason::Loading)
+        };
+        self.placed(assembly).any(|placed| match placed.shown {
+            Shown::Part(_) => false,
+            Shown::Board(board) => board.components.iter().any(|component| is_loading(component)),
+        })
+    }
+}
+
+impl AssemblyBodies {
+    fn add_board(&mut self, placed: &Placed<'_>, board: &BoardSolid) {
+        let (instance, own_name) = (placed.instance.id, &placed.instance.name);
+        let state = board.plate.solid.state;
+        let plate = PlacedState { name: own_name.clone(), state, transform: placed.transform };
+        self.bodies.push(AssemblyBody { instance, component: None, placed: plate });
+        for component in &board.components {
+            if let Some(stand_in) = &component.stand_in {
+                let boxed = || boxed_component(instance, component, stand_in);
+                if !stand_in.is_height_known {
+                    self.unknown_heights.push(boxed());
+                    continue;
+                }
+                if stand_in.reason != Reason::NoShape {
+                    self.boxes.push(boxed());
+                }
+            }
+            let name = format!("{own_name}/{}", label(component));
+            for Body { solid, transform } in component.bodies() {
+                let transform = within(&placed.transform, transform);
+                let placed = PlacedState { name: name.clone(), state: solid.state, transform };
+                self.bodies.push(AssemblyBody { instance, component: Some(name_of(component)), placed });
+            }
+        }
+    }
+}
+
+fn boxed_component(instance: InstanceId, component: &ComponentSolid, stand_in: &StandIn) -> BoxedComponent {
+    let reason = match &stand_in.reason {
+        Reason::NoShape => "its footprint has no 3D shape".to_owned(),
+        Reason::Loading => "its 3D shape is still loading".to_owned(),
+        Reason::Unusable { file, reason } => format!("its 3D shape {file} cannot be used: {reason}"),
+    };
+    BoxedComponent {
+        instance,
+        component: name_of(component),
+        reason,
+        is_loading: stand_in.reason == Reason::Loading,
+        is_height_known: stand_in.is_height_known,
+    }
+}
+
+fn name_of(component: &ComponentSolid) -> ComponentName {
+    ComponentName { item: component.owner.to_string(), reference: component.placed().reference.clone() }
+}
+
+/// What people call it. Not everything that lies on a board has a reference.
+fn label(component: &ComponentSolid) -> &str {
+    let placed = component.placed();
+    if placed.reference.is_empty() { &placed.footprint.name } else { &placed.reference }
+}
+
+/// Where something stands whose place is given in the space of something else.
+pub(crate) fn within(outer: &Transform, inner: &Transform) -> Transform {
+    let turned = DQuat::from_array(outer.rotation).normalize();
+    let at = DVec3::from_array(outer.translation) + turned * DVec3::from_array(inner.translation);
+    let rotation = (turned * DQuat::from_array(inner.rotation)).normalize();
+    Transform { translation: at.to_array(), rotation: rotation.to_array() }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::f64::consts::FRAC_1_SQRT_2;
+
+    use super::*;
+
+    #[test]
+    fn a_place_within_another_turns_with_it() {
+        let quarter = [0.0, 0.0, FRAC_1_SQRT_2, FRAC_1_SQRT_2];
+        let outer = Transform { translation: [100.0, 0.0, 5.0], rotation: quarter };
+        let inner = Transform { translation: [10.0, 0.0, 1.0], rotation: quarter };
+        let Transform { translation, rotation } = within(&outer, &inner);
+        let is_near = |found: &[f64], expected: &[f64]| found.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-9);
+        assert!(is_near(&translation, &[100.0, 10.0, 6.0]), "{translation:?}");
+        assert!(is_near(&rotation, &[0.0, 0.0, 1.0, 0.0]), "{rotation:?}");
+        assert_eq!(within(&Transform::IDENTITY, &inner).translation, inner.translation);
+    }
+}

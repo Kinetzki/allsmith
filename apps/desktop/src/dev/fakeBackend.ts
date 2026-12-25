@@ -1,76 +1,77 @@
-import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 
 import type {
-  Actor,
   AgentStatus,
-  ChangedItem,
-  ChangeOutcome,
+  CheckedItem,
+  CircuitStep,
   Command,
-  FeatureStatus,
-  HistoryStep,
+  Exported,
+  ExportFormat,
+  ExportTarget,
+  FolderKind,
+  Member,
   ModelRef,
-  Part,
-  PartState,
+  Motion,
   Project,
   ProjectInfo,
   RecoveryAnswer,
+  SceneRequest,
   Settings,
   SessionError,
-  SessionEvent,
-  Snapshot,
+  TrackRequest,
   Warning,
 } from "../shared/contract";
-import { applyCommand, find } from "./commands";
-import { encodeSceneChanges, type PlacedSolid } from "./encodeScene";
+import { boxesIn, interferenceIn } from "./assemblyBodies";
+import { applyCommand } from "./commands";
+import { exportedInto } from "./exporting";
+import { FakeSession } from "./fakeSession";
+import { find } from "./lists";
+import { billOf, topologyOf } from "./members";
+import { modelScene } from "./modelScene";
+import { liftedFrom } from "./moving";
+import { netOnPage } from "./nets";
+import { FakeLibrary } from "./ownLibrary";
+import { netOnBoard } from "./pads";
+import { acceptance, withdrawal } from "./problems";
+import { refusal } from "./refusal";
 import { renderSheet } from "./renderSheet";
-import { sketchPlane } from "./sketchPlane";
-import { solidsOf } from "./solids";
+import { FakeRouter } from "./routing";
+import { completeUpdate } from "./snapshotUpdate";
+import { trackTo } from "./tracking";
 
 type Args = Record<string, unknown>;
-
-interface Version {
-  project: Project;
-  step: HistoryStep;
-}
+type MeantProblem = { item: CheckedItem; rule: string; items: string[] };
 
 const FOLDER = "C:\\Projects\\Bracket";
 /** These go to the session, which exists only while a project is open. */
-const FOR_THE_SESSION = /^(change|drawing|exchange|query|scene)_|^project_(recover|reload|save)$/;
+const FOR_THE_SESSION = /^(change|drawing|exchange|flat_scene|library(?!_own)|query|routing|scene)_|^project_(recover|reload|save)$/;
 
 /**
- * Answers the window's calls without the real app, for tests and for the browser. It keeps
- * documents and undo steps like the session does and refuses what the app refuses, but only
- * knows plates with holes.
+ * Answers the window's calls without the real app, for tests and for the browser. It refuses what the app
+ * refuses, but only knows plates with holes, and of circuits and boards only what it is given. Its library has a
+ * few parts.
  */
-export class FakeBackend {
+export class FakeBackend extends FakeSession {
   readonly calls: { command: string; args: Args }[] = [];
   /** Commands that were asked to be applied, in order, refused ones included. */
   readonly applied: { commands: Command[]; label: string | null }[] = [];
-  /** States that the stand-in cannot work out on its own. */
-  readonly statuses = new Map<string, FeatureStatus>();
-  /** Changes a part's state the way the constraint solver would. */
-  solve: (part: Part, state: PartState) => void = () => undefined;
-  settings: Settings = { theme: "system", agent_access: false, recent: [FOLDER] };
-  info: ProjectInfo | null;
-  project: Project;
-  revision = 1;
-  dirty = false;
-  /** Whether unsaved work can be written down for recovery after a crash. */
-  isProtecting = true;
+  /** Complete updates by the id of the page or board. The stand-in draws none, so others are answered without content. */
+  flatScenes = new Map<string, ArrayBuffer>();
+  settings: Settings = { theme: "system", agent_access: false, recent: [FOLDER], folders: { library: null, shapes: null } };
+  readonly router = new FakeRouter(this);
+  readonly library = new FakeLibrary(this);
+  /** What the user picks in the dialog for a folder. Nothing when they cancel it. */
+  folder: string | null = null;
   /** What another program wrote since the work that waits for recovery was recorded. */
   changedOutside: string[] = [];
 
   private readonly answers = new Map<string, (args: Args) => unknown>();
-  private undoSteps: Version[] = [];
-  private redoSteps: Version[] = [];
   /** What is on disk. */
   private saved: Project;
 
   constructor(project: Project, isOpen = true) {
-    this.project = project;
+    super(project, isOpen ? { folder: FOLDER, recovery: "none", is_drive_fragile: false } : null);
     this.saved = project;
-    this.info = isOpen ? { folder: FOLDER, recovery: "none", is_drive_fragile: false } : null;
   }
 
   install(): this {
@@ -97,132 +98,34 @@ export class FakeBackend {
     return this.calls.filter((call) => call.command === command).length;
   }
 
-  emit(event: SessionEvent): Promise<void> {
-    return emit("session", event);
-  }
-
-  /** A change by anyone, as the session would commit it. */
-  change(actor: Actor, commands: Command[], label = commands[0]?.type.replaceAll("_", " ") ?? "change"): ChangeOutcome {
-    const project = structuredClone(this.project);
-    const changed = commands.map((command) => applyCommand(project, structuredClone(command)));
-    this.undoSteps.push({ project: this.project, step: { label, actor } });
-    this.redoSteps = [];
-    return this.commit(project, actor, label, changed);
-  }
-
-  snapshot(): Snapshot {
-    const { project, revision, dirty } = this;
-    return {
-      revision,
-      dirty,
-      unprotected: dirty && !this.canProtect(),
-      project: structuredClone(project),
-      parts: Object.fromEntries(project.parts.map((part) => [part.id, this.stateOf(part)])),
-      assemblies: Object.fromEntries(
-        project.assemblies.map(({ id, instances }) => [
-          id,
-          {
-            placements: Object.fromEntries(instances.map(({ id, placement }) => [id, placement])),
-            broken_joints: {},
-            missing_parts: instances.filter(({ part }) => !project.parts.some(({ id }) => id === part)).map(({ id }) => id),
-          },
-        ]),
-      ),
-      undo: this.undoSteps.at(-1)?.step ?? null,
-      redo: this.redoSteps.at(-1)?.step ?? null,
-    };
-  }
-
-  private commit(project: Project, actor: Actor, label: string, changed: ChangedItem[]): ChangeOutcome {
-    this.project = project;
-    this.revision += 1;
-    this.dirty = true;
-    void this.emit({ type: "changed", revision: this.revision, actor, label, changed });
-    return { revision: this.revision, changed, failures: [], skipped: [], warnings: this.warnings() };
-  }
-
-  private canProtect(): boolean {
-    return this.isProtecting && this.info?.recovery !== "damaged";
-  }
-
-  private warnings(): Warning[] {
-    return this.canProtect() ? [] : ["RECOVERY_UNAVAILABLE"];
-  }
-
-  private travel(direction: "Undo" | "Redo"): ChangeOutcome {
-    this.refuseBeforeRecovery();
-    const isUndo = direction === "Undo";
-    const [from, to] = isUndo ? [this.undoSteps, this.redoSteps] : [this.redoSteps, this.undoSteps];
-    const version = from.pop();
-    if (!version) {
-      throw refusal(isUndo ? "NOTHING_TO_UNDO" : "NOTHING_TO_REDO", `there is nothing to ${direction.toLowerCase()}`);
-    }
-    to.push({ project: this.project, step: version.step });
-    const { parts, assemblies, drawings } = version.project;
-    const changed: ChangedItem[] = [
-      ...parts.map(({ id }) => ({ type: "part", id }) as const),
-      ...assemblies.map(({ id }) => ({ type: "assembly", id }) as const),
-      ...drawings.map(({ id }) => ({ type: "drawing", id }) as const),
-    ];
-    return this.commit(version.project, "user", `${direction}: ${version.step.label}`, changed);
-  }
-
-  private refuseBeforeRecovery(): void {
-    if (this.info?.recovery === "available") throw refusal("RECOVERY_PENDING", "the unsaved work comes first");
-  }
-
   private refuseToLoseWork(discard: unknown): void {
-    if (this.dirty && discard !== true) throw refusal("INVALID_ARGS", "the open project has unsaved changes");
+    if (discard === true) return this.router.giveUp();
+    if (this.dirty || this.reserved) throw refusal("INVALID_ARGS", "the open project has unsaved changes");
   }
 
-  private stateOf(part: Part): PartState {
-    const bodies = solidsOf(part).map(({ topology }) => topology);
-    const state: PartState = {
-      features: {},
-      bodies: bodies.map(({ body }) => body),
-      sketch_points: {},
-      sketch_radii: {},
-      sketch_planes: {},
-    };
-    for (const { id, kind } of part.features) {
-      state.features[id] = this.statuses.get(id) ?? { type: "ok", under_constrained: [] };
-      if (kind.type !== "sketch") continue;
-      const { entities, constraints } = kind.sketch;
-      if (constraints.length === 0 && !this.statuses.has(id)) {
-        state.features[id] = { type: "ok", under_constrained: entities.map((entity) => entity.id) };
-      }
-      const plane = sketchPlane(kind.sketch.plane, { bodies });
-      if (plane) state.sketch_planes[id] = plane;
-      state.sketch_points[id] = {};
-      state.sketch_radii[id] = {};
-      for (const { id: entity, geometry } of entities) {
-        if (geometry.type === "point") state.sketch_points[id][entity] = geometry.at;
-        if (geometry.type === "circle") state.sketch_radii[id][entity] = geometry.radius;
-      }
-    }
-    this.solve(part, state);
-    return state;
+  private flatScene(request: SceneRequest): ArrayBuffer {
+    const { circuits, boards } = this.project;
+    const { id } =
+      request.type === "page"
+        ? find(find(circuits, request.circuit).pages, request.page)
+        : find(boards, request.board);
+    return this.flatScenes.get(id) ?? new ArrayBuffer(0);
   }
 
-  private sceneOf(model: ModelRef): (PlacedSolid & { hash: string })[] {
-    const { parts, assemblies } = this.project;
-    const bodies = (partId: string, prefix: string, placement: PlacedSolid["placement"]) => {
-      const part = parts.find(({ id }) => id === partId);
-      if (!part && model.type === "part") throw refusal("NOT_FOUND", `part ${partId} does not exist`);
-      return (part ? solidsOf(part) : []).map((solid) => {
-        const { feature, index } = solid.topology.body;
-        const hash = hashOf(JSON.stringify([solid.positions, placement]));
-        return { id: `${prefix}${feature}:${index}`, hash, solid, placement };
-      });
-    };
-    if (model.type === "part") return bodies(model.id, "", undefined);
-    return find(assemblies, model.id).instances.flatMap(({ id, part, placement }) => bodies(part, `${id}/`, placement));
+  private netsOf(request: SceneRequest, items: string[]): (string | null)[] {
+    if (request.type === "page") return items.map((item) => netOnPage(this.project, request, item));
+    const board = find(this.project.boards, request.board);
+    return items.map((item) => netOnBoard(this.project, board, item));
   }
 
-  private sceneChanges(model: ModelRef, known: Record<string, string>): ArrayBuffer {
-    const scene = this.sceneOf(model);
-    const header = { revision: this.revision, bodies: scene.map(({ id, hash }) => ({ id, hash })) };
-    return encodeSceneChanges(header, scene.filter(({ id, hash }) => known[id] !== hash));
+  private export(target: ExportTarget, format: ExportFormat, despiteProblems: boolean): Exported {
+    if (format === "fabrication") this.checkCanBeMade(target, despiteProblems);
+    return exportedInto(FOLDER, this, target, format);
+  }
+
+  private useFolder(kind: FolderKind, folder: string | null): Settings {
+    this.settings = { ...this.settings, folders: { ...this.settings.folders, [kind]: folder } };
+    return this.settings;
   }
 
   private agentStatus(): AgentStatus {
@@ -247,7 +150,7 @@ export class FakeBackend {
   }
 
   private open(folder: string): ProjectInfo {
-    Object.assign(this, { project: this.saved, revision: this.revision + 1, dirty: false, undoSteps: [], redoSteps: [] });
+    this.restart(this.saved);
     const recent = [folder, ...this.settings.recent.filter((known) => known !== folder)];
     this.settings = { ...this.settings, recent };
     const recovery = this.info?.folder === folder ? this.info.recovery : "none";
@@ -266,6 +169,7 @@ export class FakeBackend {
 
   private usual(command: string, args: Args): unknown {
     if (!this.info && FOR_THE_SESSION.test(command)) throw refusal("NOT_FOUND", "no project is open");
+    if (command.startsWith("library_")) return this.library.answer(command, args);
     const { parts, assemblies, drawings, units } = this.project;
     switch (command) {
       case "project_current":
@@ -301,6 +205,28 @@ export class FakeBackend {
       case "change_apply":
         this.refuseBeforeRecovery();
         return this.change("user", args.commands as Command[], (args.label as string | null) ?? undefined);
+      case "change_draft":
+        this.refuseBeforeRecovery();
+        return this.draft("user", args.circuit as string, args.steps as CircuitStep[], (args.label as string | null) ?? "Edit");
+      case "change_move": {
+        this.refuseBeforeRecovery();
+        const { board, items, motion, label } = args as { board: string; items: string[]; motion: Motion; label: string | null };
+        return this.move("user", board, items, motion, label ?? "Move on board");
+      }
+      case "change_arrange":
+        this.refuseBeforeRecovery();
+        return this.arrange("user", args.board as string, args.components as string[] | null);
+      case "change_accept_problem": {
+        this.refuseBeforeRecovery();
+        const { item, note, ...meant } = args as MeantProblem & { note: string };
+        const accept = acceptance(item, this.problemsOf(item).problems, meant, note);
+        return this.change("user", [accept], "Accept problem");
+      }
+      case "change_take_back_accepted": {
+        this.refuseBeforeRecovery();
+        const { item, ...meant } = args as MeantProblem;
+        return this.change("user", [withdrawal(item, meant)], "Take back accepted problem");
+      }
       case "change_preview": {
         const project = structuredClone(this.project);
         for (const each of args.commands as Command[]) applyCommand(project, structuredClone(each));
@@ -313,32 +239,53 @@ export class FakeBackend {
       case "change_cancel_transaction":
         return null;
       case "query_snapshot":
-        return this.snapshot();
-      case "query_topology": {
-        const bodies = solidsOf(find(parts, args.part as string)).map(({ topology }) => topology);
-        return { revision: this.revision, topology: { bodies } };
-      }
+        return completeUpdate(this.snapshot());
+      case "query_topology":
+        return { revision: this.revision, topology: { bodies: topologyOf(this.project, args.of as Member, this.loading) } };
       case "query_interference":
-        find(assemblies, args.assembly as string);
-        return [];
-      case "query_bill_of_materials": {
-        const { instances } = find(assemblies, args.assembly as string);
-        const quantity = (id: string) => instances.filter(({ part }) => part === id).length;
-        return parts.map(({ id, name }) => ({ part: id, name, quantity: quantity(id) })).filter((row) => row.quantity > 0);
-      }
+        return interferenceIn(this.project, find(assemblies, args.assembly as string), this.loading);
+      case "query_boxed_components":
+        return boxesIn(this.project, find(assemblies, args.assembly as string), this.loading);
+      case "query_bill_of_materials":
+        return billOf(this.project, find(assemblies, args.assembly as string));
+      case "query_nets":
+        return this.netsOf(args.request as SceneRequest, args.items as string[]);
+      case "query_lifted":
+        return liftedFrom(this.project, args.board as string, args.items as string[]);
+      case "query_track":
+        return trackTo(this.project, args.board as string, args.request as TrackRequest);
+      case "query_problem_counts":
+        return this.problemCounts();
+      case "query_problems":
+        return this.problemsOf(args.item as CheckedItem);
       case "scene_changes":
-        return this.sceneChanges(args.model as ModelRef, args.known as Record<string, string>);
+        return modelScene(this.project, this.revision, args.model as ModelRef, args.known as Record<string, string>, this.loading);
+      case "flat_scene_changes":
+        return this.flatScene(args.request as SceneRequest);
+      case "routing_start":
+        return this.router.start("user", args.board as string);
+      case "routing_stop":
+        return this.router.stop();
+      case "routing_report":
+        return this.router.report;
       case "drawing_render":
         return { revision: this.revision, sheet: renderSheet(find(drawings, args.drawing as string), parts, units) };
       case "exchange_import_step":
+      case "exchange_open_kicad":
         return null;
+      case "exchange_import_parts":
+        return this.library.importFile();
       case "exchange_export":
-        return "C:\\Projects\\Bracket\\bracket.step";
+        return this.export(args.target as ExportTarget, args.format as ExportFormat, args.despiteProblems as boolean);
       case "settings_get":
         return this.settings;
       case "settings_set_theme":
         this.settings = { ...this.settings, theme: args.theme as Settings["theme"] };
         return this.settings;
+      case "settings_choose_folder":
+        return this.folder === null ? null : this.useFolder(args.kind as FolderKind, this.folder);
+      case "settings_usual_folder":
+        return this.useFolder(args.kind as FolderKind, null);
       case "settings_forget_project":
         this.settings = { ...this.settings, recent: this.settings.recent.filter((folder) => folder !== args.folder) };
         return this.settings;
@@ -351,16 +298,4 @@ export class FakeBackend {
         throw new Error(`The app has no command ${command}.`);
     }
   }
-}
-
-const refusal = (code: SessionError["code"], message: string, details: SessionError["details"] = null): SessionError => ({
-  code,
-  message,
-  details,
-});
-
-function hashOf(text: string): string {
-  let hash = 0;
-  for (let index = 0; index < text.length; index += 1) hash = (hash * 31 + text.charCodeAt(index)) | 0;
-  return String(hash);
 }

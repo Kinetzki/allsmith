@@ -4,16 +4,17 @@ use std::{
 };
 
 use crate::{
-    ExportScope, ProjectFiles, ProjectRepository, StoreError, StoredImport,
+    ExportScope, FolderFiles, ProjectFiles, ProjectRepository, SourceFolder, StoreError, StoredImport,
     baseline::Baseline,
     disk::{Disk, RealDisk},
     documents, drive,
-    exchange::{self, Existing},
+    exchange::{self, Existing, FolderError, ForeignFolder},
     folder::{ProjectFolder, without_verbatim},
     imports,
     journal::Journal,
-    layout::{JOURNAL_FILE, PRIVATE_FOLDER, SCRATCH_FOLDER},
+    layout::{JOURNAL_FILE, NEXT_JOURNAL_FILE, PRIVATE_FOLDER, SCRATCH_FOLDER},
     lock::ProjectLock,
+    prepared_shapes,
     read::read_limited,
     save::{Change, SaveArea, changes_between},
 };
@@ -60,11 +61,15 @@ impl FolderRepository {
     /// Everything that touches the project files or the journal starts here, because a failed save
     /// that could not be undone at the time leaves them half changed.
     fn begin(&self) -> Result<MutexGuard<'_, State>, StoreError> {
-        // A panic leaves nothing half changed in here, so the state stays usable after one.
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.state();
         state.lock.renew_if_lost(&self.folder)?;
         self.save_area().undo_failed_save()?;
         Ok(state)
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        // A panic leaves nothing half changed in here, so the state stays usable after one.
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn save_area(&self) -> SaveArea<'_> {
@@ -124,6 +129,19 @@ impl ProjectRepository for FolderRepository {
         state.journal.append(self.disk.as_ref(), &state.baseline, entry)
     }
 
+    fn is_journal_large(&self) -> bool {
+        self.state().journal.is_large()
+    }
+
+    fn restart_journal(&self, entry: &str) -> Result<(), StoreError> {
+        let state = &mut *self.begin()?;
+        self.folder.ensure_folder(SCRATCH_FOLDER)?;
+        let scratch = self.folder.path(NEXT_JOURNAL_FILE);
+        state.journal.restart(self.disk.as_ref(), &scratch, &state.baseline, entry)?;
+        tracing::info!("started the recovery journal again, because it had become large");
+        Ok(())
+    }
+
     fn read_journal(&self) -> Result<Vec<String>, StoreError> {
         let state = &mut *self.begin()?;
         state.journal.read(Some(&state.baseline))
@@ -149,9 +167,28 @@ impl ProjectRepository for FolderRepository {
         imports::remove(&self.folder, name)
     }
 
+    fn read_prepared_shape(&self, name: &str) -> Option<Vec<u8>> {
+        prepared_shapes::read(&self.folder, name).unwrap_or_else(|error| {
+            tracing::warn!(%error, "could not read a prepared 3D shape");
+            None
+        })
+    }
+
+    fn keep_prepared_shape(&self, name: &str, form: &[u8]) {
+        if let Err(error) = prepared_shapes::keep(&self.folder, name, form) {
+            tracing::warn!(%error, "could not keep a prepared 3D shape");
+        }
+    }
+
     fn read_external(&self, path: &Path, scope: ExportScope) -> Result<Vec<u8>, StoreError> {
         let source = exchange::import_source(&self.folder, path, scope)?;
         read_limited(&source, &self.folder.label(&source))
+    }
+
+    fn open_folder_of(&self, path: &Path, scope: ExportScope) -> Result<Box<dyn SourceFolder>, StoreError> {
+        let source = exchange::import_source(&self.folder, path, scope)?;
+        let folder = source.parent().unwrap_or(self.folder.root());
+        Ok(Box::new(ForeignFolder::open(folder)?))
     }
 
     fn write_export(
@@ -162,8 +199,7 @@ impl ProjectRepository for FolderRepository {
         scope: ExportScope,
     ) -> Result<PathBuf, StoreError> {
         let target = exchange::export_target(&self.folder, path, scope)?;
-        let existing = if overwrite { Existing::Replace } else { Existing::Keep };
-        exchange::write_whole(&target.path, &target.scratch, bytes, existing).map_err(|source| {
+        exchange::write_whole(&target.path, &target.scratch, bytes, existing(overwrite)).map_err(|source| {
             if !overwrite && source.kind() == std::io::ErrorKind::AlreadyExists {
                 StoreError::AlreadyExists { path: self.folder.label(&target.path) }
             } else {
@@ -172,4 +208,27 @@ impl ProjectRepository for FolderRepository {
         })?;
         Ok(without_verbatim(&target.path))
     }
+
+    fn write_export_folder(
+        &self,
+        path: &Path,
+        files: &FolderFiles,
+        overwrite: bool,
+        scope: ExportScope,
+    ) -> Result<PathBuf, StoreError> {
+        let target = exchange::export_target(&self.folder, path, scope)?;
+        exchange::write_folder(self.disk.as_ref(), &target, files, existing(overwrite)).map_err(|error| {
+            let path = self.folder.label(&target.path);
+            match error {
+                FolderError::Exists => StoreError::AlreadyExists { path },
+                FolderError::Foreign(files) => StoreError::ForeignFiles { path, files },
+                FolderError::Io(source) => StoreError::Io { path, source },
+            }
+        })?;
+        Ok(without_verbatim(&target.path))
+    }
+}
+
+fn existing(overwrite: bool) -> Existing {
+    if overwrite { Existing::Replace } else { Existing::Keep }
 }

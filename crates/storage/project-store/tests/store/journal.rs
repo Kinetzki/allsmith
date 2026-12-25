@@ -2,7 +2,7 @@ use std::{fs, fs::OpenOptions, io::Write};
 
 use allsmith_project_store::ProjectRepository;
 
-use crate::support::{Workspace, describe, sample_project};
+use crate::support::{PART, Workspace, describe, sample_project};
 
 const JOURNAL: &str = ".allsmith/journal";
 
@@ -171,4 +171,48 @@ fn a_lost_journal_does_not_keep_the_project_from_being_saved_or_the_work_from_be
         repository.append_journal("next").expect("journals");
         assert_eq!(repository.read_journal().expect("reads"), ["next"]);
     }
+}
+
+#[test]
+fn t_store_12_the_next_session_finds_what_the_journal_started_again_with() {
+    let workspace = Workspace::new();
+    let repository = workspace.open_with_project();
+    for entry in ["first", "second"] {
+        repository.append_journal(entry).expect("journals");
+    }
+    assert!(!repository.is_journal_large());
+    repository.restart_journal("all work").expect("starts again");
+    repository.append_journal("third").expect("journals");
+    drop(repository);
+
+    let unfinished = ".allsmith/tmp/journal";
+    workspace.write(unfinished, "cut off by a crash");
+    let repository = workspace.open();
+    assert!(!workspace.file(unfinished).exists());
+    repository.load().expect("loads");
+    assert_eq!(repository.read_journal().expect("reads"), ["all work", "third"]);
+
+    workspace.write(PART, "theirs");
+    repository.load().expect("loads");
+    assert_eq!(describe(&repository.read_journal().expect_err("other files")), ("ExternalChange", PART.to_owned()));
+}
+
+#[cfg(windows)]
+#[test]
+fn t_store_12_a_journal_that_another_program_holds_open_goes_on_growing() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    const SHARE_READ_AND_WRITE: u32 = 3;
+
+    let workspace = Workspace::new();
+    let repository = workspace.open_with_project();
+    repository.append_journal("first").expect("journals");
+    let reader = OpenOptions::new().read(true).share_mode(SHARE_READ_AND_WRITE).open(workspace.file(JOURNAL));
+    let error = repository.restart_journal("all work").expect_err("cannot be replaced");
+    assert_eq!(describe(&error), ("Io", JOURNAL.to_owned()));
+    repository.append_journal("second").expect("journals");
+    drop(reader.expect("opens"));
+    assert_eq!(repository.read_journal().expect("reads"), ["first", "second"]);
+    repository.restart_journal("all work").expect("starts again");
+    assert_eq!(repository.read_journal().expect("reads"), ["all work"]);
 }

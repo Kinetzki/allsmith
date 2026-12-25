@@ -66,7 +66,7 @@ impl<R: Runtime> StandIn<R> {
         let mut refusal: Option<String> = None;
         while desktop.projects.is_dirty() {
             let outcome = match (self.ask)(app, refusal.as_deref()) {
-                Answer::Save => desktop.projects.session().and_then(|session| session.save()),
+                Answer::Save => desktop.projects.opened().and_then(|project| project.save_all()),
                 Answer::Discard => desktop.projects.close(true),
                 Answer::Cancel => {
                     // A web view that responds again would otherwise still ask the same.

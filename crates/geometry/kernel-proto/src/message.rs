@@ -32,6 +32,18 @@ pub enum ExchangeFormat {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ShapeFile {
+    /// A STEP file, to be scaled along its x, y and z.
+    Step {
+        #[serde(with = "serde_bytes")]
+        file: Vec<u8>,
+        scale: [f64; 3],
+    },
+    /// What an earlier answer returned as `prepared`.
+    Prepared(#[serde(with = "serde_bytes")] Vec<u8>),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum KernelRequest {
     Ping,
     /// Builds `feature` on top of `input` (`None` for an empty part) and keeps the result as
@@ -44,6 +56,11 @@ pub enum KernelRequest {
         #[serde(with = "serde_bytes")]
         import: Option<Vec<u8>>,
     },
+    /// Keeps the 3D shape of a component as `output`, with one body for each of its solids.
+    LoadShape {
+        output: StateId,
+        shape: ShapeFile,
+    },
     Tessellate {
         state: StateId,
         tolerance: Tolerance,
@@ -51,9 +68,14 @@ pub enum KernelRequest {
     Topology {
         state: StateId,
     },
-    /// Reports overlapping volume between every pair. Touching is not interference.
+    /// Reports overlapping volume between items of different groups. Touching is not interference.
+    /// Stops after a few seconds; the answer then says where the next request goes on.
     Interference {
         items: Vec<PlacedState>,
+        /// The group of each item. Items of one group are not compared with each other.
+        groups: Vec<u32>,
+        /// Pairs of items are counted through; 0 is the first.
+        from: u64,
     },
     ProjectView {
         items: Vec<PlacedState>,
@@ -102,9 +124,24 @@ pub enum KernelResponse {
         /// What the user should know although the feature was built.
         remark: Option<String>,
     },
+    Shape {
+        /// All solids in one mesh, without lines for edges.
+        mesh: Mesh,
+        /// sRGB, one for each face of the mesh.
+        colors: Vec<[u8; 3]>,
+        /// The same shape in a form that loads much faster. Only for a STEP file.
+        #[serde(with = "serde_bytes")]
+        prepared: Option<Vec<u8>>,
+        /// How many shapes of the file are no solids or could not be read.
+        left_out: u32,
+    },
     Meshes(Vec<BodyMesh>),
     Topology(Topology),
-    Overlaps(Vec<Overlap>),
+    /// `next` is the first pair that is still to be compared.
+    Overlaps {
+        found: Vec<Overlap>,
+        next: Option<u64>,
+    },
     View(ProjectedView),
     File(#[serde(with = "serde_bytes")] Vec<u8>),
 }

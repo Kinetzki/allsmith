@@ -1,0 +1,114 @@
+//! Where the 3D shapes of components come from: the project's own copies, otherwise the folder of KiCad (A138).
+
+use std::{borrow::Cow, sync::Arc};
+
+use allsmith_board_solid::ShapeFiles;
+use allsmith_doc_model::Command;
+use allsmith_electronics_model::{ComponentModel, Footprint};
+use allsmith_part_library::{PartSource, ShapeError};
+use allsmith_project_store::{ProjectRepository, stored_name};
+
+pub(crate) struct ProjectShapes {
+    pub repository: Arc<dyn ProjectRepository>,
+    pub library: Arc<dyn PartSource>,
+}
+
+impl ShapeFiles for ProjectShapes {
+    fn content(&self, shape: &ComponentModel) -> Result<Option<String>, String> {
+        if let Some(copy) = &shape.copy {
+            return Ok(Some(copy.clone()));
+        }
+        match self.library.shape(&shape.file) {
+            Ok(file) => Ok(Some(stored_name(&file))),
+            Err(ShapeError::NotFound { .. }) => Ok(None),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    fn step(&self, shape: &ComponentModel) -> Result<Vec<u8>, String> {
+        match &shape.copy {
+            Some(copy) => self.repository.read_import(copy).map_err(|error| error.to_string()),
+            None => self.library.shape(&shape.file).map_err(|error| error.to_string()),
+        }
+    }
+
+    fn prepared(&self, name: &str) -> Option<Vec<u8>> {
+        self.repository.read_prepared_shape(name)
+    }
+
+    fn keep_prepared(&self, name: &str, form: &[u8]) {
+        self.repository.keep_prepared_shape(name, form);
+    }
+}
+
+/// The copies that a change brought into the project. They are taken away again unless the change stands.
+pub(crate) struct NewCopies<'a> {
+    repository: &'a dyn ProjectRepository,
+    names: Vec<String>,
+}
+
+impl<'a> NewCopies<'a> {
+    pub fn new(repository: &'a dyn ProjectRepository) -> Self {
+        Self { repository, names: Vec::new() }
+    }
+
+    /// Copies the 3D shapes of new footprints, so that the project looks the same on a computer without KiCad. A shape
+    /// that cannot be copied is still taken from KiCad's folder wherever there is one.
+    pub fn make<'c>(&mut self, library: &dyn PartSource, commands: &'c [Command]) -> Cow<'c, [Command]> {
+        let lacks_copies = |command: &Command| match command {
+            Command::AddFootprint { footprint } => footprint.models.iter().any(|model| model.copy.is_none()),
+            _ => false,
+        };
+        if !commands.iter().any(lacks_copies) {
+            return Cow::Borrowed(commands);
+        }
+        let copied = |command: &Command| match command {
+            Command::AddFootprint { footprint } => {
+                let mut footprint = Footprint::clone(footprint);
+                for model in footprint.models.iter_mut().filter(|model| model.copy.is_none()) {
+                    model.copy = self.copy(library, &model.file);
+                }
+                Command::AddFootprint { footprint: Arc::new(footprint) }
+            }
+            other => other.clone(),
+        };
+        commands.iter().map(copied).collect()
+    }
+
+    fn copy(&mut self, library: &dyn PartSource, name: &str) -> Option<String> {
+        let file = match library.shape(name) {
+            Ok(file) => file,
+            Err(ShapeError::NoFolder | ShapeError::NotFound { .. }) => return None,
+            Err(error) => {
+                tracing::warn!(%error, "a 3D shape cannot be copied into the project");
+                return None;
+            }
+        };
+        match self.repository.store_import(&file) {
+            Ok(stored) => {
+                if stored.is_new {
+                    self.names.push(stored.name.clone());
+                }
+                Some(stored.name)
+            }
+            Err(error) => {
+                tracing::warn!(%error, "a 3D shape cannot be copied into the project");
+                None
+            }
+        }
+    }
+
+    pub fn keep(mut self) {
+        self.names.clear();
+    }
+}
+
+impl Drop for NewCopies<'_> {
+    fn drop(&mut self) {
+        for name in &self.names {
+            if let Err(error) = self.repository.remove_import(name) {
+                tracing::warn!(%error, "the copy of a 3D shape that nobody needs stays in the project");
+            }
+        }
+    }
+}

@@ -1,0 +1,28 @@
+[package]
+name = "allsmith-electronics-model"
+description = "Circuits, boards, symbols and footprints as documents, their edits, and the shapes they describe."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Samples for the tests of all crates that work with circuits and boards.
+testing = []
+
+[dependencies]
+allsmith-doc-checks.workspace = true
+allsmith-ids.workspace = true
+allsmith-stroke-font.workspace = true
+schemars.workspace = true
+serde.workspace = true
+# Without exact parsing, a saved length could come back one nanometre off.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+thiserror.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { path = ".", features = ["testing"] }

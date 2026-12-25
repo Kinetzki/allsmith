@@ -6,8 +6,8 @@ use super::{
     values::{Check, Within, ensure, invalid, length, optional_name, point, shape_ref, text, unique_ids},
 };
 use crate::{
-    Dimension, DimensionKind, DimensionTarget, DocError, Drawing, DrawingView, ModelRef, Project, ShapeKind, Sheet,
-    TitleBlock, ViewId, ViewKind, lookup,
+    Dimension, DimensionKind, DimensionTarget, DocError, Drawing, DrawingView, Member, ModelRef, Project, ShapeKind,
+    Sheet, TitleBlock, ViewId, ViewKind, lookup,
 };
 
 pub(crate) fn drawing(project: &Project, drawing: &Drawing, links: Links) -> Check {
@@ -105,11 +105,11 @@ fn dimension_kind(kind: &DimensionKind, target: impl Fn(&str, &DimensionTarget) 
 }
 
 fn live_target(project: &Project, model: ModelRef, field: &str, target: &DimensionTarget) -> Check {
-    let part = match (model, target.instance) {
-        (ModelRef::Part(part), None) => part,
+    let shown = match (model, target.instance) {
+        (ModelRef::Part(part), None) => Member::Part(part),
         (ModelRef::Assembly(assembly), Some(instance)) => {
             let assembly = lookup::find(&project.assemblies, assembly)?;
-            lookup::find(&assembly.instances, instance)?.part
+            lookup::find(&assembly.instances, instance)?.member
         }
         (ModelRef::Part(_), Some(_)) => {
             return Err(invalid(format!("{field}.instance"), "must be left out when the view shows a part"));
@@ -118,7 +118,7 @@ fn live_target(project: &Project, model: ModelRef, field: &str, target: &Dimensi
             return Err(invalid(format!("{field}.instance"), "is required when the view shows an assembly"));
         }
     };
-    model_shape(project, part, &format!("{field}.shape"), &target.shape, Links::Live)
+    model_shape(project, shown, &format!("{field}.shape"), &target.shape, Links::Live)
 }
 
 /// The model of the base view that `view` comes from.

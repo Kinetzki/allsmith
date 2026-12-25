@@ -6,6 +6,8 @@ const MM_PER_UNIT = new Map([
   ["mm", 1],
   ["cm", 10],
   ["m", 1000],
+  ["mil", MM_PER_INCH / 1000],
+  ["mils", MM_PER_INCH / 1000],
   ["in", MM_PER_INCH],
   ["inch", MM_PER_INCH],
   ["inches", MM_PER_INCH],
@@ -58,6 +60,9 @@ const withUnit = (amount: string, unit: string) => `${amount}\u00a0${unit}`;
 
 export const formatLengthWithUnit = (mm: number, units: DisplayUnits) =>
   withUnit(formatLength(mm, units), unitSymbol(units));
+
+export const formatPosition = ([x, y]: [number, number], units: DisplayUnits) =>
+  `${formatLength(x, units)}, ${formatLengthWithUnit(y, units)}`;
 
 export function formatArea(mm2: number, units: DisplayUnits): string {
   return units === "inches" ? withUnit(trimmed(mm2 / MM_PER_INCH ** 2, 4), "in²") : withUnit(trimmed(mm2, 2), "mm²");

@@ -3,26 +3,129 @@
 use std::io;
 
 use allsmith_assembly_solver::JointCycle;
+use allsmith_circuit_drafter::DraftError;
 use allsmith_doc_model::DocError;
 use allsmith_drawing_exporter::EncodeError;
+use allsmith_electronics_builder::Refusal;
+use allsmith_fabrication_writer::FabricationError;
 use allsmith_kernel_proto::KernelError;
+use allsmith_kicad_format::{KicadError, ProjectError, SaveError};
+use allsmith_part_library::LibraryError;
 use allsmith_project_store::StoreError;
 use allsmith_rebuilder::{FailureCode, FeatureFailure, RebuildError};
 use serde_json::{Map, Value, json};
 
-use crate::{ErrorCode, SessionError};
+use crate::{ErrorCode, Problem, SessionError, problems::first_of};
 
 impl From<DocError> for SessionError {
     fn from(error: DocError) -> Self {
         let (code, details) = match &error {
             DocError::InvalidArgs { field, .. } => (ErrorCode::InvalidArgs, json!({ "field": field })),
             DocError::NotFound { what, id } => (ErrorCode::NotFound, json!({ "what": what, "id": id })),
+            DocError::ReferenceTaken { reference } => (ErrorCode::ReferenceTaken, json!({ "reference": reference })),
+            DocError::Locked { reference } => (ErrorCode::Locked, json!({ "reference": reference })),
+            DocError::NetsWouldJoin { names } => (ErrorCode::NetsWouldJoin, json!({ "names": names })),
+            DocError::InUse { what, by } => (ErrorCode::InUse, json!({ "what": what, "by": by })),
+            DocError::LimitReached { what, limit } => {
+                (ErrorCode::LimitReached, json!({ "what": what, "limit": limit }))
+            }
             DocError::CorruptFile { file, .. } => (ErrorCode::CorruptFile, json!({ "file": file })),
             DocError::UnsupportedSchemaVersion { found, supported } => {
                 (ErrorCode::UnsupportedSchemaVersion, json!({ "found": found, "supported": supported }))
             }
         };
         Self::new(code, error.to_string()).with_details(details)
+    }
+}
+
+impl From<Refusal> for SessionError {
+    fn from(refusal: Refusal) -> Self {
+        let message = refusal.to_string();
+        match refusal {
+            Refusal::Document(error) => error.into(),
+            Refusal::RuleBroken(problems) => {
+                let problems: Vec<_> = problems.iter().map(Problem::from).collect();
+                Self::new(ErrorCode::RuleBroken, message).with_details(first_of(&problems))
+            }
+        }
+    }
+}
+
+impl From<DraftError<LibraryError>> for SessionError {
+    fn from(error: DraftError<LibraryError>) -> Self {
+        let details = match &error {
+            DraftError::Refused(_) | DraftError::Parts(_) => Value::Null,
+            DraftError::AmbiguousPin { pin, numbers } => json!({ "pin": pin, "numbers": numbers }),
+        };
+        match error {
+            DraftError::Refused(error) => error.into(),
+            DraftError::Parts(error) => error.into(),
+            DraftError::AmbiguousPin { .. } => {
+                Self::new(ErrorCode::AmbiguousPin, error.to_string()).with_details(details)
+            }
+        }
+    }
+}
+
+impl From<LibraryError> for SessionError {
+    fn from(error: LibraryError) -> Self {
+        let (code, details) = match &error {
+            LibraryError::NotFound { kind, name } => (ErrorCode::NotFound, json!({ "what": kind, "id": name })),
+            LibraryError::Unavailable { .. } => (ErrorCode::LibraryUnavailable, Value::Null),
+            LibraryError::Unreadable { name, .. } => (ErrorCode::LibraryUnavailable, json!({ "id": name })),
+            LibraryError::Exists { name } => (ErrorCode::FileExists, json!({ "id": name })),
+            LibraryError::NotWritten { name, .. } => (ErrorCode::SaveFailed, json!({ "id": name })),
+            LibraryError::NoFolder => (ErrorCode::SaveFailed, Value::Null),
+        };
+        Self::new(code, error.to_string()).with_details(details)
+    }
+}
+
+impl From<FabricationError> for SessionError {
+    fn from(error: FabricationError) -> Self {
+        let code = match &error {
+            FabricationError::NoOutline { .. } => ErrorCode::NoOutline,
+            FabricationError::Packing(_) => {
+                tracing::error!(%error, "a board could not be packed for manufacturing");
+                ErrorCode::Internal
+            }
+        };
+        Self::new(code, error.to_string())
+    }
+}
+
+impl From<KicadError> for SessionError {
+    fn from(error: KicadError) -> Self {
+        let (code, details) = match &error {
+            KicadError::Unreadable { file, line, .. } => {
+                (ErrorCode::KicadUnreadable, json!({ "file": file, "line": line }))
+            }
+            KicadError::Version { file, found } => (ErrorCode::KicadVersion, json!({ "file": file, "found": found })),
+        };
+        Self::new(code, error.to_string()).with_details(details)
+    }
+}
+
+impl From<SaveError> for SessionError {
+    fn from(error: SaveError) -> Self {
+        let code = match error {
+            SaveError::TooFar => ErrorCode::LimitReached,
+            SaveError::Empty | SaveError::NotSettled => {
+                tracing::error!(%error, "a project could not be written for KiCad");
+                ErrorCode::Internal
+            }
+        };
+        Self::new(code, error.to_string())
+    }
+}
+
+impl From<ProjectError<StoreError>> for SessionError {
+    fn from(error: ProjectError<StoreError>) -> Self {
+        match error {
+            ProjectError::Kicad(error) => error.into(),
+            ProjectError::Files(error) => while_importing(error),
+            ProjectError::Empty(_) => Self::new(ErrorCode::NotFound, error.to_string()),
+        }
     }
 }
 
@@ -127,6 +230,7 @@ fn from_store(error: StoreError, for_io: ErrorCode) -> SessionError {
         StoreError::ExternalChange { paths } => (ErrorCode::ExternalChangeConflict, json!({ "files": paths })),
         StoreError::OutsideProject { .. } => (ErrorCode::PathOutsideProject, Value::Null),
         StoreError::AlreadyExists { .. } => (ErrorCode::FileExists, Value::Null),
+        StoreError::ForeignFiles { files, .. } => (ErrorCode::FileExists, json!({ "foreign": files })),
         StoreError::Io { path, source } => {
             tracing::warn!(path, %source, "file access failed");
             match source.kind() {

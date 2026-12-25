@@ -12,6 +12,10 @@ pub fn of_bytes(bytes: &[u8]) -> Digest {
     Sha256::digest(bytes).into()
 }
 
+pub fn hex(digest: &Digest) -> String {
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// Reads in pieces, so a huge file costs time but no memory.
 pub fn of_file(path: &Path) -> io::Result<Digest> {
     let mut file = File::open(path)?;

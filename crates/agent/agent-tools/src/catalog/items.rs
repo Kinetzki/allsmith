@@ -1,11 +1,10 @@
 //! Creating, renaming and deleting whole documents, and the project's settings.
 
-use allsmith_doc_model::{AssemblyId, Command, DisplayUnits, DrawingId, FeatureId, PartId, Sheet};
+use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, Command, DisplayUnits, DrawingId, FeatureId, PartId, Sheet};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::model::ItemRef;
 use crate::{
     changes,
     tool::{Outcome, Tool},
@@ -25,14 +24,14 @@ Adds an empty drawing sheet and returns its id as `drawing`. The default sheet i
 1 with first-angle projection. Add views and dimensions with edit_drawing.";
 
 const RENAME_ITEM: &str = "\
-Renames the project, a part, an assembly, a drawing, or one feature of a part.
+Renames the project, a part, an assembly, a drawing, a circuit, a board, or one feature of a part.
 
 Example: rename_item {base_revision, item: {type: \"part\", id: \"<uuid>\"}, name: \"Lid\"}";
 
 const DELETE_ITEM: &str = "\
-Deletes a whole part, assembly or drawing. Whatever used it stays: instances of a deleted part are listed under \
-`problems`, and get_drawing shows views that lost their model. undo brings everything back. Use delete_feature for a \
-single feature.";
+Deletes a whole part, assembly, drawing, circuit or board. Whatever used it stays: instances of a deleted part are \
+listed under `problems`, and get_drawing shows views that lost their model. A circuit takes its board along. undo \
+brings everything back. Use delete_feature for a single feature.";
 
 const SET_UNITS: &str = "\
 Sets the units people see in the app and in drawings. Tools always take and return millimetres, whatever is set here.";
@@ -62,6 +61,8 @@ enum Named {
     Part { id: PartId },
     Assembly { id: AssemblyId },
     Drawing { id: DrawingId },
+    Circuit { id: CircuitId },
+    Board { id: BoardId },
     Feature { part: PartId, id: FeatureId },
 }
 
@@ -75,11 +76,21 @@ struct RenameItem {
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", content = "id", rename_all = "snake_case")]
+enum Deletable {
+    Part(PartId),
+    Assembly(AssemblyId),
+    Drawing(DrawingId),
+    Circuit(CircuitId),
+    Board(BoardId),
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct DeleteItem {
     /// The `revision` of the last result you read.
     base_revision: u64,
-    item: ItemRef,
+    item: Deletable,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -126,6 +137,8 @@ fn rename_item(workspace: &mut dyn Workspace, arguments: RenameItem) -> Outcome 
         Named::Part { id } => Command::RenamePart { part: id, name },
         Named::Assembly { id } => Command::RenameAssembly { assembly: id, name },
         Named::Drawing { id } => Command::RenameDrawing { drawing: id, name },
+        Named::Circuit { id } => Command::RenameCircuit { circuit: id, name },
+        Named::Board { id } => Command::RenameBoard { board: id, name },
         Named::Feature { part, id } => Command::RenameFeature { part, feature: id, name },
     };
     changes::apply(workspace, arguments.base_revision, vec![command], |_| Vec::new())
@@ -133,9 +146,11 @@ fn rename_item(workspace: &mut dyn Workspace, arguments: RenameItem) -> Outcome 
 
 fn delete_item(workspace: &mut dyn Workspace, arguments: DeleteItem) -> Outcome {
     let command = match arguments.item {
-        ItemRef::Part(part) => Command::DeletePart { part },
-        ItemRef::Assembly(assembly) => Command::DeleteAssembly { assembly },
-        ItemRef::Drawing(drawing) => Command::DeleteDrawing { drawing },
+        Deletable::Part(part) => Command::DeletePart { part },
+        Deletable::Assembly(assembly) => Command::DeleteAssembly { assembly },
+        Deletable::Drawing(drawing) => Command::DeleteDrawing { drawing },
+        Deletable::Circuit(circuit) => Command::DeleteCircuit { circuit },
+        Deletable::Board(board) => Command::DeleteBoard { board },
     };
     changes::apply(workspace, arguments.base_revision, vec![command], |_| Vec::new())
 }

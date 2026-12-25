@@ -39,9 +39,9 @@ pub(crate) fn snapshot(model: &Model, position: Position) -> Snapshot {
 }
 
 /// The lock is held only to swap or copy a pointer, so readers never wait for a change.
-pub(crate) struct Board(RwLock<Arc<Published>>);
+pub(crate) struct Notice(RwLock<Arc<Published>>);
 
-impl Board {
+impl Notice {
     pub fn new(published: Published) -> Self {
         Self(RwLock::new(Arc::new(published)))
     }

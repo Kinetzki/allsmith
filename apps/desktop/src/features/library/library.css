@@ -1,0 +1,218 @@
+.lb-window {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--gap-4);
+  height: min(600px, calc(100vh - 180px));
+}
+
+.lb-search,
+.lb-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+  min-height: 0;
+}
+
+.lb-search .ui-text-input {
+  flex: none;
+  height: 28px;
+}
+
+.lb-results {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+.lb-results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--gap-2);
+  padding: 5px var(--gap-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.lb-results li:hover {
+  background: var(--surface-hover);
+}
+
+.lb-results [aria-selected="true"] {
+  background: var(--surface-active);
+}
+
+.lb-results strong {
+  font-weight: 600;
+}
+
+.lb-description {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-pins,
+.lb-count,
+.lb-proposed {
+  color: var(--text-muted);
+}
+
+.lb-pins {
+  white-space: nowrap;
+}
+
+.lb-count {
+  min-height: var(--line);
+}
+
+.lb-part h3 {
+  font-size: 13px;
+}
+
+.lb-part[hidden] {
+  display: none;
+}
+
+.lb-picture {
+  position: relative;
+  flex: 1 0 180px;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+.lb-no-picture {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: var(--gap-4);
+  place-content: center;
+  background: var(--surface-app);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.lb-table {
+  flex: 1 1 200px;
+  overflow-y: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+.lb-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--surface-panel);
+}
+
+.lb-own {
+  align-self: center;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 14px;
+}
+
+.lb-import {
+  margin-right: auto;
+}
+
+/* A symbol or footprint of the project stands where pages and boards do. */
+.lb-open {
+  display: grid;
+  grid-template-rows: minmax(160px, 1fr) fit-content(50%);
+  height: 100%;
+}
+
+.lb-open .lb-picture {
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.lb-open .lb-picture .fl-options {
+  padding: var(--gap-1) var(--gap-2);
+}
+
+.lb-open .lb-table {
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-panel);
+}
+
+/* No column grows at the cost of the others when one of its fields has something to say. */
+.lb-edit .ui-table {
+  table-layout: fixed;
+}
+
+.lb-edit .ui-table th,
+.lb-edit .ui-table td {
+  padding: 2px var(--gap-1);
+  vertical-align: top;
+}
+
+.lb-edit .ui-table th {
+  overflow-wrap: normal;
+}
+
+.lb-edit .ui-table :is(th, td):first-child {
+  padding-left: var(--gap-3);
+}
+
+.lb-edit thead {
+  z-index: 1;
+}
+
+.lb-edit [aria-current="true"] {
+  background: var(--surface-active);
+}
+
+.lb-edit .ui-field {
+  display: block;
+}
+
+/* The heading of the column says it to the eye. */
+.lb-edit .ui-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.lb-edit .ui-quantity input {
+  padding-right: 6px !important;
+}
+
+.lb-edit .ui-quantity span {
+  display: none;
+}
+
+.lb-edit .ui-field-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Goes on below the next fields, or in the last columns below those before. */
+.lb-edit .ui-field-error {
+  width: max-content;
+  max-width: 170px;
+}
+
+.lb-edit td:nth-last-child(-n + 2) .ui-field-error {
+  justify-self: end;
+}
+
+.lb-edit td > div > .ui-button {
+  margin: 2px 0;
+}
+
+.lb-edit > .ui-button {
+  margin: var(--gap-2) var(--gap-3);
+}
