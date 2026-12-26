@@ -57,12 +57,15 @@ allsmith-kernel-client = { path = "crates/geometry/kernel-client" }
 allsmith-project-store = { path = "crates/storage/project-store" }
 allsmith-agent-tools = { path = "crates/agent/agent-tools" }
 allsmith-script-sandbox = { path = "crates/agent/script-sandbox" }
+allsmith-agent-port = { path = "crates/agent/agent-port" }
 allsmith-attach-channel = { path = "crates/agent/attach-channel" }
+allsmith-mcp-handler = { path = "crates/agent/mcp-handler" }
 allsmith-renderer = { path = "crates/rendering/renderer" }
 allsmith-mcp-test-client = { path = "tests/mcp-client" }
 
 glam = "0.34"
 regex = "1"
+rmcp = { version = "3.17", default-features = false }
 rmp-serde = "1.3"
 schemars = { version = "1.2", features = ["uuid1"] }
 serde = { version = "1", features = ["derive", "rc"] }

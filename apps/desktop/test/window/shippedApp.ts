@@ -144,6 +144,11 @@ export class ShippedApp {
     await this.send("Input.dispatchKeyEvent", { ...key, type: "keyUp" });
   }
 
+  /** Takes the place of what is selected in the field that has the focus. */
+  async type(text: string): Promise<void> {
+    await this.send("Input.insertText", { text });
+  }
+
   /** What a part of the window looks like, always the same text for the same pixels. */
   async picture(clip: Clip): Promise<string> {
     const { data } = await this.send("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } });

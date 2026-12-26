@@ -1,6 +1,6 @@
 # allsmith: circuit boards, release 2 (design)
 
-**Status:** Agreed, built as version 0.2.0 · **Last updated:** 2026-12-26 · **Builds on:** [release 1](cad-foundation.md) · **Details:** [pcb-foundation.components.md](pcb-foundation.components.md) · **Test spec:** [pcb-foundation.tests.md](pcb-foundation.tests.md)
+**Status:** Agreed, built as version 0.2.0 · **Last updated:** 2026-12-27 · **Builds on:** [release 1](cad-foundation.md) · **Details:** [pcb-foundation.components.md](pcb-foundation.components.md) · **Test spec:** [pcb-foundation.tests.md](pcb-foundation.tests.md)
 
 Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so every ID means one thing across both documents. What release 1 says still holds unless this document changes it.
 
@@ -8,9 +8,11 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 
 **What was built:** schematics and circuit boards in the same project, the same app and the same agent access as parts, from the circuit idea to the files a manufacturer needs. The board can be put into its case, and KiCad projects can be opened and saved.
 
-**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), and four (B30 to B33) close the gaps that were left after building (D57).
+**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), four (B30 to B33) close the gaps that were left after building (D57), and B34 lets programs reach the running app at an address (D58).
 
-**Decided:** D34 to D54 in three rounds of questions, D55 to D57 after building (section 7).
+**Decided:** D34 to D54 in three rounds of questions, D55 to D58 after building (section 7).
+
+**Waiting for the owner:** the defaults A258 to A263 of the address for agents ([section 8](#8-assumptions)).
 
 **Accepted defaults:** A115 to A257, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
 
@@ -47,6 +49,7 @@ An engineer who designs a device needs its case and its circuit board to fit tog
 | R28 | An agent can get a picture of a schematic or a board |
 | R29 | A user can export a schematic as PDF |
 | R30 | A user can have a placement of the components suggested |
+| R31 | An agent program can reach the running app at an address on this computer, without a command that adds it first |
 
 Rules of release 1 that hold for the new documents too, and that the tests cite: broken items are kept and marked (R3, D14), projects are text files (R9, D19), every change can be undone (R10), stale agent edits are refused (R14, D20), a crash never loses work (Q1, A5), a failed save never damages a project (Q5), everything can be done by mouse (D12), scripts reach only their tools (D15), nothing goes to the network (A10), nothing is overwritten without asking (A13), agents stay in the project folder (A19).
 
@@ -57,6 +60,7 @@ Rules of release 1 that hold for the new documents too, and that the tests cite:
 | Q8 | A project with such a board in an assembly can be used within 5 s after opening; 3D shapes may follow |
 | Q9 | The router stops within 2 s, never costs work when it fails, and makes no connection to the network |
 | Q10 | KiCad reads the same nets, copper and holes from our files, and our factory files show the same picture as KiCad's |
+| Q11 | Nobody gets in at that address without its key: no other computer, no web page, no other program |
 
 **Non-goals (A163):** circuit simulation, impedance calculation, length-matched tracks and differential pairs (D39), several boards in one panel, IPC-2581 and ODB++, buses and nested sheets as such (D41), drawing editors for symbols and footprints (D46), tracks on the 3D plate, flexible boards, own check rules as text, macOS and Linux.
 
@@ -87,6 +91,8 @@ Rules of release 1 that hold for the new documents too, and that the tests cite:
 | F25 | The largest of KiCad's demo boards has 1,508 components, 12 copper layers, 24,858 track pieces and 4,374 vias (measured) | The limits in A159 leave room for boards like that |
 | F26 | [gerber_parser](https://docs.rs/crate/gerber_parser/0.5.0/source/README.md) 0.5.0 (MIT or Apache-2.0) reads Gerber X2 files | Tests read KiCad's and our factory files with a reader that is not ours |
 | F27 | KiCad's demo boards (measured): on 4 of 19 the ends of the edge miss each other, by up to 0.0035 mm; on 2 part of the edge lies in a footprint; 11 keep footprints out of the placement list; 4 have net ties; all cover their vias with solder mask. Ten footprints in two of them differ from the shipped ones of the same name | A174, A176 to A178 |
+| F28 | `rmcp` 3.17 also answers MCP over HTTP, for clients of all protocol versions from 2024-11-05 to 2026-07-28 and without sessions. It does not listen by itself (read in its source) | AgentPort listens with hyper (MIT) and hands the requests to `rmcp` |
+| F29 | Since version 2026-07-28, [MCP over HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) knows no sessions, and closing the connection cancels a call. Claude Code 2.1.358 asks for that version first, needs nothing but address and header, and says when the key is refused (measured). Codex takes a fixed header from its settings (read in its source) | No sessions, so agents go on working after allsmith was restarted. A call that an older client gives up runs to its end |
 
 **Build vs. buy:** D2 settled this for the product: own app and data model, exchange with KiCad. Bought in are KiCad's libraries, Freerouting as router, and polygon operations.
 
@@ -138,11 +144,13 @@ Rules of release 1 that hold for the new documents too, and that the tests cite:
 | Storage | ProjectStore | modified | Full | Keeps the new files safely | R9, R25, Q5 | `crates/storage/project-store` | a temporary folder |
 | Agent | AgentTools | modified | Full | Offers circuits and boards to agents | R27, R28 | `crates/agent/agent-tools` | a session in memory and a router that is played |
 | Agent | McpServer | modified | Compact | Ends a routing job when its client goes away | R27, Q9 | `crates/agent/mcp-server` | a client over real pipes, a project in a temporary folder |
-| Desktop | AppShell | modified | Compact | Sends the window what changed | Q6, Q7 | `apps/desktop/src-tauri` | the app without its window |
+| Agent | McpHandler | new | Compact | Answers MCP requests, whatever carries them | R11, R31 | `crates/agent/mcp-handler` | tools that are played |
+| Agent | AgentPort | new | Full | Lets programs that know the key talk MCP over a port of this computer | R31, Q11 | `crates/agent/agent-port` | a server that is played, and raw HTTP requests |
+| Desktop | AppShell | modified | Compact | Sends the window what changed, and opens the ways in for agents | Q6, Q7, R31 | `apps/desktop/src-tauri` | the app without its window |
 | Desktop | CircuitUI | new | Compact | Edits schematics by mouse | R15, R16 | `apps/desktop/src/features/circuit` | a backend that is played (`src/dev`) |
 | Desktop | BoardUI | new | Compact | Edits boards by mouse | R18, R19, R20, R21, R22 | `apps/desktop/src/features/board` | a backend that is played (`src/dev`) |
 | Desktop | LibraryUI | new | Compact | Shows and corrects symbols and footprints | R24 | `apps/desktop/src/features/library` | a backend that is played (`src/dev`) |
-| Desktop | PanelsUI | modified | Compact | Lists circuits, boards and their problems | R16, R22, R26 | `apps/desktop/src/features/panels` | a backend that is played (`src/dev`) |
+| Desktop | PanelsUI | modified | Compact | Lists circuits, boards and their problems | R16, R22, R26, R31 | `apps/desktop/src/features/panels` | a backend that is played (`src/dev`) |
 | Desktop | ViewportUI | modified | Compact | Names the component that was clicked | R26 | `apps/desktop/src/features/viewport` | a backend and a renderer that are played |
 
 One component is one crate or one feature folder. Other folders use only what its `lib.rs` or `index.ts` gives away. "In memory" means without files, processes or network. Tests lie in the crate's `tests/<name>/`, or beside the code where they need something private; those of the window lie beside its code.
@@ -162,7 +170,8 @@ flowchart LR
     UI --> R[Renderer]
   end
   subgraph Agent
-    M[McpServer] --> AT[AgentTools]
+    M[McpServer] --> H[McpHandler] --> AT[AgentTools]
+    P[AgentPort]
   end
   subgraph Documents
     DM[DocModel] --> EM[ElectronicsModel]
@@ -217,6 +226,8 @@ flowchart LR
   S --> LIB
   S --> FV[FlatView]
   SH --> RJ
+  SH --> P
+  SH --> H
   AT --> RJ
   RJ --> S
 ```
@@ -236,6 +247,7 @@ flowchart LR
 - R27: client → McpServer → AgentTools → Session, RoutingJobs, PartLibrary
 - R28, R29: Session → FlatView → Renderer (picture) or ProjectStore (PDF)
 - R30: Session → Placer
+- R31: agent program → AgentPort → McpHandler → AppShell (the project that is open) → AgentTools → Session
 
 **Seams**
 
@@ -274,6 +286,11 @@ flowchart LR
 | S74 | RoutingJobs → CopperGeometry | call | copper of the reserved board, its nets | none | T-ROUTE-04 |
 | S75 | AgentTools → PartMaker | call | make a part | INVALID_ARGS naming pin or pad | T-SEAM-49 |
 | S76 | PartMaker → CopperGeometry | call | distance between two pads | none | T-MAKER-02 |
+| S77 | McpServer → McpHandler | call | answers for the project of this server | protocol error | T-SEAM-50 |
+| S78 | McpHandler → AgentTools | call | definitions, dispatch(tool, args, cancel) | structured tool error | T-SEAM-50 |
+| S79 | AppShell → McpHandler | call | answers for the project that is open | NO_PROJECT while none is | T-SEAM-51 |
+| S80 | AppShell → AgentPort | call | open(number, key, limits, server), close | the settings show the error | T-SEAM-51 |
+| S81 | agent program → AgentPort | HTTP | MCP at `/mcp`, without sessions | 401, 403, 404, 413 | T-PORT-01, T-E2E-16 |
 
 **Repository layout**, with what release 2 adds to that of release 1. The folders have levels: a crate uses its own folder and those of lower levels, never one beside it or above it. `tests/architecture` checks that, and each new edge gets a row there.
 
@@ -292,7 +309,7 @@ crates/
   5  library/     kicad-format  part-library  part-maker
   6  session/     electronics-builder
   7  routing/     specctra  router-client  routing-jobs
-  8  agent/
+  8  agent/       mcp-handler  agent-port
 apps/desktop/src/features/   circuit  board  library
 scripts/           fetch-libraries.ps1  fetch-router.ps1   (fixed versions, checked by hash)
 ```
@@ -305,6 +322,7 @@ scripts/           fetch-libraries.ps1  fetch-router.ps1   (fixed versions, chec
 - A newer version of KiCad: `crates/library/kicad-format` and nothing else.
 - Another router: `crates/routing/specctra` and `crates/routing/router-client`.
 - A new question about the project: `crates/session/session/src/project_view`. The tool that asks it is made with `Tool::reading`.
+- Another way in for agents: a crate in `crates/agent` that hands its requests to `mcp-handler`, opened in `apps/desktop/src-tauri/src/agent_access`.
 
 ## 4. Components
 
@@ -321,6 +339,7 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 - The router gets neutral names, a temporary folder, no network, and ends with the program that started it.
 - Besides ProjectStore, only PartLibrary (its three folders) and RouterClient (its temporary folder) touch files.
 - Text from KiCad files and libraries reaches agents only in data fields, and factory files only escaped (A157).
+- The agents' port is the only network listener. Who may enter is decided from the head of a request, before its body is read (A258, A259).
 - Errors are typed codes with their causes, as in release 1.
 
 ## 7. Decisions
@@ -351,10 +370,20 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 | D55 | "Part" alone means a 3D part. What stands for a component is an electronic part: a symbol, a footprint, or both | The agents' tools are called `define_electronic_part` and `edit_electronic_part`, next to `add_part` |
 | D56 | Once release 2 is committed, the structure is made easier to keep up, in this order: a quick test run; folders in an order that a test checks; stand-ins apart from what they stand in for, and one rule for curves; reading apart from changing in Session; the documents | B25 to B29. None of them changes what the app does |
 | D57 | Four gaps that were left after building are closed: updates that keep files of an older router, areas whose outline crosses itself, vias without rings, names and values that cannot be moved | B30 to B33 |
+| D58 | Programs can also reach the running app at an address: MCP on a port of this computer. `cad-mcp` stays as it is, and it also works without the app | The one exception to "no network listener" (Q4, A1), built in B34 |
 
 ## 8. Assumptions
 
-None is open. The owner has accepted A115 to A257; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+The owner has accepted A115 to A257; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+
+| ID | Default | State |
+|---|---|---|
+| A258 | The port has a switch of its own below agent access and is closed until the user switches it on. It is open only while allsmith runs and agents are let in, and it answers on 127.0.0.1 only, so no other computer reaches it | ASSUMED |
+| A259 | Every request needs a key of 32 random bytes. allsmith makes it, keeps it in `agent-key.txt` beside its settings, and replaces it at a click, which locks out everyone who has the old one. A request that comes from a web page or asks for another host name is refused even with the key. On a computer that several people share, `cad-mcp` is safer, because there both sides check the Windows user (A88) | ASSUMED |
+| A260 | The number is 46464, which is registered for nothing. The user can choose one from 1024 to 65535. While another program has it, also a second window of allsmith, the settings say so, and allsmith tries again when a project is opened | ASSUMED |
+| A261 | The address belongs to the app, not to a project. A call works on the project that is open at that moment, and is told when there is none. After the user has changed to another project, the revision an agent knows is out of date, so it has to read first. When a project is closed, calls that still run in it are cancelled | ASSUMED |
+| A262 | One request has at most 32 MB, as on the pipe (A20). There are at most 64 connections, and one that is silent for a minute is closed | ASSUMED |
+| A263 | The settings offer the finished text for Claude Code (`.mcp.json`) and for Codex (`config.toml`), and address and header by themselves for other programs | ASSUMED |
 
 ## 9. Build plan
 
@@ -391,6 +420,7 @@ None is open. The owner has accepted A115 to A257; they stand in [pcb-foundation
 | B31 | Areas whose outline crosses itself are filled | CopperGeometry, CopperFiller, BoardChecker, Specctra, BoardUI | B30 | T-FILL-07 |
 | B32 | Vias without rings where nothing is joined to them | ElectronicsModel, CopperGeometry, BoardChecker, TrackTool, Specctra, ElectronicsBuilder, FabricationWriter, FlatView, KicadFormat, AgentTools, BoardUI | B31 | T-COPPER-05, T-DRC-09, T-FAB-07, T-KICAD-14 |
 | B33 | Names and values of components are moved by hand | ElectronicsModel, CircuitDrafter, FlatView, Session, AgentTools, CircuitUI, BoardUI | B32 | T-ELEC-12, T-DRAFT-05, T-FLAT-05, T-SESSION-36, T-TOOLS-16, T-CIRCUITUI-04, T-BOARDUI-07, T-BOARDUI-08 |
+| B34 | Programs reach the running app at an address | McpHandler, AgentPort, McpServer, AppShell, PanelsUI | B33 | T-HANDLER-*, T-PORT-*, T-SHELL-09, T-SHELL-10, T-SHELL-11, T-PANEL-11, T-SEAM-50, T-SEAM-51, T-E2E-16 |
 
 After every slice there is a portable build to try (D33). It brings the library along from B12 and the router from B21, each with its notice.
 
@@ -404,6 +434,7 @@ After every slice there is a portable build to try (D33). It brings the library 
 | Something of a KiCad project is lost | Everything left out is listed; saving never writes over the original | T-KICAD-03, T-STORE-11 |
 | Large boards get slow | P6 and P7 first; only what changed is worked out, sent and stored | T-ELBUILD-05, T-RENDER-07 |
 | The router fails, hangs or lays tracks too close | Separate process, rounds, check before anything is taken over; drawing by hand never depends on it | T-ROUTE-05, T-SEAM-42 |
+| A web page or another program uses the agents' port | Closed by default, this computer only, a key, no requests from web pages | T-PORT-02, T-PORT-03, T-PORT-04 |
 | KiCad 11 changes the formats | Versions are checked; only KicadFormat knows the format | T-KICAD-06 |
 | Licences: libraries (CC-BY-SA), router (GPL-3) with the Java libraries inside it | Notices and sources as for OCCT (A97, D26); the packing stops when one is missing | T-E2E-14 |
 | The scope outruns one developer | Every slice is usable by itself; own parts, saving as KiCad and the suggested placement come last and can move to a later release | |
@@ -412,7 +443,7 @@ After every slice there is a portable build to try (D33). It brings the library 
 
 ## 11. Test plan and verification
 
-231 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 159 unit, 53 integration, 11 contract, 8 end to end. All 166 of release 1 keep passing.
+249 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 163 unit, 66 integration, 11 contract, 9 end to end. All 166 of release 1 keep passing.
 
 - `cargo test --tests -p <crate>` while working on one crate: nothing that depends on it is compiled.
 - `cargo quick` when the crate is finished: it takes less than a minute, and nothing else has to be installed.

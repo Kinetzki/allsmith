@@ -5,7 +5,6 @@ mod headless;
 mod input;
 mod logging;
 mod project;
-mod replies;
 mod server;
 
 use std::process::ExitCode;

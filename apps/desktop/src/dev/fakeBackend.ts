@@ -21,6 +21,7 @@ import type {
   TrackRequest,
   Warning,
 } from "../shared/contract";
+import { isPort, portStatus } from "./agentPort";
 import { boxesIn, interferenceIn } from "./assemblyBodies";
 import { applyCommand } from "./commands";
 import { exportedInto } from "./exporting";
@@ -57,7 +58,14 @@ export class FakeBackend extends FakeSession {
   readonly applied: { commands: Command[]; label: string | null }[] = [];
   /** Complete updates by the id of the page or board. The stand-in draws none, so others are answered without content. */
   flatScenes = new Map<string, ArrayBuffer>();
-  settings: Settings = { theme: "system", agent_access: false, recent: [FOLDER], folders: { library: null, shapes: null } };
+  settings: Settings = {
+    theme: "system",
+    agent_access: false,
+    agent_port: { enabled: false, number: 46464 },
+    recent: [FOLDER],
+    folders: { library: null, shapes: null },
+  };
+  agentKey = "0a".repeat(32);
   readonly router = new FakeRouter(this);
   readonly library = new FakeLibrary(this);
   /** What the user picks in the dialog for a folder. Nothing when they cancel it. */
@@ -131,7 +139,13 @@ export class FakeBackend extends FakeSession {
   private agentStatus(): AgentStatus {
     const { agent_access: enabled } = this.settings;
     const setup_command = this.info && `claude mcp add allsmith -- "C:\\allsmith\\cad-mcp.exe" --project "${this.info.folder}"`;
-    return { enabled, listening: enabled && this.info !== null, error: null, setup_command };
+    const port = portStatus(this.settings, this.agentKey);
+    return { enabled, listening: enabled && this.info !== null, error: null, setup_command, port };
+  }
+
+  private usePort(choice: Partial<Settings["agent_port"]>): AgentStatus {
+    this.settings = { ...this.settings, agent_port: { ...this.settings.agent_port, ...choice } };
+    return this.agentStatus();
   }
 
   private recover(answer: RecoveryAnswer): Warning[] {
@@ -293,6 +307,16 @@ export class FakeBackend extends FakeSession {
         return this.agentStatus();
       case "agent_set_enabled":
         this.settings = { ...this.settings, agent_access: args.enabled as boolean };
+        return this.agentStatus();
+      case "agent_set_port_enabled":
+        return this.usePort({ enabled: args.enabled as boolean });
+      case "agent_set_port_number":
+        if (!isPort(args.number as number)) {
+          throw refusal("INVALID_ARGS", "the number of the port must be from 1024 to 65535");
+        }
+        return this.usePort({ number: args.number as number });
+      case "agent_renew_key":
+        this.agentKey = "0b".repeat(32);
         return this.agentStatus();
       default:
         throw new Error(`The app has no command ${command}.`);

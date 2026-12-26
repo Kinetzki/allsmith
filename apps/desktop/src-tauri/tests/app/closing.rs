@@ -83,7 +83,7 @@ fn run(folder: &Path, connect: Connect, user: impl FnOnce(&Desk) + Send + 'stati
 /// The web view of these tests never says that it asks, so the app does it after a while.
 fn run_with(answer: Ask<MockRuntime>, folder: &Path, connect: Connect, user: impl FnOnce(&Desk) + Send + 'static) {
     let disk = TempDir::new().unwrap();
-    let (app, window) = build(&disk, connect, endless(TRACK), false, &[], answer);
+    let (app, window) = build(&disk, connect, endless(TRACK), answer);
     let (ask, asked) = channel();
     app.listen_any(CLOSE_REQUESTED, move |_| ask.send(()).unwrap());
     let (stay, stays) = channel();

@@ -20,7 +20,7 @@ Allsmith is a CAD program for Windows in which you and an AI agent design mechan
 - **KiCad:** Allsmith opens projects of KiCad 8 to 10 with up to 32 copper layers and saves projects for KiCad 10. What the other side has no place for is listed, never dropped in silence.
 - **Your own parts:** import a KiCad symbol or footprint, or have an agent describe one from its data sheet, and keep it in your library.
 - **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP, STL, PDF and DXF.
-- **Agents:** 40 MCP tools and sandboxed JavaScript. Agent access is off until you switch it on, and Allsmith opens no network port.
+- **Agents:** 40 MCP tools and sandboxed JavaScript, over stdio or HTTP. Agent access is off until you switch it on, and no other computer can connect.
 
 ## Build it
 
@@ -54,6 +54,24 @@ claude mcp add allsmith -- "C:\allsmith\cad-mcp.exe" --project "D:\Projects\Moto
 ```
 
 For Codex, use `codex mcp add` instead of `claude mcp add`. The agent now works in your window, and nothing is saved until you save. If Allsmith does not have the project open, the agent works on the folder itself and saves after each change.
+
+### Without a command
+
+Allsmith can also offer its tools at an address, for any program that speaks MCP over HTTP. Switch on **Let programs connect at an address** as well. The settings then show the finished text for Claude Code (`.mcp.json`) and Codex (`config.toml`), and address and header for other programs:
+
+```json
+{
+  "mcpServers": {
+    "allsmith": {
+      "type": "http",
+      "url": "http://127.0.0.1:46464/mcp",
+      "headers": { "Authorization": "Bearer <the key from the settings>" }
+    }
+  }
+}
+```
+
+This works as long as Allsmith runs, on whichever project is open in it. Whoever has the key can change that project, so keep it out of files that you share. **Make a new key** in the settings locks out everyone who has the old one.
 
 ## Develop
 

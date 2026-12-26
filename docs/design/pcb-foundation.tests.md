@@ -326,12 +326,34 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 |---|---|---|---|---|---|---|
 | T-MCP-06 | a headless server with a running job | its client goes away | the last finished round is saved and the router is gone | in the first round | integration | A145, Q9 |
 
+## McpHandler
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-HANDLER-01 | tools that are played | a client lists and calls them | each has its schema and hints; results arrive as text or picture, errors with code, message and details | no arguments; unknown tool; a tool that panics, and the next call | unit | R11, R31 |
+| T-HANDLER-02 | a call that runs | the client cancels it | the tool is told | | unit | R11, D58 |
+
+## AgentPort
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-PORT-01 | an open port | clients of each protocol version use a tool | each gets its answer and no session; a single request works without a handshake | 2024-11-05; 2025-03-26; 2025-06-18; 2025-11-25; 2026-07-28; several at once | integration | R31, D58 |
+| T-PORT-02 | an open port | a request comes without the right key | 401 before its body is sent, and the server behind the port hears nothing of it; with the key, the server does not get to see it | none; wrong; cut off; longer; in capital letters; sent twice; another scheme | integration | Q11, A259 |
+| T-PORT-03 | a web page that knows the key | it sends a request | 403 | origin is another site, the port itself or `null`; foreign, missing and doubled host name; preflight | integration | Q11, A259 |
+| T-PORT-04 | an open port | someone connects to another address of this computer | nobody answers | its address in the network; IPv6 | integration | Q11, A258 |
+| T-PORT-05 | a request that makes no sense | it arrives | an error, and the port goes on working | over 32 MB; no JSON; nested too deep; other path; GET; DELETE; half a head; no HTTP | integration | R31, A262 |
+| T-PORT-06 | a call that runs | the client hangs up; the port is closed | the call is cancelled, and the port is closed at once | | integration | D58, A261 |
+| T-PORT-07 | a number that is taken | the port is opened there | TAKEN with the number; it works as soon as the number is free, also right after closing a port with clients | | integration | A260 |
+| T-PORT-08 | as many connections as are allowed | one more arrives; one stays silent | the one waits for its turn; the other is closed after its time | | integration | A262 |
+| T-PORT-09 | keys | made, read, compared, printed | 64 hex digits, never the same twice; only such a text is read as a key; what is printed for a log does not show it | empty; too short; other characters | unit | Q11, A259 |
+
 ## AppShell
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
 | T-SHELL-06 | an open project with a large board | a part is changed; a track is added | the window gets only the changed document and the changed pieces of the scene | | integration | Q6, Q7 |
 | T-SHELL-07 | a running router | the project is left | the question about unsaved work; "Save" keeps the last finished round | window closed; other project opened; reloaded; each with save, discard and cancel | integration | A145, A173 |
 | T-SHELL-08 | an installed version whose router has files that the new one lacks | the installer runs over it | the router's folder holds only the new files; the user's own files stay | the user cancels because allsmith is running, and nothing is gone; a folder with this name that is not ours | integration | R20, A256 |
+| T-SHELL-09 | the switch of the port | it is used | the port is open only while it and agent access are on; closed on the first run and after unreadable settings; open again at the next start, also without a project | another number; one out of range; a taken one; settings that cannot be saved; a second window | integration | R31, Q11, A258, A260 |
+| T-SHELL-10 | an open port | projects are opened, changed and closed | calls work on the project that is open, and are told when there is none; a revision from another project is refused; a call that runs is cancelled when its project is closed | the program gives up while its call runs | integration | R14, A261 |
+| T-SHELL-11 | the key of the port | made, kept and replaced | the same after a restart; the old one is refused at once; it stands in its own file and in the answer to the settings, nowhere else | file missing; damaged; cannot be written | integration | Q11, A259 |
 
 ## PanelsUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -342,6 +364,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-PANEL-08 | a problem in the list | the user accepts it | a note is needed; it can be taken back | circuit; board | unit | D53 |
 | T-PANEL-09 | a KiCad project | opened from the menu or the start page | the documents are shown, and a list of what was left out and where schematic and board differ | nothing left out; refused with the reason | unit | R25, D48, A152 |
 | T-PANEL-10 | a circuit and a board | saved as KiCad; exported as PDF; the folders for library and 3D shapes are changed | matching calls; a folder that is refused is named with the reason | | unit | R25, R29, A149, A171 |
+| T-PANEL-11 | the settings | the port is opened, gets another number, gets a new key | matching calls; the text for Claude Code, Codex and other programs can be copied; what went wrong stands beside it | number out of range; number taken; a number typed right before the switch is used; agents not let in | unit | R31, A258, A263 |
 
 ## ViewportUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -382,6 +405,8 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SEAM-47 | S65 | the running app | a wire is drawn | the page updates | integration | R15 |
 | T-SEAM-48 | S67 | the running app | a component is dragged | board, open connections and list of problems update | integration | R18 |
 | T-SEAM-49 | S75 | a real session | an agent describes a part and adds a component with it | symbol and footprint are in the project as one undo step, and the component has both | integration | R24, D46 |
+| T-SEAM-50 | S77, S78 | the real tools | the same questions go to `cad-mcp` and to the port | the same tools, instructions, results and errors | integration | R11, R31 |
+| T-SEAM-51 | S79, S80 | the app without its window | one agent comes over the port, one over the pipe, and the user edits as well | each change is one undo step; a revision that is out of date is refused on both ways | integration | R14, R31 |
 | T-E2E-08 | headless agent | an empty folder | it takes two resistors from the library, connects both pins, makes a board with an outline, places both, lays the two tracks, exports | the files are saved, the package holds the tracks, and the app shows schematic and board | e2e | R15, R17, R23, R27 |
 | T-E2E-09 | KiCad board in a case | a demo project and a case | opened, put into an assembly, checked | the overlap names component and case | e2e | R25, R26 |
 | T-E2E-10 | user and agent | a routed board is open in the app | the agent deletes a component of the schematic, the user undoes it | the board follows both times | e2e | R10, R17, R27 |
@@ -390,3 +415,4 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-E2E-13 | crash while routing | unsaved work and a running job | the app is killed and opened again | the work before the job is offered again, and no router is left running | e2e | Q1, Q9 |
 | T-E2E-14 | installed and portable version | a computer folder without the sources | T-E2E-08 is run from there | library, router and their licences are there and work | e2e | R24, A97 |
 | T-E2E-15 | the real window in the real app | a project is open | a component is moved in the window, then undone | the picture follows both times, and the console shows no error | e2e | R18, D56 |
+| T-E2E-16 | the real window in the real app | the port is opened in the settings | a program that only knows HTTP adds a part with the address and key shown there | the window shows the part, and undo in the window takes it back | e2e | R31, D58 |

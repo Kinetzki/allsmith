@@ -25,7 +25,8 @@ function sent(): Record<string, string[]> {
 /** Every command that the app answers, with the names of its arguments. */
 function answered(): Record<string, string[]> {
   const [, handlers = ""] = /generate_handler!\[([^\]]*)\]/.exec(read(APP, "app.rs")) ?? [];
-  const sources = readdirSync(APP).map((file) => read(APP, file)).join("\n");
+  const files = readdirSync(APP, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".rs"));
+  const sources = files.map((file) => read(APP, file)).join("\n");
   return Object.fromEntries(
     [...handlers.matchAll(/(\w+),/g)].map(([, command = ""]) => {
       const declared = new RegExp(`#\\[tauri::command\\]\\s*pub (?:async )?fn ${command}(?:<[^(]*>)?\\(([^)]*)\\)`).exec(sources);

@@ -20,7 +20,10 @@ pub fn build<R: Runtime>(
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            agent_access::commands::agent_renew_key,
             agent_access::commands::agent_set_enabled,
+            agent_access::commands::agent_set_port_enabled,
+            agent_access::commands::agent_set_port_number,
             agent_access::commands::agent_status,
             changes::change_accept_problem,
             changes::change_apply,
@@ -76,6 +79,8 @@ pub fn build<R: Runtime>(
         ])
         .build(context)?;
     let desktop = desktop(&app, events::to_web_view(app.handle().clone()))?;
+    // Programs may come in over the port before a project is open.
+    desktop.apply_agent_setting();
     app.manage(Arc::new(desktop));
     // Has no effect when a test brought its own, which opens no dialog.
     app.manage(StandIn::<R>::new(Box::new(dialogs::ask_about_unsaved_work)));

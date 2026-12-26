@@ -3,7 +3,6 @@
 use std::{error::Error, fs::File, path::Path, sync::Arc};
 
 use allsmith_agent_tools::{AgentTools, LazyRenderer, ModelRenderer};
-use allsmith_attach_channel::AttachServer;
 use allsmith_kernel_client::KernelClient;
 use allsmith_kernel_proto::Kernel;
 use allsmith_part_library::{Library, PartLibrary, Places};
@@ -11,8 +10,10 @@ use allsmith_project_store::FolderRepository;
 use allsmith_router_client::RouterProgram;
 use allsmith_session::{SessionDeps, while_opening};
 use tauri::{App, Manager, Runtime};
+use tracing::level_filters::LevelFilter;
+use tracing_subscriber::{Layer, filter::Targets, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
-use crate::{agent_access::Listen, events::Events, project::Connect, settings::SettingsFile, state::Desktop};
+use crate::{agent_access::MakeTools, events::Events, project::Connect, settings::SettingsFile, state::Desktop};
 
 const SETTINGS_FILE: &str = "settings.json";
 const LOG_FILE: &str = "allsmith.log";
@@ -25,7 +26,7 @@ pub fn desktop<R: Runtime>(app: &App<R>, events: Events) -> Result<Desktop, Box<
     let kernel = Arc::new(KernelClient::beside_current_exe()?);
     let library = Arc::new(PartLibrary::new(Places::beside_current_exe(&settings.get().folders)?));
     let router = Arc::new(RouterProgram::beside_current_exe()?);
-    Ok(Desktop::new(connect(kernel, library.clone()), library, router, listen(), settings, events))
+    Ok(Desktop::new(connect(kernel, library.clone()), library, router, agent_tools(), settings, events))
 }
 
 /// One geometry worker and one library serve every project that is opened during a run.
@@ -36,19 +37,12 @@ pub fn connect(kernel: Arc<dyn Kernel>, library: Arc<dyn Library>) -> Connect {
     })
 }
 
-/// Lets agents use the open project over a named pipe. They all share one graphics device.
-pub fn listen() -> Listen {
+/// What agents can do in an open project. They all share one graphics device.
+pub fn agent_tools() -> MakeTools {
     let renderer: Arc<dyn ModelRenderer> = Arc::new(LazyRenderer::default());
     Box::new(move |project| {
         let (session, jobs) = (Arc::clone(&project.session), Arc::clone(&project.jobs));
-        let tools = AgentTools::new(session, jobs, Arc::clone(&renderer));
-        match AttachServer::start(&project.folder, Arc::new(tools)) {
-            Ok(server) => Ok(Box::new(server)),
-            Err(cause) => {
-                tracing::error!(?cause, "the agent channel could not be opened");
-                Err("The connection for agents could not be opened.".to_owned())
-            }
-        }
+        Arc::new(AgentTools::new(session, jobs, Arc::clone(&renderer)))
     })
 }
 
@@ -56,8 +50,10 @@ pub fn listen() -> Listen {
 fn log_to(folder: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     let file = File::create(folder.join(LOG_FILE))?;
-    let installed = tracing_subscriber::fmt().with_ansi(false).with_writer(Arc::new(file)).try_init();
-    if let Err(cause) = installed {
+    // The protocol library logs whole messages below warnings, and those hold the user's designs.
+    let filter = Targets::new().with_default(LevelFilter::INFO).with_target("rmcp", LevelFilter::WARN);
+    let to_file = fmt::layer().with_ansi(false).with_writer(Arc::new(file)).with_filter(filter);
+    if let Err(cause) = tracing_subscriber::registry().with(to_file).try_init() {
         eprintln!("logging was already set up: {cause}");
     }
     Ok(())

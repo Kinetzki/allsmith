@@ -72,7 +72,8 @@ fn t_shell_03_an_agent_that_is_still_connected_changes_nothing_once_the_switch_i
 fn t_shell_03_the_channel_exists_only_while_a_project_is_open() {
     let rig = Rig::closed(true);
     let status = rig.window.call("agent_status", json!({}));
-    let closed = json!({ "enabled": true, "listening": false, "error": null, "setup_command": null });
+    let port = json!({ "enabled": false, "number": 46464, "error": null, "connection": null });
+    let closed = json!({ "enabled": true, "listening": false, "error": null, "setup_command": null, "port": port });
     assert_eq!(status, closed);
     assert!(!is_reachable(&rig));
     rig.window.open(Path::new(&rig.folder));

@@ -30,7 +30,7 @@ Tauri 2, Rust, React + TypeScript (npm), wgpu (WASM in the web view, native for 
 - OCCT runs only in `kernel-worker`. Every bridge call that can throw returns `Result`, otherwise the C++ exception aborts the process.
 - The worker writes no files. Project and export file access goes through `ProjectStore`; agent-supplied paths stay inside the project.
 - Never silently rebind a saved face or edge reference. Ambiguous counts as broken.
-- No network listener. Agent access is off by default.
+- Agent access is off by default. The only network listener is the agents' port (D58): closed until the user opens it, on 127.0.0.1 only, and nobody gets in without its key or from a web page.
 - Agent scripts reach only the injected tool host.
 - `cad-mcp` writes only MCP messages to stdout; logs go to stderr.
 - Agents have no save command. In the app their changes stay unsaved until the user saves; headless saves after each success.

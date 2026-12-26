@@ -11,18 +11,23 @@ use allsmith_router_client::Router;
 use allsmith_session::{ErrorCode, SessionError};
 
 use crate::{
-    agent_access::{self, AgentStatus, Listen},
+    agent_access::{self, AgentStatus, AppPort, KeyFile, MakeTools},
     events::Events,
     project::{Connect, ProjectInfo, Projects},
     settings::{FolderKind, Settings, SettingsFile},
 };
 
+const KEY_FILE: &str = "agent-key.txt";
+/// Those below belong to the services of the system.
+const LOWEST_PORT: u16 = 1024;
+
 pub struct Desktop {
-    pub projects: Projects,
+    pub projects: Arc<Projects>,
     pub settings: SettingsFile,
     /// The one that all projects use.
     pub library: Arc<dyn Library>,
-    listen: Listen,
+    agent_tools: MakeTools,
+    port: AppPort,
     applying_access: Mutex<()>,
 }
 
@@ -31,12 +36,13 @@ impl Desktop {
         connect: Connect,
         library: Arc<dyn Library>,
         router: Arc<dyn Router>,
-        listen: Listen,
+        agent_tools: MakeTools,
         settings: SettingsFile,
         events: Events,
     ) -> Self {
-        let projects = Projects::new(connect, router, events);
-        Self { projects, settings, library, listen, applying_access: Mutex::new(()) }
+        let projects = Arc::new(Projects::new(connect, router, events));
+        let port = AppPort::new(Arc::clone(&projects), KeyFile::new(settings.beside(KEY_FILE)));
+        Self { projects, settings, library, agent_tools, port, applying_access: Mutex::new(()) }
     }
 
     /// The only place that creates a project folder.
@@ -71,6 +77,32 @@ impl Desktop {
         saved.map(|()| self.agent_status())
     }
 
+    pub fn set_agent_port(&self, enabled: bool) -> Result<AgentStatus, SessionError> {
+        let saved = if enabled {
+            self.settings.update(|settings| settings.agent_port.enabled = true).map(drop)
+        } else {
+            self.settings.withdraw_agent_port()
+        };
+        self.apply_agent_setting();
+        saved.map(|()| self.agent_status())
+    }
+
+    /// Apart from the switch, so that neither takes the other back when both are changed at once.
+    pub fn set_agent_port_number(&self, number: u32) -> Result<AgentStatus, SessionError> {
+        let number = u16::try_from(number).ok().filter(|number| *number >= LOWEST_PORT).ok_or_else(|| {
+            let message = format!("the number of the port must be from {LOWEST_PORT} to {}", u16::MAX);
+            SessionError::new(ErrorCode::InvalidArgs, message)
+        })?;
+        self.settings.update(|settings| settings.agent_port.number = number)?;
+        self.apply_agent_setting();
+        Ok(self.agent_status())
+    }
+
+    pub fn renew_agent_key(&self) -> Result<AgentStatus, SessionError> {
+        self.port.renew_key()?;
+        Ok(self.agent_status())
+    }
+
     /// `None` stands for the usual folder.
     pub fn use_folder(&self, kind: FolderKind, folder: Option<PathBuf>) -> Result<Settings, SessionError> {
         let settings = self.settings.update(|settings| match kind {
@@ -82,23 +114,25 @@ impl Desktop {
     }
 
     pub fn agent_status(&self) -> AgentStatus {
-        agent_access::status(self.settings.get().agent_access, self.projects.current().as_deref())
+        agent_access::status(&self.settings.get(), self.projects.current().as_deref(), &self.port)
     }
 
     /// One at a time, and with the setting read inside. Otherwise a project that opens while the
     /// user switches access off could end up letting agents in.
-    fn apply_agent_setting(&self) {
+    pub fn apply_agent_setting(&self) {
         let _turn = self.applying_access.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(project) = self.projects.current() else { return };
-        let is_allowed = self.settings.get().agent_access;
-        // First, because closing the channel waits for whatever an agent is still running.
-        project.session.admit_agents(is_allowed);
-        if is_allowed {
-            project.agents.start(&self.listen, &project);
-        } else {
-            project.jobs.stop_for_agents();
-            project.agents.stop();
+        let Settings { agent_access: is_allowed, agent_port, .. } = self.settings.get();
+        if let Some(project) = self.projects.current() {
+            // First, because closing the channel waits for whatever an agent is still running.
+            project.session.admit_agents(is_allowed);
+            if is_allowed {
+                project.agents.start(&self.agent_tools, &project);
+            } else {
+                project.jobs.stop_for_agents();
+                project.agents.stop();
+            }
         }
+        self.port.apply((is_allowed && agent_port.enabled).then_some(agent_port.number));
     }
 }
 

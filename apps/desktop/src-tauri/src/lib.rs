@@ -7,6 +7,7 @@ pub mod agent_access;
 pub mod app;
 pub mod background;
 pub mod changes;
+mod config_file;
 pub mod dialogs;
 pub mod drawings;
 pub mod events;

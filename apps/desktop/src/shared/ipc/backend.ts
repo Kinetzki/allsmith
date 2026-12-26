@@ -181,6 +181,9 @@ export const backend = {
   agent: {
     status: () => call<AgentStatus>("agent_status"),
     setEnabled: (enabled: boolean) => call<AgentStatus>("agent_set_enabled", { enabled }),
+    setPortEnabled: (enabled: boolean) => call<AgentStatus>("agent_set_port_enabled", { enabled }),
+    setPortNumber: (number: number) => call<AgentStatus>("agent_set_port_number", { number }),
+    renewKey: () => call<AgentStatus>("agent_renew_key"),
   },
   window: {
     close: (discard: boolean) => call<null>("window_close", { discard }),

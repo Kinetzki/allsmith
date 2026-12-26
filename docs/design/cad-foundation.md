@@ -1,6 +1,6 @@
 # allsmith: AI-drivable CAD, release 1 (design)
 
-**Status:** Agreed, built as version 0.1.0 · **Last updated:** 2026-12-26 · **Details:** [cad-foundation.components.md](cad-foundation.components.md) · **Test spec:** [cad-foundation.tests.md](cad-foundation.tests.md)
+**Status:** Agreed, built as version 0.1.0 · **Last updated:** 2026-12-27 · **Details:** [cad-foundation.components.md](cad-foundation.components.md) · **Test spec:** [cad-foundation.tests.md](cad-foundation.tests.md)
 
 ## Context
 
@@ -41,7 +41,7 @@ The goal is a production-grade desktop app that creates 3D models and KiCad-styl
 | Q1 | A kernel crash or hang never loses the document or closes the app |
 | Q2 | 60 fps orbit at 200 parts and 2 million triangles (A9) |
 | Q3 | A typical edit rebuilds under 1 s; a kernel call is killed at 30 s (A9) |
-| Q4 | No network listener; agent access is local and opt-in (A1) |
+| Q4 | Agent access is local and opt-in (A1). The only network listener is the agents' port of release 2 (D58), closed until the user opens it |
 | Q5 | An interrupted or failed save never corrupts a project |
 
 **Non-goals:** PCB and schematics (release 2, which brings geo/clipper2), sheet metal, surfacing, FEA, CAM, constraint mates, motion simulation, macOS and Linux, cloud or collaboration.

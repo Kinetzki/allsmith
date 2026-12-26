@@ -1,6 +1,7 @@
 //! The built `cad-mcp` program, driven over its real stdin and stdout.
 
 mod attached;
+mod both_ways;
 mod headless;
 mod protocol;
 

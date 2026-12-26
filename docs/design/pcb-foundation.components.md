@@ -259,13 +259,31 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 
 ### McpServer (modified) · Compact
 - Uses library and router when it hosts the session itself, and reads the two folders of A149 from the app's settings. **Failure behavior:** when its client goes away during a job, the last finished round is applied and saved before it ends (A145).
-- Depends on: RoutingJobs
+- Leaves the answers themselves to McpHandler, which was a part of it in release 1.
+- Depends on: RoutingJobs, McpHandler
+
+### McpHandler (new) · Compact
+- **Interface:** `new(tools)`; answers the handshake or the question what the server can do, the list of tools with their schemas and hints, and calls of tools.
+- **Failure behavior:** an error of a tool → a result marked as error with code, message and details; an unknown tool → protocol error; a tool that panics → INTERNAL, and the next call works. A call that is cancelled is passed on to the tool.
+- **Security:** arguments are validated by AgentTools. No I/O of its own.
+- Depends on: AgentTools
+
+### AgentPort (new) · Full
+- **Interface:** `open(number, key, limits, server)` → the open port with its number and address, TAKEN, RESERVED (Windows keeps the number for itself); dropping it closes the port and every connection. `Key::random`, `Key::parse`. `Limits`: connections, silence, size of a request (A262).
+- **Data:** none. The key is handed in, and the caller keeps it.
+- **Invariants:** it listens on 127.0.0.1 only. Nothing reaches the handler without the key, and the handler never sees the key.
+- **Who gets in**, decided from the head of the request alone, in this order: a header `Origin`, or a `Host` other than `127.0.0.1` or `localhost` with the port → 403; a path other than `/mcp` → 404; no `Authorization: Bearer` with the key, or more than one → 401. The key is compared in constant time.
+- **Failure behavior:** number taken → TAKEN, nothing is opened. A request over 32 MB → 413, one whose body does not arrive in time → 408, one that is not MCP → 400, each without an effect on others. When a connection cannot be accepted, it tries again. When a client hangs up or the port is closed, its running call is cancelled.
+- **Concurrency:** requests run side by side; the queue is that of the session. At most 64 connections, others wait (A262).
+- **Observability:** logs opening, closing and why a connection failed, never the key or a message.
+- Knows neither tools nor projects, so it can be tested with any MCP server.
 
 ## Desktop
 
 ### AppShell (modified) · Compact
 - Sends changed documents and changed pieces of a scene instead of the whole project; the event `job` carries progress; settings for the own library and KiCad's folder. The installer takes the router of an earlier version away before it brings its own (A256). **Failure behavior:** as in release 1.
-- Depends on: RoutingJobs, PartLibrary
+- `agent_access` holds both ways in: the pipe of each open project and the one port of the app, with its key in a file of its own. A call from the port goes to the project that is open at that moment (A261). A port that cannot be opened is shown in the settings, and the pipe works without it. The switch and the number are separate commands, so that a number typed right before the switch is used is not lost.
+- Depends on: RoutingJobs, PartLibrary, McpHandler, AgentPort
 
 ### CircuitUI (new) · Compact
 - **Interface:** place, move, turn, mirror, delete, also the name or value of a component alone; wires, names, supply symbols, unused pins; pages; values and footprints; export as PDF. What a click is meant for is decided as in BoardUI (A257).
@@ -288,6 +306,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ### PanelsUI (modified) · Compact
 - The tree shows circuits, boards, symbols and footprints. One list shows the problems of the open circuit or board; a click leads to the place, and the user can accept one with a note. Assemblies take boards, and the interference list has a third part, "height unknown".
 - Opening a KiCad project, from the menu and the start page, with the list of what was left out; saving as KiCad; the schematic as PDF; the two folders of A149 in the settings.
+- The settings open the port for agents and show what an agent program has to be told (A258 to A263).
 
 ### ViewportUI (modified) · Compact
 - A click on a component shows its reference and value. Stand-in boxes look different from real shapes.

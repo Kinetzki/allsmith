@@ -245,7 +245,7 @@ The owner has confirmed all of them.
 
 | ID | Default |
 |---|---|
-| A1 | Agent access off until enabled; local pipe, current user, no port |
+| A1 | Agent access off until enabled; local pipe, current user. Besides it a port of this computer, if the user opens it (D58) |
 | A2 | Headless server touches only the project folder. From release 2 it also reads three other folders (A149) |
 | A3 | Scripts all-or-nothing, one undo step, 30 s and 256 MB |
 | A4 | Imported STEP is a fixed base step |

@@ -38,24 +38,6 @@ impl ProjectLink {
         self.found(&mut self.lock()).map(drop)
     }
 
-    pub fn call(&self, tool: &str, arguments: Value, cancel: &CancelFlag) -> Result<ToolOutput, ToolError> {
-        let mut host = self.lock();
-        if cancel.is_cancelled() {
-            return Err(failure("CANCELLED", "The call was cancelled before it began. Nothing was changed."));
-        }
-        match self.found(&mut host)? {
-            Host::App(app) => app.dispatch_cancellable(tool, arguments, cancel),
-            Host::Headless(tools) => {
-                let outcome = tools.dispatch_cancellable(tool, arguments, cancel);
-                if outcome.as_ref().is_err_and(|error| SESSION_IS_OVER.contains(&error.code.as_str())) {
-                    // Everything it holds is saved, so the next call opens the project anew.
-                    *host = None;
-                }
-                outcome
-            }
-        }
-    }
-
     /// Waits for the call that is running, and keeps what the router has done by now. In the app, its work goes on.
     pub fn finish(&self) {
         if let Some(Host::Headless(tools)) = &*self.lock() {
@@ -72,6 +54,26 @@ impl ProjectLink {
             Some(found) => found,
             none => none.insert(find(&self.folder)?),
         })
+    }
+}
+
+impl ToolDispatcher for ProjectLink {
+    fn dispatch_cancellable(&self, tool: &str, arguments: Value, cancel: &CancelFlag) -> Result<ToolOutput, ToolError> {
+        let mut host = self.lock();
+        if cancel.is_cancelled() {
+            return Err(failure("CANCELLED", "The call was cancelled before it began. Nothing was changed."));
+        }
+        match self.found(&mut host)? {
+            Host::App(app) => app.dispatch_cancellable(tool, arguments, cancel),
+            Host::Headless(tools) => {
+                let outcome = tools.dispatch_cancellable(tool, arguments, cancel);
+                if outcome.as_ref().is_err_and(|error| SESSION_IS_OVER.contains(&error.code.as_str())) {
+                    // Everything it holds is saved, so the next call opens the project anew.
+                    *host = None;
+                }
+                outcome
+            }
+        }
     }
 }
 

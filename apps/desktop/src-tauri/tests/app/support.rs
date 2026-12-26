@@ -48,26 +48,22 @@ pub struct Rig {
     pub repository: Arc<MemoryRepository>,
 }
 
-/// Starts the app. `recent` are the folders the user opened before, `ask` answers for the user when
-/// the app asks about unsaved work itself.
+/// Starts the app with the settings that lie on this disk. `ask` answers for the user when the app asks about unsaved
+/// work itself.
 pub fn build(
     disk: &TempDir,
     connect: Connect,
     router: FakeRouter,
-    agent_access: bool,
-    recent: &[&Path],
     ask: Ask<MockRuntime>,
 ) -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
-    let recent = recent.iter().map(|folder| folder.display().to_string()).collect();
-    let settings = Settings { agent_access, recent, ..Settings::default() };
     let file = settings_file(disk);
-    std::fs::write(&file, serde_json::to_vec(&settings).unwrap()).unwrap();
     let mut context = tauri::generate_context!(assets = noop_assets(), test = true);
     // The window is made here instead, because its data belongs into the test's own folder.
     context.config_mut().app.windows.clear();
     let app = app::build(mock_builder().manage(StandIn::new(ask)), context, |_, events| {
         let library = Arc::new(MemoryLibrary::default());
-        Ok(Desktop::new(connect, library, Arc::new(router), production::listen(), SettingsFile::load(file), events))
+        let (tools, settings) = (production::agent_tools(), SettingsFile::load(file));
+        Ok(Desktop::new(connect, library, Arc::new(router), tools, settings, events))
     })
     .unwrap();
     let page = WebviewWindowBuilder::new(&app, MAIN, Default::default()).data_directory(disk.path().join("web"));
@@ -105,8 +101,14 @@ impl Window {
     ) -> Self {
         let disk = TempDir::new().unwrap();
         let (connect, recent) = connect(disk.path());
-        let recent: Vec<_> = recent.iter().map(PathBuf::as_path).collect();
-        let (app, page) = build(&disk, connect, router, agent_access, &recent, Box::new(|_, _| Answer::Cancel));
+        let recent = recent.iter().map(|folder| folder.display().to_string()).collect();
+        let settings = Settings { agent_access, recent, ..Settings::default() };
+        std::fs::write(settings_file(&disk), serde_json::to_vec(&settings).unwrap()).unwrap();
+        Self::on(disk, connect, router)
+    }
+
+    pub fn on(disk: TempDir, connect: Connect, router: FakeRouter) -> Self {
+        let (app, page) = build(&disk, connect, router, Box::new(|_, _| Answer::Cancel));
         Self { app, page, disk }
     }
 

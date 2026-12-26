@@ -143,6 +143,10 @@ nav .ui-section-header h2 {
   color: var(--agent);
 }
 
+.pn-setting .ui-field-error {
+  color: var(--danger);
+}
+
 .pn-setting .pn-folder {
   color: var(--text);
   overflow-wrap: anywhere;
@@ -176,4 +180,13 @@ nav .ui-section-header h2 {
   display: grid;
   justify-items: start;
   gap: 6px;
+}
+
+/* As high as its lines. Long ones are scrolled sideways, because a wrapped key looks like two. */
+.pn-command textarea {
+  height: auto;
+  padding: 3px 6px;
+  overflow-x: auto;
+  white-space: pre;
+  resize: none;
 }

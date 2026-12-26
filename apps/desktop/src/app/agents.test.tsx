@@ -5,6 +5,8 @@ import { callsOf, dialog, RENAME, start, text } from "../../test/support/app";
 import { press, submit, tick } from "../../test/support/form";
 import { settle } from "../../test/support/open";
 
+const PORT = { enabled: false, number: 46464, error: null, connection: null };
+
 const tree = () => within(screen.getByRole("navigation", { name: "Project" }));
 
 describe("T-SHELL-03 agent access in the window", () => {
@@ -64,7 +66,7 @@ describe("T-SHELL-03 agent access in the window", () => {
     ["no project is open", false, "Open a project to see the command"],
   ])("T-SHELL-03 says why there is no command when %s", async (_, isOpen, reason) => {
     const fake = await start({ isOpen });
-    fake.on("agent_status", () => ({ enabled: false, listening: false, error: null, setup_command: null }));
+    fake.on("agent_status", () => ({ enabled: false, listening: false, error: null, setup_command: null, port: PORT }));
     press("Settings");
     await settle();
     expect(dialog().textContent).toContain(reason);
@@ -73,7 +75,7 @@ describe("T-SHELL-03 agent access in the window", () => {
   it("T-SHELL-03 says when agents are let in but cannot connect", async () => {
     const fake = await start();
     const error = "The connection for agents could not be opened.";
-    fake.on("agent_status", () => ({ enabled: true, listening: false, error, setup_command: null }));
+    fake.on("agent_status", () => ({ enabled: true, listening: false, error, setup_command: null, port: PORT }));
     press("Settings");
     await settle();
     expect(within(dialog()).getByRole("alert").textContent).toBe(`Agents cannot connect. ${error}`);

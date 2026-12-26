@@ -143,13 +143,16 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "session",
         ],
     ),
+    ("mcp-handler", &["agent-tools"]),
     ("attach-channel", &["agent-tools"]),
+    ("agent-port", &[]),
     (
         "cad-mcp",
         &[
             "agent-tools",
             "attach-channel",
             "kernel-client",
+            "mcp-handler",
             "part-library",
             "project-store",
             "router-client",
@@ -162,6 +165,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     (
         "desktop",
         &[
+            "agent-port",
             "agent-tools",
             "attach-channel",
             "doc-model",
@@ -169,6 +173,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "flat-scene",
             "kernel-client",
             "kernel-proto",
+            "mcp-handler",
             "mesh-data",
             "part-library",
             "project-store",

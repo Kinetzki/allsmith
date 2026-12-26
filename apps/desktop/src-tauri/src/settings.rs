@@ -11,7 +11,11 @@ use allsmith_session::{ErrorCode, SessionError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::config_file;
+
 const MAX_RECENT: usize = 10;
+/// Registered for nothing (A260).
+const USUAL_PORT: u16 = 46464;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -30,9 +34,26 @@ pub struct Settings {
     pub theme: Theme,
     /// Off until the user switches it on.
     pub agent_access: bool,
+    pub agent_port: PortChoice,
     /// Project folders, most recent first.
     pub recent: Vec<String>,
     pub folders: Folders,
+}
+
+/// The port over which programs reach the app. It is open only while agents are let in as well.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(default)]
+#[ts(export, export_to = "desktop/")]
+pub struct PortChoice {
+    /// Off until the user switches it on.
+    pub enabled: bool,
+    pub number: u16,
+}
+
+impl Default for PortChoice {
+    fn default() -> Self {
+        Self { enabled: false, number: USUAL_PORT }
+    }
 }
 
 /// Which of the folders outside every project is meant.
@@ -68,6 +89,11 @@ impl SettingsFile {
         self.lock().clone()
     }
 
+    /// Where another file of the app belongs.
+    pub fn beside(&self, name: &str) -> PathBuf {
+        self.path.with_file_name(name)
+    }
+
     /// Nothing changes, in memory or on disk, unless the new settings were written.
     pub fn update(&self, change: impl Fn(&mut Settings)) -> Result<Settings, SessionError> {
         let mut current = self.lock();
@@ -80,13 +106,22 @@ impl SettingsFile {
         Ok(next)
     }
 
-    /// Holds for the rest of this run even when it cannot be written down.
     pub fn withdraw_agent_access(&self) -> Result<(), SessionError> {
         const MESSAGE: &str =
             "agents are locked out now, but this could not be saved, so the next start lets them in again";
+        self.withdraw(|settings| settings.agent_access = false, MESSAGE)
+    }
+
+    pub fn withdraw_agent_port(&self) -> Result<(), SessionError> {
+        const MESSAGE: &str = "the port is closed now, but this could not be saved, so the next start opens it again";
+        self.withdraw(|settings| settings.agent_port.enabled = false, MESSAGE)
+    }
+
+    /// Holds for the rest of this run even when it cannot be written down.
+    fn withdraw(&self, change: impl Fn(&mut Settings), message: &str) -> Result<(), SessionError> {
         let mut current = self.lock();
-        current.agent_access = false;
-        self.write_down(&current, |settings| settings.agent_access = false).map_err(|cause| not_saved(&cause, MESSAGE))
+        change(&mut current);
+        self.write_down(&current, change).map_err(|cause| not_saved(&cause, message))
     }
 
     /// Changes the file as it is now, because another window may have written it since. Writing down
@@ -97,7 +132,7 @@ impl SettingsFile {
             current.clone()
         });
         change(&mut saved);
-        write(&self.path, &saved)
+        config_file::replace(&self.path, &serde_json::to_vec_pretty(&saved)?)
     }
 
     pub fn remember_project(&self, folder: &Path) -> Result<Settings, SessionError> {
@@ -129,15 +164,6 @@ fn read(path: &Path) -> io::Result<Settings> {
         Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(Settings::default()),
         Err(cause) => Err(cause),
     }
-}
-
-fn write(path: &Path, settings: &Settings) -> io::Result<()> {
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    let temporary = path.with_extension("json.new");
-    fs::write(&temporary, serde_json::to_vec_pretty(settings)?)?;
-    fs::rename(&temporary, path)
 }
 
 pub mod commands {
