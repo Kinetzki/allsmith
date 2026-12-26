@@ -10,11 +10,9 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 
 **Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), and four (B30 to B33) close the gaps that were left after building (D57).
 
-**Waiting for the owner:** five new defaults, A253 to A257 (section 8).
-
 **Decided:** D34 to D54 in three rounds of questions, D55 to D57 after building (section 7).
 
-**Accepted defaults:** A115 to A252, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A115 to A257, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
 
 - A118: a change that would join two named nets is refused until it says which name stays.
 - A125: new boards have 2 or 4 copper layers. KiCad boards with up to 32 layers open, too.
@@ -356,15 +354,7 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 
 ## 8. Assumptions
 
-The owner has accepted A115 to A252; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
-
-| ID | Default | State |
-|---|---|---|
-| A253 | A copper area whose outline crosses itself is filled as in KiCad: a part that the outline goes around the other way round than the larger part stays empty, and the window says so. A cut-out counts once, so where the outline goes around twice, it changes nothing. A208 stays | ASSUMED |
-| A254 | A via has a ring on every layer that it goes through, or only where something is joined to it, or there and on its first and last layer. Something is joined where a track, via or pad of its net reaches its hole, and where the area that goes first at its hole is of its net, as in KiCad. Where it has no ring, distances are measured from its hole. New vias have all rings, vias of a KiCad board keep their setting, and it can be changed in their details. KiCad's "start and end only" counts as the last kind, and pads always have all rings; both are listed when a board is opened | ASSUMED |
-| A255 | The name and the value of a component are things to point at by themselves. Alone they can be moved and turned, also those of a locked component, and from then on they keep that place to their component. Delete hides them. The details of the component show them again. Their own details put them back to the place that the symbol or footprint has for them, and change what they say, on a board only for a footprint without a component. A rectangle selects components, not their texts. A text changes the side of the board only with its component, and as long as that lies beside the board, both are one thing | ASSUMED |
-| A256 | The installer removes the router of an earlier version as a whole before it brings its own. It does so only in a folder that holds a router of allsmith, and not before a running allsmith is closed. Nothing else in the folder is touched | ASSUMED |
-| A257 | Where nothing but a copper area or a keep-out is drawn on a board, a click is meant for the smallest thing around that place: a text between its letters, a footprint between its pads, or the area. So both can be taken hold of on a board that is covered with copper. On a page, the place between the letters belongs to the text where nothing is drawn. Everything else stays as in A192, and a tool that asks what lies there, such as for the net of a new area, sees only what is drawn | ASSUMED |
+None is open. The owner has accepted A115 to A257; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -445,6 +435,6 @@ Contract tests need KiCad 10 on the computer. Its demo projects are the test mat
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A115 to A170 on 2026-12-23, and A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243). A253 to A257 are open. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
+The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), and A253 to A257 on 2026-12-26. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
 
 All slices are built, and every row of the test specification has a test.
