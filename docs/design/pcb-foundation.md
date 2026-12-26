@@ -12,9 +12,7 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 
 **Decided:** D34 to D54 in three rounds of questions, D55 to D60 after building (section 7).
 
-**Waiting for the owner:** the defaults A258 to A263 of the address for agents ([section 8](#8-assumptions)).
-
-**Accepted defaults:** A115 to A257 and A264 to A268, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A115 to A268, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
 
 - A118: a change that would join two named nets is refused until it says which name stays.
 - A125: new boards have 2 or 4 copper layers. KiCad boards with up to 32 layers open, too.
@@ -377,16 +375,7 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 
 ## 8. Assumptions
 
-The owner has accepted A115 to A257 and A264 to A268; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
-
-| ID | Default | State |
-|---|---|---|
-| A258 | The port has a switch of its own below agent access and is closed until the user switches it on. It is open only while allsmith runs and agents are let in, and it answers on 127.0.0.1 only, so no other computer reaches it | ASSUMED |
-| A259 | Every request needs a key of 32 random bytes. allsmith makes it, keeps it in `agent-key.txt` beside its settings, and replaces it at a click, which locks out everyone who has the old one. A request that comes from a web page or asks for another host name is refused even with the key. On a computer that several people share, `cad-mcp` is safer, because there both sides check the Windows user (A88) | ASSUMED |
-| A260 | The number is 46464, which is registered for nothing. The user can choose one from 1024 to 65535. While another program has it, also a second window of allsmith, the settings say so, and allsmith tries again when a project is opened | ASSUMED |
-| A261 | The address belongs to the app, not to a project. A call works on the project that is open at that moment, and is told when there is none. After the user has changed to another project, the revision an agent knows is out of date, so it has to read first. When a project is closed, calls that still run in it are cancelled | ASSUMED |
-| A262 | One request has at most 32 MB, as on the pipe (A20). There are at most 64 connections, and one that is silent for a minute is closed | ASSUMED |
-| A263 | The settings offer the finished text for Claude Code (`.mcp.json`) and for Codex (`config.toml`), and address and header by themselves for other programs | ASSUMED |
+None is open. The owner has accepted A115 to A268; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -472,6 +461,6 @@ Contract tests need KiCad 10 on the computer. Its demo projects are the test mat
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, and A264 to A268 on 2026-12-27. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
+The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, and A258 to A268 on 2026-12-27. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
 
 All slices are built, and every row of the test specification has a test.
