@@ -16,5 +16,6 @@ pub mod project;
 pub mod render;
 pub mod routing;
 pub mod script;
+pub mod simulation;
 pub mod sketches;
 pub mod topology;

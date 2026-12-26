@@ -76,18 +76,23 @@ fn files(folder: &Path) -> Vec<(String, String)> {
 
 #[test]
 #[ignore = "needs NSIS, which `npm run bundle` downloads"]
-fn t_shell_08_an_update_keeps_nothing_of_an_older_router() {
+fn t_shell_08_an_update_keeps_nothing_of_an_older_router_or_simulator() {
     let scratch = tempfile::tempdir().unwrap();
     let setup = setup(scratch.path());
-    let old =
-        [("router/freerouting.jar", "old"), ("router/runtime/lib/old.dll", "old"), ("my project/part.json", "own")];
+    let old = [
+        ("my project/part.json", "own"),
+        ("router/freerouting.jar", "old"),
+        ("router/runtime/lib/old.dll", "old"),
+        ("simulator/bin/ngspice.exe", "old"),
+        ("simulator/lib/ngspice/old.cm", "old"),
+    ];
     let running = [&old[..], &[("allsmith-desktop.exe.is-running", "")]].concat();
-    let foreign = [("router/settings.txt", "own")];
+    let foreign = [("router/settings.txt", "own"), ("simulator/settings.txt", "own")];
     let new = ("router/freerouting.jar", "new");
     let cases: [(&str, Files, Files); 4] = [
-        ("an older version", &old, &[old[2], new]),
+        ("an older version", &old, &[old[0], new]),
         ("an older version that is running, and is not to be closed", &running, &running),
-        ("a folder that is not ours", &foreign, &[new, foreign[0]]),
+        ("a folder that is not ours", &foreign, &[new, foreign[0], foreign[1]]),
         ("nothing", &[], &[new]),
     ];
     for (number, (name, before, after)) in cases.into_iter().enumerate() {

@@ -1,11 +1,13 @@
 # Downloads the sources that belong to every release into .deps/sources and verifies their checksums. The licenses of
-# OCCT, FFmpeg, FreeImage, Freerouting and OpenJDK want them offered together with the installer, which contains them.
+# OCCT, FFmpeg, FreeImage, Freerouting, OpenJDK and parts of ngspice want them offered together with the installer, which
+# contains them.
 $ErrorActionPreference = 'Stop'
 
 $archives = @(
     @{ Name = 'OCCT-8.0.2.tar.gz'; Url = 'https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_2.tar.gz'; Sha256 = '4b3ecaa559cd4f772a8a763668ca692bf79a36b05c41e8871139eb8d4625de9c' }
     @{ Name = 'ffmpeg-3.3.4.tar.xz'; Url = 'https://ffmpeg.org/releases/ffmpeg-3.3.4.tar.xz'; Sha256 = '98b97e1b908dfeb6aeb6d407e5a5eacdfc253a40c2d195f5867ed2d1d46ea957' }
     @{ Name = 'FreeImage-3.18.0.zip'; Url = 'https://downloads.sourceforge.net/project/freeimage/Source%20Distribution/3.18.0/FreeImage3180.zip'; Sha256 = 'f41379682f9ada94ea7b34fe86bf9ee00935a3147be41b6569c9605a53e438fd' }
+    @{ Name = 'ngspice-47.tar.gz'; Url = 'https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/47/ngspice-47.tar.gz'; Sha256 = '894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f' }
     @{ Name = 'openjdk-25.0.5.1+2.tar.gz'; Url = 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk-sources_25.0.5.1_2.tar.gz'; Sha256 = '3fb4af3a690f6c0f47462f3f813a8f09dc4a237f0c6ab462a764f15bc15313a7' }
 )
 

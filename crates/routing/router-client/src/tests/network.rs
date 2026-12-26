@@ -11,12 +11,12 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+use allsmith_helper_process::{Ending, Folder};
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 use crate::{
     Router, Stop, Task,
-    folder::JobFolder,
-    process::Ending,
+    program::HELPER,
     tests::support::{LIMITS, real_router},
 };
 
@@ -74,7 +74,7 @@ fn t_router_04_all_that_the_router_wants_from_the_network_goes_to_the_closed_por
 
     let board = busy_board();
     let task = Task { board: board.as_bytes(), limits: LIMITS };
-    let folder = JobFolder::new(place.path()).unwrap();
+    let folder = Folder::new(place.path(), HELPER).unwrap();
     let mut process = router.start(&folder, &task, None, Duration::from_secs(4)).unwrap();
     let mut wishes = Vec::new();
     loop {

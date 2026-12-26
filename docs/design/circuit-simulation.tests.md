@@ -2,7 +2,7 @@
 
 Companion to [circuit-simulation.md](circuit-simulation.md). One row per rule. Probes are inputs that share the expected result; one parametrized test covers them. All tests of releases 1 and 2 keep passing.
 
-The numbers leave a gap after those of release 2, which is still growing. "The RC circuit" is a source that jumps from 0 to 5 V, 1 kΩ and 1 µF: the capacitor has 3.1606 V after 1 ms. "The divider" is 5 V across two resistors of 10 kΩ, with 2.5 V between them. Tests that start the real simulator are marked `needs ngspice`; the contract tests also need KiCad 10.
+The numbers leave a gap after those of release 2, which is still growing. "The RC circuit" is a source that jumps from 0 to 5 V, 1 kΩ and 1 µF: the capacitor has 3.1606 V after 1 ms. "The divider" is 5 V across two resistors of 10 kΩ, with 2.5 V between them. Tests that start the real simulator need `scripts/fetch-simulator.ps1`, as others need OCCT; the contract tests need KiCad 10.
 
 ## HelperProcess
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -98,7 +98,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-DECK-12 | names that look like statements | written | none of them stands in the text | net `x\n.control`; component `R1 0 0 1`; value with `;`; setup name `.end` | unit | Q22 |
 | T-DECK-13 | the changed values of a run | written | only these numbers differ from the text of the first run | value of a resistor; source; temperature | unit | R45, A315 |
 | T-DECK-14 | a circuit that has been simulated | symbols are moved; the change of a value is undone; a value is changed | the same text; the same text; another text | page added; title changed; track laid | unit | R43, D75, A302 |
-| T-DECK-15 | a calculation over time | written | the largest step is the smaller one of 1/1000 of the time and 1/50 of the shortest period; more than 2 million steps, or more than 1 GB for all curves, are TOO_LARGE, saying which time would fit | sine; pulse with a short edge; own step; no source that changes | unit | R40, A310 |
+| T-DECK-15 | a calculation over time | written | the largest step is the smaller one of 1/1000 of the time and 1/50 of the shortest period; more than 2 million steps, or more than 1 GB for all curves, are TOO_MANY_STEPS, saying which time would fit | sine; pulse with a short edge; own step; no source that changes | unit | R40, A310 |
 | T-DECK-16 | a model in the project that was changed by hand | written | MODEL_REFUSED with the line, nothing is run | `.control` block; `.include` | unit | Q22, D74 |
 
 ## RunPlanner
@@ -118,7 +118,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 |---|---|---|---|---|---|---|
 | T-RAW-01 | the simulator's result of the RC circuit | read | curves with the names of our nets and all points | at rest: one point; over frequency: size and angle | unit | R40 |
 | T-RAW-02 | a damaged result | read | SIMULATOR_FAILED, without a crash and without reserving memory for what is not there | cut off; more points promised than there are; number of variables 0; unknown name; NaN; empty | unit | Q21, Q22 |
-| T-RAW-03 | a log of a run without a solution | read | NO_SOLUTION with our names of the nets, and the time | "Timestep too small"; "singular matrix"; result with 0 points | unit | R40, Q21 |
+| T-RAW-03 | a log of a run without a solution | read | NO_SOLUTION with our names of nets, components and sources, and the time | "Timestep too small"; "singular matrix"; result with 0 points | unit | R40, Q21 |
 | T-RAW-04 | a warning in the log although the exit code was 0 | read | "singular matrix" at a net that was not marked as held is NO_SOLUTION, not a result | | unit | R43, A306 |
 
 ## CurveMeter
@@ -169,10 +169,10 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 ## AgentTools
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-TOOLS-20 | a circuit | `simulate_circuit` with a test setup sent along | measurements, what was left out, generic models, held nets, and the job; the revision stays the same | | integration | R50, R43, D82 |
+| T-TOOLS-20 | a circuit | `simulate_circuit` with a test setup sent along | measurements, what was left out, held nets, and the job; the revision stays the same | | integration | R50, R43, D82 |
 | T-TOOLS-21 | a long simulation | an agent starts it, waits, stops it | an answer after at most 40 s with state and job each time | unknown job; job that is over | integration | R50, A325 |
 | T-TOOLS-22 | a result with many nets | `get_simulation` | chosen curves with at most 200 points each, below 25,000 tokens; what did not fit is named | a part of the time; unknown net | integration | R50, R47, A325 |
-| T-TOOLS-23 | a component without a model | `add_simulation_model` from a file, text and values | the component has it; a refusal carries line or pin names, so the agent can correct it | | integration | R50, R42, D74 |
+| T-TOOLS-23 | a component without a model | `add_simulation_model` from a file, text and values | the component has it, and `simulate_circuit` says where it comes from; a refusal carries line or pin names, so the agent can correct it | | integration | R50, R42, D74 |
 | T-TOOLS-24 | a circuit | `edit_circuit` adds, changes and deletes test setups, then `get_circuit` | they are listed, with models and components without one; a stale revision is refused | | integration | R50, R41, R14 |
 | T-TOOLS-25 | a result | an agent exports it as CSV | a new file in the project folder with a column for each curve; texts that a spreadsheet would run are made harmless | outside the folder; file exists; net `=cmd()`; result gone | integration | R47, A326, A157, A13, A19 |
 | T-TOOLS-26 | a script of an agent | it calls `simulate_circuit` | refused, naming the way without a script | | integration | R50, D15 |
@@ -227,7 +227,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 |---|---|---|---|---|---|---|
 | T-SEAM-60 | S100, S111 | a real session | a circuit is simulated while it is being changed | the text is that of one version; an unknown circuit is NOT_FOUND | integration | R40 |
 | T-SEAM-61 | S102 | a component with data sheet values | its circuit is written and simulated | the voltage that the data sheet names | integration | R42 |
-| T-SEAM-62 | S103, S104, S113, S114 | the real simulator | the RC circuit is simulated; then a circuit without a solution | 3.1606 V at 1 ms within 0.1 %; NO_SOLUTION with the net | contract | R40, Q21 |
+| T-SEAM-62 | S103, S104, S113, S114 | the real simulator | the RC circuit is simulated; then a circuit without a solution | 3.1606 V at 1 ms within 0.1 %; NO_SOLUTION naming the place | contract | R40, Q21 |
 | T-SEAM-63 | S106 | a real session | a file with a good and a bad model is added | the good one is in the project, the bad one is refused with its line | integration | R42, D74 |
 | T-SEAM-64 | S107 | agent and simulator | started, waited for, read | the same numbers as in the job | integration | R50 |
 | T-SEAM-65 | S109 | the app without its window | started and stopped; the simulator is missing | events in their order; the error arrives | integration | R40 |

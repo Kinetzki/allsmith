@@ -101,6 +101,18 @@ fn advice(code: ErrorCode) -> Option<&'static str> {
             "Nothing was changed. Starting it once more can help, otherwise lay the tracks with edit_board"
         }
         ErrorCode::RouterUnavailable => "Nothing was changed. Lay the tracks with edit_board",
+        ErrorCode::SetupInvalid => "Correct `test_setup` and call again. get_circuit lists the nets",
+        ErrorCode::NothingToSimulate => {
+            "Give resistors, capacitors and inductors values such as 4k7 or 100n with edit_circuit"
+        }
+        ErrorCode::TooManySteps => "Ask for a shorter time, a longer step or fewer points",
+        ErrorCode::NoSolution => {
+            "The details name the places. Look there for sources that contradict each other, and for coils straight \
+             between the two ends of a source"
+        }
+        ErrorCode::SimulatorBusy => "Wait for one of them with simulate_circuit, or stop it",
+        ErrorCode::SimulatorFailed => "Starting it once more can help",
+        ErrorCode::SimulatorUnavailable => "Ask the user to install allsmith again. All other tools still work",
         ErrorCode::NotAllowed => "Nothing was changed. Ask the user to do it in the app",
         ErrorCode::Locked => "Nothing was changed. The user keeps this in its place",
         ErrorCode::NoOutline => "Give the board an outline with edit_board",

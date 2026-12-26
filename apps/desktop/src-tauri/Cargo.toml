@@ -32,6 +32,8 @@ allsmith-router-client.workspace = true
 allsmith-routing-jobs.workspace = true
 allsmith-session.workspace = true
 allsmith-sheet-model.workspace = true
+allsmith-simulation-jobs.workspace = true
+allsmith-simulator-client.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.13", features = [] }
@@ -46,5 +48,6 @@ allsmith-mcp-test-client.workspace = true
 allsmith-router-client = { workspace = true, features = ["testing"] }
 allsmith-routing-jobs = { workspace = true, features = ["testing"] }
 allsmith-session = { workspace = true, features = ["testing"] }
+allsmith-simulator-client = { workspace = true, features = ["testing"] }
 tauri = { version = "2.13", features = ["test"] }
 tempfile.workspace = true

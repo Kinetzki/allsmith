@@ -1,4 +1,4 @@
-//! The folder that everything about a round stays in.
+//! The folder that everything about one run of a helper stays in.
 
 use std::{
     fs::{self, File, OpenOptions},
@@ -9,8 +9,6 @@ use std::{
     time::Duration,
 };
 
-const PREFIX: &str = "allsmith-router-";
-
 /// Open in the folder as long as its program runs.
 const IN_USE: &str = "in-use";
 
@@ -19,14 +17,15 @@ const TRIES: u32 = 20;
 const PAUSE: Duration = Duration::from_millis(50);
 
 /// Removed when it is dropped. What a crashed program leaves behind is up to `remove_abandoned`.
-pub struct JobFolder {
+pub struct Folder {
     path: PathBuf,
     in_use: Option<File>,
 }
 
-impl JobFolder {
-    pub fn new(parent: &Path) -> io::Result<Self> {
-        let path = tempfile::Builder::new().prefix(PREFIX).tempdir_in(parent)?.keep();
+impl Folder {
+    /// `helper` is the name of the program that it is for.
+    pub fn new(parent: &Path, helper: &str) -> io::Result<Self> {
+        let path = tempfile::Builder::new().prefix(&prefix(helper)).tempdir_in(parent)?.keep();
         let in_use = claim(OpenOptions::new().create_new(true), &path)?;
         Ok(Self { path, in_use: Some(in_use) })
     }
@@ -40,28 +39,33 @@ impl JobFolder {
     }
 }
 
-impl Drop for JobFolder {
+impl Drop for Folder {
     fn drop(&mut self) {
         if let Some(in_use) = self.in_use.take()
             && let Err(error) = remove(&self.path, in_use)
         {
-            tracing::warn!(%error, "a folder of the router is still there; the next start removes it");
+            tracing::warn!(%error, "a helper's folder is still there; the next start removes it");
         }
     }
 }
 
-/// Removes the folders of programs that ended without doing it. One that is still in use stays.
-pub fn remove_abandoned(parent: &Path) {
+fn prefix(helper: &str) -> String {
+    format!("allsmith-{helper}-")
+}
+
+/// Removes the folders that this helper's earlier runs left behind when allsmith crashed. One that is still in use stays.
+pub fn remove_abandoned(parent: &Path, helper: &str) {
+    let prefix = prefix(helper);
     let Ok(entries) = fs::read_dir(parent) else { return };
     for entry in entries.flatten() {
-        let is_ours = entry.file_name().to_string_lossy().starts_with(PREFIX);
+        let is_ours = entry.file_name().to_string_lossy().starts_with(&prefix);
         let is_folder = || entry.file_type().is_ok_and(|kind| kind.is_dir());
         if is_ours
             && is_folder()
             && let Ok(in_use) = claim(&mut OpenOptions::new(), &entry.path())
             && let Err(error) = remove(&entry.path(), in_use)
         {
-            tracing::warn!(%error, "an old folder of the router cannot be removed");
+            tracing::warn!(%error, "an old folder of a helper cannot be removed");
         }
     }
 }

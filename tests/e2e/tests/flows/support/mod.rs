@@ -3,6 +3,7 @@
 
 pub mod agent;
 pub mod divider;
+pub mod filter;
 
 use std::{
     path::{Path, PathBuf},

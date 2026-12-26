@@ -98,6 +98,8 @@ dependencies = [
  "allsmith-routing-jobs",
  "allsmith-script-sandbox",
  "allsmith-session",
+ "allsmith-simulation-jobs",
+ "allsmith-simulator-client",
  "base64 0.23.1",
  "schemars 1.2.3",
  "serde",
@@ -232,6 +234,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-curve-meter"
+version = "0.2.0"
+dependencies = [
+ "allsmith-electronics-model",
+ "allsmith-simulation-state",
+]
+
+[[package]]
+name = "allsmith-curve-reader"
+version = "0.2.0"
+dependencies = [
+ "allsmith-electronics-model",
+ "allsmith-simulation-state",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "allsmith-deck-writer"
+version = "0.2.0"
+dependencies = [
+ "allsmith-doc-checks",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-netlister",
+ "allsmith-simulation-state",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "allsmith-desktop"
 version = "0.2.0"
 dependencies = [
@@ -252,6 +283,8 @@ dependencies = [
  "allsmith-routing-jobs",
  "allsmith-session",
  "allsmith-sheet-model",
+ "allsmith-simulation-jobs",
+ "allsmith-simulator-client",
  "serde",
  "serde_json",
  "tauri",
@@ -331,6 +364,8 @@ dependencies = [
  "allsmith-routing-jobs",
  "allsmith-session",
  "allsmith-sheet-model",
+ "allsmith-simulation-jobs",
+ "allsmith-simulator-client",
  "serde_json",
  "tempfile",
  "zip",
@@ -422,6 +457,15 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+]
+
+[[package]]
+name = "allsmith-helper-process"
+version = "0.2.0"
+dependencies = [
+ "tempfile",
+ "tracing",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -636,6 +680,7 @@ dependencies = [
  "allsmith-electronics-builder",
  "allsmith-electronics-model",
  "allsmith-electronics-state",
+ "allsmith-helper-process",
  "allsmith-kicad-format",
  "allsmith-specctra",
  "serde",
@@ -727,6 +772,45 @@ dependencies = [
  "allsmith-doc-model",
  "serde",
  "ts-rs",
+]
+
+[[package]]
+name = "allsmith-simulation-jobs"
+version = "0.2.0"
+dependencies = [
+ "allsmith-curve-meter",
+ "allsmith-curve-reader",
+ "allsmith-deck-writer",
+ "allsmith-doc-checks",
+ "allsmith-doc-model",
+ "allsmith-electronics-model",
+ "allsmith-ids",
+ "allsmith-part-library",
+ "allsmith-session",
+ "allsmith-simulation-state",
+ "allsmith-simulator-client",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "allsmith-simulation-state"
+version = "0.2.0"
+dependencies = [
+ "allsmith-electronics-model",
+ "serde",
+]
+
+[[package]]
+name = "allsmith-simulator-client"
+version = "0.2.0"
+dependencies = [
+ "allsmith-helper-process",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1027,6 +1111,8 @@ dependencies = [
  "allsmith-router-client",
  "allsmith-routing-jobs",
  "allsmith-session",
+ "allsmith-simulation-jobs",
+ "allsmith-simulator-client",
  "rmcp",
  "serde_json",
  "tempfile",

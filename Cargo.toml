@@ -21,6 +21,7 @@ allsmith-mesh-data = { path = "crates/shared/mesh-data" }
 allsmith-stroke-font = { path = "crates/shared/stroke-font" }
 allsmith-electronics-model = { path = "crates/documents/electronics-model" }
 allsmith-electronics-state = { path = "crates/documents/electronics-state" }
+allsmith-simulation-state = { path = "crates/documents/simulation-state" }
 allsmith-flat-scene = { path = "crates/shared/flat-scene" }
 allsmith-doc-model = { path = "crates/documents/doc-model" }
 allsmith-electronics-builder = { path = "crates/session/electronics-builder" }
@@ -34,7 +35,13 @@ allsmith-copper-filler = { path = "crates/boards/copper-filler" }
 allsmith-copper-geometry = { path = "crates/boards/copper-geometry" }
 allsmith-placer = { path = "crates/boards/placer" }
 allsmith-track-tool = { path = "crates/boards/track-tool" }
+allsmith-helper-process = { path = "crates/processes/helper-process" }
 allsmith-router-client = { path = "crates/routing/router-client" }
+allsmith-curve-meter = { path = "crates/simulation/curve-meter" }
+allsmith-curve-reader = { path = "crates/simulation/curve-reader" }
+allsmith-deck-writer = { path = "crates/simulation/deck-writer" }
+allsmith-simulation-jobs = { path = "crates/simulation/simulation-jobs" }
+allsmith-simulator-client = { path = "crates/simulation/simulator-client" }
 allsmith-specctra = { path = "crates/routing/specctra" }
 allsmith-routing-jobs = { path = "crates/routing/routing-jobs" }
 allsmith-fabrication-writer = { path = "crates/boards/fabrication-writer" }

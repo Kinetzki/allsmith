@@ -6,6 +6,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use allsmith_helper_process::installed_beside;
+
+use crate::program::HELPER;
+
 /// Freerouting's program without windows and servers.
 const MAIN_CLASS: &str = "app.freerouting.cli.FreeroutingCli";
 
@@ -20,7 +24,7 @@ impl Installation {
     /// The folder `router` next to a program, as `scripts/fetch-router.ps1` lays it out: Freerouting's Java archive and
     /// a runtime for it.
     pub fn beside(program: &Path) -> Self {
-        let folder = without_prefix(&program.with_file_name("router"));
+        let folder = installed_beside(program, HELPER);
         let archive = folder.join("freerouting.jar");
         let arguments = [
             // The router works in one thread. This saves memory and a thread for each core.
@@ -38,11 +42,4 @@ impl Installation {
         let arguments = self.arguments.iter().map(Path::new).filter(|argument| argument.is_absolute());
         iter::once(&*self.program).chain(arguments)
     }
-}
-
-/// Java crashes when a path begins with `\\?\`, as those from `canonicalize` do.
-fn without_prefix(folder: &Path) -> PathBuf {
-    let rest = folder.to_str().and_then(|folder| folder.strip_prefix(r"\\?\"));
-    let on_drive = rest.filter(|rest| rest.as_bytes().get(1) == Some(&b':'));
-    on_drive.map_or_else(|| folder.to_owned(), PathBuf::from)
 }

@@ -118,6 +118,12 @@ const OTHERS = [
     texts: ["LICENSE", "ASSEMBLY_EXCEPTION", "ADDITIONAL_LICENSE_INFO"].map((name) => `${LEGAL_OF_JAVA}/${name}`),
   },
   {
+    name: "ngspice 47",
+    license: "BSD-3-Clause, with parts under LGPL-2.1-or-later, GPL-2.0-or-later and MIT",
+    source: "https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/47/ngspice-47.tar.gz",
+    texts: [".deps/simulator/licenses/ngspice.txt", GPL],
+  },
+  {
     name: "KiCad symbol and footprint libraries 10.0.8",
     license: "CC-BY-SA-4.0 with an exception for designs",
     source: `${KICAD_LIBRARIES}/kicad-symbols/-/tree/10.0.8 and ${KICAD_LIBRARIES}/kicad-footprints/-/tree/10.0.8`,
@@ -139,8 +145,8 @@ const OTHERS = [
 ];
 
 const INTRODUCTION = `allsmith contains the work of others: name, license and source.
-The sources of Open CASCADE Technology, FFmpeg, FreeImage, Freerouting and OpenJDK are also attached to each release of
-allsmith.
+The sources of Open CASCADE Technology, FFmpeg, FreeImage, Freerouting, OpenJDK and ngspice are also attached to each
+release of allsmith.
 The license texts follow below, each with everything that comes under it.
 Those of the Rust standard library are in rust-standard-library.html, and those of what OpenJDK contains from others are
 in the folder router/runtime/legal beside the app.`;

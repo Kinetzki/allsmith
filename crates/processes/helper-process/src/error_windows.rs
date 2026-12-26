@@ -1,4 +1,4 @@
-//! Keeps Windows from showing its own message when the router cannot run.
+//! Keeps Windows from showing its own message when a helper cannot run.
 
 #![allow(unsafe_code)]
 

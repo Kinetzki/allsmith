@@ -1,0 +1,21 @@
+[package]
+name = "allsmith-deck-writer"
+description = "Writes a circuit in the language of the simulator."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-doc-checks.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+allsmith-simulation-state.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-netlister.workspace = true

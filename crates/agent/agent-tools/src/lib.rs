@@ -16,6 +16,7 @@ mod script_host;
 mod shapes;
 mod tool;
 mod tools;
+mod waiting;
 mod workspace;
 
 pub use allsmith_script_sandbox::CancelFlag;

@@ -9,6 +9,7 @@ use allsmith_part_library::{Library, PartLibrary, Places};
 use allsmith_project_store::FolderRepository;
 use allsmith_router_client::RouterProgram;
 use allsmith_session::{SessionDeps, while_opening};
+use allsmith_simulator_client::SimulatorProgram;
 use tauri::{App, Manager, Runtime};
 use tracing::level_filters::LevelFilter;
 use tracing_subscriber::{Layer, filter::Targets, fmt, layer::SubscriberExt, util::SubscriberInitExt};
@@ -26,7 +27,9 @@ pub fn desktop<R: Runtime>(app: &App<R>, events: Events) -> Result<Desktop, Box<
     let kernel = Arc::new(KernelClient::beside_current_exe()?);
     let library = Arc::new(PartLibrary::new(Places::beside_current_exe(&settings.get().folders)?));
     let router = Arc::new(RouterProgram::beside_current_exe()?);
-    Ok(Desktop::new(connect(kernel, library.clone()), library, router, agent_tools(), settings, events))
+    let simulator = Arc::new(SimulatorProgram::beside_current_exe()?);
+    let connect = connect(kernel, library.clone());
+    Ok(Desktop::new(connect, library, router, simulator, agent_tools(), settings, events))
 }
 
 /// One geometry worker and one library serve every project that is opened during a run.
@@ -42,7 +45,7 @@ pub fn agent_tools() -> MakeTools {
     let renderer: Arc<dyn ModelRenderer> = Arc::new(LazyRenderer::default());
     Box::new(move |project| {
         let (session, jobs) = (Arc::clone(&project.session), Arc::clone(&project.jobs));
-        Arc::new(AgentTools::new(session, jobs, Arc::clone(&renderer)))
+        Arc::new(AgentTools::new(session, jobs, Arc::clone(&project.simulations), Arc::clone(&renderer)))
     })
 }
 

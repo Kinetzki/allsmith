@@ -1,6 +1,6 @@
 # allsmith: circuit simulation, release 3 (design)
 
-**Status:** Agreed, not begun · **Last updated:** 2026-12-27 · **Builds on:** [release 1](cad-foundation.md) and [release 2](pcb-foundation.md) · **Details:** [circuit-simulation.components.md](circuit-simulation.components.md) · **Test spec:** [circuit-simulation.tests.md](circuit-simulation.tests.md)
+**Status:** Agreed, being built since 2026-12-27. P10 and B50 are done · **Last updated:** 2026-12-27 · **Builds on:** [release 1](cad-foundation.md) and [release 2](pcb-foundation.md) · **Details:** [circuit-simulation.components.md](circuit-simulation.components.md) · **Test spec:** [circuit-simulation.tests.md](circuit-simulation.tests.md)
 
 Every ID means one thing across all three documents. Release 2 is still getting new entries, so the numbers here leave a gap and begin at R40, Q20, F40, D70, A300, S100, P10 and B50. What releases 1 and 2 say still holds unless this document changes it.
 
@@ -12,9 +12,7 @@ Every ID means one thing across all three documents. Release 2 is still getting 
 
 **Decided:** D70 to D83, in three rounds of questions on 2026-12-27 (section 7).
 
-**Waiting for the owner:** nothing.
-
-**Accepted defaults:** A300 to A334, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A300 to A339, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
 
 - A306: a net that nothing holds at a voltage is tied to ground through 1 GΩ and marked, because the simulator would otherwise report a plausible but made-up number.
 - A301: results are not saved in the project. They are gone when it is closed.
@@ -68,7 +66,7 @@ Rules of releases 1 and 2 that hold here too, and that the tests cite: a crash n
 | F40 | [ngspice 47](https://ngspice.sourceforge.io/news.html) came out in August 2026. Its [Windows version](https://sourceforge.net/projects/ngspice/files/ng-spice-rework/47/) has a program that runs without a window: circuit file in, result file out, exit code 0 or 1. A capacitor charging through a resistor gave 3.1606 V after 1 ms, which is the calculated value (measured with the copy in KiCad 10.0.8) | It runs like the router: one process per run, files in a temporary folder |
 | F41 | 300 components over 20,000 steps: 0.7 s, and a result of 25 MB in binary form. As text it took 1.9 s and 76 MB. Starting takes about 0.05 s. A switching converter over 1,000 periods: 0.6 s and 127,000 steps (measured) | Q20. Binary results. Many short runs one after the other are fast enough for tolerances |
 | F42 | A net without a path to ground got 5 V with exit code 0, and only a line in the log hinted at it (measured) | allsmith looks for such nets itself (A306) |
-| F43 | A command inside a circuit or model file is run when the file is loaded: a test file made ngspice start a program (measured). The manual names [more ways](https://ngspice.sourceforge.io/docs/ngspice-html-manual/manual.xhtml): the model types `d_process` and `d_cosim` start programs, `filesource`, `d_source` and several commands read or write files | Only known statements are passed on (A319), and the files of ngspice that contain `d_process`, `d_cosim` and `d_source` do not ship |
+| F43 | A command inside a circuit or model file is run when the file is loaded: a test file made ngspice start a program (measured). The manual names [more ways](https://ngspice.sourceforge.io/docs/ngspice-html-manual/manual.xhtml): the model types `d_process` and `d_cosim` start programs, `filesource`, `d_source` and several commands read or write files | Only known statements are passed on (A319), and the files of ngspice that contain `d_process`, `d_cosim` and `d_source` do not ship. Our own build has no `filesource` either, and none of the functions that start programs (A333) |
 | F44 | In a Windows job that allows one process, the same command could not start anything (measured). The program names no network library | A second barrier behind the filter (A324) |
 | F45 | Of KiCad's 22,911 symbols, 361 have a model, own or inherited. 41 of them are sources and other symbols made for simulation only, and all others are generic: no part has the numbers of its data sheet (measured) | Models are the main work (D74), and generic ones are named as such (R43) |
 | F46 | The 26 model files in KiCad's demos, among them some from Analog Devices, Texas Instruments and STMicroelectronics, consist almost entirely of `.model`, `.subckt`, `.param` and 17 kinds of elements. 32 of their 774 element lines are digital or special parts (measured) | The list of allowed statements (A319) |
@@ -217,18 +215,18 @@ In [circuit-simulation.components.md](circuit-simulation.components.md#key-flows
 ## 6. Security and errors
 
 - **New untrusted inputs:** model files, model text from agents, simulation data in KiCad projects, model files in a project that was edited by hand, results of the simulator.
-- **Three barriers for models:** ModelReader passes on only statements it knows, when a model is added and again before each run (S101). DeckWriter writes everything else itself, with neutral names and its own numbers. HelperProcess allows one process, an almost empty environment and one temporary folder, and the parts of ngspice that contain `d_process`, `d_cosim` and `d_source` are not installed. Each barrier is tested without the others.
+- **Three barriers for models:** ModelReader passes on only statements it knows, when a model is added and again before each run (S101). DeckWriter writes everything else itself, with neutral names and its own numbers. HelperProcess allows one process, an almost empty environment and one temporary folder, and our build of ngspice cannot start programs at all (A333). Each barrier is tested without the others.
 - **Paths:** a model is stored as text in the project. A path to a file is used once, when it is added: by an agent only inside the project folder, from a KiCad project only inside its folder or KiCad's own library.
 - **Text from model files** reaches agents only in data fields, and the window shows it as text.
-- **Errors** are typed codes with their causes: SETUP_INVALID (field), MODEL_REFUSED (line), PINS_UNMATCHED (names), NOTHING_TO_SIMULATE, TOO_LARGE (what, how much), NO_SOLUTION (nets, time), SIMULATOR_BUSY, SIMULATOR_UNAVAILABLE, SIMULATOR_FAILED. Messages contain no path of the user's computer.
+- **Errors** are typed codes with their causes: SETUP_INVALID (field), MODEL_REFUSED (line), PINS_UNMATCHED (names), NOTHING_TO_SIMULATE, TOO_MANY_STEPS (what would fit), NO_SOLUTION (nets, components or sources, and the time), SIMULATOR_BUSY, SIMULATOR_UNAVAILABLE, SIMULATOR_FAILED. Messages contain no path of the user's computer.
 - The log names durations, sizes and error codes, never circuits or models.
 
 ## 7. Decisions
 
 | ID | Decision | Consequence |
 |---|---|---|
-| D70 | Circuit simulation is no longer a non-goal. It becomes release 3, begun when 0.2.0 is out. The rest of A163 stays | A163 and the list in `CLAUDE.md` change (section 12) |
-| D71 | The simulator is ngspice. It ships with allsmith and runs as a separate program | Works without KiCad, also headless. About 9 MB more on disk |
+| D70 | Circuit simulation is no longer a non-goal. It becomes release 3. The rest of A163 stays | A163 and the list in `CLAUDE.md` changed. On 2026-12-27 the owner had it begun at once, on the branch of release 2, instead of after 0.2.0 |
+| D71 | The simulator is ngspice. It ships with allsmith and runs as a separate program | Works without KiCad, also headless. About 7 MB more on disk |
 | D72 | Supplies, loads and what to calculate are a test setup. It is saved with the circuit and refers to nets by name. A circuit can have several | Schematic, board and bill of materials stay free of parts that exist only for a test |
 | D73 | A component without a model is left out. Every result names those components and marks their nets | A load in the test setup can stand in for them |
 | D74 | Models come from files or from values of a data sheet, added by user or agent. allsmith checks every line, and each result says where a model comes from | ModelReader, ModelMaker |
@@ -244,7 +242,7 @@ In [circuit-simulation.components.md](circuit-simulation.components.md#key-flows
 
 ## 8. Assumptions
 
-The owner has accepted A300 to A334 on 2026-12-27. They stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+The owner has accepted A300 to A339 on 2026-12-27. They stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it. None is waiting now.
 
 ## 9. Build plan
 
@@ -252,18 +250,18 @@ The owner has accepted A300 to A334 on 2026-12-27. They stand in [circuit-simula
 
 | Proto | Proves | Pass | If it fails |
 |---|---|---|---|
-| P10 | ngspice as a helper program | **Mostly done:** F40 to F44, F47, F48, F51. Open: a build from source without `libomp140.x86_64.dll` that gives the same results, with every part under a licence that may be passed on | Ship ngspice as a DLL like KiCad's, which needs only Windows' own libraries (measured), started by a small program of our own |
+| P10 | ngspice as a helper program | **Done on 2026-12-27:** F40 to F44, F47, F48, F51. `scripts/fetch-simulator.ps1` builds ngspice 47 into 7 MB that need only Windows and Microsoft's C++ runtime, which geometry library and installer need already. Six of KiCad's demos, over time and over frequency, give the same numbers as the official version to the last bit (measured). All its parts may be passed on (F50) | Ship ngspice as a DLL like KiCad's, which needs only Windows' own libraries (measured), started by a small program of our own |
 | P11 | Manufacturers' models can be used | Of 30 models of diodes, transistors, op-amps, regulators and converters from at least 6 manufacturers, 24 are read and give a working point | Widen A319, or say in the guide which kinds do not work |
 
 | ID | Slice | Components | Depends on | Done when |
 |---|---|---|---|---|
-| B50 | Walking skeleton: without the app, an agent sends a test setup along for a circuit of resistors, capacitors and inductors, and gets measured voltages | HelperProcess, RouterClient (uses it), DeckWriter (values, sources), RunPlanner (one run), SimulatorClient, CurveReader, CurveMeter (over time), SimulationJobs (start, wait), AgentTools (simulate_circuit), McpServer, ElectronicsModel (values, setup as a type), Session (its view of one version, as it is) | P10 | T-HELPER-01, T-ROUTER-10, T-ELEC-26, T-DECK-01, T-DECK-03, T-PLAN-01, T-RAW-01, T-METER-01, T-SIM-01, T-SIMJOB-01, T-TOOLS-20, T-SEAM-60, T-SEAM-62, T-SEAM-64, T-E2E-20 |
+| B50 | Walking skeleton: without the app, an agent sends a test setup along for a circuit of resistors, capacitors and inductors, and gets measured voltages | HelperProcess, RouterClient (uses it), DeckWriter (values, sources), SimulatorClient, CurveReader, CurveMeter (over time), SimulationJobs (start, wait), AgentTools (simulate_circuit), McpServer, ElectronicsModel (values, setup as a type), Session (its view of one version, as it is) | P10 | T-HELPER-01, T-ROUTER-10, T-ELEC-26, T-DECK-01, T-DECK-03, T-RAW-01, T-METER-01, T-SIM-01, T-SIMJOB-01, T-TOOLS-20, T-SEAM-60, T-SEAM-62, T-SEAM-64, T-E2E-20 |
 | B51 | Results that can be trusted: parts left out, nets that nothing holds, refusals, limits of time and memory, stopping | HelperProcess (limits), DeckWriter (what it rests on), CurveReader (failures), CurveMeter (all measurements, limits), SimulatorClient, SimulationJobs (line, stop), AgentTools (wait, stop, curves), McpServer | B50 | T-HELPER-02, T-HELPER-03, T-HELPER-04, T-HELPER-05, T-DECK-02, T-DECK-04, T-DECK-05, T-DECK-06, T-DECK-10, T-DECK-11, T-DECK-12, T-DECK-15, T-RAW-02, T-RAW-03, T-RAW-04, T-METER-02, T-METER-03, T-METER-04, T-METER-05, T-METER-06, T-METER-07, T-SIM-02, T-SIM-03, T-SIM-04, T-SIM-05, T-SIM-06, T-SIMJOB-02, T-SIMJOB-03, T-SIMJOB-10, T-SIMJOB-11, T-SIMJOB-12, T-TOOLS-21, T-TOOLS-22, T-TOOLS-26, T-MCP-10, T-E2E-25, T-E2E-26 |
 | B52 | Agents give components models, from files and from data sheets | ModelReader, ModelMaker, ElectronicsModel (models), DocModel, ProjectStore, Session (models), DeckWriter (models), AgentTools (add_simulation_model) | B51, P11 | T-READER-*, T-MAKEMODEL-*, T-ELEC-24, T-ELEC-25, T-DOC-20, T-DOC-21, T-DOC-22, T-STORE-20, T-SESSION-40, T-SESSION-41, T-SESSION-42, T-DECK-07, T-DECK-08, T-DECK-09, T-DECK-16, T-TOOLS-23, T-SEAM-61, T-SEAM-63 |
 | B53 | Test setups are saved with the circuit, and their latest result is shared | ElectronicsModel (setups), DocModel, SimulationJobs (results), DeckWriter (compare), AgentTools (setups) | B52 | T-ELEC-20, T-ELEC-21, T-ELEC-22, T-ELEC-23, T-DOC-23, T-DECK-14, T-SIMJOB-04, T-SIMJOB-05, T-SIMJOB-06, T-SIMJOB-07, T-SIMJOB-08, T-SIMJOB-09, T-TOOLS-24 |
 | B54 | In the window: choose a saved test setup, run it, look at curves and measurements | AppShell, SimulationUI (run, curves, results), CircuitUI (pick a net) | B53 | T-SHELL-20, T-SHELL-21, T-SIMUI-01, T-SIMUI-02, T-SIMUI-03, T-SIMUI-04, T-SIMUI-05, T-SIMUI-07, T-SIMUI-09, T-CIRCUITUI-11, T-SEAM-65, T-SEAM-66, T-SEAM-67 |
 | B55 | By mouse: test setups, models from files and values | SimulationUI (setups), CircuitUI (models), PanelsUI | B54 | T-SIMUI-06, T-SIMUI-08, T-CIRCUITUI-10, T-CIRCUITUI-12, T-PANEL-20, T-E2E-21 |
-| B56 | Sweeps and temperatures | RunPlanner, DeckWriter (changed values), CurveMeter (several runs), SimulationJobs (several runs), SimulationUI, AgentTools | B55 | T-PLAN-02, T-PLAN-03, T-DECK-13, T-METER-08, T-SIMJOB-13, T-SIMUI-10 |
+| B56 | Sweeps and temperatures | RunPlanner, DeckWriter (changed values), CurveMeter (several runs), SimulationJobs (several runs), SimulationUI, AgentTools | B55 | T-PLAN-01, T-PLAN-02, T-PLAN-03, T-DECK-13, T-METER-08, T-SIMJOB-13, T-SIMUI-10 |
 | B57 | Tolerances | RunPlanner (random, extremes), CurveMeter, SimulationJobs (two stages), SimulationUI, AgentTools | B56 | T-PLAN-04, T-PLAN-05, T-PLAN-06, T-PLAN-07, T-PLAN-08, T-SIMJOB-14, T-SIMUI-11, T-E2E-22 |
 | B58 | KiCad's simulation data, and the generic models of its library | KicadFormat, PartLibrary (shipped), ProjectStore (KiCad folders), Session | B55 | T-KICAD-20, T-KICAD-21, T-KICAD-22, T-KICAD-23, T-KICAD-24, T-LIB-20, T-STORE-21, T-SESSION-44, T-SEAM-68, T-E2E-23, T-E2E-27 |
 | B59 | Models in the own library, numbers as CSV, installer with licences and source, README and guide | PartLibrary (own), Session, AgentTools (export), AppShell, SimulationUI (export) | B57, B58 | T-LIB-21, T-SESSION-43, T-TOOLS-25, T-SHELL-22, T-SIMUI-12, T-ARCH-10, T-E2E-24 |
@@ -291,7 +289,7 @@ After every slice there is a portable build to try (D33). **Review after B54:** 
 
 143 test cases, in the [test spec](circuit-simulation.tests.md): 93 unit, 39 integration, 4 contract, 7 e2e. By subsystem: Processes 5, Documents 11, Library 18, Storage 2, Session 5, Simulation 56, Routing 1, Agent 8, Desktop 19, Cross-component 18. Structure is counted with cross-component.
 
-Commands stay those of release 2. Tests that need ngspice are marked `needs ngspice` and run with `cargo full`. The contract tests also need KiCad 10.
+Commands stay those of release 2. Tests with the real ngspice take no time and run with the others: `scripts/fetch-simulator.ps1` belongs to what is set up once, like OCCT. The contract tests need KiCad 10.
 
 Highest-risk cases:
 - T-READER-04: nothing in a model file that starts programs or touches files gets through.
@@ -308,5 +306,6 @@ Highest-risk cases:
 ## 12. Open questions and next steps
 
 1. The test skeletons of a slice are written when it begins, not all at once: ten of the crates do not exist yet, and 0.2.0 should not ship with pending tests of release 3.
-2. When 0.2.0 is out and the slices of release 2 that are being built now are committed, two places that other work is changing now are adapted: A163 and the non-goals in [release 2](pcb-foundation.md), and the list "Not planned" and the documents to read in `CLAUDE.md`. `tests/architecture` gets this document's code map (T-ARCH-10).
-3. P10 is finished, then B50 begins.
+2. `tests/architecture` reads this document's code map already and accepts that places in it are missing. That ends with B59 (T-ARCH-10).
+3. RunPlanner comes with B56, because a single run needs no plan.
+4. After B50 comes B51.

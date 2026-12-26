@@ -4,12 +4,7 @@
 //! leaves files, and nothing of it remains after a round.
 
 mod cores;
-mod error_windows;
-mod folder;
 mod installation;
-mod job_object;
-mod output;
-mod process;
 mod program;
 mod report;
 mod router;
@@ -18,5 +13,6 @@ pub mod testing;
 #[cfg(test)]
 mod tests;
 
+pub use allsmith_helper_process::Stop;
 pub use program::RouterProgram;
-pub use router::{Limits, Round, Router, RouterError, Stop, Task};
+pub use router::{Limits, Round, Router, RouterError, Task};

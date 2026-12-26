@@ -12,6 +12,7 @@ const root = resolve(import.meta.dirname, "../../..");
 const output = resolve(import.meta.dirname, "../src-tauri/sidecars");
 const partLibrary = join(root, ".deps/library/kicad.parts");
 const router = join(root, ".deps/router");
+const simulator = join(root, ".deps/simulator");
 
 const ask = (program, ...args) => execFileSync(program, args, { cwd: root, encoding: "utf8", maxBuffer: 2 ** 28 }).trim();
 
@@ -19,7 +20,7 @@ const ask = (program, ...args) => execFileSync(program, args, { cwd: root, encod
 function checkRuntime() {
   const hooks = readFileSync(resolve(output, "../installer-hooks.nsh"), "utf8");
   const lookedFor = Number(/!define VC_RUNTIME_MINOR (\d+)/.exec(hooks)?.[1]);
-  for (const file of readdirSync(output, { recursive: true }).filter((name) => /\.(exe|dll)$/.test(name))) {
+  for (const file of readdirSync(output, { recursive: true }).filter((name) => /\.(exe|dll|cm)$/.test(name))) {
     const bytes = readFileSync(join(output, file));
     // The PE header holds the linker's version right after its signature, the COFF header and a magic number.
     const [major, minor] = bytes.subarray(bytes.readUInt32LE(0x3c) + 4 + 20 + 2);
@@ -35,6 +36,10 @@ if (!existsSync(partLibrary)) {
 
 if (!existsSync(join(router, "freerouting.jar"))) {
   throw new Error(`There is no automatic router in ${router}. Run scripts/fetch-router.ps1 to get it.`);
+}
+
+if (!existsSync(join(simulator, "bin/ngspice.exe"))) {
+  throw new Error(`There is no simulator in ${simulator}. Run scripts/fetch-simulator.ps1 to build it.`);
 }
 
 const flags = PROFILE === "release" ? ["--release"] : [];
@@ -59,6 +64,7 @@ for (const file of libraries) copyFileSync(join(built, file), join(output, "libr
 mkdirSync(join(output, "library"));
 copyFileSync(partLibrary, join(output, "library", "kicad.parts"));
 cpSync(router, join(output, "router"), { recursive: true });
+cpSync(simulator, join(output, "simulator"), { recursive: true });
 checkRuntime();
 const licensed = collectLicenses(join(output, "licenses"), libraries);
 console.log(`${PROGRAMS.join(" and ")} with ${libraries.length} libraries are ready in ${output}`);

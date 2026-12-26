@@ -16,7 +16,7 @@ allsmith-doc-model.workspace = true
 allsmith-electronics-model.workspace = true
 allsmith-kernel-client.workspace = true
 allsmith-kernel-proto.workspace = true
-allsmith-kicad-format.workspace = true
+allsmith-kicad-format = { workspace = true, features = ["testing"] }
 allsmith-mcp-test-client.workspace = true
 allsmith-part-library.workspace = true
 allsmith-project-store.workspace = true
@@ -24,6 +24,8 @@ allsmith-router-client.workspace = true
 allsmith-routing-jobs.workspace = true
 allsmith-session = { workspace = true, features = ["testing"] }
 allsmith-sheet-model.workspace = true
+allsmith-simulation-jobs.workspace = true
+allsmith-simulator-client.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 # A zip reader that is not the writer under test.

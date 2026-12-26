@@ -11,20 +11,24 @@ use std::{
 
 use windows_sys::Win32::System::{
     JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_AFFINITY,
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS, JOB_OBJECT_LIMIT_AFFINITY,
         JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-        JOB_OBJECT_LIMIT_PRIORITY_CLASS, JOBOBJECT_BASIC_LIMIT_INFORMATION, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-        JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
+        JOB_OBJECT_LIMIT_PRIORITY_CLASS, JOB_OBJECT_LIMIT_PROCESS_MEMORY, JOBOBJECT_BASIC_LIMIT_INFORMATION,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
+        TerminateJobObject,
     },
     Threading::BELOW_NORMAL_PRIORITY_CLASS,
 };
+
+use crate::Limits;
 
 /// Nobody else has its handle, so it is gone together with this program.
 pub struct JobObject(OwnedHandle);
 
 impl JobObject {
-    /// Its processes run on these cores alone, and what the user works with goes before them.
-    pub fn new(cores: Option<usize>) -> io::Result<Self> {
+    /// What the user works with goes before its processes.
+    pub fn new(limits: Limits) -> io::Result<Self> {
+        let Limits { cores, memory, alone } = limits;
         // SAFETY: null stands for the usual security and for no name.
         let handle = unsafe { CreateJobObjectW(ptr::null(), ptr::null()) };
         if handle.is_null() {
@@ -32,16 +36,21 @@ impl JobObject {
         }
         // SAFETY: the handle is new and nobody else closes it.
         let job = Self(unsafe { OwnedHandle::from_raw_handle(handle) });
-        let limits = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        let flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
             | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
-            | JOB_OBJECT_LIMIT_PRIORITY_CLASS;
+            | JOB_OBJECT_LIMIT_PRIORITY_CLASS
+            | cores.map_or(0, |_| JOB_OBJECT_LIMIT_AFFINITY)
+            | memory.map_or(0, |_| JOB_OBJECT_LIMIT_PROCESS_MEMORY)
+            | if alone { JOB_OBJECT_LIMIT_ACTIVE_PROCESS } else { 0 };
         let limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
             BasicLimitInformation: JOBOBJECT_BASIC_LIMIT_INFORMATION {
-                LimitFlags: cores.map_or(limits, |_| limits | JOB_OBJECT_LIMIT_AFFINITY),
+                LimitFlags: flags,
+                ActiveProcessLimit: 1,
                 Affinity: cores.unwrap_or(0),
                 PriorityClass: BELOW_NORMAL_PRIORITY_CLASS,
                 ..Default::default()
             },
+            ProcessMemoryLimit: memory.unwrap_or(0),
             ..Default::default()
         };
         let size = size_of_val(&limits) as u32;

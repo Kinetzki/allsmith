@@ -1,4 +1,4 @@
-//! What the router leaves behind.
+//! What a helper leaves behind.
 
 use std::{
     env,

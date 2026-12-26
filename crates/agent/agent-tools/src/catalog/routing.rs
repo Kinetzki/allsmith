@@ -1,24 +1,21 @@
 //! The automatic router.
 
-use std::{
-    collections::BTreeSet,
-    time::{Duration, Instant},
-};
+use std::collections::BTreeSet;
 
 use allsmith_doc_model::BoardId;
 use allsmith_electronics_model::NetName;
 use allsmith_ids::JobId;
-use allsmith_routing_jobs::{JobState, RouteRequest, RoutingJobs, RoutingReport};
+use allsmith_routing_jobs::{JobState, RouteRequest, RoutingReport};
 use allsmith_session::Actor;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
 use crate::{
     AgentTools, CancelFlag, ToolOutput,
     changes::to_json,
     errors, pages,
     tool::{Outcome, Tool},
+    waiting,
 };
 
 const ROUTE_BOARD: &str = "\
@@ -38,12 +35,6 @@ widths and distances come from them. Check the result with get_problems.
 
 Examples: route_board {board: \"<uuid>\", base_revision: 12}, then route_board {job: \"<uuid>\"}, or to end it \
 route_board {job: \"<uuid>\", stop: true}";
-
-/// So that the reply is there before clients give up.
-const LONGEST_WAIT: u64 = 40;
-
-/// How soon a call that was cancelled ends. The job goes on (A173).
-const PAUSE: Duration = Duration::from_millis(100);
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -70,10 +61,7 @@ pub fn tools() -> Vec<Tool> {
 fn route_board(tools: &AgentTools, cancel: &CancelFlag, arguments: RouteBoard) -> Outcome<ToolOutput> {
     let RouteBoard { board, base_revision, nets, job, stop, wait_seconds } = arguments;
     let jobs = tools.jobs();
-    let longest = wait_seconds.unwrap_or(LONGEST_WAIT);
-    if longest > LONGEST_WAIT {
-        return Err(errors::invalid(format!("wait_seconds: at most {LONGEST_WAIT}, then call again with the job")));
-    }
+    let longest = waiting::longest(wait_seconds)?;
     let job = match (board, job) {
         (Some(board), None) if !stop => {
             jobs.start(RouteRequest { actor: Actor::Agent, base_revision, board, nets })?.job
@@ -87,17 +75,8 @@ fn route_board(tools: &AgentTools, cancel: &CancelFlag, arguments: RouteBoard) -
     if stop {
         jobs.stop(job)?;
     }
-    shown(wait(jobs, job, Duration::from_secs(longest), cancel)?)
-}
-
-fn wait(jobs: &RoutingJobs, job: JobId, longest: Duration, cancel: &CancelFlag) -> Outcome<RoutingReport> {
-    let start = Instant::now();
-    loop {
-        let report = jobs.wait(job, PAUSE.min(longest.saturating_sub(start.elapsed())))?;
-        if report.state.is_over() || start.elapsed() >= longest || cancel.is_cancelled() {
-            return Ok(report);
-        }
-    }
+    let wait = |longest| jobs.wait(job, longest);
+    shown(waiting::until_over(longest, cancel, wait, |report| report.state.is_over())?)
 }
 
 fn shown(report: RoutingReport) -> Outcome<ToolOutput> {
@@ -105,6 +84,6 @@ fn shown(report: RoutingReport) -> Outcome<ToolOutput> {
         return Err(error.into());
     }
     let mut value = to_json(&report)?;
-    value["unplaced"] = if report.unplaced.is_empty() { json!([]) } else { pages::first_of(&report.unplaced)? };
+    value["unplaced"] = pages::first_if_any(&report.unplaced)?;
     Ok(ToolOutput::Json { value })
 }

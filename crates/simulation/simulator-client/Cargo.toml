@@ -1,0 +1,25 @@
+[package]
+name = "allsmith-simulator-client"
+description = "Runs the simulator, one circuit at a time."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+testing = []
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-helper-process.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+windows-sys = { version = "0.61", features = ["Win32_Foundation"] }
+
+[build-dependencies]
+allsmith-helper-process.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

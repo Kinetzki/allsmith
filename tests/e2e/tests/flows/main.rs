@@ -6,4 +6,5 @@ mod electronics;
 mod real_geometry;
 mod routing;
 mod shipped;
+mod simulation;
 mod support;

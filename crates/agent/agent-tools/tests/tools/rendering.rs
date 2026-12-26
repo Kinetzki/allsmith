@@ -71,11 +71,16 @@ fn t_tools_05_a_computer_without_graphics_gets_a_clear_error() {
 }
 
 /// Uses the graphics card, or the software renderer of Windows when there is none.
+fn really_drawing(bench: &Bench) -> AgentTools {
+    let renderer = Arc::new(LazyRenderer::default());
+    AgentTools::new(bench.session.clone(), bench.jobs.clone(), bench.simulations.clone(), renderer)
+}
+
 #[test]
 fn t_seam_17_the_real_renderer_draws_a_valid_png() {
     let bench = Bench::new();
     let made = bench.add_box("Plate", [40.0, 20.0, 10.0]);
-    let tools = AgentTools::new(bench.session.clone(), bench.jobs.clone(), Arc::new(LazyRenderer::default()));
+    let tools = really_drawing(&bench);
     let draw = |from: &str| {
         picture(&tools, json!({ "model": part_ref(&made.part), "from": from, "width": 200, "height": 100 }))
     };
@@ -142,12 +147,11 @@ fn t_tools_14_what_cannot_be_drawn_is_refused_with_the_reason() {
     assert!(bench.renderer.sheets.lock().unwrap().is_empty());
 }
 
-/// Uses the graphics card, or the software renderer of Windows when there is none.
 #[test]
 fn t_tools_14_the_real_renderer_draws_a_valid_png() {
     let bench = Bench::new();
     let TwoResistors { circuit, board } = two_resistors(&bench);
-    let tools = AgentTools::new(bench.session.clone(), bench.jobs.clone(), Arc::new(LazyRenderer::default()));
+    let tools = really_drawing(&bench);
     let draw = |sheet: Value| drawn_by(&tools, "render_sheet", json!({ "sheet": sheet, "width": 200, "height": 100 }));
     let page = draw(json!({ "type": "circuit", "id": circuit }));
     let board = draw(json!({ "type": "board", "id": board }));

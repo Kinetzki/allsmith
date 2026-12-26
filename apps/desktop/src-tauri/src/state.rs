@@ -9,6 +9,7 @@ use std::{
 use allsmith_part_library::Library;
 use allsmith_router_client::Router;
 use allsmith_session::{ErrorCode, SessionError};
+use allsmith_simulator_client::Simulator;
 
 use crate::{
     agent_access::{self, AgentStatus, AppPort, KeyFile, MakeTools},
@@ -36,11 +37,12 @@ impl Desktop {
         connect: Connect,
         library: Arc<dyn Library>,
         router: Arc<dyn Router>,
+        simulator: Arc<dyn Simulator>,
         agent_tools: MakeTools,
         settings: SettingsFile,
         events: Events,
     ) -> Self {
-        let projects = Arc::new(Projects::new(connect, router, events));
+        let projects = Arc::new(Projects::new(connect, router, simulator, events));
         let port = AppPort::new(Arc::clone(&projects), KeyFile::new(settings.beside(KEY_FILE)));
         Self { projects, settings, library, agent_tools, port, applying_access: Mutex::new(()) }
     }
@@ -130,6 +132,7 @@ impl Desktop {
             } else {
                 project.jobs.stop_for_agents();
                 project.agents.stop();
+                project.simulations.stop_for_agents();
             }
         }
         self.port.apply((is_allowed && agent_port.enabled).then_some(agent_port.number));

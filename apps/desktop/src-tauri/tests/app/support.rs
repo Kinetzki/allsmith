@@ -22,6 +22,7 @@ use allsmith_session::{
         samples::{BoxPart, box_part},
     },
 };
+use allsmith_simulator_client::testing::FakeSimulator;
 use serde_json::{Value, json};
 use tauri::{
     App, Listener, Manager, WebviewWindow, WebviewWindowBuilder,
@@ -62,8 +63,9 @@ pub fn build(
     context.config_mut().app.windows.clear();
     let app = app::build(mock_builder().manage(StandIn::new(ask)), context, |_, events| {
         let library = Arc::new(MemoryLibrary::default());
+        let simulator = Arc::new(FakeSimulator::at_rest(&[]));
         let (tools, settings) = (production::agent_tools(), SettingsFile::load(file));
-        Ok(Desktop::new(connect, library, Arc::new(router), tools, settings, events))
+        Ok(Desktop::new(connect, library, Arc::new(router), simulator, tools, settings, events))
     })
     .unwrap();
     let page = WebviewWindowBuilder::new(&app, MAIN, Default::default()).data_directory(disk.path().join("web"));

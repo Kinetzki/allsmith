@@ -3,6 +3,8 @@
 use allsmith_agent_tools::{ToolDispatcher, ToolOutput, tool_definitions};
 use allsmith_router_client::testing::FakeRouter;
 use allsmith_routing_jobs::testing::round;
+use allsmith_session::HostMode;
+use allsmith_simulator_client::testing::FakeSimulator;
 use serde_json::{Value, json};
 
 use crate::{
@@ -23,7 +25,7 @@ const FRAGMENTS: [(&str, &str, &str); 7] = [
 ];
 
 /// What the examples leave open, and the name from `scene` that takes its place.
-const PLACEHOLDERS: [(&str, &str); 13] = [
+const PLACEHOLDERS: [(&str, &str); 15] = [
     ("base_revision: 12", "base_revision"),
     ("[\"U1\", \"C1\", \"C2\"]", "[\"R1\", \"R2\"]"),
     ("job: \"<uuid>\"", "job"),
@@ -33,6 +35,8 @@ const PLACEHOLDERS: [(&str, &str); 13] = [
     ("part: \"<uuid>\"", "part"),
     ("sketch: \"<uuid>\"", "sketch"),
     ("constraint: \"<uuid>\"", "constraint"),
+    ("circuit: \"<uuid>\", test_setup", "circuit: divider, test_setup"),
+    ("net: \"OUT\"", "net: \"MID\""),
     ("circuit: \"<uuid>\"", "circuit"),
     ("board: \"<uuid>\"", "board"),
     ("<reference of an edge>", "edge"),
@@ -41,7 +45,8 @@ const PLACEHOLDERS: [(&str, &str); 13] = [
 
 /// A project that has everything the examples speak of, and the names they use for it.
 fn scene() -> (Bench, Value) {
-    let bench = Bench::routed_by(FakeRouter::new(|_, _| Ok(round(&[], 0))));
+    let router = FakeRouter::new(|_, _| Ok(round(&[], 0)));
+    let bench = Bench::with(HostMode::App, router, FakeSimulator::at_rest(&[2.5, 5.0]));
     bench.repository.add_external("vendor/motor.step", "solid");
     bench.add_kicad_project();
     let part = bench.add_box("Plate", [40.0, 20.0, 10.0]).part;
@@ -55,8 +60,11 @@ fn scene() -> (Bench, Value) {
         }),
     );
     let TwoResistors { circuit: divider, board } = two_resistors(&bench);
-    let ground = json!([{ "type": "connect", "net": "GND", "pins": ["R1.1"] }]);
-    bench.change("edit_circuit", json!({ "circuit": divider, "edits": ground }));
+    let ends = json!([
+        { "type": "connect", "net": "GND", "pins": ["R1.1"] },
+        { "type": "connect", "net": "VIN", "pins": ["R2.2"] },
+    ]);
+    bench.change("edit_circuit", json!({ "circuit": divider, "edits": ends }));
     let places = [("R1", 10), ("R2", 20)].map(|(reference, x)| place(reference, [f64::from(x), 15.0]));
     bench.change("edit_board", json!({ "board": board, "edits": places }));
     // Only in an assembly does a board have faces and edges.
@@ -72,6 +80,7 @@ fn scene() -> (Bench, Value) {
         "assembly": assembly,
         "drawing": bench.change("add_drawing", json!({ "name": "Sheet" }))["drawing"],
         "circuit": bench.change("add_circuit", json!({ "name": "Empty" }))["circuit"],
+        "divider": divider,
         "board": board,
         "job": bench.change("route_board", json!({ "board": board }))["job"],
     });
@@ -123,7 +132,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 41, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 42, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

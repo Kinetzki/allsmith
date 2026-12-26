@@ -8,6 +8,8 @@ use allsmith_project_store::{FolderRepository, ProjectRepository};
 use allsmith_router_client::RouterProgram;
 use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::{Actor, HostMode, Session, testing::samples::box_part};
+use allsmith_simulation_jobs::SimulationJobs;
+use allsmith_simulator_client::SimulatorProgram;
 use serde_json::json;
 
 use crate::support::{agent::Agent, assert_near, body, built, divider::routed_divider, open, resize, user};
@@ -19,7 +21,10 @@ fn app(folder: &Path) -> (Arc<Session>, AttachServer) {
     let session = Arc::new(open(folder, HostMode::App));
     let router = Arc::new(RouterProgram::beside(&built("cad-mcp")));
     let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), router, |_| {}));
-    let tools = AgentTools::new(Arc::clone(&session), jobs, Arc::new(LazyRenderer::default()));
+    let simulator = Arc::new(SimulatorProgram::beside(&built("cad-mcp")));
+    let simulations = Arc::new(SimulationJobs::new(Arc::clone(&session), simulator));
+    let renderer = Arc::new(LazyRenderer::default());
+    let tools = AgentTools::new(Arc::clone(&session), jobs, simulations, renderer);
     let access = AttachServer::start(folder, Arc::new(tools)).unwrap();
     (session, access)
 }

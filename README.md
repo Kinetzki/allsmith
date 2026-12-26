@@ -20,16 +20,17 @@ Allsmith is a CAD program for Windows in which you and an AI agent design mechan
 - **KiCad:** Allsmith opens projects of KiCad 8 to 10 with up to 32 copper layers and saves projects for KiCad 10. What the other side has no place for is listed, never dropped in silence.
 - **Your own parts:** import a KiCad symbol or footprint, or have an agent describe one from its data sheet, and keep it in your library.
 - **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP, STL, PDF and DXF.
-- **Agents:** 40 MCP tools and sandboxed JavaScript, over stdio or HTTP. Agent access is off until you switch it on, and no other computer can connect.
+- **Agents:** 41 MCP tools and sandboxed JavaScript, over stdio or HTTP. Agent access is off until you switch it on, and no other computer can connect.
 
 ## Build it
 
-You need Windows 11, [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 22 and the C++ build tools of Visual Studio 2019 or newer. Windows 10 has not been tested. Run this in PowerShell, in the project folder:
+You need Windows 11, [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 22 and the C++ build tools of Visual Studio 2022. Windows 10 has not been tested. Run this in PowerShell, in the project folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\fetch-occt.ps1
 powershell -ExecutionPolicy Bypass -File scripts\fetch-libraries.ps1
 powershell -ExecutionPolicy Bypass -File scripts\fetch-router.ps1
+powershell -ExecutionPolicy Bypass -File scripts\fetch-simulator.ps1
 rustup target add wasm32-unknown-unknown
 cd apps\desktop
 npm install
@@ -37,7 +38,7 @@ npm run portable
 ..\..\target\release\bundle\portable\allsmith\allsmith-desktop.exe
 ```
 
-The first line downloads the geometry library [OCCT](https://dev.opencascade.org) into `.deps`, the second KiCad's [symbols](https://gitlab.com/kicad/libraries/kicad-symbols) and [footprints](https://gitlab.com/kicad/libraries/kicad-footprints), the third the router with the Java runtime that it needs. The last line starts Allsmith, and nothing is installed.
+The first line downloads the geometry library [OCCT](https://dev.opencascade.org) into `.deps`, the second KiCad's [symbols](https://gitlab.com/kicad/libraries/kicad-symbols) and [footprints](https://gitlab.com/kicad/libraries/kicad-footprints), the third the router with the Java runtime that it needs. The fourth builds the simulator [ngspice](https://ngspice.sourceforge.io) from its source. The last line starts Allsmith, and nothing is installed.
 
 - **New version:** close Allsmith and your agents, then run `npm run portable` again. It updates the folder in place.
 - **Installer:** `npm run bundle` puts one into `target\release\bundle\nsis`.
@@ -92,8 +93,8 @@ Before the last two, run `npm run renderer` in `apps/desktop` and `cargo build -
 | `crates` | Documents, modeling, circuits, boards, part library, routing, drawings, geometry, storage, rendering, session and agent access, one crate per component |
 | `apps/desktop` | The Tauri app: the Rust side in `src-tauri`, the React interface in `src` |
 | `tests` | Tests that span several components |
-| `docs/design` | The design of [mechanics](docs/design/cad-foundation.md) and [electronics](docs/design/pcb-foundation.md) with all requirements and decisions, each component in detail, and the cases that must pass |
+| `docs/design` | The design of [mechanics](docs/design/cad-foundation.md), [electronics](docs/design/pcb-foundation.md) and [circuit simulation](docs/design/circuit-simulation.md) with all requirements and decisions, each component in detail, and the cases that must pass |
 
 ## License
 
-Allsmith is free software under the [GNU General Public License, version 3](LICENSE). The built program contains other libraries, among them OCCT, FFmpeg, FreeImage, Freerouting and OpenJDK, and KiCad's symbols and footprints. Their licenses are in its `licenses` folder, and `scripts/fetch-sources.ps1` downloads the sources that have to accompany a release.
+Allsmith is free software under the [GNU General Public License, version 3](LICENSE). The built program contains other libraries, among them OCCT, FFmpeg, FreeImage, Freerouting, OpenJDK and ngspice, and KiCad's symbols and footprints. Their licenses are in its `licenses` folder, and `scripts/fetch-sources.ps1` downloads the sources that have to accompany a release.

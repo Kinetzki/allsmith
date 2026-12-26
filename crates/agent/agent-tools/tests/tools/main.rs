@@ -19,5 +19,6 @@ mod reading;
 mod rendering;
 mod routing;
 mod scripts;
+mod simulation;
 mod support;
 mod transactions;

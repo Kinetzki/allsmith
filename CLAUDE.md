@@ -2,17 +2,17 @@
 
 Desktop CAD for Windows that AI agents drive over MCP: parametric parts, assemblies and 2D drawings (release 1), and KiCad-style PCB design on the same core (release 2). License: GPL-3.
 
-**State:** both releases are built. The current version is 0.2.0, not published yet.
+**State:** releases 1 and 2 are built, and release 3, circuit simulation, is being built. The current version is 0.2.0, not published yet.
 
 ## Read before changing anything
 
-- [Design of release 1](docs/design/cad-foundation.md) and [of release 2](docs/design/pcb-foundation.md): requirements, components and where they live, seams, decisions (D), build plan (B). Numbers go on from one to the other.
-- Before working on a component: its card, and the accepted assumptions (A), [of release 1](docs/design/cad-foundation.components.md) and [of release 2](docs/design/pcb-foundation.components.md).
-- [Test spec of release 1](docs/design/cad-foundation.tests.md) and [of release 2](docs/design/pcb-foundation.tests.md): the cases each slice must pass.
+- [Design of release 1](docs/design/cad-foundation.md), [of release 2](docs/design/pcb-foundation.md) and [of release 3](docs/design/circuit-simulation.md): requirements, components and where they live, seams, decisions (D), build plan (B). Numbers go on from one to the other.
+- Before working on a component: its card, and the accepted assumptions (A), [of release 1](docs/design/cad-foundation.components.md), [of release 2](docs/design/pcb-foundation.components.md) and [of release 3](docs/design/circuit-simulation.components.md).
+- [Test spec of release 1](docs/design/cad-foundation.tests.md), [of release 2](docs/design/pcb-foundation.tests.md) and [of release 3](docs/design/circuit-simulation.tests.md): the cases each slice must pass.
 
 ## Stack
 
-Tauri 2, Rust, React + TypeScript (npm), wgpu (WASM in the web view, native for headless), OCCT 8.0.x through our own `cxx` bridge, `rmcp`, `rquickjs`, `kcl-ezpz`. Run once: `scripts/fetch-occt.ps1` installs OCCT into `.deps/`, `scripts/fetch-libraries.ps1` gets the symbols and footprints and `scripts/fetch-router.ps1` the automatic router with its Java runtime. The builds pack all three.
+Tauri 2, Rust, React + TypeScript (npm), wgpu (WASM in the web view, native for headless), OCCT 8.0.x through our own `cxx` bridge, `rmcp`, `rquickjs`, `kcl-ezpz`. Run once: `scripts/fetch-occt.ps1` installs OCCT into `.deps/`, `scripts/fetch-libraries.ps1` gets the symbols and footprints, `scripts/fetch-router.ps1` the automatic router with its Java runtime, and `scripts/fetch-simulator.ps1` builds ngspice from its source. The builds pack all four.
 
 ## Layout
 
@@ -48,7 +48,7 @@ Tauri 2, Rust, React + TypeScript (npm), wgpu (WASM in the web view, native for 
 - Entries marked ASSUMED in section 8 of the design are unconfirmed. Ask before building on one that would be costly to reverse.
 - Check third-party APIs against the installed crate source before using them.
 - Dependencies must be GPL-3 compatible.
-- Not planned: the non-goals of both designs, such as sheet metal, FEA, CAM, circuit simulation, impedance, differential pairs, macOS and Linux.
+- Not planned: the non-goals of the designs, such as sheet metal, FEA, CAM, impedance, differential pairs, macOS and Linux.
 
 ## Commands
 

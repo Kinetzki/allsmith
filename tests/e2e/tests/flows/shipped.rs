@@ -11,16 +11,18 @@ use serde_json::json;
 use crate::support::{
     agent::{Agent, is_over},
     divider::placed_divider,
+    filter::{assert_is_charged, rc_filter, simulate},
 };
 
 const FOLDER_VARIABLE: &str = "ALLSMITH_SHIPPED_FOLDER";
 /// With each of these a licence comes along, or a list of who wrote it.
-const LICENSED: [&str; 6] = [
+const LICENSED: [&str; 7] = [
     "Open CASCADE Technology",
     "FFmpeg",
     "FreeImage",
     "Freerouting",
     "OpenJDK",
+    "ngspice",
     "KiCad symbol and footprint libraries",
 ];
 
@@ -55,7 +57,12 @@ fn t_e2e_14_what_ships_works_without_the_sources() {
     for name in LICENSED {
         assert!(licenses.contains(name), "there is no licence for {name}");
     }
-    for file in ["licenses/allsmith.txt", "router/licenses/freerouting.txt", "router/runtime/legal/java.base/LICENSE"] {
+    for file in [
+        "licenses/allsmith.txt",
+        "router/licenses/freerouting.txt",
+        "router/runtime/legal/java.base/LICENSE",
+        "simulator/licenses/ngspice.txt",
+    ] {
         assert!(programs.join(file).is_file(), "{file} is missing");
     }
 
@@ -69,6 +76,8 @@ fn t_e2e_14_what_ships_works_without_the_sources() {
     assert_eq!((&routed["state"], &routed["open_connections"]), (&json!("done"), &json!(0)), "{routed}");
     let item = json!({ "type": "board", "id": board });
     agent.read("export_file", json!({ "item": item, "format": "fabrication", "path": "divider.zip" }));
+    let circuit = rc_filter(&mut agent);
+    assert_is_charged(&simulate(&mut agent, &circuit));
     agent.client.finish();
     assert!(project.join("divider.zip").is_file());
 }

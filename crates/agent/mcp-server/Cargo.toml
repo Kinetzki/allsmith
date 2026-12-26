@@ -19,6 +19,8 @@ allsmith-project-store.workspace = true
 allsmith-router-client.workspace = true
 allsmith-routing-jobs.workspace = true
 allsmith-session.workspace = true
+allsmith-simulation-jobs.workspace = true
+allsmith-simulator-client.workspace = true
 rmcp = { workspace = true, features = ["server"] }
 serde_json.workspace = true
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "rt-multi-thread", "time"] }
@@ -30,4 +32,5 @@ allsmith-agent-port.workspace = true
 allsmith-mcp-test-client.workspace = true
 allsmith-router-client = { workspace = true, features = ["testing"] }
 allsmith-session = { workspace = true, features = ["testing"] }
+allsmith-simulator-client = { workspace = true, features = ["testing"] }
 tempfile.workspace = true

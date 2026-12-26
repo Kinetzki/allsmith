@@ -4,22 +4,19 @@ use std::{
     io,
     path::{Path, PathBuf},
     process::{Command, ExitStatus},
-    sync::{Mutex, MutexGuard, TryLockError},
-    thread,
     time::{Duration, Instant},
 };
 
+use allsmith_helper_process::{
+    Ending, Folder, Process, Turns, last_lines, private_folders, read_limited, remove_abandoned, without_folders,
+};
 use serde_json::json;
 use windows_sys::Win32::Foundation::{STATUS_DLL_NOT_FOUND, STATUS_ENTRYPOINT_NOT_FOUND};
 
-use crate::{
-    Limits, Round, Router, RouterError, Stop, Task, cores,
-    folder::{JobFolder, remove_abandoned},
-    installation::Installation,
-    output::{last_lines, private_folders, read_limited, without_folders},
-    process::{Ending, PAUSE, Process},
-    report::Report,
-};
+use crate::{Limits, Round, Router, RouterError, Stop, Task, cores, installation::Installation, report::Report};
+
+/// The name of its folder beside our programs, and in the names of the folders for its rounds.
+pub(crate) const HELPER: &str = "router";
 
 /// The files of a round. The router also looks for files that are named like the board, so the others are not.
 const BOARD: &str = "board.dsn";
@@ -48,7 +45,7 @@ pub struct RouterProgram {
     /// Where the folders of the rounds are.
     temporary: PathBuf,
     pub(crate) proxy_port: u16,
-    running: Mutex<()>,
+    turns: Turns,
 }
 
 impl RouterProgram {
@@ -66,25 +63,13 @@ impl RouterProgram {
     }
 
     pub(crate) fn working_in(installed: Installation, temporary: PathBuf) -> Self {
-        remove_abandoned(&temporary);
-        Self { installed, temporary, proxy_port: CLOSED_PORT, running: Mutex::new(()) }
-    }
-
-    /// Waits until no other round is running.
-    fn turn(&self, stop: &Stop) -> Result<MutexGuard<'_, ()>, RouterError> {
-        loop {
-            match self.running.try_lock() {
-                _ if stop.is_set() => return Err(RouterError::Stopped),
-                Ok(turn) => return Ok(turn),
-                Err(TryLockError::Poisoned(turn)) => return Ok(turn.into_inner()),
-                Err(TryLockError::WouldBlock) => thread::sleep(PAUSE),
-            }
-        }
+        remove_abandoned(&temporary, HELPER);
+        Self { installed, temporary, proxy_port: CLOSED_PORT, turns: Turns::default() }
     }
 
     pub(crate) fn start(
         &self,
-        folder: &JobFolder,
+        folder: &Folder,
         task: &Task,
         last: Option<&[u8]>,
         time: Duration,
@@ -92,7 +77,8 @@ impl RouterProgram {
         let (output, errors) = write_files(folder, task, last).map_err(no_folder)?;
         let cores = cores::for_router().unwrap_or_default();
         let mut command = self.command(folder.path(), task, last.is_none(), time, cores);
-        Process::start(command.stdout(output).stderr(errors), cores)
+        let limits = allsmith_helper_process::Limits { cores, ..Default::default() };
+        Process::start(command.stdout(output).stderr(errors), limits)
             .map_err(|error| unavailable(format!("{error}; allow it in your security software, or reinstall allsmith")))
     }
 
@@ -140,11 +126,11 @@ impl RouterProgram {
 
 impl Router for RouterProgram {
     fn round(&self, task: &Task, last: Option<&[u8]>, time: Duration, stop: &Stop) -> Result<Round, RouterError> {
-        let _turn = self.turn(stop)?;
+        let _turn = self.turns.next(stop).ok_or(RouterError::Stopped)?;
         if self.installed.files().any(|file| !file.is_file()) {
             return Err(unavailable("its files are missing; reinstall allsmith"));
         }
-        let folder = JobFolder::new(&self.temporary).map_err(no_folder)?;
+        let folder = Folder::new(&self.temporary, HELPER).map_err(no_folder)?;
         let start = Instant::now();
         // Dropped before the folder, which cannot be removed as long as the router has files open.
         let mut process = self.start(&folder, task, last, time)?;
@@ -174,7 +160,7 @@ impl Router for RouterProgram {
 }
 
 /// Gives back the file for the router's output, once for each of its streams.
-fn write_files(folder: &JobFolder, task: &Task, last: Option<&[u8]>) -> io::Result<(File, File)> {
+fn write_files(folder: &Folder, task: &Task, last: Option<&[u8]>) -> io::Result<(File, File)> {
     fs::write(folder.file(BOARD), task.board)?;
     // The router has no setting for the narrowest track, but it takes it from a project of KiCad.
     let narrowest = task.limits.narrowest_track as f64 / 1e6;
@@ -187,7 +173,7 @@ fn write_files(folder: &JobFolder, task: &Task, last: Option<&[u8]>) -> io::Resu
     Ok((log.try_clone()?, log))
 }
 
-fn read_results(folder: &JobFolder) -> Result<Round, RouterError> {
+fn read_results(folder: &Folder) -> Result<Round, RouterError> {
     let read = |name: &str, limit: u64, what: &str| match read_limited(&folder.file(name), limit) {
         Ok(Some(content)) if content.is_empty() => Err(RouterError::failed(format!("its {what} is empty"))),
         Ok(Some(content)) => Ok(content),

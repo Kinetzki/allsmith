@@ -15,6 +15,8 @@ use allsmith_session::{
     HostMode, Session, SessionDeps, Snapshot,
     testing::{FakeKernel, MemoryLibrary, MemoryRepository},
 };
+use allsmith_simulation_jobs::SimulationJobs;
+use allsmith_simulator_client::{Simulator, testing::FakeSimulator};
 use serde_json::{Value, json};
 
 pub const FAKE_PNG: &[u8] = b"\x89PNG fake";
@@ -61,6 +63,7 @@ pub struct Bench {
     pub tools: AgentTools,
     pub session: Arc<Session>,
     pub jobs: Arc<RoutingJobs>,
+    pub simulations: Arc<SimulationJobs>,
     pub repository: Arc<MemoryRepository>,
     pub renderer: Arc<RecordingRenderer>,
 }
@@ -71,22 +74,27 @@ impl Bench {
     }
 
     pub fn hosted_by(host: HostMode) -> Self {
-        Self::with(host, FakeRouter::new(|_, _| Err(RouterError::Stopped)))
+        Self::with(host, no_router(), FakeSimulator::at_rest(&[]))
     }
 
     pub fn routed_by(router: FakeRouter) -> Self {
-        Self::with(HostMode::App, router)
+        Self::with(HostMode::App, router, FakeSimulator::at_rest(&[]))
     }
 
-    fn with(host: HostMode, router: FakeRouter) -> Self {
+    pub fn simulated_by(simulator: impl Simulator + 'static) -> Self {
+        Self::with(HostMode::App, no_router(), simulator)
+    }
+
+    pub fn with(host: HostMode, router: FakeRouter, simulator: impl Simulator + 'static) -> Self {
         let repository = Arc::new(MemoryRepository::new());
         let kernel = Arc::new(FakeKernel::new());
         let deps = SessionDeps { kernel, repository: repository.clone(), library: Arc::new(library()) };
         let session = Arc::new(Session::open(deps, host).unwrap());
         let renderer = Arc::new(RecordingRenderer::default());
         let jobs = Arc::new(RoutingJobs::new(session.clone(), Arc::new(router), |_| {}));
-        let tools = AgentTools::new(session.clone(), jobs.clone(), renderer.clone());
-        Self { tools, session, jobs, repository, renderer }
+        let simulations = Arc::new(SimulationJobs::new(session.clone(), Arc::new(simulator)));
+        let tools = AgentTools::new(session.clone(), jobs.clone(), simulations.clone(), renderer.clone());
+        Self { tools, session, jobs, simulations, repository, renderer }
     }
 
     /// The sample of KiCad's formats, in a folder of the project.
@@ -166,10 +174,14 @@ impl Bench {
 }
 
 /// Offers `Device:R`, `Device:MCU`, the supply symbol `Device:GND` and a footprint for the resistor.
+fn no_router() -> FakeRouter {
+    FakeRouter::new(|_, _| Err(RouterError::Stopped))
+}
+
 fn library() -> MemoryLibrary {
     let name = "R_0603_1608Metric";
     let resistor = Footprint { source: Some(LibraryRef::new("Resistor_SMD", name)), ..chip(name) };
-    MemoryLibrary::new([two_pins("R", "R"), controller(), supply("GND")], [resistor])
+    MemoryLibrary::new([two_pins("R", "R"), two_pins("C", "C"), controller(), supply("GND")], [resistor])
 }
 
 pub struct BoxIds {

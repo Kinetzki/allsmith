@@ -13,18 +13,15 @@ testing = []
 workspace = true
 
 [dependencies]
+allsmith-helper-process.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tempfile.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
-windows-sys = { version = "0.61", features = [
-    "Win32_Foundation",
-    "Win32_Security",
-    "Win32_System_Diagnostics_Debug",
-    "Win32_System_JobObjects",
-    "Win32_System_Threading",
-] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
+
+[build-dependencies]
+allsmith-helper-process.workspace = true
 
 [dev-dependencies]
 allsmith-board-checker.workspace = true
@@ -34,3 +31,4 @@ allsmith-electronics-model.workspace = true
 allsmith-electronics-state.workspace = true
 allsmith-kicad-format = { workspace = true, features = ["testing"] }
 allsmith-specctra.workspace = true
+tempfile.workspace = true

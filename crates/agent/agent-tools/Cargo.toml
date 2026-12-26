@@ -23,6 +23,7 @@ allsmith-renderer.workspace = true
 allsmith-routing-jobs.workspace = true
 allsmith-script-sandbox.workspace = true
 allsmith-session.workspace = true
+allsmith-simulation-jobs.workspace = true
 base64 = "0.23"
 schemars.workspace = true
 serde.workspace = true
@@ -38,3 +39,4 @@ allsmith-kicad-format = { workspace = true, features = ["testing"] }
 allsmith-router-client = { workspace = true, features = ["testing"] }
 allsmith-routing-jobs = { workspace = true, features = ["testing"] }
 allsmith-session = { workspace = true, features = ["testing"] }
+allsmith-simulator-client = { workspace = true, features = ["testing"] }

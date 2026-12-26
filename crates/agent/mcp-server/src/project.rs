@@ -41,7 +41,7 @@ impl ProjectLink {
     /// Waits for the call that is running, and keeps what the router has done by now. In the app, its work goes on.
     pub fn finish(&self) {
         if let Some(Host::Headless(tools)) = &*self.lock() {
-            tools.finish_routing();
+            tools.finish();
         }
     }
 

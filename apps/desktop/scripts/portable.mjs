@@ -14,8 +14,8 @@ const built = join(target_directory, "release");
 const folder = join(built, "bundle", "portable", "allsmith");
 const { bundle } = JSON.parse(readFileSync(join(settings, "tauri.bundle.conf.json"), "utf8"));
 const programName = (program) => `${basename(program)}.exe`;
-/** Everything in it is ours, unlike in the folder around it. */
-const router = join(folder, "router");
+/** Everything in them is ours, unlike in the folder around them. */
+const helpers = ["router", "simulator"].map((name) => join(folder, name));
 
 function filesIn(folder) {
   if (!existsSync(folder)) return [];
@@ -55,15 +55,15 @@ function checkUnused(file) {
 
 if (process.argv.includes("--check")) {
   for (const name of [APP, ...bundle.externalBin.map(programName)]) checkUnused(join(folder, name));
-  filesIn(router).forEach(checkUnused);
+  helpers.flatMap(filesIn).forEach(checkUnused);
   process.exit();
 }
 
 const files = installedFiles();
 for (const name of files.keys()) checkUnused(join(folder, name));
-filesIn(router).forEach(checkUnused);
-// An older router can have files that no longer belong to it.
-rmSync(router, { recursive: true, force: true });
+helpers.flatMap(filesIn).forEach(checkUnused);
+// Older ones can have files that no longer belong to them.
+for (const helper of helpers) rmSync(helper, { recursive: true, force: true });
 // Anything else in the folder, such as a project, is the user's and stays.
 for (const [name, source] of files) {
   mkdirSync(dirname(join(folder, name)), { recursive: true });

@@ -46,6 +46,7 @@ fn the_catalog_is_complete_and_has_no_save_tool() {
         ("get_board", true),
         ("get_problems", true),
         ("route_board", false),
+        ("simulate_circuit", true),
         ("undo", false),
         ("redo", false),
         ("render_view", true),

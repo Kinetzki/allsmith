@@ -9,13 +9,13 @@ const PREFIX: &str = "allsmith-";
 
 /// The folders under `crates` from the bottom up. A crate may use its own folder and those below it, but none beside it.
 const FOLDERS: &[&[&str]] = &[
-    &["shared", "storage"],
+    &["processes", "shared", "storage"],
     &["documents"],
     &["circuits", "geometry", "rendering"],
     &["boards", "drawings", "modeling"],
     &["library"],
     &["session"],
-    &["routing"],
+    &["routing", "simulation"],
     &["agent"],
 ];
 
@@ -27,6 +27,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("stroke-font", &[]),
     ("flat-scene", &[]),
     ("electronics-state", &["electronics-model"]),
+    ("simulation-state", &["electronics-model"]),
     ("electronics-model", &["doc-checks", "ids", "stroke-font"]),
     ("doc-model", &["doc-checks", "electronics-model", "ids"]),
     ("netlister", &["electronics-model", "electronics-state"]),
@@ -100,8 +101,27 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "track-tool",
         ],
     ),
+    ("curve-meter", &["electronics-model", "simulation-state"]),
+    ("curve-reader", &["electronics-model", "simulation-state"]),
+    ("deck-writer", &["doc-checks", "electronics-model", "electronics-state", "simulation-state"]),
+    ("simulator-client", &["helper-process"]),
+    (
+        "simulation-jobs",
+        &[
+            "curve-meter",
+            "curve-reader",
+            "deck-writer",
+            "doc-checks",
+            "electronics-model",
+            "ids",
+            "session",
+            "simulation-state",
+            "simulator-client",
+        ],
+    ),
     ("specctra", &["copper-geometry", "electronics-model", "electronics-state"]),
-    ("router-client", &[]),
+    ("helper-process", &[]),
+    ("router-client", &["helper-process"]),
     (
         "routing-jobs",
         &[
@@ -141,6 +161,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "routing-jobs",
             "script-sandbox",
             "session",
+            "simulation-jobs",
         ],
     ),
     ("mcp-handler", &["agent-tools"]),
@@ -158,6 +179,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "router-client",
             "routing-jobs",
             "session",
+            "simulation-jobs",
+            "simulator-client",
         ],
     ),
     ("renderer", &["flat-scene", "mesh-data"]),
@@ -181,6 +204,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "routing-jobs",
             "session",
             "sheet-model",
+            "simulation-jobs",
+            "simulator-client",
         ],
     ),
     ("architecture-tests", &[]),

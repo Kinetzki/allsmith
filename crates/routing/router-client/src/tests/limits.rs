@@ -7,9 +7,10 @@ use std::{
     process::{Command, Stdio},
 };
 
+use allsmith_helper_process::{Limits, Process};
 use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, GetPriorityClass, GetProcessAffinityMask};
 
-use crate::{cores, process::Process};
+use crate::cores;
 
 #[test]
 fn a143_the_router_gets_the_upper_half_of_the_cores() {
@@ -31,7 +32,8 @@ fn a143_the_router_runs_at_low_priority_on_its_cores_alone() {
     let cores = cores::for_router().unwrap().unwrap();
     let ping = format!("{}\\System32\\ping.exe", std::env::var("SystemRoot").unwrap());
     let mut command = Command::new(ping);
-    let process = Process::start(command.args(["-n", "60", "127.0.0.1"]).stdout(Stdio::null()), Some(cores)).unwrap();
+    let limits = Limits { cores: Some(cores), ..Default::default() };
+    let process = Process::start(command.args(["-n", "60", "127.0.0.1"]).stdout(Stdio::null()), limits).unwrap();
     let handle = process.child().as_raw_handle();
     let (mut own, mut all) = (0, 0);
     // SAFETY: the process and its handle last until the end of this test, and both pointers lead to numbers here.

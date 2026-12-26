@@ -25,12 +25,18 @@
   ${EndIf}
 !macroend
 
-; An older router can have files that the new one lacks. Without this they would stay beside it.
+; An older router or simulator can have files that the new one lacks. Without this they would stay beside it.
 !macro NSIS_HOOK_PREINSTALL
-  ; Otherwise the folder is not ours.
   ${If} ${FileExists} "$INSTDIR\router\freerouting.jar"
-    ; Tauri's script does this only later. Whoever cancels there still needs the old router.
+  ${OrIf} ${FileExists} "$INSTDIR\simulator\bin\ngspice.exe"
+    ; Tauri's script does this only later. Whoever cancels there still needs the old ones.
     !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  ${EndIf}
+  ; Without these files the folders are not ours.
+  ${If} ${FileExists} "$INSTDIR\router\freerouting.jar"
     RMDir /r "$INSTDIR\router"
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\simulator\bin\ngspice.exe"
+    RMDir /r "$INSTDIR\simulator"
   ${EndIf}
 !macroend

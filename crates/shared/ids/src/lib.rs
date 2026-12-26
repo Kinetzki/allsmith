@@ -44,5 +44,5 @@ ids!(CircuitId, PageId, ComponentId, WireId, LabelId, SupplyId, SymbolId);
 // `MarkId` belongs to a text or a drawn shape on a page or board.
 ids!(BoardId, FootprintId, LooseId, TrackId, ViaId, AreaId, MarkId);
 
-// Of what the automatic router does for a board. No project holds it.
+// Of what the automatic router does for a board, or the simulator for a circuit. No project holds it.
 ids!(JobId);

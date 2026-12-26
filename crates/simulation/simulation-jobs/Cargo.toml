@@ -1,0 +1,31 @@
+[package]
+name = "allsmith-simulation-jobs"
+description = "Leads a simulation from its start to its result."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-curve-meter.workspace = true
+allsmith-curve-reader.workspace = true
+allsmith-deck-writer.workspace = true
+allsmith-doc-checks.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-ids.workspace = true
+allsmith-session.workspace = true
+allsmith-simulation-state.workspace = true
+allsmith-simulator-client.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+allsmith-doc-model.workspace = true
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-part-library = { workspace = true, features = ["testing"] }
+allsmith-session = { workspace = true, features = ["testing"] }
+allsmith-simulator-client = { workspace = true, features = ["testing"] }

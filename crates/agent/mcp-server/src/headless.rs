@@ -9,6 +9,8 @@ use allsmith_project_store::{FolderRepository, StoreError};
 use allsmith_router_client::RouterProgram;
 use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::{HostMode, Session, SessionDeps, while_opening};
+use allsmith_simulation_jobs::SimulationJobs;
+use allsmith_simulator_client::SimulatorProgram;
 use serde_json::Value;
 
 const LOCKED: &str = "\
@@ -33,11 +35,16 @@ pub fn open(folder: &Path) -> Result<AgentTools, ToolError> {
         tracing::error!(%error, "the router could not be located");
         failure("ROUTER_UNAVAILABLE", "The router is missing. Reinstall allsmith.")
     })?;
+    let simulator = SimulatorProgram::beside_current_exe().map_err(|error| {
+        tracing::error!(%error, "the simulator could not be located");
+        failure("SIMULATOR_UNAVAILABLE", "The simulator is missing. Reinstall allsmith.")
+    })?;
     let library = Arc::new(PartLibrary::new(places));
     let deps = SessionDeps { kernel: Arc::new(kernel), repository: Arc::new(repository), library };
     let session = Arc::new(Session::open(deps, HostMode::Headless)?);
     let jobs = RoutingJobs::new(Arc::clone(&session), Arc::new(router), |_| {});
-    Ok(AgentTools::new(session, Arc::new(jobs), Arc::new(LazyRenderer::default())))
+    let simulations = SimulationJobs::new(Arc::clone(&session), Arc::new(simulator));
+    Ok(AgentTools::new(session, Arc::new(jobs), Arc::new(simulations), Arc::new(LazyRenderer::default())))
 }
 
 pub fn failure(code: &str, message: &str) -> ToolError {

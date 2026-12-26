@@ -12,6 +12,8 @@ use allsmith_session::{
     HostMode, SceneRequest, Session, SessionDeps,
     testing::{FakeKernel, MemoryRepository},
 };
+use allsmith_simulation_jobs::SimulationJobs;
+use allsmith_simulator_client::testing::FakeSimulator;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 
@@ -51,7 +53,9 @@ fn main() -> Outcome<()> {
     let session = Arc::new(Session::open(deps, HostMode::App)?);
     let router = FakeRouter::new(|_, _| Err(RouterError::Stopped));
     let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), Arc::new(router), |_| {}));
-    let tools = AgentTools::new(Arc::clone(&session), jobs, Arc::new(LazyRenderer::default()));
+    let simulations = SimulationJobs::new(Arc::clone(&session), Arc::new(FakeSimulator::at_rest(&[])));
+    let renderer = Arc::new(LazyRenderer::default());
+    let tools = AgentTools::new(Arc::clone(&session), jobs, Arc::new(simulations), renderer);
     let agent = Agent { tools, session };
 
     let circuit = draw_circuit(&agent)?;

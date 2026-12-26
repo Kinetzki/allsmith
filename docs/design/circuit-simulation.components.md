@@ -21,7 +21,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ## Processes
 
 ### HelperProcess (new) · Full
-- **Interface:** `Folder::new(parent, name)`, `remove_abandoned(parent, name)`; `start(command, limits)` → process, or why it cannot be started; `wait(longest, stop)` → exited with a code, stopped, too late; `read_limited(file, bytes)`; `last_lines(file)`, without private folders. `Limits{cores, memory, one process alone}`, each of them optional.
+- **Interface:** `Folder::new(parent, helper)`, `remove_abandoned(parent, helper)`; `Process::start(command, limits)` → process, or why it cannot be started; `wait(longest, stop)` → exited with a code, stopped, too late; `Turns::next(stop)` → a turn, for helpers that run one at a time; `read_limited(file, bytes)`; `last_lines(file)`, without private folders. `Limits{cores, memory, one process alone}`, each of them optional. `installed_beside(program, helper)` finds a helper, and builds put it there.
 - **State:** running → ended. Dropping it ends the process and removes the folder.
 - **Invariants:** a helper ends with the program that started it, for whatever reason that ends. With "one process alone" it cannot start another. No window ever appears.
 - **Failure behavior:** cannot be started → the reason of Windows; too late or stopped → it is ended at once, nothing is tried twice; a folder that a crash left behind is removed at the next start.
@@ -33,7 +33,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ### ElectronicsModel (modified) · Pure
 - **Data:**
   - TestSetup{name, 0 V net, sources and loads, calculation, variation, measurements, pins whose current is recorded, curves that are shown}, a list in Circuit.
-  - Source or load{name, from, to, kind and values, inner resistance}. Its ends, and all other places in a test setup, are a net by name or a pin by component and number (A308).
+  - Source or load{name, plus, minus, kind and values, inner resistance}. Its ends (A335), and all other places in a test setup, are a net by name or a pin by component and number (A308).
   - Calculation: at rest; over time{duration, start, largest step}; over frequency{from, to, points per decade, input}. Variation: none; sweep{what, values}; temperatures; tolerances{way, runs, starting number, by kind}.
   - Measurement{name, kind, of what, part of the time, lowest, highest}.
   - SimulationModel{name, origin, either text with the entry to use and its pins, or a kind with data sheet values}. A document of the project, like a symbol.
@@ -88,7 +88,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ## Simulation
 
 ### DeckWriter (new) · Pure
-- **Interface:** `write(circuit state, models, setup, changes of this run)` → deck{text, names, what it rests on}, or SETUP_INVALID(field, reason), NOTHING_TO_SIMULATE, TOO_LARGE(what, limit), MODEL_REFUSED.
+- **Interface:** `write(circuit state, models, setup, changes of this run)` → deck{text, names, what it rests on}, or SETUP_INVALID(field, reason), NOTHING_TO_SIMULATE, TOO_MANY_STEPS(what would fit), MODEL_REFUSED.
 - **What it rests on:** components left out, with the nets they touch; generic models; held nets; how many parts there was nothing to simulate for.
 - Nets, components and models get neutral names, and the table leads back. Every number is written by us, without letters such as `k` or `M`. So no text of the user reaches the simulator except model text that ModelReader has put together.
 - Each model with text is wrapped into a part of its own, so equal names in two files do not meet (F48). A pin whose current is asked for gets a source of 0 V in its way, because the simulator only knows currents through sources.
@@ -105,7 +105,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Pure: no I/O.
 
 ### CurveReader (new) · Pure
-- **Interface:** `read(result bytes, log, names)` → curves, or NO_SOLUTION(nets, time), SIMULATOR_FAILED(reason).
+- **Interface:** `read(result bytes, log, names)` → curves, or NO_SOLUTION(places, time), SIMULATOR_FAILED(reason). A place is a net, a component or a source.
 - Takes nothing on trust: numbers of variables and points are checked against the length, names against the table, values against infinity and "not a number".
 - Pure: no I/O.
 
@@ -293,5 +293,10 @@ Accepted by the owner on 2026-12-27.
 | A330 | The numbers in Q20 to Q24, in P10 and P11, and how exact the tests of the simulator are |
 | A331 | allsmith in a folder that ngspice cannot use (F51): the error says so and asks the user to move it, as for the router |
 | A332 | Simulation opens below the schematic in the tab Circuits. A click on a net adds its curve. The run before is drawn in grey and can be hidden |
-| A333 | `scripts/fetch-simulator.ps1` builds ngspice from a fixed version of its source, without parallel computing and sound, and keeps only the program and four of its files with analog models |
+| A333 | `scripts/fetch-simulator.ps1` builds ngspice from a fixed version of its source, without parallel computing, sound, models in the OSDI format, `filesource` and everything that starts programs, and keeps only the program and four of its files with analog models |
 | A334 | A model for one op-amp can be used for each half of a double op-amp; the supply pins are shared |
+| A335 | A source and a measurement in a test setup name their two ends `plus` and `minus`. Without `minus` it is the 0 V net |
+| A336 | A ground symbol (A303) is a supply symbol whose name begins with `GND` or `Earth` |
+| A337 | Besides A304, `R47` is 0.47 Ω. Behind the size may stand ratings in V, W, A or %, and the kind of a ceramic capacitor such as `X7R`. A capacitor or inductor of 0 cannot be read |
+| A338 | Held nets that are connected with each other share one 1 GΩ to 0 V (A306) |
+| A339 | An agent asks for at most 100 measurements at once, so that all of them fit into a reply (A325) |

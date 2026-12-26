@@ -55,6 +55,17 @@ pub enum ErrorCode {
     RouterFailed,
     /// Nothing of what it wrote can be used.
     RouterBadResult,
+    /// A test setup that cannot be right, or not for this circuit.
+    SetupInvalid,
+    NothingToSimulate,
+    /// The simulation would take too many steps.
+    TooManySteps,
+    /// The simulator worked, but the circuit has no voltages that fit.
+    NoSolution,
+    /// Too many simulations wait already.
+    SimulatorBusy,
+    SimulatorUnavailable,
+    SimulatorFailed,
     /// Something that only the user decides.
     NotAllowed,
     LibraryUnavailable,

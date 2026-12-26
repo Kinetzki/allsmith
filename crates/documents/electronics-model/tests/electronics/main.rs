@@ -8,5 +8,7 @@ mod files;
 mod geometry;
 mod limits;
 mod motion;
+mod quantities;
 mod shelf;
 mod tangled;
+mod test_setups;

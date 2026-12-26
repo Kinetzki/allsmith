@@ -4,6 +4,7 @@ use std::{sync::Arc, time::Instant};
 
 use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::Session;
+use allsmith_simulation_jobs::SimulationJobs;
 use serde_json::{Map, Value};
 
 use crate::{
@@ -15,6 +16,7 @@ use crate::{
 pub struct AgentTools {
     session: Arc<Session>,
     jobs: Arc<RoutingJobs>,
+    simulations: Arc<SimulationJobs>,
     renderer: Arc<dyn ModelRenderer>,
     tools: Vec<Tool>,
 }
@@ -25,12 +27,18 @@ pub fn tool_definitions() -> Vec<ToolDefinition> {
 }
 
 impl AgentTools {
-    pub fn new(session: Arc<Session>, jobs: Arc<RoutingJobs>, renderer: Arc<dyn ModelRenderer>) -> Self {
-        Self { session, jobs, renderer, tools: registry::all() }
+    pub fn new(
+        session: Arc<Session>,
+        jobs: Arc<RoutingJobs>,
+        simulations: Arc<SimulationJobs>,
+        renderer: Arc<dyn ModelRenderer>,
+    ) -> Self {
+        Self { session, jobs, simulations, renderer, tools: registry::all() }
     }
 
-    /// For a program that ends. The router's last finished round is kept (A145).
-    pub fn finish_routing(&self) {
+    /// For a program that ends. The router's last finished round is kept (A145), simulations are given up.
+    pub fn finish(&self) {
+        self.simulations.finish();
         self.jobs.finish();
     }
 
@@ -40,6 +48,10 @@ impl AgentTools {
 
     pub(crate) fn jobs(&self) -> &RoutingJobs {
         &self.jobs
+    }
+
+    pub(crate) fn simulations(&self) -> &SimulationJobs {
+        &self.simulations
     }
 
     pub(crate) fn renderer(&self) -> &dyn ModelRenderer {

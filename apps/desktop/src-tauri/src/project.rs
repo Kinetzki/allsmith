@@ -10,6 +10,8 @@ use allsmith_project_store::ProjectRepository;
 use allsmith_router_client::Router;
 use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::{ErrorCode, HostMode, Recovery, Session, SessionDeps, SessionError};
+use allsmith_simulation_jobs::SimulationJobs;
+use allsmith_simulator_client::Simulator;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -37,6 +39,7 @@ pub struct OpenProject {
     pub folder: PathBuf,
     pub session: Arc<Session>,
     pub jobs: Arc<RoutingJobs>,
+    pub simulations: Arc<SimulationJobs>,
     pub agents: AgentChannel,
     pub shown: Shown,
     deps: SessionDeps,
@@ -62,6 +65,7 @@ impl OpenProject {
         self.session.close(discard_unsaved)?;
         self.jobs.give_up();
         self.agents.stop();
+        self.simulations.finish();
         Ok(())
     }
 }
@@ -70,6 +74,7 @@ impl OpenProject {
 pub struct Projects {
     connect: Connect,
     router: Arc<dyn Router>,
+    simulator: Arc<dyn Simulator>,
     events: Events,
     open: RwLock<Option<Arc<OpenProject>>>,
     /// Held during the whole of opening, closing and reloading, so that these never overlap.
@@ -77,8 +82,8 @@ pub struct Projects {
 }
 
 impl Projects {
-    pub fn new(connect: Connect, router: Arc<dyn Router>, events: Events) -> Self {
-        Self { connect, router, events, open: RwLock::new(None), switching: Mutex::new(()) }
+    pub fn new(connect: Connect, router: Arc<dyn Router>, simulator: Arc<dyn Simulator>, events: Events) -> Self {
+        Self { connect, router, simulator, events, open: RwLock::new(None), switching: Mutex::new(()) }
     }
 
     pub fn current(&self) -> Option<Arc<OpenProject>> {
@@ -149,8 +154,9 @@ impl Projects {
         let events = Arc::clone(&self.events);
         let progress = move |report: &_| events(Event::Routing(report));
         let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), Arc::clone(&self.router), progress));
+        let simulations = Arc::new(SimulationJobs::new(Arc::clone(&session), Arc::clone(&self.simulator)));
         let (agents, shown) = (AgentChannel::default(), Shown::default());
-        Ok(Arc::new(OpenProject { folder: folder.to_owned(), session, jobs, agents, shown, deps }))
+        Ok(Arc::new(OpenProject { folder: folder.to_owned(), session, jobs, simulations, agents, shown, deps }))
     }
 
     fn show(&self, project: Option<Arc<OpenProject>>) {

@@ -1,4 +1,4 @@
-//! The router while it runs.
+//! A helper program while it runs.
 
 use std::{
     io,
@@ -8,12 +8,23 @@ use std::{
     time::{Duration, Instant},
 };
 
-use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
+use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, CREATE_SUSPENDED};
 
-use crate::{Stop, error_windows, job_object::JobObject};
+use crate::{Stop, error_windows, job_object::JobObject, paused};
 
 /// How often somebody looks whether it has ended or has to end.
-pub const PAUSE: Duration = Duration::from_millis(50);
+pub(crate) const PAUSE: Duration = Duration::from_millis(50);
+
+/// What a helper may use, besides its low priority.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Limits {
+    /// Each core as a bit. All of them when left out.
+    pub cores: Option<usize>,
+    /// In bytes. The helper gets no more than this, and most programs end then.
+    pub memory: Option<usize>,
+    /// Keeps it from starting other programs.
+    pub alone: bool,
+}
 
 /// Ends when it is dropped.
 pub struct Process {
@@ -28,24 +39,18 @@ pub enum Ending {
 }
 
 impl Process {
-    /// Windows takes a process into a job only once it runs. If this program dies in that moment, the router goes on
-    /// until its own time is over.
-    pub fn start(command: &mut Command, cores: Option<usize>) -> io::Result<Self> {
-        let job = JobObject::new(cores)?;
-        command.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
+    /// The limits count from its first instruction, because it is paused until it has them.
+    pub fn start(command: &mut Command, limits: Limits) -> io::Result<Self> {
+        let job = JobObject::new(limits)?;
+        command.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS | CREATE_SUSPENDED);
         let child = error_windows::suppressed(|| command.spawn())?;
         // Made first, so that leaving early ends the process.
-        let mut process = Self { child, job };
-        // A program without one of its libraries has already ended here, and its exit code tells more than this error.
-        if let Err(error) = process.job.add(&process.child)
-            && process.child.try_wait()?.is_none()
-        {
-            return Err(error);
-        }
+        let process = Self { child, job };
+        process.job.add(&process.child)?;
+        paused::wake(process.child.id())?;
         Ok(process)
     }
 
-    #[cfg(test)]
     pub fn child(&self) -> &Child {
         &self.child
     }
@@ -72,7 +77,7 @@ impl Drop for Process {
         // The process itself too, in case it never got into the job.
         let ended = self.job.end().and(self.child.kill()).and_then(|()| self.child.wait());
         if let Err(error) = ended {
-            tracing::warn!(%error, "the router could not be ended");
+            tracing::warn!(%error, "a helper program could not be ended");
         }
     }
 }

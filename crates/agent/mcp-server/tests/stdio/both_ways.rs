@@ -13,6 +13,8 @@ use allsmith_session::{
     HostMode, Session, SessionDeps,
     testing::{FakeKernel, MemoryLibrary, MemoryRepository},
 };
+use allsmith_simulation_jobs::SimulationJobs;
+use allsmith_simulator_client::testing::FakeSimulator;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -31,8 +33,10 @@ impl App {
         let session = Arc::new(Session::open(deps, HostMode::App).unwrap());
         let router = Arc::new(FakeRouter::new(|_, _| Err(RouterError::Stopped)));
         let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), router, |_| {}));
+        let simulator = Arc::new(FakeSimulator::at_rest(&[]));
+        let simulations = Arc::new(SimulationJobs::new(Arc::clone(&session), simulator));
         let tools: Arc<dyn ToolDispatcher> =
-            Arc::new(AgentTools::new(session, jobs, Arc::new(LazyRenderer::default())));
+            Arc::new(AgentTools::new(session, jobs, simulations, Arc::new(LazyRenderer::default())));
 
         let folder = tempfile::tempdir().unwrap();
         let attached = AttachServer::start(folder.path(), Arc::clone(&tools)).unwrap();

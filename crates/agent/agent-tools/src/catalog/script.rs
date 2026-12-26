@@ -129,6 +129,8 @@ mod tests {
         HostMode, SessionDeps,
         testing::{FakeKernel, MemoryLibrary, MemoryRepository},
     };
+    use allsmith_simulation_jobs::SimulationJobs;
+    use allsmith_simulator_client::testing::FakeSimulator;
     use serde_json::Value;
 
     use super::*;
@@ -156,7 +158,9 @@ mod tests {
         let session = Arc::new(Session::open(deps, HostMode::App).unwrap());
         let router = FakeRouter::new(|_, _| Err(RouterError::Stopped));
         let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), Arc::new(router), |_| {}));
-        AgentTools::new(session, jobs, Arc::new(LazyRenderer::default()))
+        let simulator = Arc::new(FakeSimulator::at_rest(&[]));
+        let simulations = Arc::new(SimulationJobs::new(Arc::clone(&session), simulator));
+        AgentTools::new(session, jobs, simulations, Arc::new(LazyRenderer::default()))
     }
 
     fn state(tools: &AgentTools) -> Value {

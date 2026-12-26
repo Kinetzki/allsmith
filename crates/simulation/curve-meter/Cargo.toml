@@ -1,0 +1,14 @@
+[package]
+name = "allsmith-curve-meter"
+description = "Measures the curves of a simulation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+allsmith-simulation-state.workspace = true

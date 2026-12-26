@@ -45,6 +45,11 @@ pub fn first_of(items: &[impl Serialize]) -> Outcome {
     Ok(json!({ "total": items.len(), "first": first }))
 }
 
+/// The same for a list that is empty as a rule.
+pub fn first_if_any(items: &[impl Serialize]) -> Outcome {
+    if items.is_empty() { Ok(json!([])) } else { first_of(items) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
