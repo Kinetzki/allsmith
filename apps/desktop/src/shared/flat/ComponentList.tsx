@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
 import { Button, Section } from "../ui";
 import { inOrder, type ListedComponent, matching } from "./listing";
@@ -6,12 +6,12 @@ import { inOrder, type ListedComponent, matching } from "./listing";
 /** More would only slow the window down, since nobody reads that far. */
 const MOST = 200;
 
-export interface ComponentListProps {
+interface ComponentListProps {
   components: ListedComponent[];
   /** Whether nothing can be changed at the moment. */
-  isLocked?: boolean;
-  filter: string;
-  onFilter(filter: string): void;
+  isLocked: boolean;
+  /** Whether it is selected in the picture. */
+  isSelected(id: string): boolean;
   onChoose(id: string): void;
   /** Takes one that waits for a place into the hand. */
   onPlace?: ((id: string) => void) | undefined;
@@ -19,8 +19,9 @@ export interface ComponentListProps {
   placeAll?: ReactNode;
 }
 
-export function ComponentList(props: ComponentListProps) {
-  const { components, isLocked, filter, onFilter, onChoose, onPlace, placeAll } = props;
+/** All components of a circuit or board, to find one of them in the picture. */
+export function ComponentList({ components, onPlace, placeAll, ...rest }: ComponentListProps) {
+  const [filter, setFilter] = useState("");
   const sorted = useMemo(() => inOrder(components), [components]);
   const found = matching(sorted, filter);
   const waiting = found.filter(({ isWaiting }) => isWaiting);
@@ -39,7 +40,7 @@ export function ComponentList(props: ComponentListProps) {
             autoComplete="off"
             spellCheck={false}
             value={filter}
-            onChange={(event) => onFilter(event.currentTarget.value)}
+            onChange={(event) => setFilter(event.currentTarget.value)}
           />
         </div>
       )}
@@ -50,25 +51,31 @@ export function ComponentList(props: ComponentListProps) {
             <h3 className="fl-group">Not placed yet ({waiting.length})</h3>
             {placeAll}
           </div>
-          <Rows components={waiting} {...{ isLocked, onChoose, onPlace }} />
+          <Rows components={waiting} onPlace={onPlace} {...rest} />
           {others.length > 0 && <h3 className="fl-group">On the board ({others.length})</h3>}
         </>
       )}
-      <Rows components={others} onChoose={onChoose} />
+      <Rows components={others} {...rest} />
     </Section>
   );
 }
 
-type RowsProps = Pick<ComponentListProps, "components" | "isLocked" | "onChoose" | "onPlace">;
+type RowsProps = Omit<ComponentListProps, "placeAll">;
 
-function Rows({ components, isLocked, onChoose, onPlace }: RowsProps) {
+function Rows({ components, isLocked, isSelected, onChoose, onPlace }: RowsProps) {
   const more = components.length - MOST;
   return (
     <>
       <ul className="fl-components">
         {components.slice(0, MOST).map(({ id, reference, value, obstacle, lack }) => (
           <li key={id}>
-            <button type="button" disabled={obstacle !== undefined} title={obstacle} onClick={() => onChoose(id)}>
+            <button
+              type="button"
+              aria-current={isSelected(id)}
+              disabled={obstacle !== undefined}
+              title={obstacle}
+              onClick={() => onChoose(id)}
+            >
               <span className="fl-reference">{reference || "No reference"}</span> <span>{value}</span>
             </button>
             {onPlace && (

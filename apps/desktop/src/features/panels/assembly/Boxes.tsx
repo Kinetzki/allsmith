@@ -1,4 +1,4 @@
-import type { Assembly, Project } from "../../../shared/contract";
+import type { Assembly, AssemblyId, Project } from "../../../shared/contract";
 import { endTask, startTask, useTask } from "../../../shared/state/workspace";
 import { Button, ErrorNote, IconButton, Section } from "../../../shared/ui";
 import { countsInWords } from "../../../shared/units/count";
@@ -7,9 +7,9 @@ import { BoxedList } from "./BoxedList";
 
 const TITLE = "Shown as boxes";
 
-/** Says how much of the open assembly is not shown as it is, and leads to the list. */
-export function BoxesLine() {
-  const { components, failure } = useBoxes();
+/** Says how much of an assembly is not shown as it is, and leads to the list. */
+export function BoxesLine({ assembly }: { assembly: AssemblyId }) {
+  const { components, failure } = useBoxes(assembly);
   const isOpen = useTask().type === "boxed_components";
   if (components.length === 0 && !failure) return null;
   const loading = components.filter(({ is_loading }) => is_loading).length;
@@ -38,7 +38,7 @@ const stillLoading = (amount: number) =>
   `The 3D ${amount === 1 ? "shape" : "shapes"} of ${countsInWords([[amount, "component"]])} ${amount === 1 ? "is" : "are"} still loading.`;
 
 export function BoxesPanel({ project, assembly }: { project: Project; assembly: Assembly }) {
-  const { components, failure } = useBoxes();
+  const { components, failure } = useBoxes(assembly.id);
   return (
     <Section title={TITLE} actions={<IconButton icon="close" label={`Close ${TITLE.toLowerCase()}`} onClick={endTask} />}>
       {failure && <ErrorNote>{NOT_REFRESHED} {failure.message}</ErrorNote>}

@@ -8,13 +8,13 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 
 **What was built:** schematics and circuit boards in the same project, the same app and the same agent access as parts, from the circuit idea to the files a manufacturer needs. The board can be put into its case, and KiCad projects can be opened and saved.
 
-**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), four (B30 to B33) close the gaps that were left after building (D57), and B34 lets programs reach the running app at an address (D58).
+**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), four (B30 to B33) close the gaps that were left after building (D57), B34 lets programs reach the running app at an address (D58), B35 gives each mode a tab (D59), B36 splits the view (D60), and B37 moves the lists of layers, components and views to the left panel (D59).
 
-**Decided:** D34 to D54 in three rounds of questions, D55 to D58 after building (section 7).
+**Decided:** D34 to D54 in three rounds of questions, D55 to D60 after building (section 7).
 
 **Waiting for the owner:** the defaults A258 to A263 of the address for agents ([section 8](#8-assumptions)).
 
-**Accepted defaults:** A115 to A257, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A115 to A257 and A264 to A268, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
 
 - A118: a change that would join two named nets is refused until it says which name stays.
 - A125: new boards have 2 or 4 copper layers. KiCad boards with up to 32 layers open, too.
@@ -151,6 +151,7 @@ Rules of release 1 that hold for the new documents too, and that the tests cite:
 | Desktop | BoardUI | new | Compact | Edits boards by mouse | R18, R19, R20, R21, R22 | `apps/desktop/src/features/board` | a backend that is played (`src/dev`) |
 | Desktop | LibraryUI | new | Compact | Shows and corrects symbols and footprints | R24 | `apps/desktop/src/features/library` | a backend that is played (`src/dev`) |
 | Desktop | PanelsUI | modified | Compact | Lists circuits, boards and their problems | R16, R22, R26, R31 | `apps/desktop/src/features/panels` | a backend that is played (`src/dev`) |
+| Desktop | DrawingUI | modified | Compact | Lists the views of a drawing | R7 | `apps/desktop/src/features/drawing` | a backend that is played (`src/dev`) |
 | Desktop | ViewportUI | modified | Compact | Names the component that was clicked | R26 | `apps/desktop/src/features/viewport` | a backend and a renderer that are played |
 
 One component is one crate or one feature folder. Other folders use only what its `lib.rs` or `index.ts` gives away. "In memory" means without files, processes or network. Tests lie in the crate's `tests/<name>/`, or beside the code where they need something private; those of the window lie beside its code.
@@ -161,7 +162,7 @@ One component is one crate or one feature folder. Other folders use only what it
 - `crates/shared/stroke-font`: text as the lines that a pen draws.
 - `crates/documents/electronics-state`: what ElectronicsBuilder has worked out, for everything that shows, checks or exports it.
 
-Used unchanged: Rebuilder, SketchSolver, KernelClient, ShapeRefs, DrawingExporter, AttachChannel, ScriptSandbox, SketchUI, DrawingUI.
+Used unchanged: Rebuilder, SketchSolver, KernelClient, ShapeRefs, DrawingExporter, AttachChannel, ScriptSandbox, SketchUI.
 
 ```mermaid
 flowchart LR
@@ -371,10 +372,12 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 | D56 | Once release 2 is committed, the structure is made easier to keep up, in this order: a quick test run; folders in an order that a test checks; stand-ins apart from what they stand in for, and one rule for curves; reading apart from changing in Session; the documents | B25 to B29. None of them changes what the app does |
 | D57 | Four gaps that were left after building are closed: updates that keep files of an older router, areas whose outline crosses itself, vias without rings, names and values that cannot be moved | B30 to B33 |
 | D58 | Programs can also reach the running app at an address: MCP on a port of this computer. `cad-mcp` stays as it is, and it also works without the app | The one exception to "no network listener" (Q4, A1), built in B34 |
+| D59 | Parts, assemblies, drawings, circuits and boards are modes with a tab each in the menu bar, like the workspaces of Blender. The left panel lists the documents of the open mode, and below them what the open document consists of. Symbols stand under the circuits, footprints under the boards | B35. The layers and components of a board and the components of a circuit move from the right panel to the left in B37, where drawings get a list of their views. The right panel keeps details and problems. Several views side by side are D60 |
+| D60 | The view can be split, as in Blender, so that a part, its drawing and a board can be seen at the same time. Each pane has a document of its own. One pane is active: the tabs, the toolbar, both side panels, tools and selection belong to it. The others show their documents, move their own camera and follow every change | B36. The lists on the left are those of the active pane |
 
 ## 8. Assumptions
 
-The owner has accepted A115 to A257; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+The owner has accepted A115 to A257 and A264 to A268; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 | ID | Default | State |
 |---|---|---|
@@ -421,6 +424,9 @@ The owner has accepted A115 to A257; they stand in [pcb-foundation.components.md
 | B32 | Vias without rings where nothing is joined to them | ElectronicsModel, CopperGeometry, BoardChecker, TrackTool, Specctra, ElectronicsBuilder, FabricationWriter, FlatView, KicadFormat, AgentTools, BoardUI | B31 | T-COPPER-05, T-DRC-09, T-FAB-07, T-KICAD-14 |
 | B33 | Names and values of components are moved by hand | ElectronicsModel, CircuitDrafter, FlatView, Session, AgentTools, CircuitUI, BoardUI | B32 | T-ELEC-12, T-DRAFT-05, T-FLAT-05, T-SESSION-36, T-TOOLS-16, T-CIRCUITUI-04, T-BOARDUI-07, T-BOARDUI-08 |
 | B34 | Programs reach the running app at an address | McpHandler, AgentPort, McpServer, AppShell, PanelsUI | B33 | T-HANDLER-*, T-PORT-*, T-SHELL-09, T-SHELL-10, T-SHELL-11, T-PANEL-11, T-SEAM-50, T-SEAM-51, T-E2E-16 |
+| B35 | A tab for each mode, and only its documents on the left | PanelsUI, AppShell (window) | B33 | T-PANEL-05, T-PANEL-07, T-PANEL-12, T-E2E-15 |
+| B36 | Several documents side by side | AppShell (window), CircuitUI, BoardUI, PanelsUI, ViewportUI | B35 | T-SHELL-12 |
+| B37 | Layers, components and views in the left panel | CircuitUI, BoardUI, DrawingUI, AppShell (window) | B36 | T-PANEL-13, T-DRAWUI-02 |
 
 After every slice there is a portable build to try (D33). It brings the library along from B12 and the router from B21, each with its notice.
 
@@ -466,6 +472,6 @@ Contract tests need KiCad 10 on the computer. Its demo projects are the test mat
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), and A253 to A257 on 2026-12-26. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
+The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, and A264 to A268 on 2026-12-27. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
 
 All slices are built, and every row of the test specification has a test.

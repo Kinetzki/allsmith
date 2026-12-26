@@ -80,7 +80,7 @@ describe("T-BOARDUI-04 an edge that follows a sketch", () => {
   it("T-BOARDUI-04 leads to the sketch", async () => {
     await openEdge(following(PLATE));
     await submit("Open the sketch");
-    expect(workspace.get()).toEqual({ document: { type: "part", id: IDS.bracket }, task: { type: "sketch", feature: IDS.outline } });
+    expect(workspace.get()).toMatchObject({ document: { type: "part", id: IDS.bracket }, task: { type: "sketch", feature: IDS.outline } });
   });
 
   it("T-BOARDUI-04 can be kept as lines of the board's own", async () => {

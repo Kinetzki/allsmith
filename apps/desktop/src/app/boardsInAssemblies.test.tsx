@@ -47,7 +47,7 @@ describe("T-PANEL-06 exporting an assembly with a board", () => {
     const notice = screen.getByRole("alert");
     press("Show the list");
     await settle();
-    expect(workspace.get()).toEqual({ document: ASSEMBLY, task: { type: "boxed_components" } });
+    expect(workspace.get()).toMatchObject({ document: ASSEMBLY, task: { type: "boxed_components" } });
     expect(screen.getByRole("region", { name: "Shown as boxes" })).toBeDefined();
     expect(notice.isConnected).toBe(false);
   });
@@ -57,7 +57,7 @@ describe("T-PANEL-06 exporting an assembly with a board", () => {
     act(() => openDocument(PART));
     await changeAs(fake, "agent", [{ type: "delete_assembly", assembly: IDS.assembly }]);
     press("Show the list");
-    expect(workspace.get()).toEqual({ document: PART, task: { type: "none" } });
+    expect(workspace.get()).toMatchObject({ document: PART, task: { type: "none" } });
   });
 
   it("T-PANEL-06 says only where the file is when everything has a 3D shape", async () => {

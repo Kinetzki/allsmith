@@ -11,6 +11,7 @@ export { LeftOutReport } from "./kicad/LeftOutReport";
 export { CheckedPanel } from "./problems/CheckedPanel";
 export { openProblems, openTab } from "./problems/openTab";
 export { HistoryControls } from "./project/HistoryControls";
+export { ModeTabs } from "./project/ModeTabs";
 export { ProjectBrowser } from "./project/ProjectBrowser";
 export { SettingsDialog } from "./settings/SettingsDialog";
 export { AssemblyTaskPanel, PartTaskPanel } from "./TaskPanel";

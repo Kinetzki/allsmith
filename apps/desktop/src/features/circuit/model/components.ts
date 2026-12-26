@@ -1,4 +1,4 @@
-import type { Circuit, ComponentId, Page, Project } from "../../../shared/contract";
+import type { Circuit, Component, ComponentId, Page, Project } from "../../../shared/contract";
 import type { ListedComponent } from "../../../shared/flat/listing";
 import { reachOf } from "../../../shared/flat/reach";
 import { showItems } from "../../../shared/state/itemSelection";
@@ -14,6 +14,12 @@ export const listedComponents = ({ components }: Circuit): ListedComponent[] =>
     value,
     obstacle: units.length === 0 ? "It does not stand on any page." : undefined,
   }));
+
+/** The components that units among these items belong to. */
+export function componentsAmong({ components }: Circuit, items: string[]): Component[] {
+  const ids = new Set(items.flatMap((item) => (item.startsWith("unit:") ? item.split(":")[1] : [])));
+  return components.filter(({ id }) => ids.has(id));
+}
 
 /** Selects a component and turns to it. When it is not on the open page, the page where it stands is opened. */
 export function showComponent({ symbols }: Project, circuit: Circuit, open: Page, id: ComponentId): void {

@@ -6,7 +6,7 @@ import { createWasmFlatRenderer, createWasmRenderer } from "../src/shared/render
 import { dropPartRequest } from "../src/shared/state/partRequest";
 import { selection } from "../src/shared/state/selection";
 import { leaveProject } from "../src/shared/state/session";
-import { openDocument } from "../src/shared/state/workspace";
+import { closeDocuments } from "../src/shared/state/workspace";
 
 vi.mock("../src/shared/renderer/wasm", () => {
   const refuse = () => Promise.reject(new Error("There is no graphics device in a test."));
@@ -18,7 +18,7 @@ afterEach(async () => {
   // Listeners are removed after the components are gone, which still needs the mocked app.
   await new Promise((resolve) => setTimeout(resolve, 0));
   leaveProject();
-  openDocument(null);
+  closeDocuments();
   selection.set({ request: null });
   dropPartRequest();
   clearMocks();

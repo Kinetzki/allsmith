@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 
 import type { Board, Project } from "../../shared/contract";
 import { FlatPane } from "../../shared/flat/FlatPane";
+import { useIsActivePane } from "../../shared/state/pane";
 import { useProblemCounts } from "../../shared/state/problemCounts";
 import { session } from "../../shared/state/session";
 import { Button } from "../../shared/ui";
@@ -23,6 +24,7 @@ import { useOpenBoard } from "./useOpenBoard";
 
 /** A board with the layers that the user wants to see. */
 export function BoardPane({ project, board }: { project: Project; board: Board }) {
+  const isActive = useIsActivePane();
   const open = useOpenBoard(project, board);
   const view = useConnectionsInSight(open.view);
   const { tool: chosen, note, settings } = useEditor((state) => state);
@@ -40,11 +42,13 @@ export function BoardPane({ project, board }: { project: Project; board: Board }
   const has = useCallback((item: string) => itemOf(project, board, item) !== undefined, [project, board]);
   const marked = useCallback((items: string[]) => withParts(project, board, items), [project, board]);
 
-  useEffect(() => letGoOfLost(has, session.get().snapshot?.revision ?? 0), [has]);
-  useEffect(() => resetEditor, [board.id]);
   useEffect(() => {
-    if (stage === "working") chooseTool(SELECT);
-  }, [stage]);
+    if (isActive) letGoOfLost(has, session.get().snapshot?.revision ?? 0);
+  }, [has, isActive]);
+  useEffect(() => (isActive ? resetEditor : undefined), [board.id, isActive]);
+  useEffect(() => {
+    if (isActive && stage === "working") chooseTool(SELECT);
+  }, [stage, isActive]);
 
   return (
     <>

@@ -1,11 +1,11 @@
-import type { Assembly, BoardId, BoxedComponent } from "../../../shared/contract";
+import type { Assembly, AssemblyId, BoxedComponent } from "../../../shared/contract";
 import { backend } from "../../../shared/ipc/backend";
 import { type Failure, toFailure } from "../../../shared/ipc/failure";
 import { oneAtATime } from "../../../shared/state/oneAtATime";
 import type { PickedComponent } from "../../../shared/state/selection";
 import { onChanged, onShapesLoaded, session } from "../../../shared/state/session";
 import { createStore, useStore } from "../../../shared/state/store";
-import { workspace } from "../../../shared/state/workspace";
+import { shownDocuments, workspace } from "../../../shared/state/workspace";
 
 interface BoxesState {
   components: BoxedComponent[];
@@ -15,56 +15,68 @@ interface BoxesState {
 
 const NOTHING: BoxesState = { components: [], failure: null };
 
-const store = createStore(NOTHING);
+/** Of every assembly that is open in a pane. */
+const store = createStore<{ known: Record<AssemblyId, BoxesState> }>({ known: {} });
 
-/** What stands as a box in the open assembly. */
-export const useBoxes = (): BoxesState => useStore(store, (state) => state);
+/** What stands as a box in an assembly. */
+export const useBoxes = (assembly: AssemblyId): BoxesState => useStore(store, ({ known }) => known[assembly] ?? NOTHING);
 
 /** The box that stands in for a component, if one does. */
 export const useBoxOf = ({ instance, item }: PickedComponent): BoxedComponent | undefined =>
-  useStore(store, ({ components }) =>
-    components.find((boxed) => boxed.instance === instance && boxed.component.item === item),
+  useStore(store, ({ known }) =>
+    Object.values(known)
+      .flatMap(({ components }) => components)
+      .find((boxed) => boxed.instance === instance && boxed.component.item === item),
   );
 
 /** Only boards have something that can be a box. */
-function openAssembly(): Assembly | undefined {
-  const { document } = workspace.get();
-  const assembly = session.get().snapshot?.project.assemblies.find(({ id }) => id === document?.id);
-  return assembly?.instances.some((instance) => "board" in instance) ? assembly : undefined;
+function openAssemblies(): Assembly[] {
+  const shown = shownDocuments().map(({ id }) => id);
+  const assemblies = session.get().snapshot?.project.assemblies ?? [];
+  return assemblies.filter(({ id, instances }) => shown.includes(id) && instances.some((instance) => "board" in instance));
 }
 
 const refresh = oneAtATime(async () => {
-  const id = openAssembly()?.id;
-  if (id === undefined) return;
-  const { epoch } = session.get();
-  const isWanted = () => openAssembly()?.id === id && session.get().epoch === epoch;
-  try {
-    const components = await backend.query.boxedComponents(id);
-    if (isWanted()) store.set({ components, failure: null });
-  } catch (cause) {
-    if (isWanted()) store.set({ failure: toFailure(cause) });
-  }
+  await Promise.all(openAssemblies().map(({ id }) => read(id)));
 });
 
-let listed: { id: string | undefined; epoch: number } = { id: undefined, epoch: session.get().epoch };
+async function read(id: AssemblyId): Promise<void> {
+  const { epoch } = session.get();
+  const tell = (change: Partial<BoxesState>) => {
+    if (session.get().epoch !== epoch || !openAssemblies().some((assembly) => assembly.id === id)) return;
+    store.set(({ known }) => ({ known: { ...known, [id]: { ...(known[id] ?? NOTHING), ...change } } }));
+  };
+  try {
+    tell({ components: await backend.query.boxedComponents(id), failure: null });
+  } catch (cause) {
+    tell({ failure: toFailure(cause) });
+  }
+}
+
+let listed: { ids: AssemblyId[]; epoch: number } = { ids: [], epoch: session.get().epoch };
 
 function follow(): void {
-  const next = { id: openAssembly()?.id, epoch: session.get().epoch };
-  if (next.id === listed.id && next.epoch === listed.epoch) return;
-  listed = next;
-  store.set(NOTHING);
-  if (next.id !== undefined) void refresh();
+  const { epoch } = session.get();
+  const ids = openAssemblies().map(({ id }) => id);
+  const kept = epoch === listed.epoch ? listed.ids.filter((id) => ids.includes(id)) : [];
+  if (kept.length === listed.ids.length && kept.length === ids.length) {
+    listed.epoch = epoch;
+    return;
+  }
+  listed = { ids, epoch };
+  store.set(({ known }) => ({ known: Object.fromEntries(Object.entries(known).filter(([id]) => kept.includes(id))) }));
+  if (kept.length < ids.length) void refresh();
 }
 
 workspace.subscribe(follow);
 session.subscribe(follow);
 
-const has = (assembly: Assembly | undefined, boards: BoardId[]) =>
-  assembly?.instances.some((instance) => "board" in instance && boards.includes(instance.board));
-
 onChanged(() => {
-  if (openAssembly()) void refresh();
+  if (openAssemblies().length > 0) void refresh();
 });
 onShapesLoaded((boards) => {
-  if (has(openAssembly(), boards)) void refresh();
+  const isAffected = openAssemblies().some(({ instances }) =>
+    instances.some((instance) => "board" in instance && boards.includes(instance.board)),
+  );
+  if (isAffected) void refresh();
 });

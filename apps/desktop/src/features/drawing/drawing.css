@@ -219,6 +219,46 @@
   gap: 6px;
 }
 
+.dw-views {
+  padding: 0 4px var(--gap-1);
+}
+
+.dw-views button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+
+.dw-views button:hover {
+  background: var(--surface-hover);
+}
+
+.dw-views button[aria-current="true"] {
+  background: var(--surface-active);
+}
+
+.dw-views .ui-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.dw-views .dw-view-failed .ui-icon {
+  color: var(--danger);
+}
+
+.dw-views span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dw-dangling-list li {
   padding: 0 4px 4px;
 }

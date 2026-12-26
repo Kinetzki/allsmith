@@ -104,6 +104,10 @@
   max-width: calc(100% - 150px);
 }
 
+.ap-main:has(.ap-pane-header) .ap-banners {
+  top: calc(24px + var(--gap-2));
+}
+
 /* What the open tool has to be told takes the upper corner. */
 .ap-main:has(.fl-options) .ap-banners {
   top: auto;
@@ -166,11 +170,6 @@
   position: relative;
   display: grid;
   grid-area: main;
-  min-width: 0;
-  min-height: 0;
-}
-
-.ap-document {
   min-width: 0;
   min-height: 0;
 }

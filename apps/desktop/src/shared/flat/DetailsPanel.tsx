@@ -1,10 +1,9 @@
 import "./flat.css";
 
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { clearItems, useItemSelection } from "../state/itemSelection";
 import { type Fact, Facts, IconButton, LockedWhen, Section } from "../ui";
-import { ComponentList, type ComponentListProps } from "./ComponentList";
 
 /** So many of the selected things are described one by one. Nobody reads more. */
 const MOST = 50;
@@ -17,24 +16,24 @@ export interface Details {
   form?: ReactNode;
 }
 
-interface DetailsPanelProps
-  extends Pick<ComponentListProps, "components" | "isLocked" | "placeAll" | "onChoose" | "onPlace"> {
+interface DetailsPanelProps {
   /** Reads what the picture calls by this name. Nothing when it is gone. */
   describe(item: string): Details | undefined;
   /** What can be changed about several things at once. */
   common?(items: string[]): ReactNode;
+  /** Whether nothing can be changed at the moment. */
+  isLocked: boolean;
 }
 
-/** What is selected, or else the components to choose from. */
-export function DetailsPanel({ describe, common, components, isLocked = false, ...actions }: DetailsPanelProps) {
+/** What is selected in the picture. */
+export function DetailsPanel({ describe, common, isLocked }: DetailsPanelProps) {
   const selected = useItemSelection((state) => state.selected);
-  const [filter, setFilter] = useState("");
   const found = selected.slice(0, MOST).flatMap((item) => {
     const details = describe(item);
     return details ? [{ item, ...details }] : [];
   });
   if (found.length === 0) {
-    return <ComponentList {...{ components, isLocked, filter, ...actions }} onFilter={setFilter} />;
+    return <p className="fl-nothing">Select something in the picture or in the list on the left to see its details.</p>;
   }
   const isOne = selected.length === 1;
   const more = selected.length - MOST;

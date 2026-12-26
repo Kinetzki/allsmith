@@ -24,6 +24,10 @@ export async function submit(name: string | RegExp): Promise<void> {
   await settle();
 }
 
+/** Clicks a tab in the menu bar, which can also tell of problems. */
+export const turnTo = (mode: "Parts" | "Assemblies" | "Drawings" | "Circuits" | "Boards") =>
+  submit(new RegExp(`^${mode}(,|$)`));
+
 type Args = Record<string, unknown>;
 
 /** Holds back the answers to a command. Each call of the result lets the next one through. */

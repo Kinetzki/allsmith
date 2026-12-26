@@ -1,7 +1,8 @@
 import type { ConstraintRule, FeatureId, PartId, PartState, SketchEdit } from "../../shared/contract";
 import { type Failure, toFailure } from "../../shared/ipc/failure";
+import { useStoreOfActive } from "../../shared/state/pane";
 import { apply, session } from "../../shared/state/session";
-import { createStore, useStore } from "../../shared/state/store";
+import { createStore } from "../../shared/state/store";
 import { workspace } from "../../shared/state/workspace";
 import { conflictingConstraints } from "./model/conflicts";
 import { type Draft, NO_DRAFT } from "./model/drafting";
@@ -55,7 +56,7 @@ const INITIAL: EditorState = {
 };
 
 export const editor = createStore<EditorState>(INITIAL);
-export const useEditor = <S>(select: (state: EditorState) => S): S => useStore(editor, select);
+export const useEditor = <S>(select: (state: EditorState) => S): S => useStoreOfActive(editor, INITIAL, select);
 
 export const chooseTool = (tool: SketchTool) => editor.set({ tool, draft: NO_DRAFT, input: null });
 export const openInput = (input: DimensionInput) => editor.set({ input, tool: "select", draft: NO_DRAFT });

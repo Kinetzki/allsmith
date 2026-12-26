@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { answer, choose, dialog, onlyElectronics, start, text } from "../../test/support/app";
 import { BOARD, CIRCUIT } from "../../test/support/electronics";
-import { submit } from "../../test/support/form";
+import { turnTo } from "../../test/support/form";
 import { accepted, HOLES, OPEN, outline, problem, spoil, TOUCHING } from "../../test/support/problems";
 import type { FakeBackend } from "../dev/fakeBackend";
 import type { Problem } from "../shared/contract";
@@ -21,7 +21,7 @@ async function openBoard(ofBoard: Problem[], ofCircuit: Problem[] = []): Promise
   const fake = await start({ prepare: onlyElectronics() });
   await spoil(fake, CIRCUIT, ofCircuit);
   await spoil(fake, BOARD, ofBoard);
-  await submit("Blinker board");
+  await turnTo("Boards");
   return fake;
 }
 
@@ -35,7 +35,7 @@ describe("T-BOARDUI-06 exporting factory files", () => {
       return entry?.disabled === false;
     };
     expect(isOffered()).toBe(false);
-    await submit("Blinker board");
+    await turnTo("Boards");
     expect(isOffered()).toBe(true);
   });
 
@@ -112,7 +112,7 @@ describe("T-BOARDUI-06 exporting factory files", () => {
 
   it("T-BOARDUI-06 is refused like anything else when the board has no outline", async () => {
     const fake = await openBoard([TOUCHING]);
-    await submit("Blinker board");
+    await turnTo("Boards");
     fake.change("user", [{ type: "edit_board", board: BOARD.id, edits: [{ type: "set_outline", outline: { type: "none" } }] }]);
     await choose(EXPORT);
     expect(question()).toBeNull();

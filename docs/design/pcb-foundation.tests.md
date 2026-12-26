@@ -354,17 +354,25 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SHELL-09 | the switch of the port | it is used | the port is open only while it and agent access are on; closed on the first run and after unreadable settings; open again at the next start, also without a project | another number; one out of range; a taken one; settings that cannot be saved; a second window | integration | R31, Q11, A258, A260 |
 | T-SHELL-10 | an open port | projects are opened, changed and closed | calls work on the project that is open, and are told when there is none; a revision from another project is refused; a call that runs is cancelled when its project is closed | the program gives up while its call runs | integration | R14, A261 |
 | T-SHELL-11 | the key of the port | made, kept and replaced | the same after a restart; the old one is refused at once; it stands in its own file and in the answer to the settings, nowhere else | file missing; damaged; cannot be written | integration | Q11, A259 |
+| T-SHELL-12 | an open project | the view is split, another pane is used, a divider is dragged, a pane is closed | each pane shows its own document and follows changes; tabs, toolbar, side panels, tools and selection belong to the active one; a pane keeps its camera when others come and go | the same document twice; the document of a watched pane is deleted; four panes; the active one is closed; a tool in the hand; an open sketch; the camera of a watched pane is moved; another project | unit | D60, A264, A265, A266, A267 |
 
 ## PanelsUI
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-PANEL-05 | a project with circuits, boards, symbols and footprints | the tree is shown | each kind under its own heading, none of them as a drawing | | unit | R15, R17 |
+| T-PANEL-05 | a project with circuits, boards, symbols and footprints | the tree is shown in each mode | only the documents of that mode, symbols with the circuits and footprints with the boards | | unit | R15, R17, D59 |
 | T-PANEL-06 | an assembly | a board is added, interference is checked, a height is entered | matching commands; unknown heights are listed next to the overlaps | | unit | R26, D47 |
-| T-PANEL-07 | a circuit or board with problems | the tree and the list are shown | it is marked in the tree; the list gives rule, place and severity, with accepted ones apart | errors; warnings; none | unit | R16, R22, D53 |
+| T-PANEL-07 | a circuit or board with problems | the tree and the list are shown | it is marked in the tree and on the tab of its mode; the list gives rule, place and severity, with accepted ones apart | errors; warnings; none | unit | R16, R22, D53 |
 | T-PANEL-08 | a problem in the list | the user accepts it | a note is needed; it can be taken back | circuit; board | unit | D53 |
 | T-PANEL-09 | a KiCad project | opened from the menu or the start page | the documents are shown, and a list of what was left out and where schematic and board differ | nothing left out; refused with the reason | unit | R25, D48, A152 |
 | T-PANEL-10 | a circuit and a board | saved as KiCad; exported as PDF; the folders for library and 3D shapes are changed | matching calls; a folder that is refused is named with the reason | | unit | R25, R29, A149, A171 |
 | T-PANEL-11 | the settings | the port is opened, gets another number, gets a new key | matching calls; the text for Claude Code, Codex and other programs can be copied; what went wrong stands beside it | number out of range; number taken; a number typed right before the switch is used; agents not let in | unit | R31, A258, A263 |
+| T-PANEL-12 | a project with several kinds of documents | a tab is clicked | what was open last in that mode is open again, otherwise its first document; the tab follows whatever is opened elsewhere | nothing in the mode; the last one deleted; an agent's change while the mode is empty; another project | unit | D59 |
+| T-PANEL-13 | a circuit or a board | something is selected in the picture or in the list on the left | the list stays and marks the component; its details are on the right | nothing selected; a pin or pad alone; filter; locked while the router works | unit | D59, A268 |
+
+## DrawingUI
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-DRAWUI-02 | a drawing | a view in the list on the left is clicked | it is selected on the sheet and its details are shown; one that cannot be drawn is marked with the reason | no views; while a tool is open; the selected one is deleted | unit | D59, A268 |
 
 ## ViewportUI
 | ID | Given | When | Then | Probes | Level | Covers |

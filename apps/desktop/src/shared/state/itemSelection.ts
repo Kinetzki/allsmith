@@ -1,5 +1,6 @@
 import type { Vec2 } from "../geometry/vector";
-import { createStore, useStore } from "./store";
+import { useStoreOfActive } from "./pane";
+import { createStore } from "./store";
 
 /** Where something lies on a page or board, in millimetres, and how far it reaches from there. */
 export interface Place {
@@ -20,10 +21,11 @@ interface ItemSelection {
 
 const NOTHING: ItemSelection = { selected: [], sought: null, origin: null };
 
-/** What is selected on the open page or board. */
+/** What is selected on the page or board in the active pane. */
 export const itemSelection = createStore(NOTHING);
 
-export const useItemSelection = <S>(select: (state: ItemSelection) => S): S => useStore(itemSelection, select);
+export const useItemSelection = <S>(select: (state: ItemSelection) => S): S =>
+  useStoreOfActive(itemSelection, NOTHING, select);
 
 export const clearItems = () => itemSelection.set(NOTHING);
 

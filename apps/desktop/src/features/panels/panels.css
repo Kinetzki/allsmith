@@ -58,12 +58,6 @@ nav .ui-section-header h2 {
   display: flex;
 }
 
-.pn-group {
-  padding: 0 var(--gap-3) 2px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
 .pn-unused {
   flex: none;
   padding-right: 8px;

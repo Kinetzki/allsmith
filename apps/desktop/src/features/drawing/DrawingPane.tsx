@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import type { Drawing, RenderedSheet } from "../../shared/contract";
 import type { Vec2 } from "../../shared/geometry/vector";
+import { useIsActivePane } from "../../shared/state/pane";
 import { ErrorNote, IconButton } from "../../shared/ui";
 import { type DrawingTool, resetEditor, type SheetItem, useEditor } from "./editor";
 import { originOf } from "./model/axes";
@@ -24,10 +25,11 @@ const EDGE_REACH = 9;
 
 /** The sheet as it will be exported, with everything that can be done to it by pointer. */
 export function DrawingPane({ drawing }: { drawing: Drawing }) {
+  const isActive = useIsActivePane();
   const pane = useRef<HTMLDivElement>(null);
   useSheetUpdates(drawing.id);
   const sheet = useSheet(drawing.id);
-  const failure = useSheetFailure();
+  const failure = useSheetFailure(drawing.id);
   const { tool, selected } = useEditor((state) => state);
   const geometry = useViewGeometry(drawing, sheet, tool.type === "dimension");
   const { view, size, fit, zoomBy, panHandlers } = useSheetView(pane, sheet?.sheet ?? drawing.sheet);
@@ -35,7 +37,7 @@ export function DrawingPane({ drawing }: { drawing: Drawing }) {
   const pointing = useSheetPointer({ drawing, sheet, view, boxes });
   const { pointer, moving } = pointing;
 
-  useEffect(() => resetEditor, [drawing.id]);
+  useEffect(() => (isActive ? resetEditor : undefined), [drawing.id, isActive]);
 
   const shiftOf = ({ type, id }: SheetItem): Vec2 => {
     if (moving?.item.type !== type) return UNMOVED;

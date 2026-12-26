@@ -6,7 +6,7 @@ import { piecesOf } from "../../test/support/boardPage";
 import { BOARD, captionsOf, CIRCUIT, electronics, ITEMS } from "../../test/support/electronics";
 import { sceneOf } from "../../test/support/fakeFlatRenderer";
 import { click, lendRenderer } from "../../test/support/flat";
-import { holdBack, submit, tick } from "../../test/support/form";
+import { holdBack, submit, tick, turnTo } from "../../test/support/form";
 import { changeAs, settle, settleBoard } from "../../test/support/open";
 import { chosen, HOLES, OPEN, openTab, outline, problem, row, spoil, tab, TOUCHING } from "../../test/support/problems";
 import type { FakeBackend } from "../dev/fakeBackend";
@@ -52,7 +52,7 @@ async function openBoard(problems: Problem[]) {
   const { fake } = await startWithFlatView(onlyElectronics());
   const renderer = lendRenderer();
   await spoil(fake, BOARD, problems);
-  await submit("Blinker board");
+  await turnTo("Boards");
   await settle();
   return { fake, renderer };
 }
@@ -171,7 +171,7 @@ describe("T-SESSION-25 a change to a board", () => {
     const { fake } = await openCircuit([]);
     fake.settlingTime = null;
     await changeAs(fake, "agent", [ADD_VIA]);
-    await submit("Blinker board");
+    await turnTo("Boards");
     expect([screen.getByText(HINT).textContent, screen.queryByText(NOTHING_WRONG)]).toEqual([HINT, null]);
     await settleBoard(fake, ITEMS.board);
     expect([screen.queryByText(HINT), screen.getByText(NOTHING_WRONG).textContent]).toEqual([null, NOTHING_WRONG]);
@@ -186,12 +186,15 @@ describe("T-SESSION-25 a change to a board", () => {
 });
 
 describe("the way to the list", () => {
-  it.each<[string, CheckedItem, string]>([
-    ["Blinker", CIRCUIT, "Page Main"],
-    ["Blinker board", BOARD, "Board Blinker board"],
-  ])("T-PANEL-07 leads from the mark of %s in the tree to its list", async (name, item, title) => {
+  it.each<["Circuits" | "Boards", string, CheckedItem, string]>([
+    ["Circuits", "Blinker", CIRCUIT, "Page Main"],
+    ["Boards", "Blinker board", BOARD, "Board Blinker board"],
+  ])("T-PANEL-07 leads from the tab %s and the mark of %s in the tree to its list", async (mode, name, item, title) => {
     const { fake } = await startWithFlatView((project) => Object.assign(project, electronics()));
     await spoil(fake, item, [TOUCHING]);
+    expect(screen.queryByRole("button", { name: `1 error in ${name}` })).toBeNull();
+    expect(screen.getByRole("button", { name: `${mode}, 1 error` }).textContent).toBe(`${mode}1`);
+    await turnTo(mode);
     await submit(`1 error in ${name}`);
     await settle();
     expect(view()).toBe(title);
@@ -210,10 +213,10 @@ describe("the way to the list", () => {
   it("stays open from document to document, and starts anew with the next project", async () => {
     const isListOpen = () => tab("Problems").getAttribute("aria-selected") === "true";
     await openCircuit([]);
-    await submit("Blinker board");
+    await turnTo("Boards");
     expect(isListOpen()).toBe(true);
     await openTab("Details");
-    await submit("Blinker");
+    await turnTo("Circuits");
     expect(isListOpen()).toBe(false);
     await openTab("Problems");
     await choose("Close project");
@@ -233,7 +236,7 @@ describe("the way to the list", () => {
       problems: fake.problems.get((item as CheckedItem).id),
     }));
     await openTab("Problems");
-    await submit("Blinker board");
+    await turnTo("Boards");
     await letThrough();
     expect(outline()).toEqual([]);
     await letThrough();

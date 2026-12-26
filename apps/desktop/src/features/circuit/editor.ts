@@ -1,6 +1,7 @@
 import { IDLE, lossNote, type Selecting, withoutLost } from "../../shared/flat/selecting";
 import { clearItems } from "../../shared/state/itemSelection";
-import { createStore, useStore } from "../../shared/state/store";
+import { useStoreOfActive } from "../../shared/state/pane";
+import { createStore } from "../../shared/state/store";
 import type { JoinedNames } from "./model/joining";
 import type { PlacingComponent } from "./tools/component";
 import type { Naming } from "./tools/netName";
@@ -36,7 +37,7 @@ export const SELECT: CircuitTool = { type: "select", doing: IDLE };
 const INITIAL: EditorState = { tool: SELECT, note: undefined, questions: [] };
 
 export const editor = createStore<EditorState>(INITIAL);
-export const useEditor = <S>(select: (state: EditorState) => S): S => useStore(editor, select);
+export const useEditor = <S>(select: (state: EditorState) => S): S => useStoreOfActive(editor, INITIAL, select);
 
 export const chooseTool = (tool: CircuitTool) => editor.set({ tool, note: undefined });
 

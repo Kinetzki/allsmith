@@ -1,0 +1,99 @@
+.ap-panes {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ap-pane {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+}
+
+.ap-document {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ap-pane-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  border-bottom: 2px solid var(--line-soft);
+  background: var(--surface-panel);
+}
+
+.ap-pane-header:has([aria-current="true"]) {
+  border-bottom-color: var(--accent);
+}
+
+.ap-pane-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 var(--gap-2);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.ap-pane-name:focus-visible {
+  outline-offset: -2px;
+}
+
+.ap-pane-name > .ui-icon {
+  flex: none;
+}
+
+.ap-pane-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-pane-name[aria-current="true"] {
+  color: var(--text);
+}
+
+.ap-divider {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+}
+
+.ap-divider::after {
+  position: absolute;
+  background: var(--line-strong);
+  content: "";
+}
+
+.ap-divider-row {
+  width: 7px;
+  margin-left: -3px;
+  cursor: col-resize;
+}
+
+.ap-divider-row::after {
+  inset: 0 3px;
+}
+
+.ap-divider-column {
+  height: 7px;
+  margin-top: -3px;
+  cursor: row-resize;
+}
+
+.ap-divider-column::after {
+  inset: 3px 0;
+}
+
+.ap-divider:hover::after,
+.ap-divider:focus-visible::after {
+  background: var(--accent);
+}

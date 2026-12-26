@@ -1,21 +1,18 @@
-import { useMemo } from "react";
-
-import type { Circuit, Component, Project } from "../../shared/contract";
+import type { Circuit, Project } from "../../shared/contract";
 import { type Details, DetailsPanel } from "../../shared/flat/DetailsPanel";
 import { useFocusWhenOpened } from "../../shared/flat/useFocusWhenOpened";
 import { useRoutedBoard } from "../../shared/state/routing";
 import { ItemDetails } from "./details/ItemDetails";
 import { SeveralComponents } from "./details/SeveralComponents";
-import { listedComponents, showComponent } from "./model/components";
+import { componentsAmong } from "./model/components";
 import { detailsOf } from "./model/details";
 import { itemOf } from "./model/items";
 import type { OpenPage } from "./model/open";
 import { useOpenPage } from "./pages/openPage";
 
-/** What is selected on the open page, or the components of the whole circuit. */
+/** What is selected on the open page. */
 export function CircuitPanel({ project, circuit }: { project: Project; circuit: Circuit }) {
   const page = useOpenPage(circuit);
-  const components = useMemo(() => listedComponents(circuit), [circuit]);
   const panel = useFocusWhenOpened();
   const isLocked = useRoutedBoard({ type: "circuit", id: circuit.id }) !== undefined;
   const open: OpenPage | undefined = page && { project, circuit, page };
@@ -32,18 +29,7 @@ export function CircuitPanel({ project, circuit }: { project: Project; circuit: 
   };
   return (
     <div ref={panel}>
-      <DetailsPanel
-        describe={describe}
-        common={common}
-        components={components}
-        isLocked={isLocked}
-        onChoose={(id) => page && showComponent(project, circuit, page, id)}
-      />
+      <DetailsPanel describe={describe} common={common} isLocked={isLocked} />
     </div>
   );
-}
-
-function componentsAmong({ components }: Circuit, items: string[]): Component[] {
-  const ids = new Set(items.flatMap((item) => (item.startsWith("unit:") ? item.split(":")[1] : [])));
-  return components.filter(({ id }) => ids.has(id));
 }

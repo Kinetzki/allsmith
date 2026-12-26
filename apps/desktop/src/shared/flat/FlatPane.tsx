@@ -8,6 +8,7 @@ import { OVER_PICTURE } from "../renderer/overPicture";
 import { useRenderer } from "../renderer/useRenderer";
 import { createWasmFlatRenderer } from "../renderer/wasm";
 import { useItemSelection } from "../state/itemSelection";
+import { useIsActivePane } from "../state/pane";
 import { ErrorNote, IconButton, Settling } from "../ui";
 import { FlatController } from "./FlatController";
 import { PlacedPopup, type Popup } from "./PlacedPopup";
@@ -40,7 +41,9 @@ interface FlatPaneProps extends Shown {
 
 /** Shows a page or a board. */
 export function FlatPane(props: FlatPaneProps) {
-  const { request: wanted, label, has, withParts, emptyHint, isSettling, tool = LOOKING, grid, note, options, popup } = props;
+  const { request: wanted, label, has, withParts, emptyHint, isSettling, grid, note, options, popup } = props;
+  // The tools reach for the selection themselves, which is that of another pane while this one is only watched.
+  const tool = useIsActivePane() && props.tool ? props.tool : LOOKING;
   const request = useSteady(wanted);
   const pane = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);

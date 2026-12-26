@@ -1,6 +1,7 @@
 import { IDLE, lossNote, withoutLost } from "../../shared/flat/selecting";
 import { clearItems } from "../../shared/state/itemSelection";
-import { createStore, useStore } from "../../shared/state/store";
+import { useStoreOfActive } from "../../shared/state/pane";
+import { createStore } from "../../shared/state/store";
 import type { Suggested } from "./placement/suggest";
 import type { DrawingArea } from "./tools/area";
 import { type Corners, noCorners } from "./tools/corners";
@@ -52,7 +53,7 @@ const INITIAL: EditorState = {
 };
 
 export const editor = createStore<EditorState>(INITIAL);
-export const useEditor = <S>(select: (state: EditorState) => S): S => useStore(editor, select);
+export const useEditor = <S>(select: (state: EditorState) => S): S => useStoreOfActive(editor, INITIAL, select);
 
 export const chooseTool = (tool: BoardTool) => editor.set({ tool, note: undefined });
 

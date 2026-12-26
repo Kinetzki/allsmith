@@ -21,6 +21,7 @@ const find = ({ counts }: CountsState, id: string) => counts.find(({ item }) => 
 /** How much is wrong with a circuit or board. Nothing as long as the app has not answered. */
 export const problemCountsOf = (id: string): ProblemCounts | undefined => find(store.get(), id);
 export const useProblemCounts = (id: string): ProblemCounts | undefined => useStore(store, (state) => find(state, id));
+export const useAllProblemCounts = (): ProblemCounts[] => useStore(store, ({ counts }) => counts);
 export const useCountsFailure = (): Failure | null => useStore(store, ({ failure }) => failure);
 
 const refresh = oneAtATime(async () => {

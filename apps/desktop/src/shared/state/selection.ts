@@ -1,5 +1,6 @@
 import type { BodyId, DimensionTarget, EdgeInfo, FaceInfo, FeatureId, InstanceId, Member, ShapeKind, ShapeRef } from "../contract";
-import { createStore, useStore } from "./store";
+import { useStoreOfActive } from "./pane";
+import { createStore } from "./store";
 
 /** A face or edge of the shown model. */
 export interface PickedShape {
@@ -38,9 +39,12 @@ interface SelectionState {
   request: PickRequest | null;
 }
 
-export const selection = createStore<SelectionState>({ shapes: [], component: null, feature: null, request: null });
+const AT_REST: SelectionState = { shapes: [], component: null, feature: null, request: null };
 
-export const useSelection = <S>(select: (state: SelectionState) => S): S => useStore(selection, select);
+/** What is selected in the active pane. */
+export const selection = createStore(AT_REST);
+
+export const useSelection = <S>(select: (state: SelectionState) => S): S => useStoreOfActive(selection, AT_REST, select);
 
 export const isSameRef = (a: ShapeRef, b: ShapeRef) =>
   a.kind === b.kind &&

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-interface Store<T> {
+export interface Store<T> {
   get(): T;
   set(change: Partial<T> | ((state: T) => Partial<T>)): void;
   subscribe(listener: () => void): () => void;

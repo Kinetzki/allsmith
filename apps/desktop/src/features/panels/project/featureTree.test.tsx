@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { holdBackChanges, pick, press, submit } from "../../../../test/support/form";
+import { holdBackChanges, pick, press, submit, turnTo } from "../../../../test/support/form";
 import { openSample, settle } from "../../../../test/support/open";
 import type { FakeBackend } from "../../../dev/fakeBackend";
 import { IDS } from "../../../dev/sample";
@@ -11,6 +11,7 @@ import { useSession } from "../../../shared/state/session";
 import { workspace } from "../../../shared/state/workspace";
 import { FeatureTree } from "./FeatureTree";
 import { HistoryControls } from "./HistoryControls";
+import { ModeTabs } from "./ModeTabs";
 import { ProjectBrowser } from "./ProjectBrowser";
 
 const HOSTILE = '<img src=x onerror="alert(1)"><b>Bold</b>';
@@ -21,6 +22,7 @@ function Tree() {
   return part ? (
     <>
       <HistoryControls run={(work) => void work()} />
+      <ModeTabs />
       <ProjectBrowser />
       <FeatureTree part={part} state={snapshot?.parts[part.id]} />
     </>
@@ -185,10 +187,14 @@ describe("T-PANEL-03 names from files", () => {
     fake.change("agent", [{ type: "rename_project", name: HOSTILE }], HOSTILE);
     const { container } = render(<Tree />);
     await settle();
-    expect(container.querySelector("img, b")).toBeNull();
-    expect(screen.getAllByText(HOSTILE).length).toBeGreaterThanOrEqual(8);
+    expect(screen.getAllByText(HOSTILE).length).toBeGreaterThanOrEqual(6);
     expect(screen.getByText(`${HOSTILE}.`)).toBeDefined();
     expect(screen.getByRole("button", { name: `Undo "${HOSTILE}" by an agent` })).toBeDefined();
+    for (const mode of ["Parts", "Assemblies", "Drawings"] as const) {
+      await turnTo(mode);
+      expect(within(screen.getByRole("region", { name: mode })).getAllByText(HOSTILE)).not.toEqual([]);
+      expect(container.querySelector("img, b")).toBeNull();
+    }
   });
 });
 
@@ -229,7 +235,7 @@ describe("the project list", () => {
     const fake = await open();
     const answerNext = holdBackChanges(fake);
     press("New part");
-    press("Bracket with pin");
+    await turnTo("Assemblies");
     await answerNext();
     expect(fake.revision).toBe(2);
     expect(workspace.get().document).toEqual({ type: "assembly", id: IDS.assembly });

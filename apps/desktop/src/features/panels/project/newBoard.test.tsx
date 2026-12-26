@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { noteAt, reasons } from "../../../../test/support/details";
 import { circuit, electronics, ITEMS } from "../../../../test/support/electronics";
-import { fill, press, submit, tick } from "../../../../test/support/form";
+import { fill, press, submit, tick, turnTo } from "../../../../test/support/form";
 import { changeAs, openSample, settle } from "../../../../test/support/open";
 import { id } from "../../../dev/sample";
 import type { Project, Shape } from "../../../shared/contract";
 import { workspace } from "../../../shared/state/workspace";
+import { ModeTabs } from "./ModeTabs";
 import { ProjectBrowser } from "./ProjectBrowser";
 
 const LAMP = id(570);
@@ -17,8 +18,13 @@ async function open(...changes: ((project: Project) => void)[]) {
     Object.assign(project, electronics());
     for (const change of changes) change(project);
   });
-  render(<ProjectBrowser />);
-  await settle();
+  render(
+    <>
+      <ModeTabs />
+      <ProjectBrowser />
+    </>,
+  );
+  await turnTo("Boards");
   return fake;
 }
 

@@ -23,7 +23,7 @@ function Panels() {
     <>
       <AssemblyToolbar {...common} />
       <AssemblyTree {...common} />
-      <BoxesLine />
+      <BoxesLine assembly={assembly.id} />
       <AssemblyTaskPanel {...common} onShowOnBoard={nowhere} />
     </>
   );

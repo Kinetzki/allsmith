@@ -134,6 +134,11 @@
   padding: 0 var(--gap-3) var(--gap-1) 0;
 }
 
+.fl-nothing {
+  padding: var(--gap-3);
+  color: var(--text-muted);
+}
+
 .fl-components {
   padding: 0 4px var(--gap-1);
 }
@@ -166,6 +171,10 @@
 
 .fl-components button:not(.ui-button):hover:not(:disabled) {
   background: var(--surface-hover);
+}
+
+.fl-components button[aria-current="true"] {
+  background: var(--surface-active);
 }
 
 .fl-components button:disabled {

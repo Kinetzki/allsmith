@@ -166,7 +166,7 @@ describe("a part that nothing uses", () => {
     await submit("Delete");
     await settle();
     expect(fake.applied.map(({ commands }) => commands)).toEqual([[{ type: "delete_footprint", footprint: HOUSING.id }]]);
-    expect(workspace.get().document).toMatchObject({ type: "part" });
+    expect(workspace.get().document).toMatchObject({ type: "board" });
   });
 
   it("is the only one that can", async () => {

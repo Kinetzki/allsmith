@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 import type { FakeBackend } from "../../src/dev/fakeBackend";
-import { BoardPane, BoardPanel, BoardToolbar } from "../../src/features/board";
-import { CircuitPane, CircuitPanel, CircuitToolbar } from "../../src/features/circuit";
+import { BoardPane, BoardPanel, BoardToolbar, BoardTree } from "../../src/features/board";
+import { CircuitPane, CircuitPanel, CircuitToolbar, CircuitTree } from "../../src/features/circuit";
 import { LibraryWindow } from "../../src/features/library";
 import type { Project, ProjectPart } from "../../src/shared/contract";
 import { boardOf, circuitOf } from "../../src/shared/model/lookup";
@@ -69,6 +69,7 @@ function Document() {
     return (
       <>
         <CircuitToolbar project={project} circuit={circuit} />
+        <CircuitTree project={project} circuit={circuit} />
         <CircuitPane project={project} circuit={circuit} />
         <CircuitPanel project={project} circuit={circuit} />
         <LibraryWindow onLeftOut={() => undefined} />
@@ -79,6 +80,7 @@ function Document() {
   return (
     <>
       <BoardToolbar project={project} board={board} />
+      <BoardTree project={project} board={board} />
       <BoardPane project={project} board={board} />
       <BoardPanel project={project} board={board} />
       <LibraryWindow onLeftOut={() => undefined} />
@@ -132,6 +134,11 @@ function contentOf(field: Field): string | boolean {
   return field instanceof HTMLInputElement && field.type === "checkbox" ? field.checked : field.value;
 }
 
+const rowsOfList = () => [...document.querySelectorAll(".fl-components button:not(.ui-button)")];
+
 /** The references in the list of components, from top to bottom. */
-export const listed = (): string[] =>
-  [...document.querySelectorAll(".fl-components button:not(.ui-button)")].map(({ textContent }) => textContent);
+export const listed = (): string[] => rowsOfList().map(({ textContent }) => textContent);
+
+/** Those of them that are marked as selected. */
+export const marked = (): string[] =>
+  rowsOfList().flatMap((row) => (row.getAttribute("aria-current") === "true" ? [row.textContent] : []));

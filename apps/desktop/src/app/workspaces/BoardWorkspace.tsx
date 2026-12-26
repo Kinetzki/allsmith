@@ -1,26 +1,32 @@
 import { useEffect } from "react";
 
-import { BoardPane, BoardPanel, BoardToolbar, placeOfProblem, showProblem } from "../../features/board";
+import { BoardPane, BoardPanel, BoardToolbar, BoardTree, placeOfProblem, showProblem } from "../../features/board";
 import { CheckedPanel, openTab } from "../../features/panels";
 import type { Board, Project } from "../../shared/contract";
 import { onDetailsWanted } from "../../shared/state/detailsRequest";
-import { Layout } from "./Layout";
+import type { Contents } from "./Layout";
 
-export function BoardWorkspace({ project, board }: { project: Project; board: Board }) {
+interface BoardProps {
+  project: Project;
+  board: Board;
+}
+
+export const boardContents = (project: Project, board: Board): Contents => ({
+  toolbar: <BoardToolbar project={project} board={board} />,
+  tree: <BoardTree project={project} board={board} />,
+  main: <BoardPane project={project} board={board} />,
+  panel: <CheckedBoardPanel project={project} board={board} />,
+});
+
+function CheckedBoardPanel({ project, board }: BoardProps) {
   useEffect(() => onDetailsWanted(() => openTab("details")), []);
   return (
-    <Layout
-      toolbar={<BoardToolbar project={project} board={board} />}
-      main={<BoardPane project={project} board={board} />}
-      panel={
-        <CheckedPanel
-          item={{ type: "board", id: board.id }}
-          placeOf={placeOfProblem}
-          onShow={(problem) => showProblem(project, board, problem)}
-        >
-          <BoardPanel project={project} board={board} />
-        </CheckedPanel>
-      }
-    />
+    <CheckedPanel
+      item={{ type: "board", id: board.id }}
+      placeOf={placeOfProblem}
+      onShow={(problem) => showProblem(project, board, problem)}
+    >
+      <BoardPanel project={project} board={board} />
+    </CheckedPanel>
   );
 }

@@ -29,7 +29,7 @@ afterAll(async () => {
 
 it("T-E2E-15: the picture follows when a component is moved and when that is undone", async () => {
   await app.click(await app.find("section[aria-label='Recent projects'] li button", "Blinker project"));
-  await app.find("[aria-label='Boards']");
+  await app.find("[aria-label='Modes'] button", "Boards");
   const { circuits, boards, symbols, footprints } = JSON.parse(readFileSync(SAMPLE, "utf8"));
   const commands = [
     ...symbols.map((symbol: object) => ({ type: "add_symbol", symbol })),
@@ -38,7 +38,8 @@ it("T-E2E-15: the picture follows when a component is moved and when that is und
     ...boards.map((board: object) => ({ type: "add_board", board })),
   ];
   await app.call("change_apply", { commands, label: "Add the sample" });
-  await app.click(await app.find("[aria-label='Boards'] button", boards[0].name));
+  await app.click(await app.find("[aria-label='Modes'] button", "Boards"));
+  await app.find("[aria-label='Boards'] [aria-current='true']", boards[0].name);
   const canvas = await app.find("main canvas");
   await app.click(await app.find("aside button", COMPONENT));
 

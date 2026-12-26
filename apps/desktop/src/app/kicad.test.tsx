@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { answer, callsOf, choose, dialog, start, startWithFlatView, text } from "../../test/support/app";
 import { board, electronics, ITEMS } from "../../test/support/electronics";
 import { drawScenes, lendRenderer } from "../../test/support/flat";
-import { submit } from "../../test/support/form";
+import { submit, turnTo } from "../../test/support/form";
 import type { FakeBackend } from "../dev/fakeBackend";
 import type { Command, OpenedKicad, Project } from "../shared/contract";
 
@@ -73,6 +73,7 @@ describe("a KiCad project", () => {
     await answer("Close");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(view()).toBe("Page Main");
+    await turnTo("Boards");
     expect(screen.getByRole("button", { name: "Blinker board" })).toBeDefined();
   });
 

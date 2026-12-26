@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
-import { DrawingPane, DrawingPanel, DrawingToolbar } from "../../src/features/drawing";
+import { DrawingPane, DrawingPanel, DrawingToolbar, ViewList } from "../../src/features/drawing";
 import type { Drawing, Project } from "../../src/shared/contract";
 import { useSession } from "../../src/shared/state/session";
 import { readable } from "./ids";
@@ -18,6 +18,7 @@ function Sheet() {
   return (
     <>
       <DrawingToolbar project={project} drawing={drawing} onExported={exported} />
+      <ViewList drawing={drawing} />
       <DrawingPane drawing={drawing} />
       <DrawingPanel project={project} drawing={drawing} />
     </>

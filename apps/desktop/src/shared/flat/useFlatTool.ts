@@ -4,6 +4,7 @@ import type { SceneRequest } from "../contract";
 import type { Vec2 } from "../geometry/vector";
 import type { Pointing } from "../renderer/useCanvasNavigation";
 import { clickItem, keepItems, useItemSelection } from "../state/itemSelection";
+import { useIsActivePane } from "../state/pane";
 import { isChanging } from "../state/session";
 import { useShortcuts } from "../ui";
 import type { FlatController } from "./FlatController";
@@ -38,6 +39,7 @@ interface ToolHandlers extends Pointing {
 
 /** Hands pointer and keys to the open tool, and shows what it wants to show. */
 export function useFlatTool(controller: FlatController | undefined, { request, has, withParts, tool }: ToolProps): ToolHandlers {
+  const isActive = useIsActivePane();
   const [hovered, setHovered] = useState<string>();
   const [hint, setHint] = useState<string>();
   const selected = useItemSelection((state) => state.selected);
@@ -83,7 +85,9 @@ export function useFlatTool(controller: FlatController | undefined, { request, h
   }, [controller, request, has, tool]);
   useEffect(() => controller?.onCamera(() => latest.current()), [controller]);
 
-  useEffect(() => keepItems(has), [has]);
+  useEffect(() => {
+    if (isActive) keepItems(has);
+  }, [has, isActive]);
   // Also with a new request, because opening another page forgets the highlight.
   useEffect(() => controller?.highlight(hovered, marked), [controller, hovered, marked, request]);
 

@@ -283,16 +283,17 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ### AppShell (modified) · Compact
 - Sends changed documents and changed pieces of a scene instead of the whole project; the event `job` carries progress; settings for the own library and KiCad's folder. The installer takes the router of an earlier version away before it brings its own (A256). **Failure behavior:** as in release 1.
 - `agent_access` holds both ways in: the pipe of each open project and the one port of the app, with its key in a file of its own. A call from the port goes to the project that is open at that moment (A261). A port that cannot be opened is shown in the settings, and the pipe works without it. The switch and the number are separate commands, so that a number typed right before the switch is used is not lost.
+- The window can be split into panes, each with a document of its own (D60). `workspace` keeps the active one and the others apart. What a pane that is only watched reads of tools and selection is always at rest, so that no view has to know about it.
 - Depends on: RoutingJobs, PartLibrary, McpHandler, AgentPort
 
 ### CircuitUI (new) · Compact
-- **Interface:** place, move, turn, mirror, delete, also the name or value of a component alone; wires, names, supply symbols, unused pins; pages; values and footprints; export as PDF. What a click is meant for is decided as in BoardUI (A257).
+- **Interface:** place, move, turn, mirror, delete, also the name or value of a component alone; wires, names, supply symbols, unused pins; pages; values and footprints; export as PDF. What a click is meant for is decided as in BoardUI (A257). The components of the circuit are listed in the left panel, what is selected stands in the right one (D59, A268).
 - **Failure behavior:** a refused change leaves the page as the session reports it, with the reason; for NETS_WOULD_JOIN it asks which name stays.
 - **Security:** names are shown as text, never as HTML.
 - Depends on: AppShell, Renderer
 
 ### BoardUI (new) · Compact
-- **Interface:** move, turn, flip, lock, and move the name or value of a component alone; tracks and vias; areas; outline, layers, rules, texts; router, suggested placement, factory export. One folder with a group of files for each tool. The Renderer tells what is drawn at a place; what a click there is meant for is decided here, only for selecting (A257).
+- **Interface:** move, turn, flip, lock, and move the name or value of a component alone; tracks and vias; areas; outline, layers, rules, texts; router, suggested placement, factory export. One folder with a group of files for each tool. The Renderer tells what is drawn at a place; what a click there is meant for is decided here, only for selecting (A257). Layers and components are listed in the left panel, what is selected stands in the right one (D59, A268).
 - **Failure behavior:** as CircuitUI. While the router works, editing is off and Stop is shown.
 - **Security:** input is validated again by ElectronicsModel; export paths come from the system's file dialog.
 - Depends on: AppShell, Renderer
@@ -304,9 +305,12 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Depends on: AppShell, Renderer
 
 ### PanelsUI (modified) · Compact
-- The tree shows circuits, boards, symbols and footprints. One list shows the problems of the open circuit or board; a click leads to the place, and the user can accept one with a note. Assemblies take boards, and the interference list has a third part, "height unknown".
+- A tab in the menu bar for each mode. The tree shows the documents of the open one, with symbols under the circuits and footprints under the boards (D59). One list shows the problems of the open circuit or board; a click leads to the place, and the user can accept one with a note. Assemblies take boards, and the interference list has a third part, "height unknown".
 - Opening a KiCad project, from the menu and the start page, with the list of what was left out; saving as KiCad; the schematic as PDF; the two folders of A149 in the settings.
 - The settings open the port for agents and show what an agent program has to be told (A258 to A263).
+
+### DrawingUI (modified) · Compact
+- The left panel lists the views of the open drawing (D59). A click selects one, a view that cannot be drawn is marked with the reason (A268).
 
 ### ViewportUI (modified) · Compact
 - A click on a component shows its reference and value. Stand-in boxes look different from real shapes.
@@ -371,7 +375,7 @@ sequenceDiagram
 
 ## Accepted defaults
 
-The owner confirmed A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25 and A253 to A257 on 2026-12-26. A171 to A186 come from an independent review after the first confirmation, whose other findings are corrected in place. The rest came with building: KiCad's projects (A187 to A199), schematics and checks (A200 to A209), agents and window (A210 to A213, A219), boards in cases (A214 to A218, A227 to A231, A250), tracks, rules and areas (A220 to A223, A240, A242), saving as KiCad (A224 to A226, A252), drawing schematics (A232 to A236, A239), nets (A237, A238), placement (A241, A251), the router program (A243), own parts (A244 to A246, A248), the tools for tracks and drawings (A247, A249), the gaps that were left after building (A253 to A257).
+The owner confirmed A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, A253 to A257 on 2026-12-26 and A264 to A268 on 2026-12-27. A171 to A186 come from an independent review after the first confirmation, whose other findings are corrected in place. The rest came with building: KiCad's projects (A187 to A199), schematics and checks (A200 to A209), agents and window (A210 to A213, A219), boards in cases (A214 to A218, A227 to A231, A250), tracks, rules and areas (A220 to A223, A240, A242), saving as KiCad (A224 to A226, A252), drawing schematics (A232 to A236, A239), nets (A237, A238), placement (A241, A251), the router program (A243), own parts (A244 to A246, A248), the tools for tracks and drawings (A247, A249), the gaps that were left after building (A253 to A257).
 
 | ID | Default |
 |---|---|
@@ -518,3 +522,8 @@ The owner confirmed A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25 and A
 | A255 | The name and the value of a component are things to point at by themselves. Alone they can be moved and turned, also those of a locked component, and from then on they keep that place to their component. Delete hides them. The details of the component show them again. Their own details put them back to the place that the symbol or footprint has for them, and change what they say, on a board only for a footprint without a component. A rectangle selects components, not their texts. A text changes the side of the board only with its component, and as long as that lies beside the board, both are one thing |
 | A256 | The installer removes the router of an earlier version as a whole before it brings its own. It does so only in a folder that holds a router of allsmith, and not before a running allsmith is closed. Nothing else in the folder is touched |
 | A257 | Where nothing but a copper area or a keep-out is drawn on a board, a click is meant for the smallest thing around that place: a text between its letters, a footprint between its pads, or the area. So both can be taken hold of on a board that is covered with copper. On a page, the place between the letters belongs to the text where nothing is drawn. Everything else stays as in A192, and a tool that asks what lies there, such as for the net of a new area, sees only what is drawn |
+| A264 | There are at most four panes. A new one shows the same document as the one it was split from, and it is active. A divider can be dragged until a side has 15% of the room. Closing a pane gives its room to its neighbour |
+| A265 | A press with the left button makes a pane active and goes on to do there what it always does. The wheel and the other buttons only move the camera, so that the user can look around without leaving a tool. Whoever turns to another pane puts away what is in the hand; a sketch or form is open again on the way back, without what had been typed |
+| A266 | Each pane has its own way of looking at a document: camera, page of a circuit, layers and grid of a board. A new pane starts with those of the one it was split from, except for the camera |
+| A267 | The split belongs to the window and not to the project. It is not saved, and another project starts with one pane |
+| A268 | What is selected in the picture is marked in the list on the left. While nothing is selected, the right panel of a circuit or board says how to get to details. A click on a view in the list of a drawing selects it and puts away the open tool |

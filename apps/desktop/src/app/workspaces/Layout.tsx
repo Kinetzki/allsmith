@@ -1,25 +1,34 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { ProjectBrowser } from "../../features/panels";
 import { AgentBanner } from "../AgentBanner";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { RouterBanner } from "../RouterBanner";
 
-interface LayoutProps {
+/** All that belongs to a document. Each part is only drawn where the window has a place for it. */
+export interface Contents {
   toolbar?: ReactNode;
-  /** Below the project, such as the steps of a part. */
+  /** Below the documents of the open mode, such as the steps of a part. */
   tree?: ReactNode;
   main: ReactNode;
   panel?: ReactNode;
 }
 
-/** Tools on top, the project on the left, the open document in the middle, its details on the right. */
-export function Layout({ toolbar, tree, main, panel }: LayoutProps) {
+interface LayoutProps extends Omit<Contents, "main"> {
+  /** What toolbar and panels are about. Nothing in them is left when that changes. */
+  subject: string;
+  children: ReactNode;
+}
+
+/** Tools on top, the documents of the open mode on the left, the panes in the middle, details on the right. */
+export function Layout({ subject, toolbar, tree, panel, children }: LayoutProps) {
   return (
     <div className="ap-workspace">
-      <div className="ap-toolbar">{toolbar}</div>
+      <div className="ap-toolbar">
+        <Fragment key={subject}>{toolbar}</Fragment>
+      </div>
       <aside className="ap-side ap-left" aria-label="Project and steps">
-        <ErrorBoundary area="The project panel">
+        <ErrorBoundary key={subject} area="The project panel">
           <ProjectBrowser />
           {tree}
         </ErrorBoundary>
@@ -29,12 +38,12 @@ export function Layout({ toolbar, tree, main, panel }: LayoutProps) {
           <RouterBanner />
           <AgentBanner />
         </div>
-        <div className="ap-document">
-          <ErrorBoundary area="The view">{main}</ErrorBoundary>
-        </div>
+        {children}
       </main>
       <aside className="ap-side ap-right" aria-label="Details">
-        <ErrorBoundary area="The details panel">{panel}</ErrorBoundary>
+        <ErrorBoundary key={subject} area="The details panel">
+          {panel}
+        </ErrorBoundary>
       </aside>
     </div>
   );

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { memberId } from "../../shared/model/members";
 import type { Pick } from "../../shared/renderer/types";
+import { useIsActivePane } from "../../shared/state/pane";
 import { clickShape, keepComponent, relocateShapes, selectComponent, useSelection } from "../../shared/state/selection";
 import { useStore } from "../../shared/state/store";
 import { topology } from "../../shared/state/topology";
@@ -24,6 +25,7 @@ interface PickingProps {
 
 /** Turns pointer positions into selected faces, edges and components on boards, and highlights them. */
 export function usePicking({ controller, document, updates, isCovered }: PickingProps) {
+  const isActivePane = useIsActivePane();
   const [hover, setHover] = useState<Pick>();
   const shapes = useSelection((state) => state.shapes);
   const component = useSelection((state) => state.component);
@@ -34,10 +36,10 @@ export function usePicking({ controller, document, updates, isCovered }: Picking
   const chosen = request?.chosen;
 
   useEffect(() => {
-    if (!document) return;
+    if (!document || !isActivePane) return;
     relocateShapes((shape) => relocate(shape, document));
     keepComponent((one) => isStillThere(one, document));
-  }, [document, topologies, updates]);
+  }, [document, topologies, updates, isActivePane]);
 
   useEffect(() => {
     if (!controller || !document) return;

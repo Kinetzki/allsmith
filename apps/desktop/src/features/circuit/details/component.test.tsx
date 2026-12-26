@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { enter, noteAt, reasons, rows } from "../../../../test/support/details";
 import { draftAs, sentEdits, sentLabels, sentSteps, shownCircuit } from "../../../../test/support/drawing";
 import { CIRCUIT, ITEMS, pin, symbol } from "../../../../test/support/electronics";
-import { click, fields, listed, open } from "../../../../test/support/flat";
+import { click, fields, open } from "../../../../test/support/flat";
 import { fill, holdBack, press, submit, tick } from "../../../../test/support/form";
 import { isLibraryOpen, takeFromLibrary } from "../../../../test/support/library";
 import { mouseOver } from "../../../../test/support/mouse";
@@ -263,7 +263,7 @@ describe("T-CIRCUITUI-01: units that stand on no page", () => {
     expect(screen.getByText("Unit B stands on no page.")).toBeDefined();
     expect(screen.getByRole("button", { name: "Place it" })).toBeDefined();
     await click(renderer, undefined);
-    expect(listed()).toHaveLength(3);
+    expect(fields()).toEqual([]);
     expect(screen.queryByText(/on no page/)).toBeNull();
   });
 });

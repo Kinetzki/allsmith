@@ -1,9 +1,18 @@
-import { HistoryControls } from "../features/panels";
+import { HistoryControls, ModeTabs } from "../features/panels";
 import { Icon } from "../shared/icons/Icon";
+import { panesIn } from "../shared/model/paneLayout";
 import { clearItems } from "../shared/state/itemSelection";
 import { clearSelection } from "../shared/state/selection";
 import { redo, undo, useSession } from "../shared/state/session";
-import { type DocumentRef, endTask, useDocument, workspace } from "../shared/state/workspace";
+import {
+  type DocumentRef,
+  endTask,
+  MOST_PANES,
+  splitView,
+  useDocument,
+  usePaneLayout,
+  workspace,
+} from "../shared/state/workspace";
 import { IconButton, Menu, type MenuEntry, useShortcuts } from "../shared/ui";
 import {
   exportFactoryFiles,
@@ -76,6 +85,8 @@ export function MenuBar() {
             onClick={() => void saveProject()}
           />
           <HistoryControls run={run} />
+          <ModeTabs />
+          <SplitButtons />
           <p className="ap-title">
             {snapshot.project.name}
             {snapshot.dirty && <span className="ap-dirty" title="Unsaved changes" />}
@@ -124,6 +135,26 @@ function FileMenu({ isOpen }: { isOpen: boolean }) {
     { type: "item", label: "Exit", run: () => void closeWindow() },
   ];
   return <Menu label="File" accessibleName="File" entries={entries} />;
+}
+
+function SplitButtons() {
+  const isFull = panesIn(usePaneLayout()).length >= MOST_PANES;
+  return (
+    <>
+      <IconButton
+        icon="split_right"
+        label="Split the view to the right"
+        disabled={isFull}
+        onClick={() => splitView("row")}
+      />
+      <IconButton
+        icon="split_down"
+        label="Split the view downwards"
+        disabled={isFull}
+        onClick={() => splitView("column")}
+      />
+    </>
+  );
 }
 
 /** Visible as long as agents are let in, so that the user never forgets it. */

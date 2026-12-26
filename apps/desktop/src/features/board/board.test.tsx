@@ -1,9 +1,9 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { piecesBeside, piecesOf } from "../../../test/support/boardPage";
 import { BOARD, board, captionsOf, component, ITEMS, loose, placement } from "../../../test/support/electronics";
-import { click, facts, fields, listed, open, picture } from "../../../test/support/flat";
+import { click, facts, fields, listed, marked, open, picture } from "../../../test/support/flat";
 import { press, submit } from "../../../test/support/form";
 import { changeAs } from "../../../test/support/open";
 import type { Area, Command, Project, Shape } from "../../shared/contract";
@@ -33,7 +33,10 @@ const keepout: Area = {
   kind: { type: "keepout", forbids: { tracks: true, vias: true, pads: false, areas: true, components: false } },
 };
 
-const titles = () => screen.getAllByRole("heading", { level: 3 }).map(({ textContent }) => textContent);
+const titles = () =>
+  within(screen.getByRole("region", { name: /^Selection/ }))
+    .getAllByRole("heading", { level: 3 })
+    .map(({ textContent }) => textContent);
 
 const withR1 = (content: Partial<ReturnType<typeof component>>) => ({ circuits }: Project) => {
   Object.assign(circuits[0]?.components[2] ?? {}, content);
@@ -287,6 +290,18 @@ describe("the components on a board", () => {
     await submit(row);
     expect(renderer.last("show")).toEqual([...place, false]);
     expect(renderer.last("setHighlight")?.[1]).toEqual(pieces);
+  });
+
+  it("T-PANEL-13 stay listed while something is selected, and the selected ones are marked", async () => {
+    const { renderer } = await open(BOARD);
+    expect(marked()).toEqual([]);
+    await click(renderer, `component:${ITEMS.r1}`);
+    await click(renderer, `loose:${ITEMS.hole}`, { ctrlKey: true });
+    expect(listed()).toEqual(["R2 330", "R10 1k", "H1 M3", "R1 10k"]);
+    expect(marked()).toEqual(["H1 M3", "R1 10k"]);
+    await click(renderer, undefined);
+    expect(marked()).toEqual([]);
+    expect(screen.getByText(/^Select something in the picture/)).toBeDefined();
   });
 
   it("are found among everything when they have no place yet", async () => {

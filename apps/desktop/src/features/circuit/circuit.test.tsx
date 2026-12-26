@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { BOARD, CIRCUIT, captionsOf, circuit, component, ITEMS, onPage, page, pin, symbol } from "../../../test/support/electronics";
-import { click, facts, fields, listed, open, picture } from "../../../test/support/flat";
+import { click, facts, fields, listed, marked, open, picture } from "../../../test/support/flat";
 import { fill, press, submit } from "../../../test/support/form";
 import { changeAs, settle } from "../../../test/support/open";
 import type { FakeBackend } from "../../dev/fakeBackend";
@@ -208,14 +208,14 @@ describe("the details of what is selected on a page", () => {
     expect(view.container.querySelector("img, b")).toBeNull();
   });
 
-  it("tells about all of several, and goes back to the list when nothing is selected", async () => {
+  it("tells about all of several, and how to get there when nothing is selected", async () => {
     const { renderer } = await open(CIRCUIT);
     await click(renderer, `label:${ITEMS.label}`);
     await click(renderer, `wire:${ITEMS.wire}`, { ctrlKey: true });
     expect(screen.getByRole("region", { name: "Selection (2)" })).toBeDefined();
     expect(screen.getAllByRole("heading", { level: 3 }).map(({ textContent }) => textContent)).toEqual(["Net name", "Wire"]);
     press("Clear the selection");
-    expect(listed()).toHaveLength(3);
+    expect(screen.getByText(/^Select something in the picture/)).toBeDefined();
   });
 
   it("follows changes to what is selected, and lets go of what is gone", async () => {
@@ -283,6 +283,26 @@ describe("the list of components", () => {
     expect(fields()[0]).toEqual(["Reference", "R1"]);
     press("Clear the selection");
     expect(listed()).toEqual(["R1 10k", "R10 1k"]);
+  });
+
+  it("T-PANEL-13 stays while something is selected, and marks the components of it", async () => {
+    const { renderer } = await open(CIRCUIT);
+    expect(marked()).toEqual([]);
+    await click(renderer, `unit:${ITEMS.r1}:1`);
+    expect(listed()).toEqual(["R1 10k", "R2 330", "R10 1k"]);
+    expect(marked()).toEqual(["R1 10k"]);
+    await click(renderer, `wire:${ITEMS.wire}`, { ctrlKey: true });
+    expect(marked()).toEqual(["R1 10k"]);
+    await click(renderer, `pin:${ITEMS.r1}:1`);
+    expect(marked()).toEqual([]);
+  });
+
+  it("T-PANEL-13 marks a component that is chosen in it, also with a filter", async () => {
+    await open(CIRCUIT);
+    fill("Filter the components", "R1");
+    await submit("R1 10k");
+    expect([listed(), marked()]).toEqual([["R1 10k", "R10 1k"], ["R1 10k"]]);
+    expect(fields()[0]).toEqual(["Reference", "R1"]);
   });
 
   it("shows all of a large symbol", async () => {

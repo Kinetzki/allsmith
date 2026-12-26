@@ -13,7 +13,7 @@ const heading = () => within(dialog()).getByRole("heading", { level: 2 }).textCo
 /** Opens the symbol of the resistors from the tree. */
 async function openResistor() {
   const { fake } = await startWithFlatView(onlyElectronics());
-  press("Show symbols and footprints");
+  press("Show symbols");
   lendRenderer();
   await submit("Resistor");
   await settle();

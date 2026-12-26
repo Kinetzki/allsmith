@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { answer, choose, dialog, onlyElectronics, start, startWithFlatView, text } from "../../test/support/app";
 import { BOARD, CIRCUIT } from "../../test/support/electronics";
-import { holdBack, press, submit } from "../../test/support/form";
+import { holdBack, press, turnTo } from "../../test/support/form";
 import { settle } from "../../test/support/open";
 import { OPEN, spoil } from "../../test/support/problems";
 import type { FakeBackend } from "../dev/fakeBackend";
@@ -32,7 +32,7 @@ function offered(...entries: string[]): string[] {
 
 async function open(document: "Blinker" | "Blinker board"): Promise<FakeBackend> {
   const { fake } = await startWithFlatView(onlyElectronics());
-  await submit(document);
+  await turnTo(document === "Blinker" ? "Circuits" : "Boards");
   return fake;
 }
 

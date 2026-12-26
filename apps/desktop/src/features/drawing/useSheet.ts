@@ -5,14 +5,25 @@ import { backend } from "../../shared/ipc/backend";
 import { type Failure, toFailure } from "../../shared/ipc/failure";
 import { useSession } from "../../shared/state/session";
 import { createStore, useStore } from "../../shared/state/store";
+import { shownDocuments } from "../../shared/state/workspace";
 
 interface SheetState {
-  drawing: DrawingId | null;
-  sheet: RenderedSheet | undefined;
+  sheet?: RenderedSheet;
   failure: Failure | null;
 }
 
-const rendered = createStore<SheetState>({ drawing: null, sheet: undefined, failure: null });
+const rendered = createStore<{ sheets: Record<DrawingId, SheetState> }>({ sheets: {} });
+
+/** A sheet can be large, so only those that can be seen are kept. */
+function keep(drawing: DrawingId, change: SheetState): void {
+  const seen = new Set([drawing, ...shownDocuments().map(({ id }) => id)]);
+  rendered.set(({ sheets }) => ({
+    sheets: {
+      ...Object.fromEntries(Object.entries(sheets).filter(([id]) => seen.has(id))),
+      [drawing]: { ...sheets[drawing], ...change },
+    },
+  }));
+}
 
 /** Renders the drawing whenever the project changes. After a failure the last good sheet stays. */
 export function useSheetUpdates(drawing: DrawingId): void {
@@ -20,11 +31,10 @@ export function useSheetUpdates(drawing: DrawingId): void {
   const epoch = useSession((state) => state.epoch);
   useEffect(() => {
     if (revision === undefined) return;
-    if (rendered.get().drawing !== drawing) rendered.set({ drawing, sheet: undefined, failure: null });
     let isCurrent = true;
     backend.query.drawing(drawing).then(
-      ({ sheet }) => isCurrent && rendered.set({ sheet, failure: null }),
-      (cause: unknown) => isCurrent && rendered.set({ failure: toFailure(cause) }),
+      ({ sheet }) => isCurrent && keep(drawing, { sheet, failure: null }),
+      (cause: unknown) => isCurrent && keep(drawing, { failure: toFailure(cause) }),
     );
     return () => {
       isCurrent = false;
@@ -33,6 +43,7 @@ export function useSheetUpdates(drawing: DrawingId): void {
 }
 
 export const useSheet = (drawing: DrawingId): RenderedSheet | undefined =>
-  useStore(rendered, (state) => (state.drawing === drawing ? state.sheet : undefined));
+  useStore(rendered, ({ sheets }) => sheets[drawing]?.sheet);
 
-export const useSheetFailure = (): Failure | null => useStore(rendered, (state) => state.failure);
+export const useSheetFailure = (drawing: DrawingId): Failure | null =>
+  useStore(rendered, ({ sheets }) => sheets[drawing]?.failure ?? null);

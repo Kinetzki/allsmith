@@ -3,9 +3,9 @@ import { AssemblyTaskPanel, AssemblyToolbar, AssemblyTree, BoxesLine } from "../
 import { ViewportPane } from "../../features/viewport";
 import type { Assembly, BoardId, Snapshot } from "../../shared/contract";
 import { openDocument } from "../../shared/state/workspace";
-import { Layout } from "./Layout";
+import type { Contents } from "./Layout";
 
-export function AssemblyWorkspace({ snapshot, assembly }: { snapshot: Snapshot; assembly: Assembly }) {
+export function assemblyContents(snapshot: Snapshot, assembly: Assembly): Contents {
   const { project } = snapshot;
   const state = snapshot.assemblies[assembly.id];
   const showOnBoard = (id: BoardId, item: string) => {
@@ -14,20 +14,18 @@ export function AssemblyWorkspace({ snapshot, assembly }: { snapshot: Snapshot; 
     openDocument({ type: "board", id });
     showComponent(project, board, item);
   };
-  return (
-    <Layout
-      toolbar={<AssemblyToolbar project={project} assembly={assembly} />}
-      tree={<AssemblyTree project={project} assembly={assembly} state={state} />}
-      main={
-        <div className="ap-lined">
-          <BoxesLine />
-          <ViewportPane
-            document={{ type: "assembly", id: assembly.id }}
-            emptyHint={assembly.instances.length === 0 ? "Insert a part to start." : undefined}
-          />
-        </div>
-      }
-      panel={<AssemblyTaskPanel project={project} assembly={assembly} state={state} onShowOnBoard={showOnBoard} />}
-    />
-  );
+  return {
+    toolbar: <AssemblyToolbar project={project} assembly={assembly} />,
+    tree: <AssemblyTree project={project} assembly={assembly} state={state} />,
+    main: (
+      <div className="ap-lined">
+        <BoxesLine assembly={assembly.id} />
+        <ViewportPane
+          document={{ type: "assembly", id: assembly.id }}
+          emptyHint={assembly.instances.length === 0 ? "Insert a part to start." : undefined}
+        />
+      </div>
+    ),
+    panel: <AssemblyTaskPanel project={project} assembly={assembly} state={state} onShowOnBoard={showOnBoard} />,
+  };
 }

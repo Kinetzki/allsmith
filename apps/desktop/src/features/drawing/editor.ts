@@ -1,7 +1,8 @@
 import type { Command, DimensionId, Drawing, ModelRef, ViewDirection, ViewId } from "../../shared/contract";
 import { type Failure, toFailure } from "../../shared/ipc/failure";
+import { useStoreOfActive } from "../../shared/state/pane";
 import { apply, session } from "../../shared/state/session";
-import { createStore, useStore } from "../../shared/state/store";
+import { createStore } from "../../shared/state/store";
 import { deleteItem } from "./model/commands";
 import type { RoundStyle } from "./model/dimensions";
 import type { ViewEdge } from "./model/edges";
@@ -26,7 +27,7 @@ interface EditorState {
 const INITIAL: EditorState = { tool: { type: "select" }, selected: null, failure: null };
 
 export const editor = createStore<EditorState>(INITIAL);
-export const useEditor = <S>(select: (state: EditorState) => S): S => useStore(editor, select);
+export const useEditor = <S>(select: (state: EditorState) => S): S => useStoreOfActive(editor, INITIAL, select);
 
 export const resetEditor = () => editor.set(INITIAL);
 export const chooseTool = (tool: DrawingTool) => editor.set({ tool, failure: null });

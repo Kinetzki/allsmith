@@ -64,6 +64,8 @@ export const ICON_PATHS = {
   edit: "M3 13l.7-2.8L11 3l2 2-7.2 7.3z",
   delete: "M3 4.5h10M6 4.5V2.5h4v2M4.5 4.5l.5 9h6l.5-9M6.8 7v4M9.2 7v4",
   close: "M4 4l8 8M12 4l-8 8",
+  split_right: "M2 2.5h12v11H2zM8 2.5v11M11 6.5v3M9.5 8h3",
+  split_down: "M2 2.5h12v11H2zM2 8h12M8 9.3v3M6.5 10.8h3",
   check: "M3 8.5 6.5 12 13 4.5",
   chevron_down: "M4 6l4 4 4-4",
   chevron_right: "M6 4l4 4-4 4",

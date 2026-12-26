@@ -13,7 +13,7 @@ export function Amount({ severity, amount }: { severity: Problem["severity"]; am
 }
 
 /** Such as `3 errors, 2 warnings`. Empty when nothing is wrong. */
-export const amountsInWords = ({ errors, warnings }: ProblemCounts): string =>
+export const amountsInWords = ({ errors, warnings }: Pick<ProblemCounts, "errors" | "warnings">): string =>
   countsInWords([
     [errors, "error"],
     [warnings, "warning"],

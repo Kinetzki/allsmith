@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { callsOf, choose, shortcut, start, text } from "../../test/support/app";
-import { fill, press, submit } from "../../test/support/form";
+import { fill, press, submit, turnTo } from "../../test/support/form";
 import { settle } from "../../test/support/open";
 import { IDS } from "../dev/sample";
 import { openDocument, startTask, workspace } from "../shared/state/workspace";
@@ -175,8 +175,9 @@ describe("the window", () => {
     const chosen = workspace.get();
     finish();
     await settle();
-    expect(screen.getByRole("button", { name: "Motor" })).toBeDefined();
     expect(workspace.get()).toEqual(chosen);
+    await turnTo("Parts");
+    expect(screen.getByRole("button", { name: "Motor" })).toBeDefined();
   });
 
   it("follows the chosen appearance and unit", async () => {

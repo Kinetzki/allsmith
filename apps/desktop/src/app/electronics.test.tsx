@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { onlyElectronics, start, startWithFlatView } from "../../test/support/app";
 import { board, circuit, electronics, ITEMS, page } from "../../test/support/electronics";
-import { click, fields, listed } from "../../test/support/flat";
-import { submit } from "../../test/support/form";
+import { click, fields } from "../../test/support/flat";
+import { submit, turnTo } from "../../test/support/form";
 import { key, mouseOver } from "../../test/support/mouse";
 import { changeAs } from "../../test/support/open";
 import { openTab } from "../../test/support/problems";
@@ -47,7 +47,7 @@ describe("circuits and boards in the window", () => {
     await changeAs(fake, "agent", [{ type: "delete_circuit", circuit: ITEMS.circuit }]);
     expect(view()).toBe(BOARD);
     await changeAs(fake, "agent", [{ type: "delete_board", board: ITEMS.board }]);
-    expect(screen.getByText("Add a part with the plus sign on the left to start modelling.")).toBeDefined();
+    expect(screen.getByText("A board needs a circuit. Add one under Circuits first.")).toBeDefined();
   });
 
   it("clear their selection with Escape", async () => {
@@ -55,13 +55,13 @@ describe("circuits and boards in the window", () => {
     await click(renderer, `unit:${ITEMS.r1}:1`);
     expect(fields()[0]).toEqual(["Reference", "R1"]);
     fireEvent.keyDown(screen.getByRole("application"), { key: "Escape" });
-    expect(listed()).toHaveLength(3);
+    expect(fields()).toEqual([]);
     expect(renderer.last("setHighlight")?.[1]).toEqual([]);
   });
 
   it("leave Escape to the tool that has something in hand, on a page and on a board", async () => {
     await startWithFlatView(onlyElectronics());
-    await submit("Blinker board");
+    await turnTo("Boards");
     const pressed = (name: string) => row(name).getAttribute("aria-pressed");
     await key("x");
     expect(pressed("Track")).toBe("true");
@@ -88,14 +88,14 @@ describe("circuits and boards in the window", () => {
   it("end the selection when another document is opened", async () => {
     const { renderer } = await startWithFlatView(onlyElectronics());
     await click(renderer, `unit:${ITEMS.r1}:1`);
-    await submit("Blinker board");
-    await submit("Blinker");
-    expect(listed()).toHaveLength(3);
+    await turnTo("Boards");
+    await turnTo("Circuits");
+    expect(fields()).toEqual([]);
   });
 
-  it.each(["Blinker", "Blinker board"])("offer no export of solids for %s", async (name) => {
+  it.each(["Circuits", "Boards"] as const)("offer no export of solids for %s", async (mode) => {
     await startWithFlatView(onlyElectronics());
-    await submit(name);
+    await turnTo(mode);
     fireEvent.click(row("File"));
     const disabled = ["Export STEP…", "Export STL…", "Import STEP into this part…"].map(
       (entry) => screen.getByText(entry).closest("button")?.disabled,
