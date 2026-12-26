@@ -42,6 +42,9 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-READER-05 | a model with something that is not on the list | read | MODEL_REFUSED with line and statement; the other models of the file stay usable | digital `U`; special `A`; encrypted text; unknown function | unit | R42, A319 |
 | T-READER-06 | a model that uses another | read | the other comes along; when it is not in the file, a refusal that names it | through two steps; in a circle | unit | R42, A319 |
 | T-READER-07 | a file at the edge of what is reasonable | read | refused with the reason, within 1 s, without a crash | 2 MB and one byte; 100,000 levels of brackets; no line end; zeros; empty | unit | Q22, A319 |
+| T-READER-08 | shorthand of PSpice, and starting voltages inside a model | read | written in full, with the same meaning; the starting voltages stay | `.param a 1`; `PARAMS: a 1 b 2` over several lines; `V(a)<0 .5` in a formula; not joined: node `0` before a gain of `.45`; `.ic`; `.nodeset` | unit | R42, A350, A351 |
+| T-READER-09 | a formula with `exp` | read, and simulated with the real simulator | the calculated value at x = 1, 14, 15, 40 and 80, within 0.01 % | in a `.func`; one inside another; in capitals; not touched: `EXP(…)` as the shape of a source | integration | R42, A351 |
+| T-READER-10 | a file that uses a value it does not define, and one that declares a value with a preset | read | the first is listed as needed, the second with its preset | used in a `.param`; in a part inside; not listed: `TEMP`, `TIME`, names of nodes | unit | R42, A352 |
 
 ## ModelMaker
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -80,6 +83,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-SESSION-42 | a model that is refused, a file outside the project, or a revision that is out of date | an agent adds it | typed error, and document, revision and undo steps stay as they were | | integration | R42, R14, A19, D20 |
 | T-SESSION-43 | an agent and a user | each adds a part with its model to the own library | the agent is refused, the user is not | | integration | R49, D78 |
 | T-SESSION-44 | a KiCad project, or a part of the library, of which one model is refused | opened; added | everything else is there, the component has no model, and the refusal is listed with its line | pins that do not match | integration | R48, D77, A327 |
+| T-SESSION-45 | a model that needs a value from outside | it is added | without the value MODEL_REFUSED naming it, nothing changed; with it, the number is kept with the model after saving and opening | a value that is not a number; a preset that is changed; a name that the model does not know | integration | R42, A352 |
 
 ## DeckWriter
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -100,6 +104,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-DECK-14 | a circuit that has been simulated | symbols are moved; the change of a value is undone; a value is changed | the same text; the same text; another text | page added; title changed; track laid | unit | R43, D75, A302 |
 | T-DECK-15 | a calculation over time | written | the largest step is the smaller one of 1/1000 of the time and 1/50 of the shortest period; more than 2 million steps, or more than 1 GB for all curves, are TOO_MANY_STEPS, saying which time would fit | sine; pulse with a short edge; own step; no source that changes | unit | R40, A310 |
 | T-DECK-16 | a model in the project that was changed by hand | written | MODEL_REFUSED with the line, nothing is run | `.control` block; `.include` | unit | Q22, D74 |
+| T-DECK-17 | a circuit with a model from a file | written for "at rest" and "over frequency" | a second text that switches everything on from zero; the voltages found that way as the start of the calculation over frequency | without such a model: one text, as before; a model of data sheet values: one text | unit | R41, A353 |
 
 ## RunPlanner
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -132,6 +137,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-METER-06 | a measurement at a held net, or at one that touches a component left out | judged | the first has no value; the second is judged and names the component | | unit | R43, A306, A307 |
 | T-METER-07 | a curve of a million points with one narrow peak | thinned to 200 and to 2,000 points, whole and in part | peak and lowest point are kept with their times, within 0.05 s | fewer points than asked for; a part between two points | unit | R47, Q24, A312 |
 | T-METER-08 | the measurements of several runs | put together | lowest and highest value, each with the run it comes from, and how many passed | a run without a value counts as not passed | unit | R45, R46, A314 |
+| T-METER-09 | a state at rest found by the simulator, and one after switching on | compared | up to 1 % apart the first counts, otherwise the second, with a note; still changing by more than 0.1 %: neither | the simulator found none; a net at 0 V; exactly 1 % | unit | R43, A353 |
 
 ## SimulatorClient
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -160,6 +166,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-SIMJOB-12 | a simulation that takes longer than 10 minutes | time passes | stopped, with the reason | with a clock that is played | unit | A323 |
 | T-SIMJOB-13 | a sweep of which one run fails | simulated | the failed run is listed with its value, the others count; when all fail, it has failed | | unit | R45, Q21 |
 | T-SIMJOB-14 | a sweep of which three runs are done | stopped | these three are kept, marked as incomplete, and no limit counts as passed | random; extremes | unit | R45, R46, A323, A314 |
+| T-SIMJOB-15 | a circuit with a model from a file | simulated at rest and over frequency | both ways are run, and the result says which one counted; over frequency, a simulator that does not stay at the state after switching on gives no result, with the reason | settled after 20 ms; after 0.2 s; never; stopped in between | unit | R43, Q21, A353 |
 
 ## RouterClient
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -242,6 +249,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-E2E-25 | crash while simulating | unsaved work and a running simulation | the app is killed and opened again | the work is offered again, and no simulator is left running | e2e | Q1, Q21 |
 | T-E2E-26 | a large circuit | 300 resistors and capacitors | simulated over 20,000 steps | the result is there within 5 s | e2e | Q20 |
 | T-E2E-27 | the 11 demos of F52 | opened from KiCad's folder | simulated by us and by KiCad's own simulator | the same net voltages within 1 %: at rest, over time, over frequency | contract | Q23, R48 |
+| T-E2E-28 | models of our own that behave like those of F54 and F55 | a diode written as a formula at 6 A; a regulator that can also stay off; an op-amp with a gain of 10 | simulated by an agent | the diode has the calculated voltage, the regulator is on, the op-amp gives 10 times its input, each within 1 % | e2e | R42, R43, A351, A353 |
 
 ## Coverage
 
@@ -250,9 +258,9 @@ Which tests cover which requirement, without the `T-` in front.
 | | Processes | Documents | Library | Storage | Session | Simulation | Routing | Agent | Desktop | Cross-component |
 |---|---|---|---|---|---|---|---|---|---|---|
 | R40 | HELPER-01 | ELEC-26 |  |  |  | DECK-01, 03, 15, PLAN-01, RAW-01, 03, SIM-01, 02, SIMJOB-01, 02 |  |  | SHELL-20, SIMUI-01 | SEAM-60, 62, 65, 66, E2E-20, 21, 24 |
-| R41 |  | ELEC-20, 21, 22, 23, DOC-23 |  |  |  | DECK-01, 02, 10, 11 |  | TOOLS-24 | SIMUI-06, 08 | E2E-21 |
-| R42 |  | ELEC-24, 25, DOC-21, 22 | READER-01, 02, 03, 05, 06, MAKEMODEL-01, 02, 03, 04, KICAD-20, LIB-20 | STORE-20 | SESSION-40, 41, 42 | DECK-07, 08, 09 |  | TOOLS-23 | CIRCUITUI-10, 12, PANEL-20 | SEAM-61, 63, E2E-21 |
-| R43 |  |  | LIB-20 |  |  | DECK-04, 05, 06, 14, RAW-04, METER-06, SIMJOB-01, 06 |  | TOOLS-20 | SIMUI-02, 09, CIRCUITUI-10 |  |
+| R41 |  | ELEC-20, 21, 22, 23, DOC-23 |  |  |  | DECK-01, 02, 10, 11, 17 |  | TOOLS-24 | SIMUI-06, 08 | E2E-21 |
+| R42 |  | ELEC-24, 25, DOC-21, 22 | READER-01, 02, 03, 05, 06, 08, 09, 10, MAKEMODEL-01, 02, 03, 04, KICAD-20, LIB-20 | STORE-20 | SESSION-40, 41, 42, 45 | DECK-07, 08, 09 |  | TOOLS-23 | CIRCUITUI-10, 12, PANEL-20 | SEAM-61, 63, E2E-21, 28 |
+| R43 |  |  | LIB-20 |  |  | DECK-04, 05, 06, 14, RAW-04, METER-06, 09, SIMJOB-01, 06, 15 |  | TOOLS-20 | SIMUI-02, 09, CIRCUITUI-10 | E2E-28 |
 | R44 |  | ELEC-23 |  |  |  | METER-01, 02, 03, 04, 05 |  |  | SIMUI-06, 07 |  |
 | R45 |  |  |  |  |  | DECK-13, PLAN-02, 03, 07, METER-08, SIMJOB-13, 14 |  |  | SIMUI-10 |  |
 | R46 |  |  |  |  |  | PLAN-04, 05, 06, 07, 08, METER-08, SIMJOB-14 |  |  | SIMUI-11 | E2E-22 |
@@ -261,7 +269,7 @@ Which tests cover which requirement, without the `T-` in front.
 | R49 |  |  | LIB-21 |  | SESSION-43 |  |  |  |  |  |
 | R50 |  |  |  |  |  | SIMJOB-04 |  | TOOLS-20, 21, 22, 23, 24, 26, MCP-10 |  | SEAM-64, E2E-20 |
 | Q20 |  |  |  |  |  |  |  |  |  | E2E-26 |
-| Q21 | HELPER-02, 04, 05 |  |  |  |  | RAW-02, 03, SIM-03, 04, 05, SIMJOB-02, 03, 09, 11, 13 | ROUTER-10 | MCP-10 | SHELL-21, SIMUI-08 | SEAM-62, E2E-25 |
+| Q21 | HELPER-02, 04, 05 |  |  |  |  | RAW-02, 03, SIM-03, 04, 05, SIMJOB-02, 03, 09, 11, 13, 15 | ROUTER-10 | MCP-10 | SHELL-21, SIMUI-08 | SEAM-62, E2E-25 |
 | Q22 | HELPER-03, 05 |  | READER-04, 07 | STORE-21 |  | DECK-12, 16, RAW-02, SIM-06 |  |  |  |  |
 | Q23 |  |  |  |  |  |  |  |  |  | E2E-23, 27 |
 | Q24 |  |  |  |  |  | METER-07 |  |  | SIMUI-04 |  |

@@ -1,6 +1,6 @@
 # allsmith: circuit simulation, release 3 (design)
 
-**Status:** Agreed, being built since 2026-12-27. P10, B50 and B51 are done · **Last updated:** 2026-12-27 · **Builds on:** [release 1](cad-foundation.md) and [release 2](pcb-foundation.md) · **Details:** [circuit-simulation.components.md](circuit-simulation.components.md) · **Test spec:** [circuit-simulation.tests.md](circuit-simulation.tests.md)
+**Status:** Agreed, being built since 2026-12-27. P10, P11, B50 and B51 are done · **Last updated:** 2026-12-27 · **Builds on:** [release 1](cad-foundation.md) and [release 2](pcb-foundation.md) · **Details:** [circuit-simulation.components.md](circuit-simulation.components.md) · **Test spec:** [circuit-simulation.tests.md](circuit-simulation.tests.md)
 
 Every ID means one thing across all three documents. Release 2 is still getting new entries, so the numbers here leave a gap and begin at R40, Q20, F40, D70, A300, S100, P10 and B50. What releases 1 and 2 say still holds unless this document changes it.
 
@@ -12,7 +12,7 @@ Every ID means one thing across all three documents. Release 2 is still getting 
 
 **Decided:** D70 to D83, in three rounds of questions on 2026-12-27 (section 7).
 
-**Accepted defaults:** A300 to A349, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A300 to A354, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
 
 - A306: a net that nothing holds at a voltage is tied to ground through 1 GΩ and marked, because the simulator would otherwise report a plausible but made-up number.
 - A301: results are not saved in the project. They are gone when it is closed.
@@ -20,6 +20,7 @@ Every ID means one thing across all three documents. Release 2 is still getting 
 - A323: one simulation runs at a time, for 10 minutes at most.
 - A327: when a KiCad project is saved, test setups are missing in it.
 - A333: allsmith builds ngspice from its source instead of shipping the ready-made program, because that one needs a library that we may not be allowed to pass on.
+- A353: with a model from a file, the state at rest is found in two ways, because the simulator can report a wrong one as a success.
 
 **Build vs. buy:** the simulator is adopted, not written (D71). Test setups, the filter for models, measurements and curves are our own, because no program offers them to agents together with the board.
 
@@ -76,6 +77,9 @@ Rules of releases 1 and 2 that hold here too, and that the tests cite: a crash n
 | F50 | ngspice is under [modified BSD, with parts under LGPL-2, GPL-2 or later, MIT and others](https://tracker.debian.org/media/packages/n/ngspice/copyright-47ds-1) | It ships as a separate program with its licences and its source (A97, D26) |
 | F51 | From a folder whose path has letters outside the system's code page, ngspice finds neither its start-up file nor its additional models (measured) | The same limit as the router has (A243, A331) |
 | F52 | KiCad's command line writes circuits for ngspice. Of its 18 simulation demos, 11 need nothing that A319 refuses, 6 contain digital or special parts, and one cannot be exported by KiCad itself (measured) | Contract tests compare with those 11 |
+| F53 | Of 30 models from six manufacturers (onsemi, Texas Instruments, Infineon, Vishay, EPC, Bourns), chosen before the first was tried, 19 gave a working point that fits the data sheet under A319 as it stands, and 25 with A350 to A353: all 4 diodes, 11 transistors, 4 amplifiers and 4 regulators, but only 2 of 7 converters. Of the other five, one lacks a diode in the manufacturer's own file, one needs `LAPLACE`, and three gave no output voltage in the test circuit (measured). All 15 chips are from Texas Instruments: the other makers of chips that were tried refuse automated downloads, did not answer, want a licence accepted, or their files were not found | A350 to A352, A354. The models stay out of the repository, because their licences often forbid passing them on |
+| F54 | With the setting `ltpsa` (F47), ngspice continues `exp(x)` as a straight line above x = 14, without a word in the log (its source, `ptfuncs.c`). A silicon carbide diode of Infineon came out at 655 million volts instead of 1.49 V, with exit code 0, and the resistance of a transistor of EPC was 5 % too high (measured) | The reader writes `exp` in another form (A351) |
+| F55 | The state at rest can be wrong with exit code 0. An OPA333 with a gain of 10 gave 0.526 V instead of 1.000 V. A TPS7A20 stayed switched off, which is a second state of its model. An LM358 found no state at all. Switched on from zero, all three gave the right value after 20 ms, and with 24 other parts both ways agreed within 1 % (measured) | A353 |
 
 **Findings in existing code**
 
@@ -96,7 +100,7 @@ Rules of releases 1 and 2 that hold here too, and that the tests cite: a crash n
 | Processes | HelperProcess | new | Full | Runs a helper program within limits | Q21, Q22 | `crates/processes/helper-process` | small programs of Windows, a temporary folder |
 | Documents | ElectronicsModel | modified | Pure | Defines test setups and simulation models as documents | R41, R42, R44 | `crates/documents/electronics-model` | nothing, plain values |
 | Documents | DocModel | modified | Pure | Carries the models in a project | R41, R42 | `crates/documents/doc-model` | nothing, plain values |
-| Library | ModelReader | new | Pure | Lets only harmless statements of a model file through | R42, Q22 | `crates/library/model-reader` | nothing, plain text |
+| Library | ModelReader | new | Pure | Lets only harmless statements of a model file through | R42, Q22 | `crates/library/model-reader` | nothing, plain text; ngspice for the formulas it writes anew |
 | Library | ModelMaker | new | Pure | Turns values of a data sheet into a model | R42 | `crates/library/model-maker` | plain values, ModelReader; ngspice for the curves of its models |
 | Library | KicadFormat | modified | Pure | Translates KiCad's simulation data | R48, R42 | `crates/library/kicad-format` | text of KiCad files; KiCad itself for the comparison |
 | Library | PartLibrary | modified | Full | Finds and keeps parts with their models | R49, R42 | `crates/library/part-library` | a small library in a temporary folder |
@@ -242,7 +246,7 @@ In [circuit-simulation.components.md](circuit-simulation.components.md#key-flows
 
 ## 8. Assumptions
 
-The owner has accepted A300 to A349 on 2026-12-27. They stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it. None is waiting now.
+The owner has accepted A300 to A354 on 2026-12-27. They stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it. None is waiting now.
 
 ## 9. Build plan
 
@@ -251,13 +255,13 @@ The owner has accepted A300 to A349 on 2026-12-27. They stand in [circuit-simula
 | Proto | Proves | Pass | If it fails |
 |---|---|---|---|
 | P10 | ngspice as a helper program | **Done on 2026-12-27:** F40 to F44, F47, F48, F51. `scripts/fetch-simulator.ps1` builds ngspice 47 into 7 MB that need only Windows and Microsoft's C++ runtime, which geometry library and installer need already. Six of KiCad's demos, over time and over frequency, give the same numbers as the official version to the last bit (measured). All its parts may be passed on (F50) | Ship ngspice as a DLL like KiCad's, which needs only Windows' own libraries (measured), started by a small program of our own |
-| P11 | Manufacturers' models can be used | Of 30 models of diodes, transistors, op-amps, regulators and converters from at least 6 manufacturers, 24 are read and give a working point | Widen A319, or say in the guide which kinds do not work |
+| P11 | Manufacturers' models can be used | **Done on 2026-12-27:** F53 to F55. Of 30 models of diodes, transistors, op-amps, regulators and converters from 6 manufacturers, 24 had to be read and give a working point. It was 19 with A319 as it stood and 25 with A350 to A353, which B52 therefore builds | Widen A319, or say in the guide which kinds do not work |
 
 | ID | Slice | Components | Depends on | Done when |
 |---|---|---|---|---|
 | B50 | Walking skeleton: without the app, an agent sends a test setup along for a circuit of resistors, capacitors and inductors, and gets measured voltages | HelperProcess, RouterClient (uses it), DeckWriter (values, sources), SimulatorClient, CurveReader, CurveMeter (over time), SimulationJobs (start, wait), AgentTools (simulate_circuit), McpServer, ElectronicsModel (values, setup as a type), Session (its view of one version, as it is) | P10 | T-HELPER-01, T-ROUTER-10, T-ELEC-26, T-DECK-01, T-DECK-03, T-RAW-01, T-METER-01, T-SIM-01, T-SIMJOB-01, T-TOOLS-20, T-SEAM-60, T-SEAM-62, T-SEAM-64, T-E2E-20 |
 | B51 | Results that can be trusted: parts left out, nets that nothing holds, refusals, limits of time and memory, stopping | HelperProcess (limits), DeckWriter (what it rests on), CurveReader (failures), CurveMeter (all measurements, limits), SimulatorClient, SimulationJobs (line, stop), AgentTools (wait, stop, curves), McpServer | B50 | T-HELPER-02, T-HELPER-03, T-HELPER-04, T-HELPER-05, T-DECK-02, T-DECK-04, T-DECK-05, T-DECK-06, T-DECK-10, T-DECK-11, T-DECK-12, T-DECK-15, T-RAW-02, T-RAW-03, T-RAW-04, T-METER-02, T-METER-03, T-METER-04, T-METER-05, T-METER-06, T-METER-07, T-SIM-02, T-SIM-03, T-SIM-04, T-SIM-05, T-SIM-06, T-SIMJOB-02, T-SIMJOB-03, T-SIMJOB-10, T-SIMJOB-11, T-SIMJOB-12, T-TOOLS-21, T-TOOLS-22, T-TOOLS-26, T-MCP-10, T-E2E-25, T-E2E-26 |
-| B52 | Agents give components models, from files and from data sheets | ModelReader, ModelMaker, ElectronicsModel (models), DocModel, ProjectStore, Session (models), DeckWriter (models), AgentTools (add_simulation_model) | B51, P11 | T-READER-*, T-MAKEMODEL-*, T-ELEC-24, T-ELEC-25, T-DOC-20, T-DOC-21, T-DOC-22, T-STORE-20, T-SESSION-40, T-SESSION-41, T-SESSION-42, T-DECK-07, T-DECK-08, T-DECK-09, T-DECK-16, T-TOOLS-23, T-SEAM-61, T-SEAM-63 |
+| B52 | Agents give components models, from files and from data sheets | ModelReader, ModelMaker, ElectronicsModel (models), DocModel, ProjectStore, Session (models), DeckWriter (models, switching on), CurveMeter (state at rest), SimulationJobs (both ways to it), AgentTools (add_simulation_model) | B51, P11 | T-READER-*, T-MAKEMODEL-*, T-ELEC-24, T-ELEC-25, T-DOC-20, T-DOC-21, T-DOC-22, T-STORE-20, T-SESSION-40, T-SESSION-41, T-SESSION-42, T-DECK-07, T-DECK-08, T-DECK-09, T-DECK-16, T-DECK-17, T-METER-09, T-SESSION-45, T-SIMJOB-15, T-TOOLS-23, T-SEAM-61, T-SEAM-63, T-E2E-28 |
 | B53 | Test setups are saved with the circuit, and their latest result is shared | ElectronicsModel (setups), DocModel, SimulationJobs (results), DeckWriter (compare), AgentTools (setups) | B52 | T-ELEC-20, T-ELEC-21, T-ELEC-22, T-ELEC-23, T-DOC-23, T-DECK-14, T-SIMJOB-04, T-SIMJOB-05, T-SIMJOB-06, T-SIMJOB-07, T-SIMJOB-08, T-SIMJOB-09, T-TOOLS-24 |
 | B54 | In the window: choose a saved test setup, run it, look at curves and measurements | AppShell, SimulationUI (run, curves, results), CircuitUI (pick a net) | B53 | T-SHELL-20, T-SHELL-21, T-SIMUI-01, T-SIMUI-02, T-SIMUI-03, T-SIMUI-04, T-SIMUI-05, T-SIMUI-07, T-SIMUI-09, T-CIRCUITUI-11, T-SEAM-65, T-SEAM-66, T-SEAM-67 |
 | B55 | By mouse: test setups, models from files and values | SimulationUI (setups), CircuitUI (models), PanelsUI | B54 | T-SIMUI-06, T-SIMUI-08, T-CIRCUITUI-10, T-CIRCUITUI-12, T-PANEL-20, T-E2E-21 |
@@ -276,7 +280,8 @@ After every slice there is a portable build to try (D33). **Review after B54:** 
 | The pins of a model are matched wrongly, which still gives curves | Never by order; the refusal lists both sides | T-SESSION-41 |
 | `M` is read as a thousandth, as in SPICE, instead of a million | allsmith reads values itself and writes plain numbers | T-ELEC-26, T-DECK-03 |
 | A model file runs commands or reads files | Three barriers, each tested without the others | T-READER-04, T-DECK-16, T-HELPER-03 |
-| Manufacturers' models use what ngspice cannot read | P11 before B52; the refusal names the line; data sheet values as the other way | T-READER-05 |
+| Manufacturers' models use what ngspice cannot read, above all those of switching converters (F53) | P11 before B52; the refusal names the line; data sheet values as the other way | T-READER-05 |
+| The simulator reports a wrong value as a success (F54, F55) | `exp` is written in full, and the state at rest is found in two ways | T-READER-09, T-METER-09, T-SIMJOB-15, T-E2E-28 |
 | A circuit finds no solution, usual with switching converters | The error names net and time; "switched on" instead of "at rest" as the first advice | T-RAW-03 |
 | Fast signals fall between the time steps | Steps follow the shortest period of the sources (A310) | T-DECK-15 |
 | Moving the supervision out of the router's crate breaks the router | Code is moved, not rewritten, and the router's tests stay as they are | T-ROUTER-10 |
@@ -287,7 +292,7 @@ After every slice there is a portable build to try (D33). **Review after B54:** 
 
 ## 11. Test plan and verification
 
-143 test cases, in the [test spec](circuit-simulation.tests.md): 93 unit, 39 integration, 4 contract, 7 e2e. By subsystem: Processes 5, Documents 11, Library 18, Storage 2, Session 5, Simulation 56, Routing 1, Agent 8, Desktop 19, Cross-component 18. Structure is counted with cross-component.
+151 test cases, in the [test spec](circuit-simulation.tests.md): 98 unit, 41 integration, 4 contract, 8 e2e. By subsystem: Processes 5, Documents 11, Library 21, Storage 2, Session 6, Simulation 59, Routing 1, Agent 8, Desktop 19, Cross-component 19. Structure is counted with cross-component.
 
 Commands stay those of release 2. Tests with the real ngspice take no time and run with the others: `scripts/fetch-simulator.ps1` belongs to what is set up once, like OCCT. The contract tests need KiCad 10.
 
@@ -308,4 +313,5 @@ Highest-risk cases:
 1. The test skeletons of a slice are written when it begins, not all at once: ten of the crates do not exist yet, and 0.2.0 should not ship with pending tests of release 3.
 2. `tests/architecture` reads this document's code map already and accepts that places in it are missing. That ends with B59 (T-ARCH-10).
 3. RunPlanner comes with B56, because a single run needs no plan.
-4. After B51 comes P11, whether manufacturers' models can be used, and then B52.
+4. After P11 comes B52.
+5. Makers of chips other than Texas Instruments are not covered by F53. A few of their models, downloaded by hand in a browser, would show whether the rules are wide enough for them.

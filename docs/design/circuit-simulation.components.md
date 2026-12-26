@@ -51,6 +51,8 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - **Interface:** `read(text)` → the models in it, each with name, kind, pins and its text made of known statements only; what was left out, with its lines. MODEL_REFUSED(line, statement, reason), for one model or for the whole file.
 - It works with a list of what is allowed, not of what is forbidden: statements, kinds of elements, kinds of models, functions, and the words that may follow each of them (A319). Lines are taken apart and put together again, so nothing gets through that was not understood.
 - A model that names another one takes it along when it is in the same file, otherwise it is refused, naming the missing one.
+- Shorthand of PSpice and `exp` are written in a form that ngspice reads as meant (A351). Starting voltages inside a model stay (A350).
+- Each model lists the values that it needs from outside and those that it declares with a preset (A352).
 - **Security:** called when a model is added and again before each run, because files of a project can be edited by hand.
 - Pure: no I/O.
 
@@ -79,7 +81,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ## Session
 
 ### Session (modified) · Full
-- **New operations:** add a simulation model from text, from a file or from values; set the model of components. Errors: MODEL_REFUSED, PINS_UNMATCHED(both lists), those of ElectronicsModel. All leave the state unchanged.
+- **New operations:** add a simulation model from text or from a file, with the values it needs (A352), or from values of a data sheet; set the model of components. Errors: MODEL_REFUSED, PINS_UNMATCHED(both lists), those of ElectronicsModel. All leave the state unchanged.
 - **Invariants:** no model text gets into a project that ModelReader has not let through. Adding a model and giving it to components is one undo step.
 - Opening a KiCad project and adding a part from a library bring their models along in the same change. A model that is refused costs only the model and is listed.
 - Agents cannot write the own library, with or without a model (D51).
@@ -91,6 +93,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - **Interface:** `write(circuit state, models, setup, changes of this run)` → deck{text, names, what it rests on}, or SETUP_INVALID(field, reason), NOTHING_TO_SIMULATE, TOO_MANY_STEPS(what would fit), MODEL_REFUSED.
 - **What it rests on:** components left out, with the nets they touch; generic models; held nets; how many parts there was nothing to simulate for.
 - Nets, components and models get neutral names, and the table leads back. Every number is written by us, without letters such as `k` or `M`. So no text of the user reaches the simulator except model text that ModelReader has put together.
+- With a model from a file, "at rest" gets a second text that switches everything on from zero, and "over frequency" takes the voltages found that way as its start (A353).
 - Each model with text is wrapped into a part of its own, so equal names in two files do not meet (F48). A pin whose current is asked for gets a source of 0 V in its way, because the simulator only knows currents through sources.
 - Finds held nets by following what conducts at rest from the 0 V net: resistors, inductors, sources, diodes, transistors, and every pin of a model with text. Capacitors do not count.
 - The same circuit and setup always give the same text, whatever the places of the symbols. SimulationJobs compares texts to find out whether a result is outdated (A302).
@@ -110,7 +113,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Pure: no I/O.
 
 ### CurveMeter (new) · Pure
-- **Interface:** `measure(curves, measurements)` → value or why there is none, passed or failed; `spread(runs)` → lowest and highest value with the run that gave it; `thin(curve, part, points)` → fewer points that keep every highest and lowest one; `value_at(curve, place)`.
+- **Interface:** `measure(curves, measurements)` → value or why there is none, passed or failed; `spread(runs)` → lowest and highest value with the run that gave it; `thin(curve, part, points)` → fewer points that keep every highest and lowest one; `at_rest(simulator, switched on)` → which state counts and why, or still changing (A353); `value_at(curve, place)`.
 - The steps of a simulation are uneven, so averages are weighted by time.
 - Pure: no I/O.
 
@@ -310,3 +313,8 @@ Accepted by the owner on 2026-12-27.
 | A347 | A measurement names the components left out at its nets (A307), but not those that only touch the 0 V net, because nearly every one does |
 | A348 | The time that a simulation waits in line does not count towards its 10 minutes (A323). One that was stopped says whether somebody stopped it or the time was over |
 | A349 | `get_simulation` shows every recorded curve when none is named, and names those that did not fit into the reply. When the curves of an old simulation had to make room (A301), its measurements can still be read |
+| A350 | A319 is widened: `.ic` and `.nodeset` inside a model are passed on, too. They only give voltages to start with. Five of the seven converters of F53 are refused without them |
+| A351 | The reader writes shorthand of PSpice in full, because ngspice does not know it: `name value` becomes `name=value` in `.param` and after `PARAMS:`, and `0 .5` inside a formula becomes `0.5`. `exp(x)` is written so that it is exact up to x = 80 and goes on as a straight line only above that (F54) |
+| A352 | A value that a file uses but does not define, such as the output voltage `V_out`, has to be given with the model, otherwise the refusal names it. A value that the model declares with a preset can be changed. These numbers are kept with the model in the project |
+| A353 | When a model with a `.subckt` from a file takes part, the state at rest is found in two ways: by the simulator, and by switching everything on from zero for 20 ms, then for 0.2 s and 2 s if voltages still change by more than 0.1 %. When the two differ by more than 1 %, or the simulator finds none, the state after switching on counts, and the result says so. A circuit that never settles has no state at rest. Over frequency the simulator starts from the state after switching on. If it does not stay there, there is no result, with the reason. "At rest" takes about twice as long for it |
+| A354 | `LAPLACE` and a part that is missing in the file stay refusals that name the line. The guide for agents and the documentation say that models of switching converters often do not work, and that data sheet values or a source in place of the converter are the other way |
