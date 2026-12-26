@@ -33,7 +33,7 @@ describe("the stand-in for the app refuses what the app refuses", () => {
   ])("never loses unsaved work by %s without being told to", async (_, leave) => {
     const fake = open();
     fake.change("user", [RENAME]);
-    await expect(leave()).rejects.toEqual(refused("INVALID_ARGS"));
+    await expect(leave()).rejects.toEqual(refused("UNSAVED_WORK"));
     expect(fake.dirty).toBe(true);
     expect(fake.info).not.toBeNull();
   });

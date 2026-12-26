@@ -10,7 +10,7 @@ use ts_rs::TS;
 
 use super::ProjectView;
 use crate::{
-    ErrorCode, SessionError,
+    Actor, ErrorCode, SessionError,
     moving::{captioned, gone, movable},
 };
 
@@ -39,7 +39,7 @@ impl ProjectView<'_> {
     /// The things are named as scenes name them, and at least one of them has to be. If one of them is locked, none of
     /// them can be moved.
     pub fn lift(&self, board: BoardId, items: &[String]) -> Result<Lifted, SessionError> {
-        let items = movable(items)?;
+        let items = movable(items, Actor::User)?;
         let version = self.model().board_version(board)?;
         let places = items.iter().map(|item| place_of(version.state(), *item)).collect::<Result<Vec<_>, _>>()?;
         let (Some(at), Some(bounds)) = (places.first().copied(), Bounds::of(places)) else {

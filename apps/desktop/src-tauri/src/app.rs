@@ -15,11 +15,12 @@ use crate::{
 pub fn build<R: Runtime>(
     builder: Builder<R>,
     context: Context<R>,
-    desktop: impl FnOnce(&App<R>, events::Events) -> Result<Desktop, Box<dyn Error>>,
+    desktop: impl FnOnce(&App<R>, events::Events) -> Result<Arc<Desktop>, Box<dyn Error>>,
 ) -> Result<App<R>, Box<dyn Error>> {
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            agent_access::commands::agent_answer,
             agent_access::commands::agent_renew_key,
             agent_access::commands::agent_set_enabled,
             agent_access::commands::agent_set_port_enabled,
@@ -81,7 +82,7 @@ pub fn build<R: Runtime>(
     let desktop = desktop(&app, events::to_web_view(app.handle().clone()))?;
     // Programs may come in over the port before a project is open.
     desktop.apply_agent_setting();
-    app.manage(Arc::new(desktop));
+    app.manage(desktop);
     // Has no effect when a test brought its own, which opens no dialog.
     app.manage(StandIn::<R>::new(Box::new(dialogs::ask_about_unsaved_work)));
     Ok(app)

@@ -1,6 +1,6 @@
 [package]
 name = "allsmith-drawing-exporter"
-description = "Encodes a sheet as PDF or DXF."
+description = "Encodes a sheet as PDF or DXF, and draws it for pictures."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,7 +11,9 @@ workspace = true
 
 [dependencies]
 allsmith-doc-model.workspace = true
+allsmith-flat-scene.workspace = true
 allsmith-sheet-model.workspace = true
+allsmith-stroke-font.workspace = true
 miniz_oxide = "0.9"
 pdf-writer = "0.16"
 subsetter = { version = "0.2", default-features = false }

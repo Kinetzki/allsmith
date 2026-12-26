@@ -51,7 +51,7 @@ export function SettingsDialog({ settings, onSettings, onClose }: SettingsDialog
         />
       )}
       {failure && <ErrorNote>{failure.message}</ErrorNote>}
-      <FolderSettings folders={settings.folders} onSettings={onSettings} />
+      <FolderSettings settings={settings} onSettings={onSettings} />
       <AgentSettings onEnabled={(enabled) => onSettings({ ...settings, agent_access: enabled })} />
     </Dialog>
   );

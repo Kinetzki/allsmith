@@ -12,7 +12,13 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{catalog::circuits::shown_name, changes::to_json, pages, tool::Outcome, workspace};
+use crate::{
+    catalog::circuits::{show_absence, shown_name},
+    changes::to_json,
+    pages,
+    tool::Outcome,
+    workspace,
+};
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -118,9 +124,7 @@ fn component(placed: &PlacedFootprint) -> Value {
     if placed.is_locked {
         shown["locked"] = json!(true);
     }
-    if !placed.is_fitted {
-        shown["fitted"] = json!(false);
-    }
+    show_absence(&mut shown, placed.is_fitted, placed.presence);
     shown
 }
 

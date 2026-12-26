@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    Angle, Area, BoardDrawing, BoardText, Frame, LayerDrawing, LayerText, LooseFootprint, Placement, Point, Shape,
-    Side, TextPlace, TextStyle,
+    Angle, Area, BoardDrawing, BoardText, CopperLayer, Frame, LayerDrawing, LayerText, LooseFootprint, Placement,
+    Point, Shape, Side, TextPlace, TextStyle, Track, Via,
 };
 
 const HALF_TURN: Angle = Angle::from_degrees(180);
@@ -56,6 +56,30 @@ impl Motion {
     }
 
     /// `copper_layers` of the board decides which inner layers change places.
+    pub fn track(&self, track: &Track, copper_layers: u8) -> Track {
+        Track {
+            layer: self.copper(track.layer, copper_layers),
+            from: self.point(track.from),
+            to: self.point(track.to),
+            ..track.clone()
+        }
+    }
+
+    pub fn via(&self, via: &Via, copper_layers: u8) -> Via {
+        // Its layers change places, so that it still leads from the front to the back.
+        let (from, to) = if self.flipped { (via.to, via.from) } else { (via.from, via.to) };
+        Via {
+            at: self.point(via.at),
+            from: self.copper(from, copper_layers),
+            to: self.copper(to, copper_layers),
+            ..via.clone()
+        }
+    }
+
+    fn copper(&self, layer: CopperLayer, copper_layers: u8) -> CopperLayer {
+        if self.flipped { layer.flipped(copper_layers) } else { layer }
+    }
+
     pub fn area(&self, area: &Area, copper_layers: u8) -> Area {
         Area {
             layers: if self.flipped { area.layers.flipped(copper_layers) } else { area.layers },

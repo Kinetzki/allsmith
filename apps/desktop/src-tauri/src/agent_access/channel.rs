@@ -12,10 +12,17 @@ use allsmith_agent_tools::{CancelFlag, ToolDispatcher, ToolError, ToolOutput};
 use allsmith_attach_channel::AttachServer;
 use serde_json::Value;
 
+use super::AppWindow;
 use crate::project::OpenProject;
 
 /// Makes the tools that work on a project.
 pub type MakeTools = Box<dyn Fn(&OpenProject) -> Arc<dyn ToolDispatcher> + Send + Sync>;
+
+/// What agents get to work with, besides the project.
+pub struct AgentKit {
+    pub make_tools: MakeTools,
+    pub window: Arc<AppWindow>,
+}
 
 /// The way in for agents to one open project. Closed until started.
 #[derive(Default)]

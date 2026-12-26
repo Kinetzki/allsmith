@@ -24,6 +24,7 @@ pub fn pick_library_folder<R: Runtime>(app: &AppHandle<R>, kind: FolderKind) -> 
     let title = match kind {
         FolderKind::Library => "The folder of your own library",
         FolderKind::Shapes => "KiCad's folder of 3D shapes, called 3dmodels",
+        FolderKind::AgentProjects => "The folder in which agents may create and open projects",
     };
     over_main_window(app).set_title(title).blocking_pick_folder().map(local_path).transpose()
 }

@@ -17,6 +17,10 @@ pub fn invalid(message: impl Into<String>) -> ToolError {
     error("INVALID_ARGS", message)
 }
 
+pub fn unknown_tool() -> ToolError {
+    error("UNKNOWN_TOOL", "there is no tool with this name")
+}
+
 /// Of a list of edits, says which one was refused.
 pub fn in_edit(index: usize, refused: ToolError) -> ToolError {
     ToolError { message: format!("edits[{index}]: {}", refused.message), ..refused }
@@ -115,6 +119,13 @@ fn advice(code: ErrorCode) -> Option<&'static str> {
             "Starting it once more can help. If it was too large, ask for a shorter time or longer steps"
         }
         ErrorCode::SimulatorUnavailable => "Ask the user to install allsmith again. All other tools still work",
+        ErrorCode::RecoveryPending => {
+            "Nothing was changed. In the app restore_project brings that work back, and the user can discard it"
+        }
+        ErrorCode::UnsavedWork => {
+            "Nothing was changed. Call save_project if the user agrees. A router that still works counts as well: wait \
+             for it with route_board, or stop it"
+        }
         ErrorCode::NotAllowed => "Nothing was changed. Ask the user to do it in the app",
         ErrorCode::Locked => "Nothing was changed. The user keeps this in its place",
         ErrorCode::NoOutline => "Give the board an outline with edit_board",

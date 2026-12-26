@@ -3,4 +3,4 @@
 /**
  * Which of the folders outside every project is meant.
  */
-export type FolderKind = "library" | "shapes";
+export type FolderKind = "library" | "shapes" | "agent_projects";

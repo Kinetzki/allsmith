@@ -89,16 +89,17 @@ fn is_own(source: &Option<LibraryRef>, name: &LibraryRef) -> bool {
 }
 
 impl Session {
-    /// Copies a part of the project into the user's own library, which agents only read (D51). A symbol takes its
-    /// footprint along when nobody else could find that. Returns what is in the library now.
+    /// Copies a part of the project into the user's own library, where agents replace nothing (D62). A symbol takes
+    /// its footprint along when nobody else could find that. Returns what is in the library now.
     pub fn add_to_library(
         &self,
         actor: Actor,
         part: ProjectPart,
         replace: bool,
     ) -> Result<Vec<LibraryRef>, SessionError> {
-        if actor == Actor::Agent {
-            return Err(SessionError::new(ErrorCode::NotAllowed, "only the user adds parts to their own library"));
+        self.admission().check(actor)?;
+        if replace && actor == Actor::Agent {
+            return Err(SessionError::new(ErrorCode::NotAllowed, "only the user replaces parts of their own library"));
         }
         let project = &self.snapshot().project;
         match part {

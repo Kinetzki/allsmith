@@ -57,6 +57,31 @@ fn t_seam_49_a_described_part_is_one_step_and_a_component_gets_both_halves() {
 }
 
 #[test]
+fn t_tools_35_an_agent_adds_a_part_to_the_own_library_and_replaces_none_there() {
+    let bench = Bench::new();
+    bench.change("define_electronic_part", json!({ "part": regulator("LDO") }));
+    let revision = bench.revision();
+    let add = |kind: &str, name: &str| bench.call("add_to_library", json!({ "kind": kind, "name": name }));
+    assert_eq!(add("symbol", "Own:Missing").unwrap_err().code, "NOT_FOUND");
+    assert_eq!(add("symbol", "Own:LDO").unwrap()["added"], json!(["Own:LDO", "Own:LDO"]), "with its own footprint");
+    assert_eq!(bench.revision(), revision, "the project stays as it is");
+    let refused = |kind: &str| {
+        let refused = add(kind, "Own:LDO").unwrap_err();
+        assert!(refused.code == "FILE_EXISTS" && !refused.message.contains("overwrite"), "{refused}");
+    };
+    ["symbol", "footprint"].into_iter().for_each(refused);
+    let newer = json!([{ "type": "texts", "description": "newer" }]);
+    bench.change("edit_electronic_part", json!({ "kind": "symbol", "name": "Own:LDO", "edits": newer }));
+    refused("symbol");
+
+    bench.change("undo", json!({}));
+    bench.change("undo", json!({}));
+    assert!(bench.snapshot().project.symbols.is_empty());
+    let kept = bench.call("search_library", json!({ "kind": "symbol", "text": "ldo" })).unwrap();
+    assert_eq!(kept["entries"][0], json!({ "name": "Own:LDO", "description": "3.3 V regulator", "pins": 3 }));
+}
+
+#[test]
 fn parts_of_the_project_are_found_like_those_of_the_library() {
     let bench = Bench::new();
     let search = |kind: &str| bench.call("search_library", json!({ "kind": kind, "text": "regulator ldo" })).unwrap();
@@ -127,6 +152,34 @@ fn pads_of_a_library_footprint_are_corrected_in_the_project_only() {
     assert_eq!(pad, json!({ "at": [-0.9, 0.0], "size": [1.0, 1.2] }));
     assert_eq!(json!(footprint.height), 0.5);
     assert_eq!(read(), library, "the library stays as it is");
+}
+
+#[test]
+fn t_tools_30_what_was_corrected_is_read_from_the_project() {
+    let bench = Bench::new();
+    two_resistors(&bench);
+    let name = "Resistor_SMD:R_0603_1608Metric";
+    let read = |kind: &str, name: &str| {
+        bench.call("get_library_item", json!({ "kind": kind, "name": name, "from": "project" }))
+    };
+    let before = read("footprint", name).unwrap();
+    assert_eq!(before, bench.call("get_library_item", json!({ "kind": "footprint", "name": name })).unwrap());
+    let edits = json!([{ "type": "pad", "index": 0, "size": [1.0, 1.2] }, { "type": "height", "height": 0.5 }]);
+    bench.change("edit_electronic_part", json!({ "kind": "footprint", "name": name, "edits": edits }));
+    let after = read("footprint", name).unwrap();
+    assert_eq!((&after["pads"][0]["size"], &after["height"]), (&json!([1.0, 1.2]), &json!(0.5)));
+    assert_eq!((&after["pads"][1], &after["name"]), (&before["pads"][1], &json!(name)));
+    assert_eq!(read("symbol", "Device:MCU").unwrap_err().code, "NOT_FOUND", "the project does not use it");
+
+    // The library's own form comes in as a second copy, and only its name in the project tells the two apart.
+    let circuit = bench.change("add_circuit", json!({ "name": "Other" }))["circuit"].clone();
+    let new = json!({ "symbol": "Device:R", "reference": "R9", "footprint": name });
+    let edits = json!([{ "type": "add_components", "components": [new] }]);
+    bench.change("edit_circuit", json!({ "circuit": circuit, "edits": edits }));
+    let refused = read("footprint", name).unwrap_err();
+    assert!(refused.code == "INVALID_ARGS" && refused.message.contains("R_0603_1608Metric_2"), "{refused}");
+    assert_eq!(read("footprint", "R_0603_1608Metric_2").unwrap()["pads"], before["pads"]);
+    assert_eq!(read("footprint", "R_0603_1608Metric").unwrap()["pads"], after["pads"]);
 }
 
 #[test]

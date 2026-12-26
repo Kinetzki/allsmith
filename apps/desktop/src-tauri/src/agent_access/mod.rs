@@ -1,22 +1,31 @@
 //! Lets agents reach the open project, only while the user allows it.
 //!
 //! There are two ways in. Each open project has a pipe that `cad-mcp` finds by the project's folder. The app itself has
-//! a port, if the user opens it, and what arrives there goes to whichever project is open.
+//! a port, if the user opens it, and what arrives there goes to whichever project is open. Only there can an agent
+//! open another one.
 
 mod channel;
+mod host;
 mod key;
+mod picture;
 mod port;
+mod projects;
 mod setup;
+mod window;
 
 use serde::Serialize;
 use ts_rs::TS;
 
 use crate::{project::OpenProject, settings::Settings};
 
-pub use channel::{AgentChannel, MakeTools};
+pub use channel::{AgentChannel, AgentKit, MakeTools};
+pub use host::AppHost;
 pub use key::KeyFile;
+pub use picture::of_window;
 pub use port::AppPort;
+pub use projects::AgentProjects;
 pub use setup::{Connection, setup_command};
+pub use window::{AgentQuestion, AppWindow, TakePicture, WindowAnswer, WindowQuestion};
 
 /// Cannot be printed for a log, because it may hold the key.
 #[derive(Clone, PartialEq, Eq, Serialize, TS)]
@@ -60,8 +69,13 @@ pub mod commands {
     use allsmith_session::SessionError;
     use tauri::State;
 
-    use super::AgentStatus;
+    use super::{AgentStatus, AppWindow, WindowAnswer};
     use crate::{background, state::Desktop};
+
+    #[tauri::command]
+    pub fn agent_answer(window: State<'_, Arc<AppWindow>>, number: u64, answer: WindowAnswer) {
+        window.answer(number, answer);
+    }
 
     #[tauri::command]
     pub async fn agent_status(desktop: State<'_, Arc<Desktop>>) -> Result<AgentStatus, SessionError> {

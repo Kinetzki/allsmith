@@ -48,7 +48,7 @@ export function AgentSettings({ onEnabled }: { onEnabled(enabled: boolean): void
         {status && <Checkbox label="Let AI agents work on the open project" value={status.enabled} onChange={toggle} />}
         <p>
           Agents on this computer can then read and change the project while it is open here. Their changes appear at
-          once, can be undone, and are saved only when you save.
+          once and can be undone. They stay unsaved until you save, or an agent does, which saves your changes as well.
         </p>
         {status?.listening && <p className="pn-agents-on">Agents can connect to this project now.</p>}
         {status?.error && <ErrorNote>Agents cannot connect. {status.error}</ErrorNote>}

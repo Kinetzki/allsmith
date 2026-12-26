@@ -3,16 +3,23 @@
 use std::{
     net::{Ipv4Addr, TcpListener},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU16, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU16, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
 
-use allsmith_agent_tools::ToolDispatcher;
+use allsmith_agent_tools::{ToolDispatcher, ToolOutput};
 use allsmith_attach_channel::AttachClient;
-use allsmith_desktop_lib::settings::{PortChoice, SettingsFile};
+use allsmith_desktop_lib::{
+    app_log::AppLog,
+    settings::{PortChoice, SettingsFile},
+};
 use allsmith_mcp_test_client::PortClient;
 use serde_json::{Value, json};
+use tauri::Manager;
 use tempfile::TempDir;
 
 use crate::support::{Window, no_router, on_disk, settings_file};
@@ -28,7 +35,7 @@ struct Desk {
 }
 
 /// Below the numbers that Windows gives out by itself, so that it stays free until the test uses it.
-fn free_number() -> u16 {
+pub fn free_number() -> u16 {
     static NEXT: AtomicU16 = AtomicU16::new(20_000);
     loop {
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -123,13 +130,38 @@ impl Desk {
     }
 }
 
-fn client(port: &Value) -> PortClient {
+pub fn client(port: &Value) -> PortClient {
     let shown = |name: &str| port["connection"][name].as_str().unwrap_or_else(|| panic!("no {name}: {port}"));
     PortClient::new(shown("url"), shown("authorization"))
 }
 
 fn revision(client: &PortClient) -> Value {
     client.call("project_info", json!({})).unwrap()["revision"].clone()
+}
+
+/// The only test that lets the whole program write into a log, because that works once.
+#[test]
+fn t_seam_69_agents_read_the_log_and_the_state_over_port_and_pipe() {
+    let desk = Desk::listening();
+    desk.window.app.state::<Arc<AppLog>>().start();
+    desk.open(0);
+    let client = desk.client();
+    client.call("get_model", json!({})).unwrap();
+    let on_pipe = AttachClient::connect(&desk.folders[0]).unwrap();
+    let over_pipe = |tool: &str| match on_pipe.dispatch(tool, json!({})).unwrap() {
+        ToolOutput::Json { value } => value,
+        ToolOutput::Image { .. } => panic!("{tool} returned a picture"),
+    };
+    let authorization = desk.port()["connection"]["authorization"].as_str().unwrap().to_owned();
+    let (key, disk) = (authorization.trim_start_matches("Bearer "), desk.window.disk.path().to_str().unwrap());
+    for log in [client.call("get_log", json!({})).unwrap(), over_pipe("get_log")] {
+        let text = log.to_string();
+        assert!(text.contains("get_model"), "{text}");
+        assert!(!text.contains(key) && !text.contains(&disk.replace('\\', "\\\\")), "{text}");
+    }
+    for info in [client.call("app_info", json!({})).unwrap(), over_pipe("app_info")] {
+        assert_eq!((&info["runs_in"], &info["folder"]), (&json!("app"), &json!(desk.folders[0])));
+    }
 }
 
 #[test]

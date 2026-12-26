@@ -58,7 +58,7 @@ impl ToolHost for ScriptHost<'_, '_> {
     }
 
     fn tools_elsewhere(&self) -> Vec<String> {
-        let others = self.tools.iter().filter(|tool| matches!(tool.action, Action::App(_)));
+        let others = self.tools.iter().filter(|tool| !matches!(tool.action, Action::Design(_)));
         others.map(|tool| tool.name.to_owned()).collect()
     }
 

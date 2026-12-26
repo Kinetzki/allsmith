@@ -33,11 +33,14 @@ fn the_handshake_and_the_tool_list_need_no_project() {
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
     let expected = [
+        "show_in_app",
+        "restore_project",
         "add_part",
         "add_assembly",
         "add_drawing",
         "add_sketch",
         "add_feature",
+        "add_to_library",
         "add_circuit",
         "add_board",
         "import_step",

@@ -285,6 +285,7 @@ text_form!(Layer, "Layer", "KiCad's name of a layer, such as `F.Cu`, `F.SilkS`, 
 pub struct LayerSet(u128);
 
 impl LayerSet {
+    pub const ALL: Self = Self((1 << COUNT) - 1);
     pub const ALL_COPPER: Self = Self(u32::MAX as u128);
 
     pub fn contains(self, layer: Layer) -> bool {

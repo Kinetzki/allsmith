@@ -1,9 +1,11 @@
 //! Changes to boards in the words of people, who know references and not ids.
 
+mod change;
 mod copper;
 mod delete;
 pub mod desk;
 mod marks;
+mod moving;
 mod places;
 mod rules;
 
@@ -25,10 +27,12 @@ use crate::{
     tool::Outcome,
     workspace::{self, Workspace},
 };
+use change::{ChangeAreas, ChangeDrawings, ChangeKeepouts, ChangeTexts, ChangeTracks, ChangeVias};
 use copper::{AddArea, AddKeepout, AddTrack, AddVia};
 use delete::Delete;
 use desk::Desk;
 use marks::{AddDrawing, AddText};
+use moving::Move;
 use places::{AddFootprint, Place, PlaceText, SetHeight, TakeOff};
 use rules::{DeleteClass, SetClass, SetLayers, SetMinimums, SetOpenings};
 
@@ -53,6 +57,7 @@ enum Edit {
     Place(Place),
     PlaceText(PlaceText),
     TakeOff(TakeOff),
+    Move(Move),
     AddFootprint(AddFootprint),
     SetHeight(SetHeight),
     AddTrack(AddTrack),
@@ -61,6 +66,12 @@ enum Edit {
     AddKeepout(AddKeepout),
     AddText(AddText),
     AddDrawing(AddDrawing),
+    ChangeTracks(ChangeTracks),
+    ChangeVias(ChangeVias),
+    ChangeAreas(ChangeAreas),
+    ChangeKeepouts(ChangeKeepouts),
+    ChangeTexts(ChangeTexts),
+    ChangeDrawings(ChangeDrawings),
     Delete(Delete),
 }
 
@@ -81,8 +92,9 @@ pub fn edit_board(workspace: &mut dyn Workspace, arguments: EditBoard) -> Outcom
     let outcome = workspace.apply(base_revision, commands).map_err(|refused| made.name_edits(refused.into()))?;
     let after = workspace.view();
     let mut reply = changes::describe(&after.snapshot(), &outcome, Vec::new())?;
-    if !made.0.is_empty() {
-        reply["created"] = pages::first_of(&made.0.iter().map(|(name, _)| name).collect::<Vec<_>>())?;
+    let created: Vec<_> = made.0.iter().filter(|made| made.is_new).map(|made| &made.item).collect();
+    if !created.is_empty() {
+        reply["created"] = pages::first_of(&created)?;
     }
     reply["open_connections"] = json!(workspace::board(&after, board)?.open_connections.len());
     earlier.compare(&after, &outcome, &mut reply)?;
@@ -95,19 +107,19 @@ fn resolve(view: &ProjectView<'_>, board: BoardId, edits: Vec<Edit>) -> Outcome<
     let mut desk = Desk::new(&snapshot.project, &state, &parts);
     let (mut resolved, mut footprints, mut made) = (Vec::new(), Vec::new(), Made::default());
     for (index, edit) in edits.into_iter().enumerate() {
-        let only_moves = matches!(edit, Edit::Place(_) | Edit::PlaceText(_));
-        let edit = match edit.resolve(&mut desk).map_err(|refused| in_edit(index, refused))? {
-            Resolved::Board(edit) => edit,
+        let is_new = edit.adds();
+        let edits = match edit.resolve(&mut desk).map_err(|refused| in_edit(index, refused))? {
+            Resolved::Board(edits) => edits,
             Resolved::Footprint(footprint, edit) => {
                 footprints.push(Command::EditFootprint { footprint, edits: vec![edit] });
                 continue;
             }
         };
-        desk.carry_out(&edit).map_err(|refused| refused_by_model(index, refused))?;
-        if !only_moves {
-            made.0.extend(items_of(&edit).iter().map(|item| (item.to_string(), index)));
+        for edit in edits {
+            desk.carry_out(&edit).map_err(|refused| refused_by_model(index, refused))?;
+            made.0.extend(items_of(&edit).iter().map(|item| Touched { item: item.to_string(), edit: index, is_new }));
+            resolved.push(edit);
         }
-        resolved.push(edit);
     }
     let copies = desk.new_footprints().iter().map(Arc::clone);
     let copies = copies.map(|footprint| Command::AddFootprint { footprint });
@@ -116,15 +128,29 @@ fn resolve(view: &ProjectView<'_>, board: BoardId, edits: Vec<Edit>) -> Outcome<
 
 /// What an edit means to the model.
 enum Resolved {
-    Board(BoardEdit),
+    Board(Vec<BoardEdit>),
     /// A correction of the project's copy of a footprint.
     Footprint(FootprintId, FootprintEdit),
 }
 
 impl Edit {
+    fn adds(&self) -> bool {
+        matches!(
+            self,
+            Self::AddFootprint(_)
+                | Self::AddTrack(_)
+                | Self::AddVia(_)
+                | Self::AddArea(_)
+                | Self::AddKeepout(_)
+                | Self::AddText(_)
+                | Self::AddDrawing(_)
+        )
+    }
+
     fn resolve(self, desk: &mut Desk) -> Outcome<Resolved> {
         let edit = match self {
             Self::SetHeight(edit) => return edit.resolve(desk),
+            Self::Move(edit) => return edit.resolve(desk).map(Resolved::Board),
             Self::SetOutline { shapes } => Ok(BoardEdit::SetOutline { outline: BoardOutline::Own { shapes } }),
             Self::FollowSketch { part, sketch } => {
                 Ok(BoardEdit::SetOutline { outline: BoardOutline::Sketch { part, sketch } })
@@ -144,9 +170,15 @@ impl Edit {
             Self::AddKeepout(edit) => Ok(edit.resolve()),
             Self::AddText(edit) => Ok(edit.resolve()),
             Self::AddDrawing(edit) => edit.resolve(desk),
+            Self::ChangeTracks(edit) => edit.resolve(desk),
+            Self::ChangeVias(edit) => edit.resolve(desk),
+            Self::ChangeAreas(edit) => edit.resolve(desk),
+            Self::ChangeKeepouts(edit) => edit.resolve(desk),
+            Self::ChangeTexts(edit) => edit.resolve(desk),
+            Self::ChangeDrawings(edit) => edit.resolve(desk),
             Self::Delete(edit) => edit.resolve(),
         };
-        edit.map(Resolved::Board)
+        edit.map(|edit| Resolved::Board(vec![edit]))
     }
 }
 
@@ -161,18 +193,25 @@ fn refused_by_model(index: usize, refused: DocError) -> ToolError {
     }
 }
 
-/// The names of new items in the order of the edits that make them, each with the number of its edit.
+/// What the edits lay, draw, move or change, in their order.
 #[derive(Default)]
-struct Made(Vec<(String, usize)>);
+struct Made(Vec<Touched>);
+
+struct Touched {
+    item: String,
+    edit: usize,
+    is_new: bool,
+}
 
 impl Made {
-    /// The items in a refusal do not exist, so it says which edit is about them.
+    /// The items in a refusal do not exist or lie elsewhere, so it says which edit is about them.
     fn name_edits(&self, mut refused: ToolError) -> ToolError {
         let problems = refused.details.get_mut("problems").and_then(Value::as_array_mut);
         for problem in problems.into_iter().flatten() {
             let items = problem["items"].as_array().into_iter().flatten();
+            // The last edit of an item has brought it to where it was refused.
             let edit =
-                items.filter_map(|item| self.0.iter().find(|(name, _)| item == name)).map(|(_, edit)| *edit).next();
+                items.filter_map(|item| self.0.iter().rfind(|made| *item == made.item)).map(|made| made.edit).next();
             if let Some(edit) = edit {
                 problem["edit"] = json!(edit);
             }

@@ -262,6 +262,58 @@ fn a_motion_that_leads_nowhere_makes_no_step() {
 }
 
 #[test]
+fn t_session_45_an_agent_also_takes_tracks_and_vias_along_unless_that_breaks_a_rule() {
+    let bench = Bench::new();
+    let before = bench.now();
+    let (track, via) = (&before.tracks[0], &before.vias[0]);
+    let items = [bench.component("R1"), format!("track:{}", track.id), format!("via:{}", via.id)];
+    let go = |base_revision: Option<u64>, motion: Motion| {
+        let (board, items) = (bench.board.id, items.to_vec());
+        let request = MoveRequest { actor: Actor::Agent, base_revision, board, items, motion, label: None };
+        bench.rig.session.move_on_board(request)
+    };
+    let now = Some(bench.rig.revision());
+    let motion = Motion { around: Point::um(10_000, 15_000), turn: Angle::from_degrees(180), ..by(0, 2_000) };
+    go(now, motion).unwrap();
+    let after = bench.now();
+    assert_eq!((&*after.tracks[0], &*after.vias[0]), (&motion.track(track, 2), &motion.via(via, 2)));
+    let r1 = bench.sample.id_of("R1");
+    assert_eq!(**after.placement(r1).unwrap(), motion.placement(before.placement(r1).unwrap()));
+    assert_eq!(code(go(now, motion)), ErrorCode::StaleRevision);
+    bench.rig.session.undo(Actor::User, None).unwrap();
+    assert_eq!(bench.now(), before);
+
+    // Onto R2, whose pin on the right belongs to another net.
+    let state = bench.rig.fingerprint();
+    let refused = go(Some(bench.rig.revision()), by(11_650, 0)).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::RuleBroken, "{refused}");
+    for item in &items[1..] {
+        assert_eq!(code(bench.go(slice::from_ref(item), by(0, 1_000))), ErrorCode::InvalidArgs, "{item}");
+    }
+    assert_eq!(bench.rig.fingerprint(), state);
+}
+
+#[test]
+fn t_session_45_what_is_locked_or_with_the_router_stays_for_agents_as_well() {
+    let bench = Bench::with(|board| Arc::make_mut(&mut board.placements[0]).locked = true);
+    let before = bench.rig.fingerprint();
+    let track = format!("track:{}", bench.board.tracks[0].id);
+    let go = |items: &[String]| {
+        let (board, items) = (bench.board.id, items.to_vec());
+        let base_revision = Some(bench.rig.revision());
+        let motion = by(0, 1_000);
+        let request = MoveRequest { actor: Actor::Agent, base_revision, board, items, motion, label: None };
+        code(bench.rig.session.move_on_board(request))
+    };
+    assert_eq!(go(&[track.clone(), bench.component("R1")]), ErrorCode::Locked);
+    let revision = Some(bench.rig.revision());
+    let reserved = bench.rig.session.reserve(Actor::User, revision, bench.board.id).unwrap();
+    assert_eq!(go(&[track]), ErrorCode::BoardBusy);
+    drop(reserved);
+    assert_eq!(bench.rig.fingerprint(), before);
+}
+
+#[test]
 fn what_cannot_be_moved_is_refused() {
     let bench = Bench::new();
     let r1 = bench.component("R1");

@@ -25,7 +25,9 @@ mod save;
 pub mod testing;
 
 pub use error::StoreError;
+pub use exchange::{check_file_name, locate_inside};
 pub use folder_repository::FolderRepository;
 pub use imports::stored_name;
+pub use layout::is_project;
 pub use read::MAX_FILE_BYTES;
 pub use repository::{ExportScope, FolderFiles, ProjectFiles, ProjectRepository, SourceFolder, StoredImport};

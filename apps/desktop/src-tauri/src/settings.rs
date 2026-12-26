@@ -35,6 +35,8 @@ pub struct Settings {
     /// Off until the user switches it on.
     pub agent_access: bool,
     pub agent_port: PortChoice,
+    /// Where agents may create projects, and open those that are there. None until the user chooses one.
+    pub agent_projects: Option<PathBuf>,
     /// Project folders, most recent first.
     pub recent: Vec<String>,
     pub folders: Folders,
@@ -65,6 +67,8 @@ pub enum FolderKind {
     Library,
     /// KiCad's 3D shapes.
     Shapes,
+    /// The projects of agents.
+    AgentProjects,
 }
 
 pub struct SettingsFile {

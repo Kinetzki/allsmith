@@ -83,7 +83,11 @@ fn shown(report: RoutingReport) -> Outcome<ToolOutput> {
     if let JobState::Failed { error } = report.state {
         return Err(error.into());
     }
-    let mut value = to_json(&report)?;
+    Ok(ToolOutput::Json { value: describe(&report)? })
+}
+
+pub fn describe(report: &RoutingReport) -> Outcome {
+    let mut value = to_json(report)?;
     value["unplaced"] = pages::first_if_any(&report.unplaced)?;
-    Ok(ToolOutput::Json { value })
+    Ok(value)
 }

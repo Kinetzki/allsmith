@@ -101,6 +101,14 @@ export async function enterProject(project: ProjectInfo): Promise<void> {
   session.set((state) => ({ epoch: state.epoch + 1 }));
 }
 
+/** An agent can restore the work of an earlier run as well. */
+async function lookForRecovery(): Promise<void> {
+  if ((session.get().project?.recovery ?? "none") === "none") return;
+  const now = await backend.project.current();
+  const { project } = session.get();
+  if (now && now.folder === project?.folder && now.recovery !== project.recovery) session.set({ project: now });
+}
+
 export function leaveProject(): void {
   latestChange = Promise.resolve();
   session.set(NO_PROJECT);
@@ -203,6 +211,7 @@ export async function handleSessionEvent(event: SessionEvent): Promise<void> {
         agentChange: event.actor === "agent" ? { revision: event.revision, label: event.label } : null,
       });
       await refresh();
+      await lookForRecovery();
       tellChanged(event.changed, event.revision);
       return;
     case "settled":

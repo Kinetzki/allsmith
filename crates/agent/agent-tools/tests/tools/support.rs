@@ -1,6 +1,13 @@
-use std::sync::{Arc, Mutex};
+use std::{
+    io,
+    path::Path,
+    sync::{Arc, Mutex},
+};
 
-use allsmith_agent_tools::{AgentTools, ModelRenderer, ToolDispatcher, ToolError, ToolOutput};
+use allsmith_agent_tools::{
+    AgentTools, Host, ModelRenderer, Program, Run, ToShow, ToolDispatcher, ToolError, ToolOutput, Window, WindowError,
+    WindowState,
+};
 use allsmith_electronics_model::{
     Footprint, LibraryRef,
     testing::{chip, controller, supply, two_pins},
@@ -59,6 +66,78 @@ impl ModelRenderer for RecordingRenderer {
     }
 }
 
+/// Remembers what it was shown, unless it has something against it.
+#[derive(Default)]
+pub struct PlayedWindow {
+    pub state: Mutex<WindowState>,
+    pub shown: Mutex<Vec<ToShow>>,
+    pub refusal: Mutex<Option<WindowError>>,
+}
+
+impl PlayedWindow {
+    pub const PICTURE: &str = "UElD";
+
+    fn admit(&self) -> Result<(), WindowError> {
+        self.refusal.lock().unwrap().clone().map_or(Ok(()), Err)
+    }
+}
+
+impl Window for PlayedWindow {
+    fn state(&self) -> Result<WindowState, WindowError> {
+        self.admit().map(|()| self.state.lock().unwrap().clone())
+    }
+
+    fn show(&self, wanted: ToShow) -> Result<(), WindowError> {
+        self.admit().map(|()| self.shown.lock().unwrap().push(wanted))
+    }
+
+    fn picture(&self) -> Result<String, WindowError> {
+        self.admit().map(|()| Self::PICTURE.to_owned())
+    }
+}
+
+/// The program around the project, as the tests want it to be.
+pub struct PlayedHost {
+    pub program: Program,
+    /// Of this run and the one before.
+    pub logs: Mutex<[Option<String>; 2]>,
+    pub is_log_locked: Mutex<bool>,
+    /// Only the app has it.
+    pub window: PlayedWindow,
+}
+
+impl PlayedHost {
+    pub const FOLDER: &str = r"C:\Users\Jo Doe\Plate";
+
+    fn new(mode: HostMode) -> Self {
+        let program = if mode == HostMode::App { Program::App } else { Program::Server };
+        let (logs, is_log_locked) = Default::default();
+        Self { program, logs, is_log_locked, window: PlayedWindow::default() }
+    }
+}
+
+impl Host for PlayedHost {
+    fn program(&self) -> Program {
+        self.program
+    }
+
+    fn folder(&self) -> &Path {
+        Path::new(Self::FOLDER)
+    }
+
+    fn log(&self, run: Run) -> io::Result<Option<String>> {
+        if *self.is_log_locked.lock().unwrap() {
+            return Err(io::Error::other(r"C:\Users\Jo Doe\log.txt is locked"));
+        }
+        let [current, previous] = &*self.logs.lock().unwrap();
+        Ok(if run == Run::Current { current.clone() } else { previous.clone() })
+    }
+
+    fn window(&self) -> Option<&dyn Window> {
+        (self.program == Program::App).then_some(&self.window as &dyn Window)
+    }
+}
+
 pub struct Bench {
     pub tools: AgentTools,
     pub session: Arc<Session>,
@@ -66,6 +145,7 @@ pub struct Bench {
     pub simulations: Arc<SimulationJobs>,
     pub repository: Arc<MemoryRepository>,
     pub renderer: Arc<RecordingRenderer>,
+    pub host: Arc<PlayedHost>,
 }
 
 impl Bench {
@@ -86,15 +166,25 @@ impl Bench {
     }
 
     pub fn with(host: HostMode, router: FakeRouter, simulator: impl Simulator + 'static) -> Self {
-        let repository = Arc::new(MemoryRepository::new());
+        Self::on(Arc::new(MemoryRepository::new()), host, router, simulator)
+    }
+
+    /// On a project that is there already.
+    pub fn on(
+        repository: Arc<MemoryRepository>,
+        host: HostMode,
+        router: FakeRouter,
+        simulator: impl Simulator + 'static,
+    ) -> Self {
         let kernel = Arc::new(FakeKernel::new());
         let deps = SessionDeps { kernel, repository: repository.clone(), library: Arc::new(library()) };
         let session = Arc::new(Session::open(deps, host).unwrap());
         let renderer = Arc::new(RecordingRenderer::default());
         let jobs = Arc::new(RoutingJobs::new(session.clone(), Arc::new(router), |_| {}));
         let simulations = Arc::new(SimulationJobs::new(session.clone(), Arc::new(simulator)));
+        let host = Arc::new(PlayedHost::new(host));
         let tools = AgentTools::new(session.clone(), jobs.clone(), simulations.clone(), renderer.clone());
-        Self { tools, session, jobs, simulations, repository, renderer }
+        Self { tools: tools.with_host(host.clone()), session, jobs, simulations, repository, renderer, host }
     }
 
     /// The sample of KiCad's formats, in a folder of the project.
@@ -173,11 +263,11 @@ impl Bench {
     }
 }
 
-/// Offers `Device:R`, `Device:MCU`, the supply symbol `Device:GND` and a footprint for the resistor.
-fn no_router() -> FakeRouter {
+pub fn no_router() -> FakeRouter {
     FakeRouter::new(|_, _| Err(RouterError::Stopped))
 }
 
+/// Offers `Device:R`, `Device:MCU`, the supply symbol `Device:GND` and a footprint for the resistor.
 fn library() -> MemoryLibrary {
     let name = "R_0603_1608Metric";
     let resistor = Footprint { source: Some(LibraryRef::new("Resistor_SMD", name)), ..chip(name) };

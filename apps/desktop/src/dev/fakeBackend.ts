@@ -62,6 +62,7 @@ export class FakeBackend extends FakeSession {
     theme: "system",
     agent_access: false,
     agent_port: { enabled: false, number: 46464 },
+    agent_projects: null,
     recent: [FOLDER],
     folders: { library: null, shapes: null },
   };
@@ -108,7 +109,7 @@ export class FakeBackend extends FakeSession {
 
   private refuseToLoseWork(discard: unknown): void {
     if (discard === true) return this.router.giveUp();
-    if (this.dirty || this.reserved) throw refusal("INVALID_ARGS", "the open project has unsaved changes");
+    if (this.dirty || this.reserved) throw refusal("UNSAVED_WORK", "the open project has unsaved changes");
   }
 
   private flatScene(request: SceneRequest): ArrayBuffer {
@@ -132,7 +133,9 @@ export class FakeBackend extends FakeSession {
   }
 
   private useFolder(kind: FolderKind, folder: string | null): Settings {
-    this.settings = { ...this.settings, folders: { ...this.settings.folders, [kind]: folder } };
+    const { folders } = this.settings;
+    const chosen = kind === "agent_projects" ? { agent_projects: folder } : { folders: { ...folders, [kind]: folder } };
+    this.settings = { ...this.settings, ...chosen };
     return this.settings;
   }
 
@@ -318,6 +321,8 @@ export class FakeBackend extends FakeSession {
       case "agent_renew_key":
         this.agentKey = "0b".repeat(32);
         return this.agentStatus();
+      case "agent_answer":
+        return null;
       default:
         throw new Error(`The app has no command ${command}.`);
     }

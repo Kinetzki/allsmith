@@ -33,6 +33,10 @@ export const resetEditor = () => editor.set(INITIAL);
 export const chooseTool = (tool: DrawingTool) => editor.set({ tool, failure: null });
 export const selectItem = (selected: SheetItem | null) => editor.set({ selected });
 
+/** Whether the user would lose something that they have begun, if another document was opened now. */
+export const isInUse = () => editor.get().tool.type !== "select";
+export const selectedItem = () => editor.get().selected;
+
 /** Resolves to whether the session accepted the change. A refusal is shown in the panel. */
 export async function commit(...commands: Command[]): Promise<boolean> {
   try {

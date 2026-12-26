@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use crate::support::{Bench, part_ref};
 
-fn sheet_with_one_view(bench: &Bench) -> (Value, Value, Value) {
+pub fn sheet_with_one_view(bench: &Bench) -> (Value, Value, Value) {
     let made = bench.add_box("Plate", [40.0, 20.0, 10.0]);
     let drawing = bench.change("add_drawing", json!({ "name": "Sheet" }))["drawing"].clone();
     let bottom = bench.shapes(&made.part, json!({ "kind": "edge", "near": [20, 0, 0], "limit": 1 }));

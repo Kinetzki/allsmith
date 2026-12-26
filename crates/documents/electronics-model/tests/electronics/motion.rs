@@ -134,6 +134,50 @@ fn what_is_flipped_lies_on_the_other_side() {
 }
 
 #[test]
+fn t_elec_27_tracks_and_vias_keep_their_places_to_everything_that_moves_with_them() {
+    let layer = |name: &str| name.parse::<CopperLayer>().unwrap();
+    let end = Point::um(25_000, 12_000);
+    let track = |name: &str| Track {
+        id: TrackId::new(),
+        net: Some("GND".into()),
+        layer: layer(name),
+        width: Length::from_um(350),
+        from: Point::um(21_000, 12_000),
+        to: end,
+    };
+    let via = |from: &str, to: &str| Via {
+        id: ViaId::new(),
+        net: Some("GND".into()),
+        at: end,
+        diameter: Length::from_um(700),
+        hole: Length::from_um(300),
+        from: layer(from),
+        to: layer(to),
+        rings: ViaRings::Joined,
+    };
+    let sides = [("F.Cu", "B.Cu"), ("B.Cu", "F.Cu"), ("In1.Cu", "In2.Cu")];
+    let vias = [(("F.Cu", "B.Cu"), ("F.Cu", "B.Cu")), (("F.Cu", "In1.Cu"), ("In2.Cu", "B.Cu"))];
+    for motion in motions() {
+        for (name, other) in sides {
+            let before = track(name);
+            let after = motion.track(&before, 4);
+            let lies_on = layer(if motion.flipped { other } else { name });
+            let expected = Track { layer: lies_on, from: motion.point(before.from), to: motion.point(end), ..before };
+            assert_eq!(after, expected, "{motion:?}");
+        }
+        for ((from, to), other) in vias {
+            let before = via(from, to);
+            let after = motion.via(&before, 4);
+            let (from, to) = if motion.flipped { other } else { (from, to) };
+            let expected = Via { at: motion.point(end), from: layer(from), to: layer(to), ..before };
+            assert_eq!(after, expected, "{motion:?}");
+        }
+        let joined = motion.track(&track("F.Cu"), 2).to;
+        assert_eq!(joined, motion.via(&via("F.Cu", "B.Cu"), 2).at, "they still meet: {motion:?}");
+    }
+}
+
+#[test]
 fn a_text_covers_what_the_motion_makes_of_it() {
     let layers = ["F.SilkS", "B.SilkS", "Dwgs.User"];
     let places = [Horizontal::Left, Horizontal::Center, Horizontal::Right];

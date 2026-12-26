@@ -41,9 +41,11 @@ between. Begin and end in the middle of a pad, get_board lists them. `add_via` j
 - `add_footprint` is for holes and the like, components come from the schematic. `set_height` says how high a \
 component is that has no 3D shape.
 - `set_class` sets clearance, width and via size for some nets, `set_minimums` what holds for all.
-- `delete` takes the `item` names of get_board.
+- `move` takes several things along as if they were one: turned, then flipped, then moved `by`. Only what you name goes \
+along, also tracks and vias.
+- `delete` and the edits that begin with `change_` take the `item` names of get_board. What a change leaves out stays.
 
-A new track or via that breaks a rule is refused with RULE_BROKEN. The details say which `edit` it was, what is in the \
+A new, moved or changed track or via that breaks a rule is refused with RULE_BROKEN. The details say which `edit` it was, what is in the \
 way, and which distance was measured and needed. What a change makes wrong elsewhere is kept: `checks` counts the \
 errors of board and schematic and shows the `new` ones. `open_connections` still need copper.
 
@@ -70,7 +72,7 @@ that are not `placed` yet lie beside the board. Footprints without a component h
 - pads: middle, size, net and layers of each. Tracks begin and end here.
 - nets: the pads of each, and its net class if it has one. The classes stand among the rules.
 - open: the connections that still need copper, from point to point.
-- tracks, vias, areas, texts, drawings: each with the `item` that `delete` takes. For an area, `filled` gives the \
+- tracks, vias, areas, texts, drawings: each with the `item` that edits take. For an area, `filled` gives the \
 square millimetres of copper on each layer. The texts with `which` belong to components, `place_text` moves them.
 - outline: the shapes of the edge and the cutouts.
 

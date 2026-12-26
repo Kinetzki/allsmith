@@ -108,7 +108,7 @@ impl Projects {
         let _turn = self.switching.lock().unwrap_or_else(PoisonError::into_inner);
         self.refuse_to_lose_work(discard_unsaved)?;
         if let Some(current) = self.current().filter(|current| is_same_folder(&current.folder, folder)) {
-            return self.read_again(&current);
+            return self.read_again(&current, discard_unsaved);
         }
         let project = self.start(folder, (self.connect)(folder)?)?;
         self.leave(discard_unsaved)?;
@@ -121,16 +121,17 @@ impl Projects {
         self.leave(discard_unsaved)
     }
 
-    pub fn reload(&self) -> Result<Arc<OpenProject>, SessionError> {
+    pub fn reload(&self, discard_unsaved: bool) -> Result<Arc<OpenProject>, SessionError> {
         let _turn = self.switching.lock().unwrap_or_else(PoisonError::into_inner);
+        self.refuse_to_lose_work(discard_unsaved)?;
         let current = self.opened()?;
-        self.read_again(&current)
+        self.read_again(&current, discard_unsaved)
     }
 
     /// Gives up unsaved work only for files that can be read. The folder stays locked meanwhile.
-    fn read_again(&self, project: &OpenProject) -> Result<Arc<OpenProject>, SessionError> {
+    fn read_again(&self, project: &OpenProject, discard_unsaved: bool) -> Result<Arc<OpenProject>, SessionError> {
         project.session.check_files()?;
-        project.close(true)?;
+        project.close(discard_unsaved)?;
         let reopened = self.start(&project.folder, project.deps.clone());
         self.show(reopened.as_ref().ok().cloned());
         reopened
@@ -165,7 +166,7 @@ impl Projects {
 
     pub fn refuse_to_lose_work(&self, discard_unsaved: bool) -> Result<(), SessionError> {
         if self.is_dirty() && !discard_unsaved {
-            return Err(SessionError::new(ErrorCode::InvalidArgs, "the open project has unsaved changes"));
+            return Err(SessionError::new(ErrorCode::UnsavedWork, "the open project has unsaved changes"));
         }
         Ok(())
     }
@@ -252,7 +253,7 @@ pub mod commands {
     #[tauri::command]
     pub async fn project_reload(desktop: State<'_, Arc<Desktop>>) -> Result<ProjectInfo, SessionError> {
         let desktop = Arc::clone(&desktop);
-        background::run(move || desktop.reload_project()).await
+        background::run(move || desktop.reload_project(true)).await
     }
 
     #[tauri::command]

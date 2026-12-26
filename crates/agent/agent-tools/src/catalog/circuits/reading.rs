@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use allsmith_doc_model::{CircuitId, Project};
 use allsmith_electronics_model::{
-    Caption, Component, LibraryRef, NetName, Page, Pin, PinUse, TextPlace, same_reference,
+    Caption, Component, LibraryRef, NetName, Page, Pin, PinUse, Presence, TextPlace, same_reference,
 };
 use allsmith_electronics_state::{CircuitState, NetPin, PageItem};
 use allsmith_session::ProjectView;
@@ -17,8 +17,9 @@ use crate::{pages, tool::Outcome};
 pub const GET_CIRCUIT: &str = "\
 Shows a schematic and the current `revision`. `list` selects what to show:
 - components (when left out): reference, value, symbol, footprint, places, and the net of every pin by its number. null \
-is a pin that nothing connects, `unused` lists the ones left open on purpose. `fitted` and `fields` only stand there \
-when they say something.
+is a pin that nothing connects, `unused` lists the ones left open on purpose. `fitted`, \
+`on_board`, `in_bill` (of materials) and `in_placement` (list) only stand there when they are false, `fields` when \
+there are some.
 - pins: number, name, electrical kind and net of each.
 - nets: the pins of each. `named` is false when nobody gave the net a name.
 - wires, labels, supplies, texts: what is drawn on the pages. `item` is the name that edits take. The texts with \
@@ -110,9 +111,7 @@ impl Sheet<'_> {
         if !unused.is_empty() {
             shown["unused"] = json!(unused);
         }
-        if !component.fitted {
-            shown["fitted"] = json!(false);
-        }
+        show_absence(&mut shown, component.fitted, component.presence);
         if !component.fields.is_empty() {
             shown["fields"] = json!(component.fields);
         }
@@ -196,6 +195,15 @@ impl Sheet<'_> {
             })
         });
         shown.collect()
+    }
+}
+
+/// Only what is unusual, because this is the same for almost every component.
+pub fn show_absence(shown: &mut Value, is_fitted: bool, presence: Presence) {
+    let Presence { on_board, in_bill, in_placement } = presence;
+    let places = [("fitted", is_fitted), ("on_board", on_board), ("in_bill", in_bill), ("in_placement", in_placement)];
+    for (name, _) in places.into_iter().filter(|(_, is_there)| !is_there) {
+        shown[name] = json!(false);
     }
 }
 

@@ -6,12 +6,13 @@ import { useReply } from "../../../shared/state/useReply";
 import { Button, ErrorNote, SkippedFiles, useAction } from "../../../shared/ui";
 
 interface FolderSettingsProps {
-  folders: Settings["folders"];
+  settings: Settings;
   onSettings(settings: Settings): void;
 }
 
-/** The folders outside every project: the user's own library, and the shapes that KiCad brings. */
-export function FolderSettings({ folders, onSettings }: FolderSettingsProps) {
+/** The folders outside every project: the user's own library, the shapes that KiCad brings, and where agents make projects. */
+export function FolderSettings({ settings, onSettings }: FolderSettingsProps) {
+  const { folders } = settings;
   const question = folders.library ?? "";
   const reply = useReply(question, () => backend.library.own());
   const own = reply?.question === question ? reply : undefined;
@@ -40,6 +41,19 @@ export function FolderSettings({ folders, onSettings }: FolderSettingsProps) {
       >
         <p>Components on boards get their shapes from here. KiCad calls the folder 3dmodels.</p>
       </FolderSetting>
+      <FolderSetting
+        kind="agent_projects"
+        title="Projects of agents"
+        chosen={settings.agent_projects}
+        usual="No folder, so agents cannot create projects"
+        giveUp="Use no folder"
+        onSettings={onSettings}
+      >
+        <p>
+          Agents that reach allsmith over its port can create projects in this folder and open the ones in it. Apart
+          from these they can open only what was open here before, and nothing while you have unsaved changes.
+        </p>
+      </FolderSetting>
     </>
   );
 }
@@ -50,11 +64,21 @@ interface FolderSettingProps {
   /** Nothing as long as it is the usual folder. */
   chosen: string | null;
   usual: string;
+  /** What the button says that takes the choice back. */
+  giveUp?: string;
   onSettings(settings: Settings): void;
   children: ReactNode;
 }
 
-function FolderSetting({ kind, title, chosen, usual, onSettings, children }: FolderSettingProps) {
+function FolderSetting({
+  kind,
+  title,
+  chosen,
+  usual,
+  giveUp = "Use the usual folder",
+  onSettings,
+  children,
+}: FolderSettingProps) {
   const { busy, failure, run } = useAction();
   const change = (ask: (kind: FolderKind) => Promise<Settings | null>) =>
     void run(async () => {
@@ -78,7 +102,7 @@ function FolderSetting({ kind, title, chosen, usual, onSettings, children }: Fol
               change(backend.settings.usualFolder);
             }}
           >
-            Use the usual folder
+            {giveUp}
           </Button>
         )}
       </div>

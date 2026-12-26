@@ -29,6 +29,24 @@ fn t_mcp_02_t_seam_20_without_the_app_the_server_works_on_the_folder() {
 }
 
 #[test]
+fn t_mcp_11_without_the_app_the_server_shows_its_own_log_and_state() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut client = start(folder.path());
+    let base = client.call("project_info", json!({})).unwrap()["revision"].clone();
+    client.call("add_part", json!({ "base_revision": base, "name": "Bracket" })).unwrap();
+    let info = client.call("app_info", json!({})).unwrap();
+    assert_eq!((&info["runs_in"], &info["unsaved_changes"]), (&json!("server"), &json!(false)));
+    assert_eq!(info["folder"], folder.path().to_str().unwrap());
+    let log = client.call("get_log", json!({})).unwrap();
+    let entries: Vec<_> = log["entries"].as_array().unwrap().iter().map(|entry| entry.as_str().unwrap()).collect();
+    assert!(entries.last().unwrap().contains("app_info"), "{entries:#?}");
+    assert!(entries.iter().any(|entry| entry.contains("add_part")) && !log.to_string().contains("Bracket"));
+    let earlier = client.call("get_log", json!({ "previous_run": true })).unwrap_err();
+    assert_eq!(earlier["code"], "NOT_FOUND");
+    client.finish();
+}
+
+#[test]
 fn t_script_09_a_cancelled_script_ends_and_leaves_nothing_behind() {
     let folder = tempfile::tempdir().unwrap();
     let mut client = start(folder.path());

@@ -20,7 +20,7 @@ Allsmith is a CAD program for Windows in which you and an AI agent design mechan
 - **KiCad:** Allsmith opens projects of KiCad 8 to 10 with up to 32 copper layers and saves projects for KiCad 10. What the other side has no place for is listed, never dropped in silence.
 - **Your own parts:** import a KiCad symbol or footprint, or have an agent describe one from its data sheet, and keep it in your library.
 - **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP, STL, PDF and DXF.
-- **Agents:** 42 MCP tools and sandboxed JavaScript, over stdio or HTTP. Agent access is off until you switch it on, and no other computer can connect.
+- **Agents:** 54 MCP tools and sandboxed JavaScript, over stdio or HTTP. An agent can also look at the window, show you something in it, read the log and save. Agent access is off until you switch it on, and no other computer can connect.
 
 ## Build it
 
@@ -54,7 +54,7 @@ Open a project, go to **Settings** and switch on **Let AI agents work on the ope
 claude mcp add allsmith -- "C:\allsmith\cad-mcp.exe" --project "D:\Projects\Motor plate"
 ```
 
-For Codex, use `codex mcp add` instead of `claude mcp add`. The agent now works in your window, and nothing is saved until you save. If Allsmith does not have the project open, the agent works on the folder itself and saves after each change.
+For Codex, use `codex mcp add` instead of `claude mcp add`. The agent now works in your window, and nothing is saved until you save or the agent does, which saves your changes as well. If Allsmith does not have the project open, the agent works on the folder itself and saves after each change.
 
 ### Without a command
 
@@ -72,7 +72,7 @@ Allsmith can also offer its tools at an address, for any program that speaks MCP
 }
 ```
 
-This works as long as Allsmith runs, on whichever project is open in it. Whoever has the key can change that project, so keep it out of files that you share. **Make a new key** in the settings locks out everyone who has the old one.
+This works as long as Allsmith runs, on whichever project is open in it. An agent that comes in here can also change which project that is, but only while nothing is unsaved. It opens projects that you have had open before, and creates new ones in a folder that you choose in the settings under **Projects of agents**. Whoever has the key can change that project, so keep it out of files that you share. **Make a new key** in the settings locks out everyone who has the old one.
 
 ## Develop
 

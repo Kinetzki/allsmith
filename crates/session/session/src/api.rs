@@ -68,7 +68,8 @@ pub struct MoveRequest {
     /// The revision the caller last read. Required for agents.
     pub base_revision: Option<u64>,
     pub board: BoardId,
-    /// Components, loose footprints, areas, texts and drawings, by the names that scenes give them.
+    /// Components, loose footprints, areas, texts and drawings, by the names that scenes give them. For an agent also
+    /// tracks and vias.
     pub items: Vec<String>,
     pub motion: Motion,
     /// Shown in the undo history. "Move on board" when left out.
@@ -119,7 +120,7 @@ pub struct ChangeOutcome {
     pub warnings: Vec<Warning>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(tag = "type", content = "id", rename_all = "snake_case")]
 #[ts(export)]
 pub enum ChangedItem {

@@ -66,6 +66,8 @@ pub enum ErrorCode {
     SimulatorBusy,
     SimulatorUnavailable,
     SimulatorFailed,
+    /// It would be lost.
+    UnsavedWork,
     /// Something that only the user decides.
     NotAllowed,
     LibraryUnavailable,

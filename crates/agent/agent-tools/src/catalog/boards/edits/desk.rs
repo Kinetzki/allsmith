@@ -48,6 +48,11 @@ impl<'a> Desk<'a> {
         self.editor.board()
     }
 
+    /// As it is before the edits.
+    pub fn state(&self) -> &BoardState {
+        self.state
+    }
+
     pub fn carry_out(&mut self, edit: &BoardEdit) -> Result<(), DocError> {
         self.editor.carry_out(self.shelf.catalog(), edit)
     }

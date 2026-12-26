@@ -1,6 +1,7 @@
 //! The app on Tauri's mock runtime with its real configuration, driven the way the web view does.
 
 mod access;
+mod agent_projects;
 mod board;
 mod boundary;
 mod closing;
@@ -9,6 +10,7 @@ mod events;
 mod folders;
 mod installer;
 mod library;
+mod logs;
 mod port;
 mod problems;
 mod routing;
@@ -16,3 +18,4 @@ mod scenes;
 mod schematic;
 mod snapshots;
 mod support;
+mod window;

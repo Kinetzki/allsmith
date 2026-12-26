@@ -2,14 +2,17 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
 use allsmith_agent_tools::{AgentTools, CancelFlag, ToolDispatcher, ToolError, ToolOutput};
 use allsmith_attach_channel::{AttachClient, AttachError};
 use serde_json::Value;
 
-use crate::headless::{self, failure};
+use crate::{
+    headless::{self, failure},
+    logging::RecentLog,
+};
 
 /// Errors after which a session without the app can never save again: the files were changed, or
 /// the project was taken over, by another program.
@@ -17,6 +20,7 @@ const SESSION_IS_OVER: [&str; 2] = ["EXTERNAL_CHANGE_CONFLICT", "PROJECT_LOCKED"
 
 pub struct ProjectLink {
     folder: PathBuf,
+    log: Arc<RecentLog>,
     /// Held during a call, because nobody may still use a session when the project is opened anew.
     host: Mutex<Option<Host>>,
 }
@@ -29,8 +33,8 @@ enum Host {
 }
 
 impl ProjectLink {
-    pub fn new(folder: PathBuf) -> Self {
-        Self { folder, host: Mutex::new(None) }
+    pub fn new(folder: PathBuf, log: Arc<RecentLog>) -> Self {
+        Self { folder, log, host: Mutex::new(None) }
     }
 
     /// Opens the project ahead of the first call, which would do so otherwise.
@@ -52,7 +56,7 @@ impl ProjectLink {
     fn found<'a>(&self, host: &'a mut Option<Host>) -> Result<&'a Host, ToolError> {
         Ok(match host {
             Some(found) => found,
-            none => none.insert(find(&self.folder)?),
+            none => none.insert(find(&self.folder, &self.log)?),
         })
     }
 }
@@ -77,14 +81,14 @@ impl ToolDispatcher for ProjectLink {
     }
 }
 
-fn find(folder: &Path) -> Result<Host, ToolError> {
+fn find(folder: &Path, log: &Arc<RecentLog>) -> Result<Host, ToolError> {
     match AttachClient::connect(folder) {
         Ok(app) => {
             tracing::info!("attached to the running app");
             Ok(Host::App(app))
         }
         Err(AttachError::NotListening) => {
-            let tools = headless::open(folder)?;
+            let tools = headless::open(folder, Arc::clone(log))?;
             tracing::info!("opened the project without the app");
             Ok(Host::Headless(tools))
         }

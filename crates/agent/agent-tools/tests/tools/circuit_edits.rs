@@ -59,6 +59,7 @@ fn t_tools_08_components_are_changed_and_deleted() {
     }]));
     let changed = schematic.component("R7");
     assert_eq!((&changed["value"], &changed["fitted"]), (&json!("22k"), &json!(false)));
+    assert!(changed.get("on_board").is_none(), "only what is unusual: {changed}");
     assert_eq!(changed["footprint"], "Resistor_SMD:R_0603_1608Metric");
     assert_eq!(changed["fields"], json!({ "Manufacturer": "Yageo" }));
     schematic.edit(json!([{ "type": "change_component", "component": "R7", "fields": { "Manufacturer": null } }]));

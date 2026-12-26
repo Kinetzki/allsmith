@@ -54,12 +54,15 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 |---|---|
 | change, now also with names to resolve (a library part, pins to connect, a part description) | those of ElectronicsModel, ElectronicsBuilder and CircuitDrafter; BOARD_BUSY; NOT_ALLOWED for an agent that accepts a violation |
 | previewTrack(board, start, pointer, width, layer) | NOT_FOUND; changes nothing |
-| lift(board, items), which gives what the window shows while they move; moveOnBoard(items, how) | LOCKED with the reference, NOT_FOUND, INVALID_ARGS for tracks, vias and pads (A221), and for the name or value of a component that would change the side alone (A255) |
+| lift(board, items), which gives what the window shows while they move; moveOnBoard(items, how) | LOCKED with the reference, NOT_FOUND, INVALID_ARGS for pads, and for tracks and vias when the user moves them (A183, A221, A272), and for the name or value of a component that would change the side alone (A255) |
 | arrange(board, components) | as change |
 | scene(page, board or library part), problems(document), netOf(item) | NOT_FOUND |
 | openKicad(folder), importPart(KiCad file with one symbol or footprint) | KICAD_UNREADABLE, KICAD_VERSION, LIMIT_REACHED |
 | export, now also KiCad folder, factory package, PDF | BOARD_HAS_PROBLEMS with the list, FILE_EXISTS, PATH_OUTSIDE_PROJECT |
 | reserve(board) with the agent's revision, release, for RoutingJobs | ROUTER_BUSY, STALE_REVISION |
+| save, for an agent with its revision | STALE_REVISION, SAVE_FAILED, EXTERNAL_CHANGE_CONFLICT |
+| recover, for an agent only to restore | NOT_ALLOWED, EXTERNAL_CHANGE_CONFLICT |
+| drawingScene(drawing) | NOT_FOUND, KERNEL_* |
 
 - **Invariants:** a circuit's change and what follows on its board are one undo step (D42); only the user accepts violations (D53); factory files always contain areas worked out for the exported state. An agent's repeated call is refused by its revision, as in release 1. The result of a routing job is the one exception: its board has been reserved since the start (A172).
 - More than 7 operations is accepted: Session stays the one place that changes documents, and the components below do the work.
@@ -191,9 +194,9 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Pure: no I/O.
 
 ### PartLibrary (new) · Full
-- **Interface:** `search(text, kind, page)`, `item(kind, library, name)` → symbol or footprint, `shape(name)` → STEP bytes; for the own library `add(part, replace)`, its folder with the files that cannot be read, and `look_in(folders)`; NOT_FOUND, LIBRARY_UNAVAILABLE, FILE_EXISTS, SAVE_FAILED. Session refuses `add` for agents with NOT_ALLOWED.
+- **Interface:** `search(text, kind, page)`, `item(kind, library, name)` → symbol or footprint, `shape(name)` → STEP bytes; for the own library `add(part, replace)`, its folder with the files that cannot be read, and `look_in(folders)`; NOT_FOUND, LIBRARY_UNAVAILABLE, FILE_EXISTS, SAVE_FAILED. Session refuses `add` with `replace` for agents with NOT_ALLOWED.
 - **Data:** the shipped library: one file with an index and packed blocks of about 256 KB of text, made by `scripts/fetch-libraries.ps1` from a fixed KiCad release. The own library: a folder of KiCad files (A148). KiCad's folder of 3D shapes, read only.
-- **Invariants:** the shipped library and KiCad's folder are never written; an agent never changes the own library (D51).
+- **Invariants:** the shipped library and KiCad's folder are never written; an agent adds to the own library but never replaces a part of it (D62).
 - **Failure behavior:** shipped library missing or damaged → LIBRARY_UNAVAILABLE, everything else works; a bad file in the own library is skipped and listed.
 - **Security:** names of 3D shapes are looked up inside KiCad's folder only; names of new files contain nothing that Windows forbids or treats specially. **Concurrency:** read by several threads, written by one. **Observability:** duration of searches and skipped files, not the search text.
 - Depends on: KicadFormat
@@ -242,6 +245,9 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ### DrawingEngine (modified) · Full
 - A view of an assembly shows boards as plate and boxes (A140).
 
+### DrawingExporter (modified) · Pure
+- **New operation:** `to_scene(sheet)` → the page as a flat scene, from the same primitives as PDF and DXF, so all three show the same drawing (A270). Pure: no I/O.
+
 ## Storage
 
 ### ProjectStore (modified) · Full
@@ -254,12 +260,15 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - A tool that only reads is handed a view, and nothing to change the project with. All that one reply says comes from one view.
 - `edit_circuit` and `edit_board` take a list of edits that apply together or not at all. Every reply to a change lists the new problems of the circuit and its board.
 - `edit_electronic_part` corrects the project's copy of a symbol or footprint, with its height. `get_topology` also names the holes and edges of a board, for joints. `import_kicad` takes a project or a single part.
-- `route_board` starts a job and names it, or waits for or stops the one it is given. Long replies come in pages (A166). There is no tool to accept a violation or to write the own library, and refusals say so.
-- Depends on: RoutingJobs, PartLibrary, PartMaker
+- `route_board` starts a job and names it, or waits for or stops the one it is given. Long replies come in pages (A166). There is no tool to accept a violation, and refusals say so.
+- **Around the project** (D61, D62): `Host` is the port to the program that runs the tools. `get_log` and `app_info` ask it, `show_in_app` and `render_app` lead and picture the window. `save_project` and `restore_project` go to the session. The tools that lead to another project (`list_projects`, `create_project`, `open_project`, `reload_project`, `close_project`) are `ProjectTools` on the port `ProjectDesk`, because they close the project whose tools the others are, and work without one as well. What a host does not have is refused as NOT_IN_APP. Scripts reach none of these.
+- What comes from the log is shortened to what an agent may see: paths outside the project are taken out here, whatever the host hands over (A269).
+- Depends on: RoutingJobs, PartLibrary, PartMaker, AppShell, McpServer
 
 ### McpServer (modified) · Compact
 - Uses library and router when it hosts the session itself, and reads the two folders of A149 from the app's settings. **Failure behavior:** when its client goes away during a job, the last finished round is applied and saved before it ends (A145).
 - Leaves the answers themselves to McpHandler, which was a part of it in release 1.
+- As `Host` it offers the latest part of its own log, which it keeps in memory (A269). It has no window and stays with its one project (A277).
 - Depends on: RoutingJobs, McpHandler
 
 ### McpHandler (new) · Compact
@@ -283,6 +292,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ### AppShell (modified) · Compact
 - Sends changed documents and changed pieces of a scene instead of the whole project; the event `job` carries progress; settings for the own library and KiCad's folder. The installer takes the router of an earlier version away before it brings its own (A256). **Failure behavior:** as in release 1.
 - `agent_access` holds both ways in: the pipe of each open project and the one port of the app, with its key in a file of its own. A call from the port goes to the project that is open at that moment (A261). A port that cannot be opened is shown in the settings, and the pipe works without it. The switch and the number are separate commands, so that a number typed right before the switch is used is not lost.
+- As `Host` it gives the tools its log, of which it keeps one earlier run (A269). As `ProjectDesk` it opens only what it has listed itself and compares the path of an agent as text, without touching it (A277); the window hears of a switch through the event `project-switched`. A question to the window goes out as the event `agent-asks` with a number, and the window answers with that number; a silent one is given up (A275). The picture of the window comes from the web view itself and is refused while the settings are open (A274).
 - The window can be split into panes, each with a document of its own (D60). `workspace` keeps the active one and the others apart. What a pane that is only watched reads of tools and selection is always at rest, so that no view has to know about it.
 - Depends on: RoutingJobs, PartLibrary, McpHandler, AgentPort
 
@@ -307,7 +317,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ### PanelsUI (modified) · Compact
 - A tab in the menu bar for each mode. The tree shows the documents of the open one, with symbols under the circuits and footprints under the boards (D59). One list shows the problems of the open circuit or board; a click leads to the place, and the user can accept one with a note. Assemblies take boards, and the interference list has a third part, "height unknown".
 - Opening a KiCad project, from the menu and the start page, with the list of what was left out; saving as KiCad; the schematic as PDF; the two folders of A149 in the settings.
-- The settings open the port for agents and show what an agent program has to be told (A258 to A263).
+- The settings open the port for agents and show what an agent program has to be told (A258 to A263), and name the folder in which agents may create projects (A277).
 
 ### DrawingUI (modified) · Compact
 - The left panel lists the views of the open drawing (D59). A click selects one, a view that cannot be drawn is marked with the reason (A268).
@@ -375,7 +385,7 @@ sequenceDiagram
 
 ## Accepted defaults
 
-The owner confirmed A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, A253 to A257 on 2026-12-26 and A258 to A268 on 2026-12-27. A171 to A186 come from an independent review after the first confirmation, whose other findings are corrected in place. The rest came with building: KiCad's projects (A187 to A199), schematics and checks (A200 to A209), agents and window (A210 to A213, A219), boards in cases (A214 to A218, A227 to A231, A250), tracks, rules and areas (A220 to A223, A240, A242), saving as KiCad (A224 to A226, A252), drawing schematics (A232 to A236, A239), nets (A237, A238), placement (A241, A251), the router program (A243), own parts (A244 to A246, A248), the tools for tracks and drawings (A247, A249), the gaps that were left after building (A253 to A257), the address for agents (A258 to A263), tabs, panes and lists (A264 to A268).
+The owner confirmed A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, A253 to A257 on 2026-12-26 and A258 to A278 on 2026-12-27. A171 to A186 come from an independent review after the first confirmation, whose other findings are corrected in place. The rest came with building: KiCad's projects (A187 to A199), schematics and checks (A200 to A209), agents and window (A210 to A213, A219), boards in cases (A214 to A218, A227 to A231, A250), tracks, rules and areas (A220 to A223, A240, A242), saving as KiCad (A224 to A226, A252), drawing schematics (A232 to A236, A239), nets (A237, A238), placement (A241, A251), the router program (A243), own parts (A244 to A246, A248), the tools for tracks and drawings (A247, A249), the gaps that were left after building (A253 to A257), the address for agents (A258 to A263), tabs, panes and lists (A264 to A268), what agents see and control (A269 to A278).
 
 | ID | Default |
 |---|---|
@@ -533,3 +543,13 @@ The owner confirmed A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, A253
 | A266 | Each pane has its own way of looking at a document: camera, page of a circuit, layers and grid of a board. A new pane starts with those of the one it was split from, except for the camera |
 | A267 | The split belongs to the window and not to the project. It is not saved, and another project starts with one pane |
 | A268 | What is selected in the picture is marked in the list on the left. While nothing is selected, the right panel of a circuit or board says how to get to details. A click on a view in the list of a drawing selects it and puts away the open tool |
+| A269 | `get_log` gives the latest 100 entries, 500 at most, of this run or the one before, if wanted only warnings and errors. A path outside the project reads `<path>`. The app keeps the log of one earlier run. A server without a window writes no file and remembers only its latest 256 KB |
+| A270 | The picture of a drawing shows what its PDF shows, black on white. Its letters are drawn as lines, as on boards, and take the room that they have in the PDF. It waits for 3D shapes as an export does |
+| A271 | A correction to a symbol or footprint of the library is read from the project's copy, when `get_library_item` or `render_sheet` is asked for that copy. Without the wish the answer is the library's, as before |
+| A272 | An agent can also move laid tracks and vias, and give them another net, layer or size. They count as laid again (D43): what breaks a rule is refused. Nothing goes along that was not named. In the window A183 stays as it is |
+| A273 | While the user is in the middle of something, such as a sketch, a form, a track in the hand or a question that is open, an agent cannot turn the window to something else (USER_BUSY). Showing something works in the active pane, changes no document and does not bring the window to the front |
+| A274 | The picture of the window holds only what allsmith itself draws, never another program. There is none while the settings are open, because they show the key of the port |
+| A275 | A window that does not answer within 5 seconds is reported as WINDOW_SILENT, and nothing waits for it any longer |
+| A276 | Saving takes the revision like a change does. If the user has changed something since, the agent has to read first, so it never saves what it does not know. Without a window everything is saved already, and the tool says so |
+| A277 | Listing, creating, opening, reloading and closing projects works only over the port of the app, because a `cad-mcp` belongs to one project. `list_projects` names what can be opened. The folder for new projects is chosen in the settings, and until then none can be created. A KiCad project that becomes a new project lies in that folder, too. A router that works counts as unsaved (A173), and what would lose work is refused as UNSAVED_WORK, for the window as well |
+| A278 | Restoring is refused when files have changed since the crash; only the user puts the work over them or discards it |

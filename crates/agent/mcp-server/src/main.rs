@@ -2,6 +2,7 @@
 
 mod command_line;
 mod headless;
+mod host;
 mod input;
 mod logging;
 mod project;
@@ -12,8 +13,8 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     match command_line::parse(std::env::args_os().skip(1)) {
         Ok(folder) => {
-            logging::start();
-            server::run(folder)
+            let log = logging::start();
+            server::run(folder, log)
         }
         Err(message) => {
             eprintln!("{message}");

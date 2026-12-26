@@ -1,5 +1,7 @@
 //! The names a project folder is made of.
 
+use std::path::Path;
+
 use crate::digest::{self, Digest};
 
 pub const PROJECT_FILE: &str = "project.json";
@@ -18,6 +20,11 @@ pub const SHAPES_FOLDER: &str = ".allsmith/shapes";
 pub const SCRATCH_FOLDER: &str = ".allsmith/tmp";
 /// Becomes the journal once it is whole.
 pub const NEXT_JOURNAL_FILE: &str = ".allsmith/tmp/journal";
+
+/// Whether a project was ever saved in this folder.
+pub fn is_project(folder: &Path) -> bool {
+    folder.join(PROJECT_FILE).is_file()
+}
 
 pub fn is_document_path(path: &str) -> bool {
     path == PROJECT_FILE

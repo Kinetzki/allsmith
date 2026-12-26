@@ -284,10 +284,20 @@ impl Session {
     }
 
     pub fn save(&self) -> Result<(), SessionError> {
-        logged(Actor::User, "save", || {
+        self.save_as(Actor::User, None)
+    }
+
+    /// Takes the revision that the agent has read, so that it never saves what it does not know (A276).
+    pub fn save_for_agent(&self, base_revision: Option<u64>) -> Result<(), SessionError> {
+        self.save_as(Actor::Agent, base_revision)
+    }
+
+    fn save_as(&self, actor: Actor, base_revision: Option<u64>) -> Result<(), SessionError> {
+        logged(actor, "save", || {
             let mut writer = self.lock();
             let admission = self.admission();
-            admission.check(Actor::User)?;
+            admission.check(actor)?;
+            writer.check_base(actor, base_revision)?;
             let project = Arc::clone(&writer.model.project);
             writer.persistence.save(&project)?;
             writer.dirty = false;
@@ -312,13 +322,7 @@ impl Session {
             }
             if answer != RecoveryAnswer::Discard {
                 let over_changes = answer == RecoveryAnswer::RestoreOverChanges;
-                let recovered = writer.persistence.read_recovered(over_changes)?;
-                let next = self.workshop.build(Arc::new(recovered.project), &writer.model.built)?;
-                writer.persistence.accept(recovered.files);
-                let label = "Recover unsaved work".to_owned();
-                let outcome =
-                    self.commit(&mut writer, next, Step { actor: Actor::User, label, origin: Origin::NewWork })?;
-                return Ok(outcome.warnings);
+                return Ok(self.restore(&mut writer, Actor::User, over_changes)?.warnings);
             }
             let admission = self.admission();
             admission.check(Actor::User)?;
@@ -328,6 +332,27 @@ impl Session {
             self.current.post(writer.published());
             Ok(warning.into_iter().collect())
         })
+    }
+
+    /// The only answer that is an agent's to give. What it would lose, only the user gives up (A278).
+    pub fn restore_for_agent(&self, base_revision: Option<u64>) -> Result<ChangeOutcome, SessionError> {
+        logged(Actor::Agent, "recover", || {
+            let mut writer = self.lock();
+            self.admission().check(Actor::Agent)?;
+            writer.check_base(Actor::Agent, base_revision)?;
+            if writer.persistence.recovery() == Recovery::None {
+                return Err(SessionError::new(ErrorCode::NotFound, "no earlier run has left unsaved work behind"));
+            }
+            self.restore(&mut writer, Actor::Agent, false)
+        })
+    }
+
+    fn restore(&self, writer: &mut Writer, actor: Actor, over_changes: bool) -> Result<ChangeOutcome, SessionError> {
+        let recovered = writer.persistence.read_recovered(over_changes)?;
+        let next = self.workshop.build(Arc::new(recovered.project), &writer.model.built)?;
+        writer.persistence.accept(recovered.files);
+        let label = "Recover unsaved work".to_owned();
+        self.commit(writer, next, Step { actor, label, origin: Origin::NewWork })
     }
 
     /// How long questions wait for 3D shapes.

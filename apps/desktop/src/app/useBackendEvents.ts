@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 
 import { backend } from "../shared/ipc/backend";
-import { handleSessionEvent } from "../shared/state/session";
-import { askBeforeClosing, syncProject } from "./projects";
+import { handleSessionEvent, session } from "../shared/state/session";
+import { answerAgent } from "./agentQuestions";
+import { askBeforeClosing, followAgent, syncProject } from "./projects";
 import { takeRouterNews } from "./routerNews";
 import { attempt, closeQuestionOf, shell } from "./shell";
 
@@ -10,8 +11,16 @@ import { attempt, closeQuestionOf, shell } from "./shell";
 export function useBackendEvents(): void {
   useEffect(() => {
     const listeners = [
-      backend.on.session((event) => void attempt(() => handleSessionEvent(event))),
+      backend.on.session((event) =>
+        void attempt(async () => {
+          await handleSessionEvent(event);
+          // An agent has given the answer.
+          if (session.get().project?.recovery === "none") closeQuestionOf("recovery");
+        }),
+      ),
       backend.on.routing(takeRouterNews),
+      backend.on.agentAsks((asked) => void attempt(() => answerAgent(asked))),
+      backend.on.projectSwitched(followAgent),
       backend.on.closeRequested(askBeforeClosing),
       backend.on.closeCancelled(() => closeQuestionOf("unsaved")),
     ];

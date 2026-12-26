@@ -1,5 +1,6 @@
 //! The session on stand-ins for the kernel, the project folder and the library.
 
+mod agents_and_files;
 mod arranging;
 mod assemblies;
 mod board_bodies;

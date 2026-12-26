@@ -145,7 +145,11 @@ fn edit_electronic_part(workspace: &mut dyn Workspace, arguments: EditElectronic
 }
 
 /// The project's copy that is called so. The number of a second copy belongs to its name in the project only (A174).
-fn the_one<'p, T>(items: &'p [Arc<T>], name: &str, names: fn(&T) -> (Option<&LibraryRef>, &str)) -> Outcome<&'p T> {
+pub fn the_one<'p, T>(
+    items: &'p [Arc<T>],
+    name: &str,
+    names: fn(&T) -> (Option<&LibraryRef>, &str),
+) -> Outcome<&'p Arc<T>> {
     let is_meant = |item: &&Arc<T>| {
         let (source, own) = names(item);
         own == name || shown_name(source, own) == name

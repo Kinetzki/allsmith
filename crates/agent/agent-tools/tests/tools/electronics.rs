@@ -39,6 +39,35 @@ pub fn place(reference: &str, at: [f64; 2]) -> Value {
     json!({ "type": "place", "component": reference, "at": at })
 }
 
+#[test]
+fn t_tools_30_a_component_says_where_it_does_not_belong() {
+    let bench = Bench::new();
+    let TwoResistors { circuit, board } = two_resistors(&bench);
+    let read = |tool: &str, item: &str, id: &Value, of: &str| {
+        bench.call(tool, json!({ item: id, "of": of })).unwrap()["components"][0].take()
+    };
+    let absences = |shown: &Value| {
+        let names = ["fitted", "on_board", "in_bill", "in_placement"];
+        names.map(|name| shown.get(name).cloned())
+    };
+    let no = Some(json!(false));
+    for (tool, item, id) in [("get_circuit", "circuit", &circuit), ("get_board", "board", &board)] {
+        assert_eq!(absences(&read(tool, item, id, "R1")), [None, None, None, None], "{tool}");
+    }
+    let change = |change: Value| {
+        let mut edit = json!({ "type": "change_component", "component": "R1" });
+        edit.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
+        bench.change("edit_circuit", json!({ "circuit": circuit, "edits": [edit] }));
+    };
+    change(json!({ "in_bill": false, "in_placement": false }));
+    for (tool, item, id) in [("get_circuit", "circuit", &circuit), ("get_board", "board", &board)] {
+        assert_eq!(absences(&read(tool, item, id, "R1")), [None, None, no.clone(), no.clone()], "{tool}");
+        assert_eq!(absences(&read(tool, item, id, "R2")), [None, None, None, None], "{tool}");
+    }
+    change(json!({ "fitted": false, "on_board": false }));
+    assert_eq!(absences(&read("get_circuit", "circuit", &circuit, "R1")), [no.clone(), no.clone(), no.clone(), no]);
+}
+
 fn track(net: &str, points: Value) -> Value {
     json!({ "type": "add_track", "net": net, "layer": "F.Cu", "points": points })
 }

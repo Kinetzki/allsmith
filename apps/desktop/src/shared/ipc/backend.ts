@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import type {
+  AgentQuestion,
   AgentStatus,
   Arranged,
   AssemblyId,
@@ -53,6 +54,7 @@ import type {
   TrackRequest,
   Turn,
   Warning,
+  WindowAnswer,
 } from "../contract";
 import { toFailure } from "./failure";
 import { decodeSceneChanges } from "./scene";
@@ -184,6 +186,8 @@ export const backend = {
     setPortEnabled: (enabled: boolean) => call<AgentStatus>("agent_set_port_enabled", { enabled }),
     setPortNumber: (number: number) => call<AgentStatus>("agent_set_port_number", { number }),
     renewKey: () => call<AgentStatus>("agent_renew_key"),
+    /** To the question with this number. One that comes too late is ignored. */
+    answer: (number: number, answer: WindowAnswer) => call<null>("agent_answer", { number, answer }),
   },
   window: {
     close: (discard: boolean) => call<null>("window_close", { discard }),
@@ -195,6 +199,11 @@ export const backend = {
       listen<SessionEvent>("session", ({ payload }) => handle(payload)),
     routing: (handle: (report: RoutingReport) => void) =>
       listen<RoutingReport>("routing", ({ payload }) => handle(payload)),
+    /** An agent wants to know what is shown here, or to show something. It does not wait for long. */
+    agentAsks: (handle: (asked: AgentQuestion) => void) =>
+      listen<AgentQuestion>("agent-asks", ({ payload }) => handle(payload)),
+    /** By an agent. The window asks what is open now. */
+    projectSwitched: (handle: () => void) => listen("project-switched", handle),
     closeRequested: (handle: () => void) => listen("close-requested", handle),
     /** The user has answered the app's own question and stays. */
     closeCancelled: (handle: () => void) => listen("close-cancelled", handle),

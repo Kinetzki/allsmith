@@ -72,7 +72,7 @@ fn only_a_new_project_creates_a_folder_and_never_over_something_else() {
 
     rename(&window, "Unsaved").unwrap();
     let third = window.disk.path().join("Third");
-    assert_eq!(desktop.create_project(&third, false).unwrap_err().code, ErrorCode::InvalidArgs);
+    assert_eq!(desktop.create_project(&third, false).unwrap_err().code, ErrorCode::UnsavedWork);
     assert!(!third.exists(), "unsaved work is asked about before anything is created");
 }
 
@@ -151,7 +151,7 @@ fn a_folder_that_is_opened_twice_is_read_again_and_never_locks_itself_out() {
     });
     rename(&window, "Unsaved").unwrap();
     let otherwise_written = first.join("..").join("FIRST");
-    assert_eq!(desktop.open_project(&otherwise_written, false).unwrap_err().code, ErrorCode::InvalidArgs);
+    assert_eq!(desktop.open_project(&otherwise_written, false).unwrap_err().code, ErrorCode::UnsavedWork);
     desktop.open_project(&otherwise_written, true).unwrap();
     assert_eq!(name(&window), "First");
     window.call("project_close", json!({ "discard": false }));

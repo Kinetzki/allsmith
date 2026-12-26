@@ -116,7 +116,7 @@ fn t_seam_45_the_window_starts_and_stops_the_router_and_hears_of_its_progress() 
 fn t_shell_07_another_project_is_not_opened_over_a_running_router_without_an_answer() {
     let desk = Desk::routing();
     let refusal = desk.window.refusal("project_open_recent", desk.open_other(false));
-    assert_eq!(refusal["code"], "INVALID_ARGS");
+    assert_eq!(refusal["code"], "UNSAVED_WORK");
     assert!(desk.is_running(), "whoever cancels loses nothing");
 
     let stopped = desk.window.call("routing_stop", json!({}));

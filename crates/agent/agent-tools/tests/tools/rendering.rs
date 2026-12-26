@@ -1,13 +1,19 @@
 use std::sync::Arc;
 
 use allsmith_agent_tools::{AgentTools, LazyRenderer, ToolDispatcher, ToolOutput};
+use allsmith_doc_model::Command;
+use allsmith_electronics_model::{
+    Symbol,
+    testing::{controller, two_pins},
+};
 use allsmith_flat_scene::{FlatScene, View};
 use allsmith_renderer::{Projection, RenderError, StandardView, ViewSpec};
-use allsmith_session::HostMode;
+use allsmith_session::{Actor, ChangeRequest, HostMode};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 
 use crate::{
+    drawings::sheet_with_one_view,
     electronics::{TwoResistors, two_resistors},
     support::{Bench, FAKE_PNG, part_ref},
 };
@@ -160,4 +166,69 @@ fn t_tools_14_the_real_renderer_draws_a_valid_png() {
         assert_eq!(&png[12..24], b"IHDR\0\0\0\xc8\0\0\0\x64", "200 x 100 pixels");
     }
     assert_ne!(page, board);
+}
+
+const RESISTOR: &str = "Resistor_SMD:R_0603_1608Metric";
+
+fn flat(bench: &Bench, sheet: Value) -> FlatScene {
+    assert_eq!(drawn_by(&bench.tools, "render_sheet", json!({ "sheet": sheet })), FAKE_PNG);
+    bench.renderer.sheets.lock().unwrap().pop().unwrap().0
+}
+
+#[test]
+fn t_tools_29_a_drawing_is_shown_as_it_is_now() {
+    for host in [HostMode::App, HostMode::Headless] {
+        let bench = Bench::hosted_by(host);
+        let (part, drawing, _) = sheet_with_one_view(&bench);
+        let sheet = json!({ "type": "drawing", "id": drawing });
+        let before = flat(&bench, sheet.clone());
+        assert_eq!((before.background, before.view.min), ([255; 4], [0.0, 0.0]));
+        let strokes = |scene: &FlatScene| scene.pieces[0].strokes.len();
+        bench.change("delete_item", json!({ "item": part_ref(&part) }));
+        assert_ne!(strokes(&flat(&bench, sheet)), strokes(&before), "it says that the view cannot be drawn");
+        let empty = bench.change("add_drawing", json!({ "name": "Empty" }))["drawing"].clone();
+        assert!(strokes(&flat(&bench, json!({ "type": "drawing", "id": empty }))) > 0, "its border");
+    }
+}
+
+#[test]
+fn t_tools_29_symbols_and_footprints_are_shown_from_the_library_and_as_corrected() {
+    let bench = Bench::new();
+    two_resistors(&bench);
+    let names = |scene: &FlatScene| scene.pieces.iter().flat_map(|piece| piece.items.clone()).collect::<Vec<_>>();
+    let symbol = flat(&bench, json!({ "type": "symbol", "name": "Device:MCU" }));
+    assert!(names(&symbol).contains(&"pin:5".to_owned()), "{:?}", names(&symbol));
+
+    let footprint = |from: &str| flat(&bench, json!({ "type": "footprint", "name": RESISTOR, "from": from }));
+    assert_eq!(footprint("library"), footprint("project"));
+    let edits = json!([{ "type": "pad", "index": 0, "size": [1.0, 1.2] }]);
+    bench.change("edit_electronic_part", json!({ "kind": "footprint", "name": RESISTOR, "edits": edits }));
+    assert_ne!(footprint("library"), footprint("project"));
+    assert_eq!(footprint("library"), flat(&bench, json!({ "type": "footprint", "name": RESISTOR })));
+}
+
+#[test]
+fn t_tools_29_each_unit_of_a_symbol_is_shown_on_its_own() {
+    let bench = Bench::new();
+    let units = [two_pins("Dual", "U").units, controller().units].concat();
+    let dual = Symbol { units, source: None, ..two_pins("Dual", "U") };
+    let commands = vec![Command::AddSymbol { symbol: Arc::new(dual) }];
+    bench.session.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None }).unwrap();
+    let pins = |unit: Value| {
+        let scene = flat(&bench, json!({ "type": "symbol", "name": "Dual", "from": "project", "unit": unit }));
+        let items = scene.pieces.iter().flat_map(|piece| piece.items.clone());
+        items.collect::<std::collections::BTreeSet<_>>().len()
+    };
+    assert_eq!((pins(Value::Null), pins(json!(1)), pins(json!(2))), (2, 2, 5));
+    for (sheet, code) in [
+        (json!({ "type": "symbol", "name": "Dual", "from": "project", "unit": 3 }), "NOT_FOUND"),
+        (json!({ "type": "symbol", "name": "Dual", "from": "project", "unit": 0 }), "NOT_FOUND"),
+        (json!({ "type": "symbol", "name": "Dual" }), "INVALID_ARGS"),
+        (json!({ "type": "symbol", "name": "Device:Nothing" }), "NOT_FOUND"),
+        (json!({ "type": "footprint", "name": RESISTOR, "from": "project" }), "NOT_FOUND"),
+        (json!({ "type": "drawing", "id": "00000000-0000-0000-0000-00000000dead" }), "NOT_FOUND"),
+    ] {
+        let error = bench.call("render_sheet", json!({ "sheet": sheet })).unwrap_err();
+        assert_eq!(error.code, code, "{sheet}: {error}");
+    }
 }

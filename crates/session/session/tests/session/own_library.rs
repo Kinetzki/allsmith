@@ -64,11 +64,20 @@ fn t_lib_03_a_part_that_is_there_is_replaced_only_when_asked() {
 }
 
 #[test]
-fn t_lib_07_an_agent_reads_the_own_library_and_cannot_add_to_it() {
+fn t_lib_07_an_agent_reads_the_own_library_and_adds_to_it_but_replaces_nothing() {
     let (rig, clip) = with_clip();
-    assert_eq!(code(rig.session.add_to_library(Actor::Agent, clip, false)), ErrorCode::NotAllowed);
-    assert!(rig.library.symbol(&LibraryRef::own("Clip")).is_err());
-    rig.session.add_to_library(Actor::User, clip, false).unwrap();
+    let name = LibraryRef::own("Clip");
+    rig.session.admit_agents(false);
+    assert_eq!(code(rig.session.add_to_library(Actor::Agent, clip, false)), ErrorCode::Cancelled);
+    assert!(rig.library.symbol(&name).is_err());
+    rig.session.admit_agents(true);
+    assert_eq!(rig.session.add_to_library(Actor::Agent, clip, false).unwrap(), [name.clone(), name.clone()]);
+    let older = Symbol { description: "older".into(), ..rig.library.symbol(&name).unwrap() };
+    rig.library.replace_symbol(older);
+    for (replace, refused) in [(false, ErrorCode::FileExists), (true, ErrorCode::NotAllowed)] {
+        assert_eq!(code(rig.session.add_to_library(Actor::Agent, clip, replace)), refused);
+        assert_eq!(rig.library.symbol(&name).unwrap().description, "older");
+    }
     let other = other_project(rig.library.clone());
     let query = Query { kind: PartKind::Symbol, text: "clip".into(), page: 0 };
     assert_eq!(other.view().electronic_parts().search(&query).unwrap().entries[0].name, LibraryRef::own("Clip"));

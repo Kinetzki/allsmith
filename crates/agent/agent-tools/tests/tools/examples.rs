@@ -25,14 +25,16 @@ const FRAGMENTS: [(&str, &str, &str); 7] = [
 ];
 
 /// What the examples leave open, and the name from `scene` that takes its place.
-const PLACEHOLDERS: [(&str, &str); 17] = [
+const PLACEHOLDERS: [(&str, &str); 19] = [
     ("base_revision: 12", "base_revision"),
     ("[\"U1\", \"C1\", \"C2\"]", "[\"R1\", \"R2\"]"),
     ("job: \"<uuid>\", nets", "job: simulation, nets"),
     ("nets: [\"OUT\"]", "nets: [\"MID\"]"),
     ("job: \"<uuid>\"", "job"),
+    ("type: \"circuit\", id: \"<uuid>\", items", "type: \"circuit\", id: divider, items"),
     ("type: \"circuit\", id: \"<uuid>\"", "type: \"circuit\", id: circuit"),
     ("type: \"board\", id: \"<uuid>\"", "type: \"board\", id: board"),
+    ("type: \"drawing\", id: \"<uuid>\"", "type: \"drawing\", id: drawing"),
     ("id: \"<uuid>\"", "id: part"),
     ("part: \"<uuid>\"", "part"),
     ("sketch: \"<uuid>\"", "sketch"),
@@ -51,6 +53,7 @@ fn scene() -> (Bench, Value) {
     let bench = Bench::with(HostMode::App, router, FakeSimulator::over_time(2, 100));
     bench.repository.add_external("vendor/motor.step", "solid");
     bench.add_kicad_project();
+    bench.host.logs.lock().unwrap()[0] = Some(String::new());
     let part = bench.add_box("Plate", [40.0, 20.0, 10.0]).part;
     let drawn = bench.change(
         "add_sketch",
@@ -138,7 +141,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 43, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 49, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

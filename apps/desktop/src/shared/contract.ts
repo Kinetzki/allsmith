@@ -169,6 +169,7 @@ export type { TextPlace } from "../generated/TextPlace";
 export type { TextStyle } from "../generated/TextStyle";
 export type { TitleBlock } from "../generated/TitleBlock";
 export type { Topology } from "../generated/Topology";
+export type { ToShow } from "../generated/ToShow";
 export type { Track } from "../generated/Track";
 export type { TrackEnd } from "../generated/TrackEnd";
 export type { TrackPreview } from "../generated/TrackPreview";
@@ -186,7 +187,9 @@ export type { ViewKind } from "../generated/ViewKind";
 export type { ViewOutcome } from "../generated/ViewOutcome";
 export type { ViewSide } from "../generated/ViewSide";
 export type { Warning } from "../generated/Warning";
+export type { WindowState } from "../generated/WindowState";
 export type { Wire } from "../generated/Wire";
+export type { AgentQuestion } from "../generated/desktop/AgentQuestion";
 export type { AgentStatus } from "../generated/desktop/AgentStatus";
 export type { Connection } from "../generated/desktop/Connection";
 export type { DrawingSheet } from "../generated/desktop/DrawingSheet";
@@ -202,6 +205,7 @@ export type { ShownTopology } from "../generated/desktop/ShownTopology";
 export type { SnapshotUpdate } from "../generated/desktop/SnapshotUpdate";
 export type { Settings } from "../generated/desktop/Settings";
 export type { Theme } from "../generated/desktop/Theme";
+export type { WindowAnswer } from "../generated/desktop/WindowAnswer";
 
 /** By KiCad's name for the layer and in KiCad's order, and one for the background. */
 export const layerColors: Record<string, string> = colors;

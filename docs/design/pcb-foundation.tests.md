@@ -27,6 +27,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-ELEC-10 | the project's copy of a symbol or footprint | a pin's or pad's number, kind, size or place is corrected | every component with it follows | | unit | D46 |
 | T-ELEC-11 | a net whose name stands in five places | one of them is changed; the net is renamed | only that place changes; all five change | name at a pin; label; supply symbol | unit | A118, A183 |
 | T-ELEC-12 | the name or value of a component on a board | moved and turned, alone; then its component is | it stands where it was put, and keeps that place to its component | front; back; component at 30°; already moved before; on its head | unit | R18, A255 |
+| T-ELEC-27 | tracks and vias on a board | moved, turned and turned over together | they keep their places to each other, their net, widths and rings; turned over, they lie on the layers of the other side | 90°; 30°; inner layer; via between inner layers | unit | R18, A272 |
 
 ## SketchOutline
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -205,7 +206,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-LIB-04 | an own library with a file that cannot be read | searched | the others are found, and the file is listed | damaged; other kind; no access | integration | A148 |
 | T-LIB-05 | the name of a 3D shape | asked for | its STEP file from KiCad's folder; NOT_FOUND without KiCad or without the shape; never a file from elsewhere | variable of an older version; `.wrl` name; `..` | integration | D36, A149, A150 |
 | T-LIB-06 | a missing or damaged library file | the program starts | everything else works, and a search says LIBRARY_UNAVAILABLE | | integration | R24 |
-| T-LIB-07 | an agent | it uses the own library | reading works; writing gives NOT_ALLOWED | call; script | integration | D51 |
+| T-LIB-07 | an agent | it uses the own library | reading and adding works; replacing gives NOT_ALLOWED | call; script | integration | D51, D62 |
 | T-LIB-08 | a KiCad file with one symbol or footprint | it is taken into the project | it is there like a part of the library, as one undo step | by the user; by an agent, refused outside the project; file with several symbols | integration | R24, D46, A185 |
 
 ## PartMaker
@@ -270,6 +271,9 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SESSION-34 | a case around a board with 300 components | interference is checked | it finishes in several requests, none over 5 s, and an edit in between is not held up longer | | integration | R26, A179 |
 | T-SESSION-35 | a view of one version of the project | the project changes meanwhile | the view goes on answering from its version, and a new one shows the change | a change; undo; a slow question about shapes | unit | Q6, D56 |
 | T-SESSION-36 | the name or value of a component on a board | moved alone, or together with its component; flipped alone | one undo step, and it goes along once; alone it cannot be flipped, and nothing changes | locked component; component beside the board | unit | R10, R18, A255 |
+| T-SESSION-45 | components, tracks and vias on a board | an agent moves them together | one undo step; a track that would break a rule there refuses all of it, and nothing changes; a user is still told to lay tracks again | locked component; router at work; stale revision | unit | R18, D43, A183, A272 |
+| T-SESSION-46 | unsaved work | an agent saves with the revision it has read | saved and no longer dirty; with an older revision STALE_REVISION, and nothing is written | user changed something; files changed outside; disk full; without a window | unit | R34, D62, A276 |
+| T-SESSION-47 | work that a crash has left | an agent restores it | restored as one undo step of the agent; it has no way to discard the work, and after a refusal all of it stays | files changed since; damaged; nothing to restore | unit | R34, D62, A278 |
 
 ## AssemblySolver
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -280,6 +284,11 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
 | T-DRAW-07 | a view of an assembly with a board | rendered | the plate and the boxes of its components | | unit | R26, A140 |
+
+## DrawingExporter
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-DRAWEXP-04 | a sheet with views, dimensions and a title block | drawn as a flat scene | the same lines, dashes and texts as in the PDF, at the same places | hidden lines; hatch; long title; signs such as ⌀, ° and ±; empty sheet | unit | R32, A270 |
 
 ## KernelWorker
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -320,11 +329,21 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-TOOLS-14 | a page or a board | `render_sheet` is called | a PNG of the current revision | chosen layers; with and without the app | unit | R28 |
 | T-TOOLS-15 | a board and a case | an agent puts the board into an assembly, joins it at a hole, enters a height and checks | each works as for a part; the reply lists overlaps and unknown heights by reference | hole; edge; height of a footprint | unit | R26, R27 |
 | T-TOOLS-16 | names and values of components, vias without rings | an agent reads and changes them | it sees where they are, and can move, turn, hide and put back the texts, and choose the rings of a via | page; board | unit | R27, A254, A255 |
+| T-TOOLS-27 | a log | `get_log` is called | the latest entries, oldest first, an entry of several lines as one; no path outside the project, whatever its form | only warnings; the run before; 500 entries; more than fit in a reply; quoted path, network path, path with spaces, one inside the project; no log | unit | R32, A269 |
+| T-TOOLS-28 | a project in the app and in a server without a window | `app_info` is called | where it runs, the project's folder, whether work is unsaved, safe from a crash or waiting to be restored, and what the router does | job of the user; job of an agent; finished job; none | unit | R32, D61 |
+| T-TOOLS-29 | a drawing, a symbol, a footprint | `render_sheet` is called | a PNG of it; the project's copy when that is asked for | unit 2 of a symbol; corrected copy; unknown name; empty drawing; view that fails | unit | R32, A270, A271 |
+| T-TOOLS-30 | a component that is not on the board, not in the bill of materials or not in the placement list; a corrected part of the library | read | the reply says so; the corrected numbers are there when the project's copy is asked for | all three at once; none; a second copy | unit | R32, A271 |
+| T-TOOLS-31 | several things on a board | `edit_board` moves, turns or flips them together | they keep their places to each other, in one undo step with the other edits; the refusal names the edit | components by reference; items; tracks and vias; names twice; nothing named; pad | unit | R27, D61, A272 |
+| T-TOOLS-32 | a track, via, area, keep-out, text or drawing on a board | `edit_board` changes it | only what is given changes and the item keeps its name; what breaks a rule is refused | net; layer; width; outline; words; an item of another kind; unknown item; several at once | unit | R27, D61, A272 |
+| T-TOOLS-33 | the app and a server without a window | the tools for the window are called | they reach the window with what was asked and hand back its answer or its refusal; without a window NOT_IN_APP | document; item; feature; place; user busy; silent | unit | R32, R33, A273, A275 |
+| T-TOOLS-34 | projects of an app that is played | the tools for projects are called | those that lead to another project ask the app once with what was given, and give NOT_IN_APP inside one project; saving and restoring go to the session, and without a window saving says that all is saved; a script reaches none | save; create; open; reload; close; restore | unit | R34, D62, A277 |
+| T-TOOLS-35 | a part of the project | an agent adds it to the own library | it is there, a symbol with its own footprint; one with that name is never replaced | the same content; other content; unknown part | unit | R34, D62 |
 
 ## McpServer
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
 | T-MCP-06 | a headless server with a running job | its client goes away | the last finished round is saved and the router is gone | in the first round | integration | A145, Q9 |
+| T-MCP-11 | a server without a window | `get_log`, `app_info` and a tool for the window are called | its own latest log and state; NOT_IN_APP for the last; stdout holds only MCP | more than 256 KB of log | integration | R32, A269 |
 
 ## McpHandler
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -355,6 +374,9 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SHELL-10 | an open port | projects are opened, changed and closed | calls work on the project that is open, and are told when there is none; a revision from another project is refused; a call that runs is cancelled when its project is closed | the program gives up while its call runs | integration | R14, A261 |
 | T-SHELL-11 | the key of the port | made, kept and replaced | the same after a restart; the old one is refused at once; it stands in its own file and in the answer to the settings, nowhere else | file missing; damaged; cannot be written | integration | Q11, A259 |
 | T-SHELL-12 | an open project | the view is split, another pane is used, a divider is dragged, a pane is closed | each pane shows its own document and follows changes; tabs, toolbar, side panels, tools and selection belong to the active one; a pane keeps its camera when others come and go | the same document twice; the document of a watched pane is deleted; four panes; the active one is closed; a tool in the hand; an open sketch; the camera of a watched pane is moved; another project | unit | D60, A264, A265, A266, A267 |
+| T-SHELL-23 | the folder of the log | the app starts again | the earlier log is kept under another name, the one before it is gone | first run; a file that cannot be moved; a second window | integration | R32, A269 |
+| T-SHELL-24 | a question to the window | it answers, refuses, stays silent, or answers twice or too late | the answer or WINDOW_SILENT after its time; a late or foreign answer changes nothing | two questions at once; the project is closed meanwhile | integration | R32, R33, A275 |
+| T-SHELL-25 | the port and a chosen folder | an agent creates, opens, reloads and closes projects | it reaches only projects that were open before and those directly in the folder; the next call works on the new one; with unsaved work nothing happens | no folder chosen; path; `..`; reserved name; link to elsewhere; name that is taken; a folder that is no project; a KiCad project; router at work; agent access switched off meanwhile | integration | R34, D62, A277 |
 
 ## PanelsUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -368,6 +390,8 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-PANEL-11 | the settings | the port is opened, gets another number, gets a new key | matching calls; the text for Claude Code, Codex and other programs can be copied; what went wrong stands beside it | number out of range; number taken; a number typed right before the switch is used; agents not let in | unit | R31, A258, A263 |
 | T-PANEL-12 | a project with several kinds of documents | a tab is clicked | what was open last in that mode is open again, otherwise its first document; the tab follows whatever is opened elsewhere | nothing in the mode; the last one deleted; an agent's change while the mode is empty; another project | unit | D59 |
 | T-PANEL-13 | a circuit or a board | something is selected in the picture or in the list on the left | the list stays and marks the component; its details are on the right | nothing selected; a pin or pad alone; filter; locked while the router works | unit | D59, A268 |
+| T-PANEL-21 | a question of an agent to the window | what is open, or something to show | the panes with their documents and what is selected; the document is opened, the item selected and brought into view; refused while the user is busy | each kind of document; item that is gone; feature; page of a circuit; hidden layer; sketch, form, tool in the hand, open question; settings open | unit | R32, R33, A273, A274 |
+| T-PANEL-22 | the settings; an agent on the port | the folder for agents' projects is chosen and given up; the agent switches the project or restores work | matching calls, and without a folder it says that agents can create none; the window shows the project that is open now, and its question about restoring goes away | the user opens one at the same moment; the same folder again | unit | R34, A277 |
 
 ## DrawingUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -415,6 +439,8 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SEAM-49 | S75 | a real session | an agent describes a part and adds a component with it | symbol and footprint are in the project as one undo step, and the component has both | integration | R24, D46 |
 | T-SEAM-50 | S77, S78 | the real tools | the same questions go to `cad-mcp` and to the port | the same tools, instructions, results and errors | integration | R11, R31 |
 | T-SEAM-51 | S79, S80 | the app without its window | one agent comes over the port, one over the pipe, and the user edits as well | each change is one undo step; a revision that is out of date is refused on both ways | integration | R14, R31 |
+| T-SEAM-69 | S82 | the app without its window, with its real log | an agent reads the log and the state over port and pipe | the call just made is in it, and neither the key nor a path outside the project | integration | R32, Q11 |
+| T-SEAM-70 | S82 | the app without its window, and its port | an agent creates a project, adds a part, saves, opens the first one again | both projects are on disk as they should be, and each change went to the project that was open | integration | R34, D62 |
 | T-E2E-08 | headless agent | an empty folder | it takes two resistors from the library, connects both pins, makes a board with an outline, places both, lays the two tracks, exports | the files are saved, the package holds the tracks, and the app shows schematic and board | e2e | R15, R17, R23, R27 |
 | T-E2E-09 | KiCad board in a case | a demo project and a case | opened, put into an assembly, checked | the overlap names component and case | e2e | R25, R26 |
 | T-E2E-10 | user and agent | a routed board is open in the app | the agent deletes a component of the schematic, the user undoes it | the board follows both times | e2e | R10, R17, R27 |
@@ -424,3 +450,4 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-E2E-14 | installed and portable version | a computer folder without the sources | T-E2E-08 is run from there | library, router and their licences are there and work | e2e | R24, A97 |
 | T-E2E-15 | the real window in the real app | a project is open | a component is moved in the window, then undone | the picture follows both times, and the console shows no error | e2e | R18, D56 |
 | T-E2E-16 | the real window in the real app | the port is opened in the settings | a program that only knows HTTP adds a part with the address and key shown there | the window shows the part, and undo in the window takes it back | e2e | R31, D58 |
+| T-E2E-28 | the real window in the real app | a project is open | an agent opens a board there, selects a component, asks what is selected and takes a picture | the window shows it, the answer names it, and the picture is that of the window; none while the settings are open | e2e | R32, R33, A274 |

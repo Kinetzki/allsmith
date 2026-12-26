@@ -5,6 +5,7 @@
 
 pub mod agent_access;
 pub mod app;
+pub mod app_log;
 pub mod background;
 pub mod changes;
 mod config_file;

@@ -3,6 +3,7 @@
 use std::sync::OnceLock;
 
 use allsmith_doc_model::{AssemblyId, DrawingId, ModelRef, ViewKind};
+use allsmith_flat_scene::FlatScene;
 use allsmith_kernel_proto::{Kernel, KernelError, KernelRequest, KernelResponse};
 use allsmith_sheet_model::RenderedSheet;
 
@@ -18,6 +19,11 @@ impl ProjectView<'_> {
         self.check_may_go_on()?;
         let model = self.shown_model();
         rendered(&model, drawing, &self.kernel(&model))
+    }
+
+    /// The sheet as its PDF shows it, ready to draw.
+    pub fn drawing_scene(&self, drawing: DrawingId) -> Result<FlatScene, SessionError> {
+        Ok(allsmith_drawing_exporter::to_scene(&self.finished_drawing(drawing)?)?)
     }
 
     /// With all 3D shapes, for a file. A sheet with a view missing because the worker died is no sheet to hand out.

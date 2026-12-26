@@ -13,12 +13,14 @@ use allsmith_simulation_jobs::SimulationJobs;
 use allsmith_simulator_client::SimulatorProgram;
 use serde_json::Value;
 
+use crate::{host::Server, logging::RecentLog};
+
 const LOCKED: &str = "\
 Another program has this project open. If it is the allsmith app, ask the user to switch on agent access in the app's \
 settings, or to close the project there. If it is another AI agent, its session has to end first. Then call the tool \
 again.";
 
-pub fn open(folder: &Path) -> Result<AgentTools, ToolError> {
+pub fn open(folder: &Path, log: Arc<RecentLog>) -> Result<AgentTools, ToolError> {
     let repository = FolderRepository::open(folder).map_err(|error| match error {
         StoreError::Locked => failure("PROJECT_LOCKED", LOCKED),
         error => while_opening(error).into(),
@@ -44,7 +46,9 @@ pub fn open(folder: &Path) -> Result<AgentTools, ToolError> {
     let session = Arc::new(Session::open(deps, HostMode::Headless)?);
     let jobs = RoutingJobs::new(Arc::clone(&session), Arc::new(router), |_| {});
     let simulations = SimulationJobs::new(Arc::clone(&session), Arc::new(simulator));
-    Ok(AgentTools::new(session, Arc::new(jobs), Arc::new(simulations), Arc::new(LazyRenderer::default())))
+    let renderer = Arc::new(LazyRenderer::default());
+    let host = Server { folder: folder.to_owned(), log };
+    Ok(AgentTools::new(session, Arc::new(jobs), Arc::new(simulations), renderer).with_host(Arc::new(host)))
 }
 
 pub fn failure(code: &str, message: &str) -> ToolError {

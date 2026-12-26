@@ -9,6 +9,10 @@ export type Settings = { theme: Theme,
  */
 agent_access: boolean, agent_port: PortChoice, 
 /**
+ * Where agents may create projects, and open those that are there. None until the user chooses one.
+ */
+agent_projects: string | null, 
+/**
  * Project folders, most recent first.
  */
 recent: Array<string>, folders: LibraryFolders, };

@@ -8,11 +8,11 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 
 **What was built:** schematics and circuit boards in the same project, the same app and the same agent access as parts, from the circuit idea to the files a manufacturer needs. The board can be put into its case, and KiCad projects can be opened and saved.
 
-**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), four (B30 to B33) close the gaps that were left after building (D57), B34 lets programs reach the running app at an address (D58), B35 gives each mode a tab (D59), B36 splits the view (D60), and B37 moves the lists of layers, components and views to the left panel (D59).
+**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), four (B30 to B33) close the gaps that were left after building (D57), B34 lets programs reach the running app at an address (D58), B35 gives each mode a tab (D59), B36 splits the view (D60), and B37 moves the lists of layers, components and views to the left panel (D59). B38 to B41 let agents see and control what they could not reach before (D61, D62).
 
-**Decided:** D34 to D54 in three rounds of questions, D55 to D60 after building (section 7).
+**Decided:** D34 to D54 in three rounds of questions, D55 to D63 after building (section 7).
 
-**Accepted defaults:** A115 to A268, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A115 to A278, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
 
 - A118: a change that would join two named nets is refused until it says which name stays.
 - A125: new boards have 2 or 4 copper layers. KiCad boards with up to 32 layers open, too.
@@ -43,11 +43,14 @@ An engineer who designs a device needs its case and its circuit board to fit tog
 | R24 | A user can search symbols and footprints, use them and add own ones |
 | R25 | A user can open KiCad projects and save as KiCad project |
 | R26 | A user can put the board with its components into an assembly |
-| R27 | An agent can do all of this through typed tools and scripts, attached or headless, except what D51 and D53 reserve for the user |
+| R27 | An agent can do all of this through typed tools and scripts, attached or headless, except what D53 and D63 reserve for the user |
 | R28 | An agent can get a picture of a schematic or a board |
 | R29 | A user can export a schematic as PDF |
 | R30 | A user can have a placement of the components suggested |
 | R31 | An agent program can reach the running app at an address on this computer, without a command that adds it first |
+| R32 | An agent can see what the user can see: what is open and selected, pictures of drawings, parts and the window, and the log |
+| R33 | An agent can show the user something in the window |
+| R34 | An agent can save, create, open, reload, close and restore projects and add parts to the own library, within the limits of D62 |
 
 Rules of release 1 that hold for the new documents too, and that the tests cite: broken items are kept and marked (R3, D14), projects are text files (R9, D19), every change can be undone (R10), stale agent edits are refused (R14, D20), a crash never loses work (Q1, A5), a failed save never damages a project (Q5), everything can be done by mouse (D12), scripts reach only their tools (D15), nothing goes to the network (A10), nothing is overwritten without asking (A13), agents stay in the project folder (A19).
 
@@ -139,12 +142,13 @@ Rules of release 1 that hold for the new documents too, and that the tests cite:
 | Geometry | KernelWorker | modified | Full | Prepares component shapes for fast loading | R26, Q8 | `crates/geometry/kernel-worker` | the real OCCT |
 | Geometry | OcctBridge | modified | Compact | Exposes the OCCT calls for that | R26 | `crates/geometry/occt-bridge` | the real OCCT |
 | Drawings | DrawingEngine | modified | Full | Draws assemblies that contain boards | R26 | `crates/drawings/drawing-engine` | a kernel that is played |
+| Drawings | DrawingExporter | modified | Pure | Draws a sheet as a flat scene, too | R7, R32 | `crates/drawings/drawing-exporter` | a sheet built in memory |
 | Storage | ProjectStore | modified | Full | Keeps the new files safely | R9, R25, Q5 | `crates/storage/project-store` | a temporary folder |
-| Agent | AgentTools | modified | Full | Offers circuits and boards to agents | R27, R28 | `crates/agent/agent-tools` | a session in memory and a router that is played |
+| Agent | AgentTools | modified | Full | Offers circuits, boards and the program around them to agents | R27, R28, R32, R33, R34 | `crates/agent/agent-tools` | a session in memory and a router that is played |
 | Agent | McpServer | modified | Compact | Ends a routing job when its client goes away | R27, Q9 | `crates/agent/mcp-server` | a client over real pipes, a project in a temporary folder |
 | Agent | McpHandler | new | Compact | Answers MCP requests, whatever carries them | R11, R31 | `crates/agent/mcp-handler` | tools that are played |
 | Agent | AgentPort | new | Full | Lets programs that know the key talk MCP over a port of this computer | R31, Q11 | `crates/agent/agent-port` | a server that is played, and raw HTTP requests |
-| Desktop | AppShell | modified | Compact | Sends the window what changed, and opens the ways in for agents | Q6, Q7, R31 | `apps/desktop/src-tauri` | the app without its window |
+| Desktop | AppShell | modified | Compact | Sends the window what changed, and opens the ways in for agents | Q6, Q7, R31, R32, R33, R34 | `apps/desktop/src-tauri` | the app without its window |
 | Desktop | CircuitUI | new | Compact | Edits schematics by mouse | R15, R16 | `apps/desktop/src/features/circuit` | a backend that is played (`src/dev`) |
 | Desktop | BoardUI | new | Compact | Edits boards by mouse | R18, R19, R20, R21, R22 | `apps/desktop/src/features/board` | a backend that is played (`src/dev`) |
 | Desktop | LibraryUI | new | Compact | Shows and corrects symbols and footprints | R24 | `apps/desktop/src/features/library` | a backend that is played (`src/dev`) |
@@ -160,7 +164,7 @@ One component is one crate or one feature folder. Other folders use only what it
 - `crates/shared/stroke-font`: text as the lines that a pen draws.
 - `crates/documents/electronics-state`: what ElectronicsBuilder has worked out, for everything that shows, checks or exports it.
 
-Used unchanged: Rebuilder, SketchSolver, KernelClient, ShapeRefs, DrawingExporter, AttachChannel, ScriptSandbox, SketchUI.
+Used unchanged: Rebuilder, SketchSolver, KernelClient, ShapeRefs, AttachChannel, ScriptSandbox, SketchUI.
 
 ```mermaid
 flowchart LR
@@ -247,6 +251,9 @@ flowchart LR
 - R28, R29: Session → FlatView → Renderer (picture) or ProjectStore (PDF)
 - R30: Session → Placer
 - R31: agent program → AgentPort → McpHandler → AppShell (the project that is open) → AgentTools → Session
+- R32: AgentTools → Session → DrawingExporter or FlatView → Renderer (picture); AgentTools → AppShell (log, window) or McpServer (log)
+- R33: AgentTools → AppShell → the window
+- R34: AgentTools → AppShell → Session, PartLibrary
 
 **Seams**
 
@@ -290,6 +297,8 @@ flowchart LR
 | S79 | AppShell → McpHandler | call | answers for the project that is open | NO_PROJECT while none is | T-SEAM-51 |
 | S80 | AppShell → AgentPort | call | open(number, key, limits, server), close | the settings show the error | T-SEAM-51 |
 | S81 | agent program → AgentPort | HTTP | MCP at `/mcp`, without sessions | 401, 403, 404, 413 | T-PORT-01, T-E2E-16 |
+| S82 | AgentTools → AppShell | call through the ports `Host` and `ProjectDesk` | log, state, window, projects | NOT_IN_APP, USER_BUSY, WINDOW_SILENT, UNSAVED_WORK, typed errors | T-SEAM-69, T-SEAM-70 |
+| S83 | AgentTools → McpServer | call through the port `Host` | log; nothing about a window or other projects | NOT_IN_APP | T-MCP-11 |
 
 **Repository layout**, with what release 2 adds to that of release 1. The folders have levels: a crate uses its own folder and those of lower levels, never one beside it or above it. `tests/architecture` checks that, and each new edge gets a row there.
 
@@ -321,6 +330,7 @@ scripts/           fetch-libraries.ps1  fetch-router.ps1   (fixed versions, chec
 - A newer version of KiCad: `crates/library/kicad-format` and nothing else.
 - Another router: `crates/routing/specctra` and `crates/routing/router-client`.
 - A new question about the project: `crates/session/session/src/project_view`. The tool that asks it is made with `Tool::reading`.
+- Something that agents learn from or do with the program around the project: `Host` in `crates/agent/agent-tools`, answered in `apps/desktop/src-tauri/src/agent_access` and in `crates/agent/mcp-server`.
 - Another way in for agents: a crate in `crates/agent` that hands its requests to `mcp-handler`, opened in `apps/desktop/src-tauri/src/agent_access`.
 
 ## 4. Components
@@ -362,7 +372,7 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 | D48 | Opening a KiCad project leaves out what allsmith does not know and lists it. It is also missing when the project is saved again | Nothing is carried along unseen |
 | D49 | Factory files are refused with the list of mistakes while the check finds any. An explicit "export anyway" by the user or an agent writes them | BOARD_HAS_PROBLEMS |
 | D50 | The board follows the sketch of its outline at once. What then lies outside or too close to the edge is kept and marked | The outline is worked out with every change of the sketch |
-| D51 | Own parts are stored in the project and, with one click, in the user's own library. Agents can read that library but not change it | A folder of KiCad files outside the project (A148, A149) |
+| D51 | Own parts are stored in the project and, with one click, in the user's own library. Agents can read that library but not change it. D62 has changed this: they can add new parts | A folder of KiCad files outside the project (A148, A149) |
 | D52 | allsmith suggests a placement: connected components near each other, inside the outline, none overlapping, locked ones where they are. User and agents move on from there | Placer |
 | D53 | Only the user accepts a violation, with a note. It then no longer blocks the factory files, and counts again when something changes at that place | Accepted violations are stored in the document and can be undone |
 | D54 | After a thin first slice, KiCad boards in the case come first | B13 and B14 come before the editors |
@@ -372,10 +382,13 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 | D58 | Programs can also reach the running app at an address: MCP on a port of this computer. `cad-mcp` stays as it is, and it also works without the app | The one exception to "no network listener" (Q4, A1), built in B34 |
 | D59 | Parts, assemblies, drawings, circuits and boards are modes with a tab each in the menu bar, like the workspaces of Blender. The left panel lists the documents of the open mode, and below them what the open document consists of. Symbols stand under the circuits, footprints under the boards | B35. The layers and components of a board and the components of a circuit move from the right panel to the left in B37, where drawings get a list of their views. The right panel keeps details and problems. Several views side by side are D60 |
 | D60 | The view can be split, as in Blender, so that a part, its drawing and a board can be seen at the same time. Each pane has a document of its own. One pane is active: the tabs, the toolbar, both side panels, tools and selection belong to it. The others show their documents, move their own camera and follow every change | B36. The lists on the left are those of the active pane |
+| D61 | Agents can see everything that the user can see and lead the window: the log, what is open and selected, pictures of drawings, symbols, footprints and the window itself; open a document there, select something and bring it into view. On a board they can move several things together and change what is laid or drawn | B38 to B40. Tools reach the program around the project through one port, `Host`; a server without a window offers the part of it that it can |
+| D62 | Agents can also save, create, open, reload, close and restore projects and add new parts to the own library, each within a limit: they save only what they have read; they open only projects that were open before or lie in one folder that the user has chosen, and create new ones only there; never while work is unsaved; they restore work after a crash but never discard it; they never replace a part of the own library | B41. Changes D21 (agents had no save), D51 (they could only read that library) and, for the app's port, A2 and A19 (they stayed in one project) |
+| D63 | Left with the user: accepting violations (D53), files outside the project folder (A19), the settings, agent access with its port and key, and closing the app | No tools for these, and refusals say so |
 
 ## 8. Assumptions
 
-None is open. The owner has accepted A115 to A268; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+None is open. The owner has accepted A115 to A278; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -416,6 +429,10 @@ None is open. The owner has accepted A115 to A268; they stand in [pcb-foundation
 | B35 | A tab for each mode, and only its documents on the left | PanelsUI, AppShell (window) | B33 | T-PANEL-05, T-PANEL-07, T-PANEL-12, T-E2E-15 |
 | B36 | Several documents side by side | AppShell (window), CircuitUI, BoardUI, PanelsUI, ViewportUI | B35 | T-SHELL-12 |
 | B37 | Layers, components and views in the left panel | CircuitUI, BoardUI, DrawingUI, AppShell (window) | B36 | T-PANEL-13, T-DRAWUI-02 |
+| B38 | Agents read the log and see drawings, symbols, footprints and what goes on around the project | AgentTools, DrawingExporter (picture), Session (scenes of drawings), AppShell (log, host), McpServer (log, host) | B34 | T-DRAWEXP-04, T-TOOLS-27, T-TOOLS-28, T-TOOLS-29, T-TOOLS-30, T-SHELL-23, T-MCP-11, T-SEAM-69 |
+| B39 | Agents move and change what lies on a board | ElectronicsModel (motion), Session (move), AgentTools | B38 | T-ELEC-27, T-SESSION-45, T-TOOLS-31, T-TOOLS-32 |
+| B40 | Agents see the window and lead it | AgentTools, AppShell (questions to the window, picture), PanelsUI | B38 | T-TOOLS-33, T-SHELL-24, T-PANEL-21, T-E2E-28 |
+| B41 | Agents save, open and restore projects and add own parts | Session (save, restore), PartLibrary (add), AgentTools, AppShell (projects), PanelsUI (settings), McpServer (host) | B40 | T-SESSION-46, T-SESSION-47, T-TOOLS-34, T-TOOLS-35, T-SHELL-25, T-PANEL-22, T-SEAM-70 |
 
 After every slice there is a portable build to try (D33). It brings the library along from B12 and the router from B21, each with its notice.
 
@@ -430,6 +447,8 @@ After every slice there is a portable build to try (D33). It brings the library 
 | Large boards get slow | P6 and P7 first; only what changed is worked out, sent and stored | T-ELBUILD-05, T-RENDER-07 |
 | The router fails, hangs or lays tracks too close | Separate process, rounds, check before anything is taken over; drawing by hand never depends on it | T-ROUTE-05, T-SEAM-42 |
 | A web page or another program uses the agents' port | Closed by default, this computer only, a key, no requests from web pages | T-PORT-02, T-PORT-03, T-PORT-04 |
+| An agent saves, closes or opens something that the user did not want | It saves only what it has read, never leaves unsaved work and reaches only known projects and one chosen folder; undo still works after saving | T-SESSION-46, T-SHELL-25 |
+| A picture or the log gives something away | No picture while the settings are open, no paths outside the project, never the key | T-E2E-28, T-TOOLS-27 |
 | KiCad 11 changes the formats | Versions are checked; only KicadFormat knows the format | T-KICAD-06 |
 | Licences: libraries (CC-BY-SA), router (GPL-3) with the Java libraries inside it | Notices and sources as for OCCT (A97, D26); the packing stops when one is missing | T-E2E-14 |
 | The scope outruns one developer | Every slice is usable by itself; own parts, saving as KiCad and the suggested placement come last and can move to a later release | |
@@ -438,7 +457,7 @@ After every slice there is a portable build to try (D33). It brings the library 
 
 ## 11. Test plan and verification
 
-249 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 163 unit, 66 integration, 11 contract, 9 end to end. All 166 of release 1 keep passing.
+276 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 183 unit, 72 integration, 11 contract, 10 end to end. All 166 of release 1 keep passing.
 
 - `cargo test --tests -p <crate>` while working on one crate: nothing that depends on it is compiled.
 - `cargo quick` when the crate is finished: it takes less than a minute, and nothing else has to be installed.
@@ -461,6 +480,6 @@ Contract tests need KiCad 10 on the computer. Its demo projects are the test mat
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, and A258 to A268 on 2026-12-27. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
+The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, and A258 to A278 on 2026-12-27. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
 
 All slices are built, and every row of the test specification has a test.

@@ -5,11 +5,14 @@ use schemars::JsonSchema;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{AgentTools, CancelFlag, ToolDefinition, ToolError, ToolOutput, arguments, schema, workspace::Workspace};
+use crate::{
+    AgentTools, CancelFlag, ProjectDesk, ToolDefinition, ToolError, ToolOutput, arguments, schema, workspace::Workspace,
+};
 
 pub type Outcome<T = Value> = Result<T, ToolError>;
 
 type DesignFn = Box<dyn Fn(&mut dyn Workspace, Value) -> Outcome + Send + Sync>;
+type ProjectsFn = Box<dyn Fn(&dyn ProjectDesk, Value) -> Outcome + Send + Sync>;
 type AppFn = Box<dyn Fn(&AgentTools, &CancelFlag, Value) -> Outcome<ToolOutput> + Send + Sync>;
 
 pub struct Tool {
@@ -26,6 +29,8 @@ pub enum Action {
     Design(DesignFn),
     /// Needs the open project itself, so scripts cannot use it.
     App(AppFn),
+    /// Changes which project is open. Only `ProjectTools` runs these.
+    Projects(ProjectsFn),
 }
 
 /// The typed arguments of one tool. `Serialize` lets the parser spot fields it did not use.
@@ -82,6 +87,15 @@ impl Tool {
         let action =
             move |tools: &AgentTools, cancel: &CancelFlag, arguments| run(tools, cancel, arguments::parse(arguments)?);
         Self::new::<A>(name, description, Action::App(Box::new(action)))
+    }
+
+    pub fn projects<A: Arguments + 'static>(
+        name: &'static str,
+        description: &'static str,
+        run: fn(&dyn ProjectDesk, A) -> Outcome,
+    ) -> Self {
+        let action = move |desk: &dyn ProjectDesk, arguments| run(desk, arguments::parse(arguments)?);
+        Self::new::<A>(name, description, Action::Projects(Box::new(action)))
     }
 
     fn new<A: Arguments>(name: &'static str, description: &'static str, action: Action) -> Self {

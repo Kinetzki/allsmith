@@ -1,15 +1,19 @@
 //! Looking for parts of circuits.
 
+use std::sync::Arc;
+
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
 use allsmith_part_library::{PartKind, PartSource, Query};
-use allsmith_session::{ProjectView, SessionError};
+use allsmith_session::{Actor, ErrorCode, ProjectPart, ProjectView, SessionError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::{circuits::shown_name, electronic_parts::the_one};
 use crate::{
+    AgentTools, ToolOutput,
     changes::to_json,
-    pages,
+    errors, pages,
     tool::{Outcome, Tool},
 };
 
@@ -26,22 +30,52 @@ kind, and often a `footprint` that suits it. A footprint has its `pads` with num
 and seen from the front. The pads of a footprint have to carry the pin numbers of the symbol that it is used with. A \
 long list goes on with `start` set to the `next_start` of the reply.
 
+Parts that the project uses are copies. `from: \"project\"` shows such a copy with everything that \
+edit_electronic_part has corrected, and takes the name of a second copy, too.
+
 Example: get_library_item {kind: \"symbol\", name: \"Device:R\"}";
+
+const ADD_TO_LIBRARY: &str = "\
+Copies a symbol or footprint of the project into the user's own library, so that every project finds it as `Own:` and its \
+name. A symbol takes its own footprint along. Do this when the user wants to keep the part, because it stays there for \
+all projects.
+
+`name` as get_circuit and get_board show it. A part that is in that library already is never replaced (FILE_EXISTS), even \
+if yours is newer: only the user can do that, in the app.";
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct AddToLibrary {
+    kind: PartKind,
+    name: String,
+}
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct GetLibraryItem {
     kind: PartKind,
     /// Library and name, as search_library returns it.
-    name: LibraryRef,
+    name: String,
+    #[serde(default)]
+    from: Origin,
     #[serde(default)]
     start: usize,
+}
+
+/// Where a symbol or footprint is read.
+#[derive(Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    #[default]
+    Library,
+    Project,
 }
 
 pub fn tools() -> Vec<Tool> {
     vec![
         Tool::reading("search_library", SEARCH_LIBRARY, search_library),
         Tool::reading("get_library_item", GET_LIBRARY_ITEM, get_library_item),
+        Tool::app("add_to_library", ADD_TO_LIBRARY, add_to_library).additive(),
     ]
 }
 
@@ -50,21 +84,68 @@ fn search_library(view: &ProjectView<'_>, query: Query) -> Outcome {
 }
 
 fn get_library_item(view: &ProjectView<'_>, arguments: GetLibraryItem) -> Outcome {
-    let GetLibraryItem { kind, name, start } = arguments;
-    let parts = view.electronic_parts();
+    let GetLibraryItem { kind, name, from, start } = arguments;
     Ok(match kind {
-        PartKind::Symbol => symbol(&parts.symbol(&name).map_err(SessionError::from)?, start),
-        PartKind::Footprint => footprint(&parts.footprint(&name).map_err(SessionError::from)?, start),
+        PartKind::Symbol => describe_symbol(&*symbol(view, &name, from)?, start),
+        PartKind::Footprint => describe_footprint(&*footprint(view, &name, from)?, start),
     })
 }
 
-fn symbol(symbol: &Symbol, start: usize) -> Value {
+fn add_to_library(tools: &AgentTools, AddToLibrary { kind, name }: AddToLibrary) -> Outcome<ToolOutput> {
+    let session = tools.session();
+    let part = match kind {
+        PartKind::Symbol => ProjectPart::Symbol { symbol: symbol(&session.view(), &name, Origin::Project)?.id },
+        PartKind::Footprint => {
+            ProjectPart::Footprint { footprint: footprint(&session.view(), &name, Origin::Project)?.id }
+        }
+    };
+    let added = session.add_to_library(Actor::Agent, part, false).map_err(|refused| match refused.code {
+        ErrorCode::FileExists => {
+            let message = "The user's own library has a part with this name already, and only the user can replace it.";
+            errors::error("FILE_EXISTS", message)
+        }
+        _ => refused.into(),
+    })?;
+    Ok(ToolOutput::Json { value: json!({ "added": added }) })
+}
+
+pub fn symbol(view: &ProjectView<'_>, name: &str, from: Origin) -> Outcome<Arc<Symbol>> {
+    match from {
+        Origin::Library => {
+            let symbol = view.electronic_parts().symbol(&library_name(name)?).map_err(SessionError::from)?;
+            Ok(Arc::new(symbol))
+        }
+        Origin::Project => {
+            let project = &view.snapshot().project;
+            the_one(&project.symbols, name, |symbol| (symbol.source.as_ref(), &symbol.name)).map(Arc::clone)
+        }
+    }
+}
+
+pub fn footprint(view: &ProjectView<'_>, name: &str, from: Origin) -> Outcome<Arc<Footprint>> {
+    match from {
+        Origin::Library => {
+            let footprint = view.electronic_parts().footprint(&library_name(name)?).map_err(SessionError::from)?;
+            Ok(Arc::new(footprint))
+        }
+        Origin::Project => {
+            let project = &view.snapshot().project;
+            the_one(&project.footprints, name, |found| (found.source.as_ref(), &found.name)).map(Arc::clone)
+        }
+    }
+}
+
+pub fn library_name(name: &str) -> Outcome<LibraryRef> {
+    name.parse().map_err(|error| errors::invalid(format!("name: {error}")))
+}
+
+fn describe_symbol(symbol: &Symbol, start: usize) -> Value {
     let pins = symbol.units.iter().zip(1..).flat_map(|(unit, number)| {
         let pins = unit.pins.iter();
         pins.map(move |pin| json!({ "number": pin.number, "name": pin.name, "kind": pin.kind, "unit": number }))
     });
     let mut reply = json!({
-        "name": symbol.source,
+        "name": shown_name(symbol.source.as_ref(), &symbol.name),
         "description": symbol.description,
         "kind": symbol.kind,
         "prefix": symbol.prefix,
@@ -76,9 +157,9 @@ fn symbol(symbol: &Symbol, start: usize) -> Value {
     reply
 }
 
-fn footprint(footprint: &Footprint, start: usize) -> Value {
+fn describe_footprint(footprint: &Footprint, start: usize) -> Value {
     let mut reply = json!({
-        "name": footprint.source,
+        "name": shown_name(footprint.source.as_ref(), &footprint.name),
         "description": footprint.description,
         "mount": footprint.mount,
         "height": footprint.height,

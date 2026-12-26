@@ -137,7 +137,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ),
     ("sheet-model", &["doc-model"]),
     ("drawing-engine", &["doc-model", "kernel-proto", "shape-refs", "sheet-model"]),
-    ("drawing-exporter", &["doc-model", "sheet-model"]),
+    ("drawing-exporter", &["doc-model", "flat-scene", "sheet-model", "stroke-font"]),
     ("kernel-proto", &["doc-model", "mesh-data"]),
     ("shape-refs", &["doc-model", "kernel-proto"]),
     ("occt-bridge", &[]),

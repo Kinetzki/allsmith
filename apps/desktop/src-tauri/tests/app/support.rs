@@ -3,10 +3,14 @@ use std::{
     fmt::Debug,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use allsmith_desktop_lib::{
-    app, production,
+    agent_access::AppWindow,
+    app,
+    app_log::AppLog,
+    production,
     project::Connect,
     settings::{Settings, SettingsFile},
     state::Desktop,
@@ -33,6 +37,9 @@ use tauri::{
 use tempfile::TempDir;
 
 const HOME: &str = "http://tauri.localhost";
+/// How long agents wait for the window. Long enough for a test that answers.
+pub const PATIENCE: Duration = Duration::from_millis(1_000);
+pub const PICTURE: &str = "UElD";
 
 /// The app with its main window, and a place for its settings and project folders.
 pub struct Window {
@@ -61,10 +68,15 @@ pub fn build(
     let mut context = tauri::generate_context!(assets = noop_assets(), test = true);
     // The window is made here instead, because its data belongs into the test's own folder.
     context.config_mut().app.windows.clear();
-    let app = app::build(mock_builder().manage(StandIn::new(ask)), context, |_, events| {
+    let log = Arc::new(AppLog::open(&disk.path().join("logs")).unwrap());
+    let builder = mock_builder().manage(StandIn::new(ask)).manage(Arc::clone(&log));
+    let app = app::build(builder, context, |app, events| {
         let library = Arc::new(MemoryLibrary::default());
         let simulator = Arc::new(FakeSimulator::at_rest(&[]));
-        let (tools, settings) = (production::agent_tools(), SettingsFile::load(file));
+        let agents_window = AppWindow::new(Arc::clone(&events), Box::new(|_| Ok(PICTURE.to_owned())), PATIENCE);
+        let agents_window = Arc::new(agents_window);
+        app.manage(Arc::clone(&agents_window));
+        let (tools, settings) = (production::for_agents(Some(log), agents_window), SettingsFile::load(file));
         Ok(Desktop::new(connect, library, Arc::new(router), simulator, tools, settings, events))
     })
     .unwrap();

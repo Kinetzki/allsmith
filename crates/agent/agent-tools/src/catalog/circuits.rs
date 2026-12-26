@@ -19,7 +19,7 @@ use crate::{
     workspace::Workspace,
 };
 use reading::Sheet;
-pub use reading::shown_name;
+pub use reading::{show_absence, shown_name};
 
 const ADD_CIRCUIT: &str = "\
 Adds an empty schematic with one page and returns its id as `circuit`. Fill it with edit_circuit, then make its board \
@@ -37,8 +37,8 @@ page. The reply lists the new `components`.
 all pages. A pin is written as reference and number or name, such as R1.2 or U1.PB0. If several pins share the name, \
 as GND often does, use the numbers. `disconnect` takes the names away, `leave_open` marks pins that stay open on \
 purpose, `rename_net` changes a name everywhere.
-- `change_component` sets reference, value, footprint, `fitted` and fields such as the manufacturer. \
-`delete_components` takes them off the board, too.
+- `change_component` sets reference, value, footprint, `fitted`, `on_board`, `in_bill`, `in_placement` and fields such \
+as the manufacturer. `delete_components` takes them off the board, too.
 - `place` puts one component elsewhere, `move` shifts, turns or mirrors several `items`. Wires follow, all pins keep \
 their nets. `place_text` moves or hides the reference or value of a component.
 - `add_page`, `change_page`, `delete_page`.

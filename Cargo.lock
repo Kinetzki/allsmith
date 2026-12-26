@@ -107,6 +107,7 @@ dependencies = [
  "serde_path_to_error",
  "thiserror 2.0.21",
  "tracing",
+ "ts-rs",
  "uuid",
 ]
 
@@ -274,6 +275,7 @@ dependencies = [
  "allsmith-flat-scene",
  "allsmith-kernel-client",
  "allsmith-kernel-proto",
+ "allsmith-kicad-format",
  "allsmith-mcp-handler",
  "allsmith-mcp-test-client",
  "allsmith-mesh-data",
@@ -294,6 +296,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "ts-rs",
+ "webview2-com",
 ]
 
 [[package]]
@@ -336,7 +339,9 @@ name = "allsmith-drawing-exporter"
 version = "0.2.0"
 dependencies = [
  "allsmith-doc-model",
+ "allsmith-flat-scene",
  "allsmith-sheet-model",
+ "allsmith-stroke-font",
  "lopdf",
  "miniz_oxide 0.9.1",
  "pdf-writer",

@@ -7,6 +7,7 @@ use allsmith_electronics_builder::adopt;
 use allsmith_electronics_model::{Board, Circuit, Footprint, LibraryRef, Shelf};
 use allsmith_kicad_format::{Difference, KicadProject, LeftOut, Reading, SavedProject, read_project, write_project};
 use allsmith_part_library::{LibraryError, PartSource};
+use allsmith_project_store::ExportScope;
 use serde::Serialize;
 use serde_json::json;
 use ts_rs::TS;
@@ -38,10 +39,26 @@ impl Session {
         base_revision: Option<u64>,
         path: &Path,
     ) -> Result<OpenedKicad, SessionError> {
+        self.take_over(actor, base_revision, path, scope(actor))
+    }
+
+    /// For an agent, from a folder outside this project that the user has opened to agents (D62). Whoever calls this
+    /// has checked that the path stays in there.
+    pub fn open_kicad_from_outside(&self, base_revision: u64, path: &Path) -> Result<OpenedKicad, SessionError> {
+        self.take_over(Actor::Agent, Some(base_revision), path, ExportScope::Anywhere)
+    }
+
+    fn take_over(
+        &self,
+        actor: Actor,
+        base_revision: Option<u64>,
+        path: &Path,
+        scope: ExportScope,
+    ) -> Result<OpenedKicad, SessionError> {
         logged(actor, "open KiCad", || {
-            let name = project_name(path)?;
+            let name = kicad_project_name(path)?;
             let mut writer = self.begin(actor, base_revision)?;
-            let folder = self.repository.open_folder_of(path, scope(actor)).map_err(while_importing)?;
+            let folder = self.repository.open_folder_of(path, scope).map_err(while_importing)?;
             let Reading { item, left_out } = read_project(&name, &|file| folder.read(file))?;
             let import = Import::new(&writer.model.project, item, &*self.library, &name)?;
             let commands = import.commands();
@@ -83,7 +100,7 @@ impl Model {
 }
 
 /// KiCad calls all files of a project after the project.
-fn project_name(path: &Path) -> Result<String, SessionError> {
+pub fn kicad_project_name(path: &Path) -> Result<String, SessionError> {
     let ending = path.extension().unwrap_or_default();
     let is_known = ["kicad_pro", "kicad_sch", "kicad_pcb"].iter().any(|known| ending.eq_ignore_ascii_case(known));
     match path.file_stem().and_then(|stem| stem.to_str()) {

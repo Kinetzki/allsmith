@@ -19,7 +19,7 @@ After STALE_REVISION read again: the project changed, or another is open.
 listed under `problems`: repair them or call undo.
 4. Check your work with get_topology, get_problems, render_view and render_sheet.
 5. For many steps at once use run_script.
-There is no save tool: in the app the user saves, without it every change is saved at once.
+In the app changes stay unsaved until save_project. Without it each one is saved at once.
 
 Box 40 x 20 x 10 with a 6 mm hole:
 add_part {base_revision, name: \"Plate\"}

@@ -47,6 +47,12 @@ export function resetEditor(): void {
   for (const { answer } of questions) answer(undefined);
 }
 
+/** Whether the user would lose something that they have begun, if another document was opened now. */
+export function isInUse(): boolean {
+  const { tool, questions } = editor.get();
+  return !(tool.type === "select" && tool.doing.type === "idle") || questions.length > 0;
+}
+
 /** Leaves the open tool, or the selection when none is open. */
 export function stepBack(): void {
   if (editor.get().tool.type === "select") clearItems();

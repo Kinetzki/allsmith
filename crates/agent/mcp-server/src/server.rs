@@ -12,13 +12,13 @@ use tokio::{
     time::timeout,
 };
 
-use crate::{input, project::ProjectLink};
+use crate::{input, logging::RecentLog, project::ProjectLink};
 
 /// How long a change that is being saved may take after the client has left.
 const FINISH_TIME: Duration = Duration::from_secs(10);
 const INPUT_BUFFER_BYTES: usize = 64 * 1024;
 
-pub fn run(folder: PathBuf) -> ExitCode {
+pub fn run(folder: PathBuf, log: Arc<RecentLog>) -> ExitCode {
     let runtime = match Runtime::new() {
         Ok(runtime) => runtime,
         Err(error) => {
@@ -26,7 +26,7 @@ pub fn run(folder: PathBuf) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let ended = runtime.block_on(serve(folder));
+    let ended = runtime.block_on(serve(folder, log));
     runtime.shutdown_timeout(FINISH_TIME);
     match ended {
         Ok(()) => ExitCode::SUCCESS,
@@ -37,8 +37,8 @@ pub fn run(folder: PathBuf) -> ExitCode {
     }
 }
 
-async fn serve(folder: PathBuf) -> Result<(), String> {
-    let link = Arc::new(ProjectLink::new(folder));
+async fn serve(folder: PathBuf, log: Arc<RecentLog>) -> Result<(), String> {
+    let link = Arc::new(ProjectLink::new(folder, log));
     let handler = McpHandler::new(link.clone());
     // Opening a large project takes a while. The handshake must not wait for it.
     let opening = Arc::clone(&link);

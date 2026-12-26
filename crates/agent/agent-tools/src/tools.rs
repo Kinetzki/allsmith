@@ -8,7 +8,8 @@ use allsmith_simulation_jobs::SimulationJobs;
 use serde_json::{Map, Value};
 
 use crate::{
-    CancelFlag, ModelRenderer, ToolDefinition, ToolDispatcher, ToolError, ToolOutput, arguments, errors, registry,
+    CancelFlag, Host, ModelRenderer, ToolDefinition, ToolDispatcher, ToolError, ToolOutput, arguments, errors,
+    registry,
     tool::{Action, Tool},
     workspace::Live,
 };
@@ -18,6 +19,7 @@ pub struct AgentTools {
     jobs: Arc<RoutingJobs>,
     simulations: Arc<SimulationJobs>,
     renderer: Arc<dyn ModelRenderer>,
+    host: Option<Arc<dyn Host>>,
     tools: Vec<Tool>,
 }
 
@@ -33,7 +35,13 @@ impl AgentTools {
         simulations: Arc<SimulationJobs>,
         renderer: Arc<dyn ModelRenderer>,
     ) -> Self {
-        Self { session, jobs, simulations, renderer, tools: registry::all() }
+        Self { session, jobs, simulations, renderer, host: None, tools: registry::all() }
+    }
+
+    /// Without one, the tools for what is around the project are refused.
+    pub fn with_host(mut self, host: Arc<dyn Host>) -> Self {
+        self.host = Some(host);
+        self
     }
 
     /// For a program that ends. The router's last finished round is kept (A145), simulations are given up.
@@ -58,30 +66,47 @@ impl AgentTools {
         &*self.renderer
     }
 
+    pub(crate) fn host(&self) -> Result<&dyn Host, ToolError> {
+        let missing = || errors::error("NOT_IN_APP", "The program that runs this project does not offer this.");
+        self.host.as_deref().ok_or_else(missing)
+    }
+
     pub(crate) fn all(&self) -> &[Tool] {
         &self.tools
     }
 
     fn run(&self, tool: &Tool, arguments: Value, cancel: &CancelFlag) -> Result<ToolOutput, ToolError> {
-        // Clients may leave the arguments of a tool without any out.
-        let arguments = if arguments.is_null() { Value::Object(Map::new()) } else { arguments };
-        arguments::check_size(&arguments)?;
         match &tool.action {
             Action::Design(run) => run(&mut Live(&self.session), arguments).map(|value| ToolOutput::Json { value }),
             Action::App(run) => run(self, cancel, arguments),
+            Action::Projects(_) => Err(errors::error(
+                "NOT_IN_APP",
+                "This connection belongs to one project. Only programs that come in over the port of the app can open \
+                 another. The user finds it in the settings.",
+            )),
         }
     }
+}
+
+pub(crate) fn answer(
+    tool: &str,
+    arguments: Value,
+    run: impl FnOnce(Value) -> Result<ToolOutput, ToolError>,
+) -> Result<ToolOutput, ToolError> {
+    let started = Instant::now();
+    // Clients may leave the arguments of a tool without any out.
+    let arguments = if arguments.is_null() { Value::Object(Map::new()) } else { arguments };
+    let outcome = arguments::check_size(&arguments).and_then(|()| run(arguments));
+    let code = outcome.as_ref().err().map_or("OK", |failure| failure.code.as_str());
+    tracing::info!(tool, code, duration_ms = started.elapsed().as_millis() as u64, "tool call");
+    outcome
 }
 
 impl ToolDispatcher for AgentTools {
     fn dispatch_cancellable(&self, tool: &str, arguments: Value, cancel: &CancelFlag) -> Result<ToolOutput, ToolError> {
         let Some(tool) = self.tools.iter().find(|known| known.name == tool) else {
-            return Err(errors::error("UNKNOWN_TOOL", "there is no tool with this name"));
+            return Err(errors::unknown_tool());
         };
-        let started = Instant::now();
-        let outcome = self.run(tool, arguments, cancel);
-        let code = outcome.as_ref().err().map_or("OK", |failure| failure.code.as_str());
-        tracing::info!(tool = tool.name, code, duration_ms = started.elapsed().as_millis() as u64, "tool call");
-        outcome
+        answer(tool.name, arguments, |arguments| self.run(tool, arguments, cancel))
     }
 }

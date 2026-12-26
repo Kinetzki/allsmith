@@ -50,6 +50,11 @@ pub fn import_source(folder: &ProjectFolder, path: &Path, scope: ExportScope) ->
     }
 }
 
+/// Where a path leads that somebody gives who may only read what lies in this folder.
+pub fn locate_inside(folder: &Path, path: &Path) -> Result<PathBuf, StoreError> {
+    locate_confined(&ProjectFolder::open(folder)?, path)
+}
+
 fn locate_confined(folder: &ProjectFolder, path: &Path) -> Result<PathBuf, StoreError> {
     let requested = resolve_confined(folder.root(), path).ok_or_else(|| outside(path))?;
     let real = match follow_links(folder.root(), &requested) {

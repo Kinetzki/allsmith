@@ -33,7 +33,7 @@ Tauri 2, Rust, React + TypeScript (npm), wgpu (WASM in the web view, native for 
 - Agent access is off by default. The only network listener is the agents' port (D58): closed until the user opens it, on 127.0.0.1 only, and nobody gets in without its key or from a web page.
 - Agent scripts reach only the injected tool host.
 - `cad-mcp` writes only MCP messages to stdout; logs go to stderr.
-- Agents have no save command. In the app their changes stay unsaved until the user saves; headless saves after each success.
+- In the app an agent's changes stay unsaved until the user saves, or an agent calls `save_project` with the revision it has read (D62). Headless saves after each success.
 - The UI shows what the session reports, with no optimistic state.
 - Pages and boards are kept in whole nanometres with y pointing up. Files, tools and fields speak mm. Only `kicad-format` knows that KiCad's y points down.
 - A net is known by its name. Two named nets never become one without being asked (A118).

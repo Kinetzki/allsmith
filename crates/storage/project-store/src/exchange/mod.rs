@@ -7,7 +7,8 @@ mod requested_path;
 mod write;
 mod write_folder;
 
+pub use file_name::check as check_file_name;
 pub use foreign_folder::ForeignFolder;
-pub use locate::{export_target, import_source};
+pub use locate::{export_target, import_source, locate_inside};
 pub use write::{Existing, write_whole};
 pub use write_folder::{FolderError, write_folder};

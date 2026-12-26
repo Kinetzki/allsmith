@@ -11,10 +11,21 @@ fn definition(name: &str) -> ToolDefinition {
 }
 
 #[test]
-fn the_catalog_is_complete_and_has_no_save_tool() {
+fn the_catalog_is_complete() {
     let names: Vec<_> = tool_definitions().into_iter().map(|tool| (tool.name, tool.read_only)).collect();
     let expected = [
         ("project_info", true),
+        ("app_info", true),
+        ("get_log", true),
+        ("show_in_app", false),
+        ("render_app", true),
+        ("list_projects", true),
+        ("create_project", false),
+        ("open_project", false),
+        ("reload_project", false),
+        ("close_project", false),
+        ("save_project", false),
+        ("restore_project", false),
         ("get_model", true),
         ("get_topology", true),
         ("add_part", false),
@@ -35,6 +46,7 @@ fn the_catalog_is_complete_and_has_no_save_tool() {
         ("get_drawing", true),
         ("search_library", true),
         ("get_library_item", true),
+        ("add_to_library", false),
         ("define_electronic_part", false),
         ("edit_electronic_part", false),
         ("add_circuit", false),
@@ -81,8 +93,18 @@ fn t_tools_02_schemas_are_strict_and_ask_for_the_revision() {
         );
         assert!(schema["properties"].is_object());
         let required = schema["required"].as_array().cloned().unwrap_or_default();
-        // An export changes no document, and a call that only waits for the router has nothing to be stale.
-        let is_asked = !tool.read_only && !["export_file", "route_board"].contains(&tool.name.as_str());
+        // These change no document. A call that only waits for the router has nothing to be stale.
+        let is_free = [
+            "add_to_library",
+            "close_project",
+            "create_project",
+            "export_file",
+            "open_project",
+            "reload_project",
+            "route_board",
+            "show_in_app",
+        ];
+        let is_asked = !tool.read_only && !is_free.contains(&tool.name.as_str());
         assert_eq!(required.contains(&json!("base_revision")), is_asked, "{}", tool.name);
     }
 }

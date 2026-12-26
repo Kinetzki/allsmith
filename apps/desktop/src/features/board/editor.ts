@@ -69,6 +69,12 @@ export const drawEdge = () => {
   openSettings(undefined);
 };
 
+/** Whether the user would lose something that they have begun, if another document was opened now. */
+export function isInUse(): boolean {
+  const { tool, settings, isPreparingRoute, isPlacing } = editor.get();
+  return !(tool.type === "select" && tool.doing.type === "idle") || settings !== undefined || isPreparingRoute || isPlacing;
+}
+
 /** Leaves the open tool, or the selection when none is open. */
 export function stepBack(): void {
   if (editor.get().tool.type === "select") clearItems();

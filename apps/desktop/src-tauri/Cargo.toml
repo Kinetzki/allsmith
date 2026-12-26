@@ -41,9 +41,12 @@ tauri-plugin-dialog = "2.9"
 tracing.workspace = true
 tracing-subscriber = "0.3"
 ts-rs.workspace = true
+# The version that Tauri hands out its web view with.
+webview2-com = "0.39"
 
 [dev-dependencies]
 allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-kicad-format = { workspace = true, features = ["testing"] }
 allsmith-mcp-test-client.workspace = true
 allsmith-router-client = { workspace = true, features = ["testing"] }
 allsmith-routing-jobs = { workspace = true, features = ["testing"] }

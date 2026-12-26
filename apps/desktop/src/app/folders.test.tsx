@@ -103,3 +103,31 @@ describe("T-PANEL-10 the folders outside the project", () => {
     expect(folderOf("Own library")).toBe("There is no folder for documents. Choose another one.");
   });
 });
+
+describe("T-PANEL-22 the folder for projects of agents", () => {
+  const PLACE = "Projects of agents";
+  const NONE = "No folder, so agents cannot create projects";
+
+  it("T-PANEL-22 is nowhere until the user chooses one, and can be given up again", async () => {
+    const fake = await openSettings();
+    expect([folderOf(PLACE), buttons(PLACE)]).toEqual([NONE, ["Choose…"]]);
+    fake.folder = "D:\\Agents";
+    await pressIn(PLACE, "Choose…");
+    expect(fake.settings).toMatchObject({ agent_projects: "D:\\Agents", folders: { library: null, shapes: null } });
+    expect([folderOf(PLACE), buttons(PLACE)]).toEqual(["D:\\Agents", ["Choose…", "Use no folder"]]);
+    await pressIn(PLACE, "Use no folder");
+    expect([folderOf(PLACE), buttons(PLACE)]).toEqual([NONE, ["Choose…"]]);
+    expect(changes(fake)).toEqual([
+      ["settings_choose_folder", { kind: "agent_projects" }],
+      ["settings_usual_folder", { kind: "agent_projects" }],
+    ]);
+  });
+
+  it("T-PANEL-22 stays as it is when another one is refused", async () => {
+    const fake = await openSettings();
+    fake.refuse("settings_choose_folder", { code: "SAVE_FAILED", message: "D:\\Agents cannot be used" });
+    await pressIn(PLACE, "Choose…");
+    expect(group(PLACE).getByRole("alert").textContent).toBe("D:\\Agents cannot be used.");
+    expect(folderOf(PLACE)).toBe(NONE);
+  });
+});

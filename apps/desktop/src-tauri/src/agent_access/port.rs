@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use allsmith_agent_port::{AgentPort, Key, Limits, PortError};
-use allsmith_agent_tools::{CancelFlag, ToolDispatcher, ToolError, ToolOutput};
+use allsmith_agent_tools::{CancelFlag, ProjectDesk, ProjectTools, ToolDispatcher, ToolError, ToolOutput};
 use allsmith_mcp_handler::McpHandler;
 use allsmith_session::{ErrorCode, SessionError};
 use serde_json::Value;
@@ -13,6 +13,7 @@ use crate::{project::Projects, settings::PortChoice};
 
 pub struct AppPort {
     projects: Arc<Projects>,
+    desk: Arc<dyn ProjectDesk>,
     key: KeyFile,
     state: Mutex<PortState>,
 }
@@ -24,8 +25,8 @@ struct PortState {
 }
 
 impl AppPort {
-    pub fn new(projects: Arc<Projects>, key: KeyFile) -> Self {
-        Self { projects, key, state: Mutex::default() }
+    pub fn new(projects: Arc<Projects>, desk: Arc<dyn ProjectDesk>, key: KeyFile) -> Self {
+        Self { projects, desk, key, state: Mutex::default() }
     }
 
     /// Opens the port with this number, or closes it. One that is open there already stays as it is.
@@ -74,7 +75,8 @@ impl AppPort {
                 return failed("The key for agents can be neither read nor saved.".to_owned());
             }
         };
-        let handler = McpHandler::new(Arc::new(OpenedProject(Arc::clone(&self.projects))));
+        let around = ProjectTools::new(Arc::clone(&self.desk));
+        let handler = McpHandler::new(Arc::new(EveryProject { opened: Arc::clone(&self.projects), around }));
         match AgentPort::open(number, key.clone(), Limits::default(), handler) {
             Ok(port) => {
                 let connection = Connection::new(&port.url(), &key);
@@ -105,16 +107,24 @@ impl PortState {
     }
 }
 
-/// Runs each call in the project that is open at that moment.
-struct OpenedProject(Arc<Projects>);
+/// Runs each call in the project that is open at that moment, except for those that lead to another one. Closing a
+/// project waits for what still runs in it.
+struct EveryProject {
+    opened: Arc<Projects>,
+    around: ProjectTools,
+}
 
-impl ToolDispatcher for OpenedProject {
+impl ToolDispatcher for EveryProject {
     fn dispatch_cancellable(&self, tool: &str, arguments: Value, cancel: &CancelFlag) -> Result<ToolOutput, ToolError> {
-        let project = self.0.current();
+        if self.around.has(tool) {
+            return self.around.dispatch_cancellable(tool, arguments, cancel);
+        }
+        let project = self.opened.current();
         project.and_then(|project| project.agents.call(tool, arguments, cancel)).unwrap_or_else(|| {
             Err(ToolError {
                 code: "NO_PROJECT".to_owned(),
-                message: "No project is open in allsmith. Ask the user to open one, then call the tool again."
+                message: "No project is open in allsmith. Open one of list_projects with open_project, or ask the \
+                          user to open one, then call the tool again."
                     .to_owned(),
                 details: Value::Null,
             })

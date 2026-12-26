@@ -27,8 +27,31 @@ async function switching(work: () => Promise<void>): Promise<void> {
     await inStep(work);
   } finally {
     shell.set({ isSwitching: false });
+    if (isBehindAgent) followAgent();
   }
 }
+
+/** An agent has switched as well, while the user did. */
+let isBehindAgent = false;
+let following: Promise<void> = Promise.resolve();
+
+/** Shows the project that an agent has opened, or read again, or that none is open any more. */
+export function followAgent(): void {
+  isBehindAgent = shell.get().isSwitching;
+  if (isBehindAgent) return;
+  following = attempt(() =>
+    switching(async () => {
+      const project = await backend.project.current();
+      dismissNotice();
+      shell.set({ failedRecent: null });
+      if (project) await enter(project);
+      else leaveProject();
+    }),
+  );
+}
+
+/** Resolves when the window shows the project that an agent has switched to. */
+export const hasFollowedAgent = (): Promise<void> => following;
 
 const show = (open: () => Promise<ProjectInfo | null>) =>
   switching(async () => {

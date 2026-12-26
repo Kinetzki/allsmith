@@ -3,11 +3,13 @@
 use std::collections::{BTreeMap, HashSet};
 
 use allsmith_doc_model::Command;
-use allsmith_electronics_model::{BoardEdit, Caption, ComponentId, LooseFootprint, Motion, Placement, TextPlace};
+use allsmith_electronics_model::{
+    Board, BoardEdit, Caption, ComponentId, LooseFootprint, Motion, Placement, TextPlace,
+};
 use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, PlacedFootprint, UnknownItem};
 
 use crate::{
-    ChangeOutcome, ErrorCode, MoveRequest, Session, SessionError, labels::MOVE_ON_BOARD, session::logged,
+    Actor, ChangeOutcome, ErrorCode, MoveRequest, Session, SessionError, labels::MOVE_ON_BOARD, session::logged,
     writer::outcome,
 };
 
@@ -16,12 +18,13 @@ impl Session {
     pub fn move_on_board(&self, request: MoveRequest) -> Result<ChangeOutcome, SessionError> {
         let MoveRequest { actor, base_revision, board, items, motion, label } = request;
         logged(actor, "move", || {
-            let items = movable(&items)?;
+            let items = movable(&items, actor)?;
             let mut writer = self.begin(actor, base_revision)?;
             if items.is_empty() || motion.changes_nothing() {
                 return Ok(outcome(&writer.model, &writer.model, writer.revision, Vec::new()));
             }
-            let edits = moved(writer.model.board(board)?, &items, &motion)?;
+            let state = writer.model.board(board)?;
+            let edits = moved(state, &state.board, &items, &motion)?;
             let label = label.unwrap_or_else(|| MOVE_ON_BOARD.to_owned());
             self.change(&mut writer, actor, &[Command::EditBoard { board, edits }], Some(label))
         })
@@ -32,19 +35,22 @@ fn refused(reason: impl Into<String>) -> SessionError {
     SessionError::new(ErrorCode::InvalidArgs, reason)
 }
 
-/// Each of them once, in the same order. The texts of a footprint that is named as well go along with it.
-pub(crate) fn movable(names: &[String]) -> Result<Vec<BoardItem>, SessionError> {
+/// Each of them once, in the same order. The texts of a footprint that is named as well go along with it. Tracks and
+/// vias are only moved by agents (A183, A272).
+pub fn movable(names: &[String], actor: Actor) -> Result<Vec<BoardItem>, SessionError> {
     let mut known = HashSet::new();
     let mut items = Vec::new();
     for name in names {
         let item: BoardItem = name.parse().map_err(|unknown: UnknownItem| refused(unknown.to_string()))?;
         match item {
             BoardItem::Pad { .. } => return Err(refused("a pad moves only together with its footprint")),
-            BoardItem::Track(_) | BoardItem::Via(_) => {
+            BoardItem::Track(_) | BoardItem::Via(_) if actor == Actor::User => {
                 return Err(refused("laid tracks and vias are not moved, but deleted and laid again"));
             }
             BoardItem::Footprint(_)
             | BoardItem::Caption { .. }
+            | BoardItem::Track(_)
+            | BoardItem::Via(_)
             | BoardItem::Area(_)
             | BoardItem::Text(_)
             | BoardItem::Drawing(_) => {}
@@ -75,8 +81,16 @@ pub(crate) fn gone(item: BoardItem) -> SessionError {
     SessionError::new(ErrorCode::NotFound, format!("`{item}` is not on this board"))
 }
 
-fn moved(state: &BoardState, items: &[BoardItem], motion: &Motion) -> Result<Vec<BoardEdit>, SessionError> {
-    let (board, layers) = (&state.board, state.board.copper_layers);
+/// The edits that move all of them as if they were one. `board` is that of `state`, or what earlier edits of the same
+/// change have made of it.
+pub fn moved(
+    state: &BoardState,
+    board: &Board,
+    items: &[BoardItem],
+    motion: &Motion,
+) -> Result<Vec<BoardEdit>, SessionError> {
+    let layers = board.copper_layers;
+    let (mut tracks, mut vias) = (Vec::new(), Vec::new());
     let (mut areas, mut texts, mut drawings, mut loose) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut captions: BTreeMap<FootprintOwner, Vec<Caption>> = BTreeMap::new();
     let mut edits = Vec::new();
@@ -84,7 +98,7 @@ fn moved(state: &BoardState, items: &[BoardItem], motion: &Motion) -> Result<Vec
         let missing = || gone(*item);
         match *item {
             BoardItem::Footprint(FootprintOwner::Component(id)) => {
-                let placement = motion.placement(&placement_of(state, id).ok_or_else(missing)?);
+                let placement = motion.placement(&placement_of(state, board, id).ok_or_else(missing)?);
                 edits.push(BoardEdit::Place { placement });
             }
             BoardItem::Footprint(FootprintOwner::Loose(id)) => {
@@ -107,7 +121,15 @@ fn moved(state: &BoardState, items: &[BoardItem], motion: &Motion) -> Result<Vec
                 let before = board.drawings.iter().find(|drawn| drawn.id == id).ok_or_else(missing)?;
                 drawings.push(motion.drawing(before, layers));
             }
-            BoardItem::Pad { .. } | BoardItem::Track(_) | BoardItem::Via(_) => return Err(missing()),
+            BoardItem::Track(id) => {
+                let before = board.tracks.iter().find(|track| track.id == id).ok_or_else(missing)?;
+                tracks.push(motion.track(before, layers));
+            }
+            BoardItem::Via(id) => {
+                let before = board.vias.iter().find(|via| via.id == id).ok_or_else(missing)?;
+                vias.push(motion.via(before, layers));
+            }
+            BoardItem::Pad { .. } => return Err(missing()),
         }
     }
     for (owner, captions) in captions {
@@ -127,6 +149,9 @@ fn moved(state: &BoardState, items: &[BoardItem], motion: &Motion) -> Result<Vec
     if !(areas.is_empty() && texts.is_empty() && drawings.is_empty() && loose.is_empty()) {
         edits.push(BoardEdit::Draw { areas, texts, drawings, loose });
     }
+    if !(tracks.is_empty() && vias.is_empty()) {
+        edits.push(BoardEdit::Lay { tracks, vias });
+    }
     Ok(edits)
 }
 
@@ -142,8 +167,8 @@ fn with_moved(footprint: &PlacedFootprint, captions: &[Caption], motion: &Motion
 }
 
 /// One that waits beside the board starts from where it is shown there (A129).
-fn placement_of(state: &BoardState, component: ComponentId) -> Option<Placement> {
-    if let Some(placement) = state.board.placement(component) {
+fn placement_of(state: &BoardState, board: &Board, component: ComponentId) -> Option<Placement> {
+    if let Some(placement) = board.placement(component) {
         return Some(Placement::clone(placement));
     }
     let shown = state.footprint(FootprintOwner::Component(component))?;

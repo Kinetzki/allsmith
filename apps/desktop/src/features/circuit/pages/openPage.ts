@@ -5,10 +5,12 @@ import { clearItems } from "../../../shared/state/itemSelection";
 const chosen = createDocumentMemory<PageId>();
 
 /** The page that was chosen last, or the first one when that is gone. */
-export function useOpenPage({ id, pages }: Circuit): Page | undefined {
-  const page = chosen.useValue(id);
-  return pages.find((candidate) => candidate.id === page) ?? pages[0];
-}
+const pageOr = ({ pages }: Circuit, page: PageId | undefined): Page | undefined =>
+  pages.find(({ id }) => id === page) ?? pages[0];
+
+export const useOpenPage = (circuit: Circuit): Page | undefined => pageOr(circuit, chosen.useValue(circuit.id));
+/** In the active pane. */
+export const openPageOf = (circuit: Circuit): Page | undefined => pageOr(circuit, chosen.get(circuit.id));
 
 export function openPage(circuit: CircuitId, page: PageId): void {
   chosen.set(circuit, page);

@@ -3,7 +3,7 @@
 use std::{
     io,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError, Weak},
 };
 
 use allsmith_part_library::Library;
@@ -12,7 +12,7 @@ use allsmith_session::{ErrorCode, SessionError};
 use allsmith_simulator_client::Simulator;
 
 use crate::{
-    agent_access::{self, AgentStatus, AppPort, KeyFile, MakeTools},
+    agent_access::{self, AgentKit, AgentProjects, AgentStatus, AppPort, KeyFile, MakeTools},
     events::Events,
     project::{Connect, ProjectInfo, Projects},
     settings::{FolderKind, Settings, SettingsFile},
@@ -38,13 +38,17 @@ impl Desktop {
         library: Arc<dyn Library>,
         router: Arc<dyn Router>,
         simulator: Arc<dyn Simulator>,
-        agent_tools: MakeTools,
+        for_agents: AgentKit,
         settings: SettingsFile,
         events: Events,
-    ) -> Self {
-        let projects = Arc::new(Projects::new(connect, router, simulator, events));
-        let port = AppPort::new(Arc::clone(&projects), KeyFile::new(settings.beside(KEY_FILE)));
-        Self { projects, settings, library, agent_tools, port, applying_access: Mutex::new(()) }
+    ) -> Arc<Self> {
+        let projects = Arc::new(Projects::new(connect, router, simulator, Arc::clone(&events)));
+        let AgentKit { make_tools: agent_tools, window } = for_agents;
+        Arc::new_cyclic(|desktop| {
+            let desk = Arc::new(AgentProjects::new(Weak::clone(desktop), window, events));
+            let port = AppPort::new(Arc::clone(&projects), desk, KeyFile::new(settings.beside(KEY_FILE)));
+            Self { projects, settings, library, agent_tools, port, applying_access: Mutex::new(()) }
+        })
     }
 
     /// The only place that creates a project folder.
@@ -63,8 +67,8 @@ impl Desktop {
         Ok(info)
     }
 
-    pub fn reload_project(&self) -> Result<ProjectInfo, SessionError> {
-        let info = self.projects.reload()?.info();
+    pub fn reload_project(&self, discard_unsaved: bool) -> Result<ProjectInfo, SessionError> {
+        let info = self.projects.reload(discard_unsaved)?.info();
         self.apply_agent_setting();
         Ok(info)
     }
@@ -105,11 +109,12 @@ impl Desktop {
         Ok(self.agent_status())
     }
 
-    /// `None` stands for the usual folder.
+    /// `None` stands for the usual folder, or for none at all where nothing is usual.
     pub fn use_folder(&self, kind: FolderKind, folder: Option<PathBuf>) -> Result<Settings, SessionError> {
         let settings = self.settings.update(|settings| match kind {
             FolderKind::Library => settings.folders.library = folder.clone(),
             FolderKind::Shapes => settings.folders.shapes = folder.clone(),
+            FolderKind::AgentProjects => settings.agent_projects = folder.clone(),
         })?;
         self.library.look_in(&settings.folders);
         Ok(settings)
