@@ -1,14 +1,18 @@
 //! Results as the simulator writes them, whole and damaged.
 
+use std::collections::BTreeMap;
+
 use allsmith_curve_reader::{ReadError, no_solution, read};
 use allsmith_electronics_model::NetName;
-use allsmith_simulation_state::{Axis, Curves, Names, Voltages};
+use allsmith_simulation_state::{Axis, Curves, Names, Values};
 
 fn names() -> Names {
     Names {
         nets: vec!["OUT".into(), "VIN".into()],
         components: vec!["R1".into(), "L7".into()],
         sources: vec!["supply".into()],
+        loads: vec!["lamp".into()],
+        pins: Vec::new(),
     }
 }
 
@@ -31,13 +35,14 @@ fn over_time() -> Vec<u8> {
     file("Transient Analysis", "real", 3, &["time", "v(n1)", "v(n2)"], &numbers)
 }
 
-fn curves(axis: Axis, out: Voltages, vin: Voltages) -> Curves {
-    Curves { axis, nets: [("OUT".into(), out), ("VIN".into(), vin)].into_iter().collect() }
+fn curves(axis: Axis, out: Values, vin: Values) -> Curves {
+    let nets = [("OUT".into(), out), ("VIN".into(), vin)].into_iter().collect();
+    Curves { axis, nets, currents: BTreeMap::new() }
 }
 
 #[test]
 fn t_raw_01_curves_have_the_names_of_our_nets_and_all_points() {
-    use Voltages::{Complex, Real};
+    use Values::{Complex, Real};
     let expected = curves(Axis::Time(vec![0.0, 1e-3, 5e-3]), Real(vec![0.0, 3.16, 4.97]), Real(vec![5.0; 3]));
     assert_eq!(read(&over_time(), "", &names()), Ok(expected));
 
@@ -53,6 +58,21 @@ fn t_raw_01_curves_have_the_names_of_our_nets_and_all_points() {
         Complex(vec![[1.0, 0.0]; 2]),
     );
     assert_eq!(read(&over_frequency, "", &names()), Ok(expected));
+}
+
+#[test]
+fn t_raw_01_the_current_into_a_pin_is_known_by_its_name() {
+    let names = Names { pins: vec!["R1.1".into()], ..names() };
+    let variables = ["v(n1)", "v(n2)", "i(vp1)"];
+    let result = file("Operating Point", "real", 1, &variables, &[4.0, 5.0, 1e-3]);
+    let read_back = read(&result, "", &names).unwrap();
+    assert_eq!(read_back.currents, [("R1.1".into(), Values::Real(vec![1e-3]))].into_iter().collect());
+    for variables in [["v(n1)", "v(n2)", "v(vp1)"], ["v(n1)", "v(n2)", "i(v1)"], ["v(n1)", "v(n2)", "i(vp2)"]] {
+        let other = file("Operating Point", "real", 1, &variables, &[4.0, 5.0, 1e-3]);
+        assert!(matches!(read(&other, "", &names), Err(ReadError::Damaged { .. })), "{variables:?}");
+    }
+    let without = file("Operating Point", "real", 1, &variables[..2], &[4.0, 5.0]);
+    assert!(matches!(read(&without, "", &names), Err(ReadError::Damaged { .. })));
 }
 
 #[test]
@@ -117,6 +137,12 @@ fn t_raw_03_a_run_without_a_solution_says_where_and_when() {
             "the simulator found no solution at OUT after 0.0000125 s",
         ),
         (
+            "Warning: singular matrix:  check nodes inner1 and iload1\n",
+            vec!["source supply", "load lamp"],
+            None,
+            "the simulator found no solution at source supply, load lamp",
+        ),
+        (
             "Error: The operating point could not be simulated successfully.\n",
             vec![],
             None,
@@ -125,13 +151,21 @@ fn t_raw_03_a_run_without_a_solution_says_where_and_when() {
     ] {
         let expected = ReadError::NoSolution { places: places.into_iter().map(str::to_owned).collect(), time };
         assert_eq!(expected.to_string(), text);
-        assert_eq!(no_solution(log, &names()), Some(expected.clone()), "{log}");
-        // T-RAW-04: the simulator can leave numbers although it warned.
-        assert_eq!(read(&over_time(), log, &names()), Err(expected));
+        assert_eq!(no_solution(log, &names()), Some(expected), "{log}");
     }
     let without_points = file("Operating Point", "real", 0, &["v(n1)", "v(n2)"], &[]);
     assert_eq!(read(&without_points, "", &names()), Err(nowhere));
     assert_eq!(no_solution("Note: Compatibility modes selected: ps lt a\nNo. of Data Rows : 1011\n", &names()), None);
+}
+
+#[test]
+fn t_raw_04_numbers_do_not_count_when_the_log_warns_of_them() {
+    let log =
+        "Note: Starting dynamic gmin stepping\nWarning: singular matrix:  check node n1\n\nNo. of Data Rows : 3\n";
+    assert_eq!(
+        read(&over_time(), log, &names()),
+        Err(ReadError::NoSolution { places: vec!["OUT".into()], time: None })
+    );
 }
 
 #[test]

@@ -21,10 +21,10 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ## Processes
 
 ### HelperProcess (new) · Full
-- **Interface:** `Folder::new(parent, helper)`, `remove_abandoned(parent, helper)`; `Process::start(command, limits)` → process, or why it cannot be started; `wait(longest, stop)` → exited with a code, stopped, too late; `Turns::next(stop)` → a turn, for helpers that run one at a time; `read_limited(file, bytes)`; `last_lines(file)`, without private folders. `Limits{cores, memory, one process alone}`, each of them optional. `installed_beside(program, helper)` finds a helper, and builds put it there.
+- **Interface:** `Folder::new(parent, helper)`, `remove_abandoned(parent, helper)`; `Process::start(command, limits)` → process, or why it cannot be started; `wait(longest, stop)` → exited with a code, stopped, too late, out of memory; `Turns::next(stop)` → a turn, for helpers that run one at a time; `read_limited(file, bytes)`; `last_lines(file)`, without private folders. `Limits{cores, memory, one process alone}`, each of them optional. `installed_beside(program, helper)` finds a helper, and builds put it there.
 - **State:** running → ended. Dropping it ends the process and removes the folder.
 - **Invariants:** a helper ends with the program that started it, for whatever reason that ends. With "one process alone" it cannot start another. No window ever appears.
-- **Failure behavior:** cannot be started → the reason of Windows; too late or stopped → it is ended at once, nothing is tried twice; a folder that a crash left behind is removed at the next start.
+- **Failure behavior:** cannot be started → the reason of Windows; too late, stopped or beyond its memory → it is ended at once, nothing is tried twice; a folder that a crash left behind is removed at the next start.
 - **Security:** the environment has only what the caller gives. The process gets into its limits before its first instruction, because it is started paused. **Concurrency:** any number side by side. **Observability:** none of its own, the caller logs.
 - Its code comes from RouterClient. New are the limits for memory and for one process alone, and the paused start.
 
@@ -115,10 +115,10 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Pure: no I/O.
 
 ### SimulatorClient (new) · Full
-- **Interface:** `run(deck text, longest, stop)` → result bytes and log, SIMULATOR_UNAVAILABLE, SIMULATOR_FAILED(reason), STOPPED.
+- **Interface:** `run(deck text, longest, stop)` → result bytes and log, SIMULATOR_UNAVAILABLE(what to do), SIMULATOR_FAILED(reason, log), TOO_LATE, STOPPED.
 - **State:** idle → running → idle.
 - **Invariants:** nothing remains of a run. The simulator reads no start-up file of the user, only ours.
-- **Failure behavior:** files missing, or a folder with letters that it cannot use (F51) → SIMULATOR_UNAVAILABLE saying what to do. Exit code 1 → the last lines of its log, without private folders. Over its time or its memory → ended, SIMULATOR_FAILED. Nothing is tried twice.
+- **Failure behavior:** files missing, or a folder with letters that it cannot use (F51) → SIMULATOR_UNAVAILABLE saying what to do. Exit code 1 → the last lines of its log, without private folders. Over its memory or the size of its result → ended, SIMULATOR_FAILED. Over its time → ended, TOO_LATE. More steps than the computer has free memory for → the simulator does not begin, SIMULATOR_FAILED saying so. Nothing is tried twice.
 - **Security:** fixed path next to the executable; limits of A324; an environment with nothing but Windows' own folder and the temporary one. **Concurrency:** one run at a time. **Observability:** duration, exit code and size of the result; the log only when it failed.
 - Depends on: HelperProcess, ngspice
 
@@ -130,7 +130,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 | State | Goes to | When |
 |---|---|---|
 | waiting | running | the one before is over |
-| waiting | stopped | stop, finish |
+| waiting | stopped | stop, finish; at once, without a turn |
 | running | running | a run ends and there are more |
 | running | done | all runs are over |
 | running | stopped | stop, finish, or 10 minutes are over; finished runs are kept and marked as incomplete |
@@ -162,10 +162,10 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ### AgentTools (modified) · Full
 - **New tools:**
   - `simulate_circuit`: starts with a saved test setup, or with one sent along; or waits for a job or stops it, like `route_board`. The reply has measurements, passed or failed, and what the result rests on.
-  - `get_simulation`: the latest result of a test setup or that of a job; curves of chosen nets, thinned, for a part of the time (A325).
+  - `get_simulation`: the latest result of a test setup or that of a job; curves of chosen nets and pins, thinned, for a part of the time (A325). What did not fit is named, and curves of held nets are marked.
   - `add_simulation_model`: from a file inside the project, from text, or from data sheet values, and gives it to components.
 - **Extended:** `edit_circuit` adds, changes and deletes test setups and sets the models of components; `get_circuit` lists test setups and models, and which components have none; `export_file` writes the numbers of a result as CSV; `delete_item` and `rename_item` take simulation models.
-- `simulate_circuit` cannot be used in scripts, like all long work (D15).
+- `simulate_circuit` and `get_simulation` cannot be used in scripts, like all long work (D15). A script that tries is told to call them by themselves (NOT_IN_SCRIPTS).
 - Depends on: SimulationJobs
 
 ### McpServer (modified) · Compact
@@ -300,3 +300,13 @@ Accepted by the owner on 2026-12-27.
 | A337 | Besides A304, `R47` is 0.47 Ω. Behind the size may stand ratings in V, W, A or %, and the kind of a ceramic capacitor such as `X7R`. A capacitor or inductor of 0 cannot be read |
 | A338 | Held nets that are connected with each other share one 1 GΩ to 0 V (A306) |
 | A339 | An agent asks for at most 100 measurements at once, so that all of them fit into a reply (A325) |
+| A340 | An edge of a pulse without a given length takes 1/1000 of the shortest of these: the pulse, the pause, 1/1000 of the time. A pulse without a period comes once, and without a width it stays up, which makes it a step. At rest and over frequency, a source has the value that it begins with |
+| A341 | Only voltage sources can have an inner resistance (A309) |
+| A342 | A test setup gives a pin by component and number, such as `U1.3`. A name such as `U1.GND` is refused, and the refusal lists the numbers of the pins with this name |
+| A343 | A measured value is rounded to 6 digits, and limits are judged with the number that is shown (A314) |
+| A344 | "Dropped by 3 dB" (A313) means half the power, 3.01 dB below the highest gain, at the first place beside it: towards higher frequencies, or towards lower ones when asked. No signal at all counts as -400 dB |
+| A345 | The frequency of a curve is counted from the times at which it rises through the middle between its lowest and highest value. Going back and forth by less than 10 % of the ripple does not count. A ripple below a millionth of the value has no frequency |
+| A346 | Over frequency no power is measured. The current and the power of a component that was left out have no value, and the current into a pin that leads nowhere is 0 A |
+| A347 | A measurement names the components left out at its nets (A307), but not those that only touch the 0 V net, because nearly every one does |
+| A348 | The time that a simulation waits in line does not count towards its 10 minutes (A323). One that was stopped says whether somebody stopped it or the time was over |
+| A349 | `get_simulation` shows every recorded curve when none is named, and names those that did not fit into the reply. When the curves of an old simulation had to make room (A301), its measurements can still be read |

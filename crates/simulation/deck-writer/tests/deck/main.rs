@@ -1,13 +1,15 @@
 //! The text for the simulator, from circuits that are built here.
 
 mod basis;
+mod measured;
 mod setups;
+mod sources;
 mod texts;
 
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    Calculation, Measurement, NetName, Place, Quantity, Reading, Source, Start, Supplied, TestSetup,
+    Calculation, Measurand, Measurement, NetName, Place, Quantity, Reading, Signal, Source, Start, Supplied, TestSetup,
     testing::{Sample, two_pins},
 };
 use allsmith_electronics_state::CircuitState;
@@ -54,8 +56,16 @@ fn at(net: &str) -> Place {
 }
 
 fn supply(net: &str, volts: f64) -> Source {
-    let gives = Supplied::ConstantVoltage { volts: quantity(volts) };
-    Source { name: "supply".into(), plus: at(net), minus: None, gives }
+    let gives = Supplied::Voltage(Signal::Constant { value: quantity(volts) });
+    Source { name: "supply".into(), plus: at(net), minus: None, gives, inner_resistance: None }
+}
+
+fn measurement(of: Measurand, value: Reading) -> Measurement {
+    Measurement { name: "output".into(), of, value, during: None, at_least: None, at_most: None }
+}
+
+fn voltage(plus: Place) -> Measurand {
+    Measurand::Voltage { plus, minus: None }
 }
 
 /// 5 V at `VIN`, and what is left of them at `OUT` after 1 ms.
@@ -63,13 +73,10 @@ fn switched_on() -> TestSetup {
     TestSetup {
         zero: None,
         sources: vec![supply("VIN", 5.0)],
+        loads: Vec::new(),
         calculation: Calculation::OverTime { duration: quantity(5e-3), start: Start::FromZero, largest_step: None },
-        measurements: vec![Measurement {
-            name: "output".into(),
-            plus: at("OUT"),
-            minus: None,
-            value: Reading::AtTime { time: quantity(1e-3) },
-        }],
+        currents: Vec::new(),
+        measurements: vec![measurement(voltage(at("OUT")), Reading::AtTime { time: quantity(1e-3) })],
     }
 }
 

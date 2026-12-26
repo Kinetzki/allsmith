@@ -140,7 +140,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-SIM-02 | a simulator that is missing, or a folder it cannot use | run | SIMULATOR_UNAVAILABLE saying what to do | a file missing; a folder with `Ł` | integration | R40, A331 |
 | T-SIM-03 | a simulator that ends with an error | run | SIMULATOR_FAILED with the last lines of its log, without folders of the user | exit code 1; crash; ends without a result | integration | Q21 |
 | T-SIM-04 | a running simulator | stopped | STOPPED within 1 s, the process is gone | right after the start; while it writes | integration | Q21 |
-| T-SIM-05 | a simulator without an end | its time is over; its result grows beyond 1 GB; it needs more than 2 GB of memory | ended, SIMULATOR_FAILED naming which it was | | integration | Q21, A324 |
+| T-SIM-05 | a simulator without an end | its time is over; its result grows beyond 1 GB; it needs more than 2 GB of memory | ended, and the caller learns which it was | more steps than the computer has memory for: not begun | integration | Q21, A324 |
 | T-SIM-06 | a start-up file of the user and one beside the project | run | neither is read | `.spiceinit` in the home folder; in the working folder | integration | Q22 |
 
 ## SimulationJobs
@@ -175,7 +175,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-TOOLS-23 | a component without a model | `add_simulation_model` from a file, text and values | the component has it, and `simulate_circuit` says where it comes from; a refusal carries line or pin names, so the agent can correct it | | integration | R50, R42, D74 |
 | T-TOOLS-24 | a circuit | `edit_circuit` adds, changes and deletes test setups, then `get_circuit` | they are listed, with models and components without one; a stale revision is refused | | integration | R50, R41, R14 |
 | T-TOOLS-25 | a result | an agent exports it as CSV | a new file in the project folder with a column for each curve; texts that a spreadsheet would run are made harmless | outside the folder; file exists; net `=cmd()`; result gone | integration | R47, A326, A157, A13, A19 |
-| T-TOOLS-26 | a script of an agent | it calls `simulate_circuit` | refused, naming the way without a script | | integration | R50, D15 |
+| T-TOOLS-26 | a script of an agent | it calls `simulate_circuit` | refused, naming the way without a script | `get_simulation`; `route_board` | integration | R50, D15 |
 
 ## McpServer
 | ID | Given | When | Then | Probes | Level | Covers |

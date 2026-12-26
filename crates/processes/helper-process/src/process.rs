@@ -20,7 +20,7 @@ pub(crate) const PAUSE: Duration = Duration::from_millis(50);
 pub struct Limits {
     /// Each core as a bit. All of them when left out.
     pub cores: Option<usize>,
-    /// In bytes. The helper gets no more than this, and most programs end then.
+    /// In bytes. The helper gets no more than this.
     pub memory: Option<usize>,
     /// Keeps it from starting other programs.
     pub alone: bool,
@@ -32,10 +32,14 @@ pub struct Process {
     job: JobObject,
 }
 
+/// Unless it is `Exited`, the helper may still run until its `Process` is dropped.
+#[derive(Debug)]
 pub enum Ending {
     Exited(ExitStatus),
     Stopped,
     TooLate,
+    /// It wanted more memory than its limit.
+    OutOfMemory,
 }
 
 impl Process {
@@ -58,7 +62,12 @@ impl Process {
     pub fn wait(&mut self, longest: Duration, stop: &Stop) -> io::Result<Ending> {
         let start = Instant::now();
         loop {
-            if let Some(status) = self.child.try_wait()? {
+            let exited = self.child.try_wait()?;
+            // Asked afterwards, because most programs end when they get no more memory.
+            if self.job.has_reached_its_memory()? {
+                return Ok(Ending::OutOfMemory);
+            }
+            if let Some(status) = exited {
                 return Ok(Ending::Exited(status));
             }
             if stop.is_set() {

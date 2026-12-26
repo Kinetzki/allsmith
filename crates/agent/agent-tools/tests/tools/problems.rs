@@ -163,6 +163,6 @@ fn t_tools_13_a_script_opens_no_kicad_project_exports_nothing_and_takes_no_pictu
     ] {
         let refused = bench.refused("run_script", json!({ "code": call }));
         assert_eq!(refused.code, "SCRIPT_ERROR", "{call}: {refused}");
-        assert!(refused.message.contains("not a function"), "{call}: {refused}");
+        assert!(refused.message.contains("scripts cannot use"), "{call}: {refused}");
     }
 }

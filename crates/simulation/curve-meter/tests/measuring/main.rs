@@ -1,77 +1,153 @@
 //! Measurements in curves that are worked out here.
 
-use allsmith_curve_meter::measure;
-use allsmith_electronics_model::{Measurement, NetName, Place, Reading};
-use allsmith_simulation_state::{Axis, Basis, Curves, NoValue, Outcome, Voltages};
+mod judged;
+mod over_frequency;
+mod over_time;
+mod thinned;
 
-/// 5 V are switched on at 1 kΩ and 1 µF. The steps are uneven, as those of the simulator.
+use std::collections::BTreeMap;
+
+use allsmith_curve_meter::measure;
+use allsmith_electronics_model::{Measurement, Quantity, Reading};
+use allsmith_simulation_state::{Asked, Axis, Basis, Curves, Measured, NoValue, Outcome, PinAt, Subject, Unit, Values};
+
+/// 5 V are switched on at 1 kΩ and 1 µF. The steps are uneven, as those of the simulator, which does not record the
+/// moment of switching on.
 fn rc() -> Curves {
     let times: Vec<f64> = (0..=2000).map(|step| 5e-3 * (f64::from(step) / 2000.0).powf(1.2)).skip(1).collect();
     let out = times.iter().map(|time| 5.0 * (1.0 - (-time / 1e-3).exp())).collect();
     let vin = vec![5.0; times.len()];
-    let nets = [("OUT", out), ("VIN", vin), ("LOOSE", vec![0.0; times.len()])];
-    let nets = nets.map(|(name, values)| (name.into(), Voltages::Real(values)));
-    Curves { axis: Axis::Time(times), nets: nets.into_iter().collect() }
+    let loose = vec![0.0; times.len()];
+    curves(Axis::Time(times), [("OUT", Values::Real(out)), ("VIN", Values::Real(vin)), ("LOOSE", Values::Real(loose))])
+}
+
+fn curves<const N: usize>(axis: Axis, nets: [(&str, Values); N]) -> Curves {
+    let nets = nets.into_iter().map(|(name, values)| (name.into(), values)).collect();
+    Curves { axis, nets, currents: BTreeMap::new() }
+}
+
+/// 5 V, halved by two resistors of 10 kΩ.
+fn divider() -> Curves {
+    let volts = [("OUT", 2.5), ("VIN", 5.0)].map(|(name, volts)| (name, Values::Real(vec![volts])));
+    let amperes = [("R1.1", 2.5e-4), ("R1.2", -2.5e-4), ("R2.1", 2.5e-4), ("R2.2", -2.5e-4)];
+    let currents = amperes.map(|(pin, amperes)| (pin.to_owned(), Values::Real(vec![amperes])));
+    Curves { currents: currents.into_iter().collect(), ..curves(Axis::AtRest, volts) }
 }
 
 fn basis() -> Basis {
     Basis { zero: "GND".into(), left_out: Vec::new(), held: vec!["LOOSE".into()], nothing_to_simulate: 0 }
 }
 
-fn at(net: &str) -> Place {
-    Place::Net(NetName::new(net))
+fn quantity(value: f64) -> Quantity {
+    value.try_into().unwrap()
 }
 
-fn outcome(curves: &Curves, plus: &str, minus: Option<&str>, value: Reading) -> Outcome {
-    let measurement = Measurement { name: "output".into(), plus: at(plus), minus: minus.map(at), value };
-    let [measured] = &measure(curves, &basis(), &[measurement])[..] else { panic!("one for each") };
+fn between(plus: &str, minus: &str) -> Subject {
+    Subject::Voltage { plus: plus.into(), minus: minus.into() }
+}
+
+fn at(net: &str) -> Subject {
+    between(net, "GND")
+}
+
+fn pin(pin: &str, net: Option<&str>) -> PinAt {
+    PinAt { pin: pin.into(), net: net.map(Into::into) }
+}
+
+fn asked(subject: Subject, value: Reading) -> Asked {
+    // The meter only looks at the subject, which stands for this place.
+    let of = allsmith_electronics_model::Measurand::Power("unused".into());
+    let measurement = Measurement { name: "output".into(), of, value, during: None, at_least: None, at_most: None };
+    Asked { measurement, subject }
+}
+
+fn measured(curves: &Curves, asked: Asked) -> Measured {
+    let [measured] = &measure(curves, &basis(), &[asked])[..] else { panic!("one for each") };
     assert_eq!(measured.name, "output");
-    measured.outcome.clone()
+    measured.clone()
 }
 
-fn at_time(plus: &str, minus: Option<&str>, time: f64) -> Outcome {
-    outcome(&rc(), plus, minus, Reading::AtTime { time: time.try_into().unwrap() })
+fn outcome(curves: &Curves, subject: Subject, value: Reading) -> Outcome {
+    measured(curves, asked(subject, value)).outcome
 }
 
-fn close_to(outcome: &Outcome, expected: f64) -> bool {
-    matches!(outcome, Outcome::Volts(volts) if (volts - expected).abs() < 1e-5)
+/// The value, which has to be in this unit.
+fn value(outcome: &Outcome, expected: Unit) -> f64 {
+    match outcome {
+        Outcome::Value { value, unit } if *unit == expected => *value,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn volts(value: f64) -> Outcome {
+    Outcome::Value { value, unit: Unit::Volts }
+}
+
+fn close(value: f64, expected: f64, tolerance: f64) {
+    assert!((value - expected).abs() <= tolerance, "{value} instead of {expected}");
 }
 
 #[test]
 fn t_meter_01_the_value_at_a_time() {
+    let at_time = |subject, time: f64| outcome(&rc(), subject, Reading::AtTime { time: quantity(time) });
     let expected = 5.0 * (1.0 - (-1.0f64).exp());
-    assert!((expected - 3.1606).abs() < 1e-4);
-    assert!(close_to(&at_time("OUT", None, 1e-3), expected));
-    assert!(close_to(&at_time("OUT", Some("GND"), 1e-3), expected));
-    assert!(close_to(&at_time("OUT", Some("VIN"), 1e-3), expected - 5.0));
+    close(expected, 3.1606, 1e-4);
+    close(value(&at_time(at("OUT"), 1e-3), Unit::Volts), expected, 1e-5);
+    close(value(&at_time(between("OUT", "VIN"), 1e-3), Unit::Volts), expected - 5.0, 1e-5);
 
-    let few = Curves {
-        axis: Axis::Time(vec![1.0, 2.0, 4.0]),
-        nets: [("OUT".into(), Voltages::Real(vec![1.0, 3.0, 2.0]))].into_iter().collect(),
-    };
-    for (time, volts) in [(1.0, 1.0), (1.5, 2.0), (2.0, 3.0), (3.0, 2.5), (4.0, 2.0)] {
-        let found = outcome(&few, "OUT", None, Reading::AtTime { time: f64::try_into(time).unwrap() });
-        assert_eq!(found, Outcome::Volts(volts), "{time}");
+    let few = curves(Axis::Time(vec![1.0, 2.0, 4.0]), [("OUT", Values::Real(vec![1.0, 3.0, 2.0]))]);
+    let at_time = |time: f64| outcome(&few, at("OUT"), Reading::AtTime { time: quantity(time) });
+    // The last step of the simulator can end a rounding error too early.
+    for (time, expected) in [(1.0, 1.0), (1.5, 2.0), (2.0, 3.0), (3.0, 2.5), (4.0, 2.0), (4.000_000_001, 2.0)] {
+        assert_eq!(at_time(time), volts(expected), "{time}");
     }
     for time in [0.9, 4.1] {
-        let found = outcome(&few, "OUT", None, Reading::AtTime { time: f64::try_into(time).unwrap() });
-        assert_eq!(found, Outcome::NoValue(NoValue::OutsideTheSimulation), "{time}");
+        assert_eq!(at_time(time), NoValue::OutsideTheSimulation.into(), "{time}");
     }
 }
 
 #[test]
-fn the_value_at_rest() {
-    let nets = [("OUT".into(), Voltages::Real(vec![4.2]))].into_iter().collect();
-    let curves = Curves { axis: Axis::AtRest, nets };
-    assert_eq!(outcome(&curves, "OUT", None, Reading::AtRest), Outcome::Volts(4.2));
-    assert_eq!(outcome(&curves, "GND", Some("OUT"), Reading::AtRest), Outcome::Volts(-4.2));
+fn t_meter_04_voltage_current_and_power_at_rest() {
+    let at_rest = |subject| outcome(&divider(), subject, Reading::AtRest);
+    assert_eq!(at_rest(at("OUT")), volts(2.5));
+    assert_eq!(at_rest(between("GND", "OUT")), volts(-2.5));
+    assert_eq!(at_rest(between("VIN", "OUT")), volts(2.5));
+    let current = at_rest(Subject::Current(pin("R1.2", Some("OUT"))));
+    assert_eq!(current, Outcome::Value { value: -2.5e-4, unit: Unit::Amperes });
+    for pins in [
+        vec![pin("R1.1", Some("VIN")), pin("R1.2", Some("OUT"))],
+        vec![pin("R2.1", Some("OUT")), pin("R2.2", Some("GND"))],
+        vec![pin("R2.1", Some("OUT")), pin("R2.3", None)],
+    ] {
+        assert_eq!(at_rest(Subject::Power(pins)), Outcome::Value { value: 6.25e-4, unit: Unit::Watts });
+    }
+}
+
+#[test]
+fn t_meter_04_power_over_time_is_that_of_every_moment() {
+    let times: Vec<f64> = (0..=1000).map(|step| f64::from(step) / 1000.0).collect();
+    let sine =
+        |size: f64| -> Vec<f64> { times.iter().map(|time| size * (std::f64::consts::TAU * time).sin()).collect() };
+    let mut curves = curves(Axis::Time(times.clone()), [("OUT", Values::Real(sine(2.0)))]);
+    curves.currents.insert("R1.1".into(), Values::Real(sine(0.5)));
+    curves.currents.insert("R1.2".into(), Values::Real(sine(-0.5)));
+    let power = || Subject::Power(vec![pin("R1.1", Some("OUT")), pin("R1.2", Some("GND"))]);
+    close(value(&outcome(&curves, power(), Reading::Average), Unit::Watts), 0.5, 1e-5);
+    close(value(&outcome(&curves, power(), Reading::Highest), Unit::Watts), 1.0, 1e-9);
 }
 
 #[test]
 fn t_meter_06_a_measurement_without_a_value_says_why() {
-    for (plus, minus) in [("LOOSE", None), ("OUT", Some("LOOSE"))] {
-        assert_eq!(at_time(plus, minus, 1e-3), Outcome::NoValue(NoValue::NetIsHeld));
+    let at_time = || Reading::AtTime { time: quantity(1e-3) };
+    for (subject, expected) in [
+        (at("LOOSE"), NoValue::NetIsHeld),
+        (between("OUT", "LOOSE"), NoValue::NetIsHeld),
+        (Subject::Power(vec![pin("R1.1", Some("LOOSE"))]), NoValue::NetIsHeld),
+        (Subject::NotSimulated, NoValue::NotSimulated),
+        (at("OTHER"), NoValue::NotRecorded),
+        (Subject::Current(pin("R1.1", None)), NoValue::NotRecorded),
+    ] {
+        assert_eq!(outcome(&rc(), subject.clone(), at_time()), expected.into(), "{subject:?}");
     }
-    assert_eq!(at_time("OTHER", None, 1e-3), Outcome::NoValue(NoValue::NoSuchNet));
-    assert_eq!(outcome(&rc(), "OUT", None, Reading::AtRest), Outcome::NoValue(NoValue::OtherCalculation));
+    assert_eq!(outcome(&rc(), at("OUT"), Reading::AtRest), NoValue::NotRecorded.into());
 }

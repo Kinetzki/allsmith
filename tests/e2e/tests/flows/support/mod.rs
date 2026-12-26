@@ -4,6 +4,7 @@
 pub mod agent;
 pub mod divider;
 pub mod filter;
+pub mod programs;
 
 use std::{
     path::{Path, PathBuf},

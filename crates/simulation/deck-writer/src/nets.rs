@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 
 use allsmith_doc_checks::{DocError, invalid};
 use allsmith_electronics_model::{NetName, Place, Supply, TestSetup};
-use allsmith_electronics_state::{CircuitState, Netlist};
+use allsmith_electronics_state::{CircuitState, NetPin};
 use allsmith_simulation_state::{Names, ZERO};
 
-use crate::parts::Element;
+use crate::pins;
 
 /// A net by its number. 0 is the one at 0 V.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -18,7 +18,7 @@ impl NetNumber {
 }
 
 pub struct Nets<'a> {
-    netlist: &'a Netlist,
+    state: &'a CircuitState,
     /// The one at 0 V first, the others sorted by name.
     names: Vec<NetName>,
     numbers: BTreeMap<NetName, NetNumber>,
@@ -34,7 +34,7 @@ impl<'a> Nets<'a> {
         let names: Vec<NetName> = [zero.clone()].into_iter().chain(others).collect();
         let numbers = names.iter().enumerate().map(|(index, name)| (name.clone(), NetNumber(index))).collect();
         let leads_to = (0..names.len()).collect();
-        Ok(Self { netlist: &state.netlist, names, numbers, leads_to })
+        Ok(Self { state, names, numbers, leads_to })
     }
 
     /// Without the one at 0 V.
@@ -59,34 +59,35 @@ impl<'a> Nets<'a> {
         self.names.split_off(1)
     }
 
-    /// None when nothing can flow through the part, because one of its pins is open or both are in the same net.
-    pub fn ends(&self, element: &Element) -> Option<[NetNumber; 2]> {
-        let [from, to] = element.pins.each_ref().map(|number| {
-            let net = self.netlist.net_at(element.component, number)?;
-            self.numbers.get(&net.name).copied()
-        });
-        let ends = [from?, to?];
-        (ends[0] != ends[1]).then_some(ends)
+    /// None when nothing is connected to the pin.
+    pub fn net_of(&self, pin: &NetPin) -> Option<NetNumber> {
+        let net = self.state.netlist.net_at(pin.component, &pin.number)?;
+        self.numbers.get(&net.name).copied()
     }
 
-    /// The two nets that something in the test setup is connected to.
-    pub fn places(
-        &self,
-        plus: &Place,
-        minus: Option<&Place>,
-        list: &str,
-        index: usize,
-    ) -> Result<[NetNumber; 2], DocError> {
-        let find = |end: &str, place: &Place| {
-            let Place::Net(name) = place;
-            let missing = || invalid(format!("{list}[{index}].{end}"), format!("the circuit has no net {name}"));
-            self.numbers.get(name).copied().ok_or_else(missing)
-        };
-        let ends = [find("plus", plus)?, minus.map_or(Ok(NetNumber::ZERO), |place| find("minus", place))?];
-        if ends[0] == ends[1] {
-            return Err(invalid(format!("{list}[{index}].plus"), "must be another net than the one at 0 V"));
+    /// The two nets that something in the test setup is connected to. `field` is where it stands there.
+    pub fn ends_at(&self, plus: &Place, minus: Option<&Place>, field: &str) -> Result<[NetNumber; 2], DocError> {
+        let plus_field = format!("{field}.plus");
+        let plus = self.place(plus, &plus_field)?;
+        let minus = minus.map_or(Ok(NetNumber::ZERO), |place| self.place(place, &format!("{field}.minus")))?;
+        if plus == minus {
+            let reason = format!("must be in another net than its other end, which is in {}", self.known_as(minus));
+            return Err(invalid(plus_field, reason));
         }
-        Ok(ends)
+        Ok([plus, minus])
+    }
+
+    fn place(&self, place: &Place, field: &str) -> Result<NetNumber, DocError> {
+        match place {
+            Place::Net(name) => {
+                let missing = || invalid(field, format!("the circuit has no net {name}"));
+                self.numbers.get(name).copied().ok_or_else(missing)
+            }
+            Place::Pin(name) => {
+                let (name, pin) = pins::pin(self.state, name, field)?;
+                self.net_of(&pin).ok_or_else(|| invalid(field, format!("nothing is connected to {name}")))
+            }
+        }
     }
 
     /// Current can flow between the two at rest.

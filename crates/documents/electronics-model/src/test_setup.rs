@@ -1,10 +1,16 @@
 //! What stands around a circuit while it is simulated, and what is asked of it (D72).
 
-use std::collections::BTreeSet;
+mod measurements;
+mod sources;
 
-use allsmith_doc_checks::{Check, Within, ensure, invalid, name};
+use std::{collections::BTreeSet, fmt};
+
+use allsmith_doc_checks::{Check, Within, ensure, name};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+pub use measurements::{Measurand, Measurement, Reading, TimeSpan, Towards};
+pub use sources::{Demand, Load, Signal, Source, Supplied};
 
 use crate::{NetName, Quantity, check::net};
 
@@ -16,35 +22,25 @@ pub struct TestSetup {
     pub zero: Option<NetName>,
     /// What supplies the circuit. The circuit itself has none, not even at a net such as `+5V`.
     pub sources: Vec<Source>,
+    /// What else draws a current. They can stand for parts that are left out.
+    #[serde(default)]
+    pub loads: Vec<Load>,
     pub calculation: Calculation,
+    /// Pins such as `R1.1`, to record the current that flows into them. The voltages of all nets are recorded anyway.
+    #[serde(default)]
+    pub currents: Vec<String>,
     #[serde(default)]
     pub measurements: Vec<Measurement>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Source {
-    /// Such as `supply`. Unique in the test setup.
-    pub name: String,
-    pub plus: Place,
-    /// The 0 V net when left out.
-    #[serde(default)]
-    pub minus: Option<Place>,
-    pub gives: Supplied,
-}
-
-/// Where a source or a measurement is connected.
+/// Where a source, a load or a measurement is connected.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Place {
     /// Its name, such as `VIN`.
     Net(NetName),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Supplied {
-    ConstantVoltage { volts: Quantity },
+    /// The net of a pin such as `U1.3`, for a net that nobody has named.
+    Pin(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -57,7 +53,7 @@ pub enum Calculation {
         duration: Quantity,
         #[serde(default)]
         start: Start,
-        /// In seconds. Chosen to fit when left out.
+        /// In seconds. Only needed when the usual steps are too long.
         #[serde(default)]
         largest_step: Option<Quantity>,
     },
@@ -87,28 +83,6 @@ pub enum Start {
     FromZero,
 }
 
-/// The voltage at one place.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Measurement {
-    /// Unique in the test setup.
-    pub name: String,
-    pub plus: Place,
-    /// The 0 V net when left out.
-    #[serde(default)]
-    pub minus: Option<Place>,
-    pub value: Reading,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Reading {
-    /// Of a calculation at rest.
-    AtRest,
-    /// Of a calculation over time, in seconds from its start.
-    AtTime { time: Quantity },
-}
-
 impl TestSetup {
     /// What is wrong with it in any circuit.
     pub fn check(&self) -> Check {
@@ -116,14 +90,20 @@ impl TestSetup {
             net("zero", zero)?;
         }
         self.calculation.check(&self.sources).within("calculation")?;
-        unique("sources", self.sources.iter().map(|source| &source.name))?;
-        unique("measurements", self.measurements.iter().map(|measurement| &measurement.name))?;
+        let mut names = BTreeSet::new();
         for (index, source) in self.sources.iter().enumerate() {
-            places(&source.plus, source.minus.as_ref()).within_item("sources", index)?;
+            unique(&mut names, &source.name).and_then(|()| source.check()).within_item("sources", index)?;
         }
-        for (index, Measurement { plus, minus, value, .. }) in self.measurements.iter().enumerate() {
-            places(plus, minus.as_ref()).within_item("measurements", index)?;
-            value.check(&self.calculation).within_item("measurements", index)?;
+        for (index, load) in self.loads.iter().enumerate() {
+            unique(&mut names, &load.name).and_then(|()| load.check()).within_item("loads", index)?;
+        }
+        for (index, current) in self.currents.iter().enumerate() {
+            pin(&format!("currents[{index}]"), current)?;
+        }
+        let mut names = BTreeSet::new();
+        for (index, measurement) in self.measurements.iter().enumerate() {
+            let checked = unique(&mut names, &measurement.name).and_then(|()| measurement.check(&self.calculation));
+            checked.within_item("measurements", index)?;
         }
         Ok(())
     }
@@ -149,38 +129,43 @@ impl Calculation {
     }
 }
 
-impl Reading {
-    fn check(&self, calculation: &Calculation) -> Check {
-        match (self, calculation) {
-            (Self::AtRest, Calculation::AtRest) => Ok(()),
-            (Self::AtTime { time }, Calculation::OverTime { duration, .. }) => {
-                ensure((Quantity::ZERO..=*duration).contains(time), "value.time", "must lie within the simulated time")
-            }
-            (Self::AtRest, _) => Err(invalid("value", "belongs to a calculation at rest")),
-            (Self::AtTime { .. }, _) => Err(invalid("value", "belongs to a calculation over time")),
+impl Place {
+    fn check(&self, field: &str) -> Check {
+        match self {
+            Self::Net(name) => net(field, name),
+            Self::Pin(name) => pin(field, name),
         }
     }
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Net(name) => name.fmt(f),
+            Self::Pin(name) => name.fmt(f),
+        }
+    }
+}
+
+/// Whether the pin exists shows only in a circuit.
+fn pin(field: &str, text: &str) -> Check {
+    name(field, text)?;
+    let is_whole = text.split_once('.').is_some_and(|(component, pin)| !component.is_empty() && !pin.is_empty());
+    ensure(is_whole, field, "must be a reference and a pin, such as U1.3")
+}
+
+fn ends(plus: &Place, minus: Option<&Place>) -> Check {
+    plus.check("plus")?;
+    let Some(minus) = minus else { return Ok(()) };
+    minus.check("minus")?;
+    ensure(minus != plus, "minus", "must be another place than plus")
 }
 
 fn positive(field: &str, value: Quantity) -> Check {
     ensure(value > Quantity::ZERO, field, "must be above 0")
 }
 
-fn places(plus: &Place, minus: Option<&Place>) -> Check {
-    let Place::Net(high) = plus;
-    net("plus", high)?;
-    if let Some(Place::Net(low)) = minus {
-        net("minus", low)?;
-        ensure(low != high, "minus", "must be another net than plus")?;
-    }
-    Ok(())
-}
-
-fn unique<'a>(list: &str, names: impl Iterator<Item = &'a String>) -> Check {
-    let mut seen = BTreeSet::new();
-    for (index, own) in names.enumerate() {
-        name("name", own).within_item(list, index)?;
-        ensure(seen.insert(own), "name", "is used twice").within_item(list, index)?;
-    }
-    Ok(())
+fn unique<'a>(known: &mut BTreeSet<&'a String>, own: &'a String) -> Check {
+    name("name", own)?;
+    ensure(known.insert(own), "name", "is used twice")
 }

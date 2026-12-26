@@ -22,7 +22,13 @@ pub enum SimulatorError {
     #[error("the simulator cannot be started: {reason}")]
     Unavailable { reason: String },
     #[error("the simulator failed: {reason}")]
-    Failed { reason: String },
+    Failed {
+        reason: String,
+        /// What the simulator wrote down, without folders that would tell who the user is.
+        log: String,
+    },
+    #[error("the simulator did not end in time")]
+    TooLate,
     #[error("the simulator was stopped")]
     Stopped,
 }
@@ -33,6 +39,6 @@ impl SimulatorError {
     }
 
     pub(crate) fn failed(reason: impl Into<String>) -> Self {
-        Self::Failed { reason: reason.into() }
+        Self::Failed { reason: reason.into(), log: String::new() }
     }
 }

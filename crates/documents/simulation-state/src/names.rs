@@ -11,8 +11,13 @@ pub struct Names {
     pub nets: Vec<NetName>,
     /// References of the components. The first is `r1`, `c1` or `l1`, depending on what it is.
     pub components: Vec<String>,
-    /// Those of the test setup. The first is `v1`.
+    /// Those of the test setup. The first is `v1` or `i1`, with its inner resistance `rinner1` behind the net `inner1`.
     pub sources: Vec<String>,
+    /// Those of the test setup. The first is `rload1` or `iload1`.
+    pub loads: Vec<String>,
+    /// Pins such as `R1.1`, whose current is recorded. For the first, a source `vp1` of 0 V stands between its net and
+    /// `p1`, because the simulator only knows currents through sources.
+    pub pins: Vec<String>,
 }
 
 /// What a name of the simulator stands for.
@@ -21,6 +26,8 @@ pub enum Named<'a> {
     Net(&'a NetName),
     Component(&'a str),
     Source(&'a str),
+    Load(&'a str),
+    Pin(&'a str),
 }
 
 impl Names {
@@ -32,17 +39,38 @@ impl Names {
         format!("{letter}{}", index + 1)
     }
 
-    pub fn of_source(index: usize) -> String {
-        format!("v{}", index + 1)
+    pub fn of_source(letter: char, index: usize) -> String {
+        format!("{letter}{}", index + 1)
+    }
+
+    /// Of the net between a source and its inner resistance.
+    pub fn of_inner_net(index: usize) -> String {
+        format!("inner{}", index + 1)
+    }
+
+    pub fn of_load(letter: char, index: usize) -> String {
+        format!("{letter}load{}", index + 1)
+    }
+
+    /// Of the source that measures the current into a pin.
+    pub fn of_probe(index: usize) -> String {
+        format!("vp{}", index + 1)
+    }
+
+    /// Of the net between that source and the pin.
+    pub fn of_pin(index: usize) -> String {
+        format!("p{}", index + 1)
     }
 
     pub fn find(&self, name: &str) -> Option<Named<'_>> {
-        let (letter, number) = name.split_at_checked(1)?;
+        let (kind, number) = name.split_at(name.find(|letter: char| letter.is_ascii_digit())?);
         let index = number.parse::<usize>().ok()?.checked_sub(1)?;
-        match letter {
+        match kind {
             "n" => self.nets.get(index).map(Named::Net),
             "r" | "c" | "l" => self.components.get(index).map(|reference| Named::Component(reference)),
-            "v" => self.sources.get(index).map(|name| Named::Source(name)),
+            "v" | "i" | "inner" | "rinner" => self.sources.get(index).map(|name| Named::Source(name)),
+            "rload" | "iload" => self.loads.get(index).map(|name| Named::Load(name)),
+            "vp" | "p" => self.pins.get(index).map(|pin| Named::Pin(pin)),
             _ => None,
         }
     }

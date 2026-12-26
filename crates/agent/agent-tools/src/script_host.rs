@@ -26,7 +26,8 @@ impl<'a, 's> ScriptHost<'a, 's> {
     fn run(&mut self, name: &str, mut arguments: Value) -> Result<Value, ToolError> {
         let tool = self.tools.iter().find(|tool| tool.name == name);
         let Some(Tool { action: Action::Design(run), read_only, .. }) = tool else {
-            return Err(errors::error("UNKNOWN_TOOL", format!("scripts cannot use {name}")));
+            let message = format!("scripts cannot use {name}; call it by itself, before or after the script");
+            return Err(errors::error("NOT_IN_SCRIPTS", message));
         };
         if !read_only {
             fill_base_revision(&mut arguments, self.transaction.view().revision())?;
@@ -54,6 +55,11 @@ impl ToolHost for ScriptHost<'_, '_> {
     fn tools(&self) -> Vec<String> {
         let for_scripts = self.tools.iter().filter(|tool| matches!(tool.action, Action::Design(_)));
         for_scripts.map(|tool| tool.name.to_owned()).collect()
+    }
+
+    fn tools_elsewhere(&self) -> Vec<String> {
+        let others = self.tools.iter().filter(|tool| matches!(tool.action, Action::App(_)));
+        others.map(|tool| tool.name.to_owned()).collect()
     }
 
     fn call(&mut self, tool: &str, arguments: Value) -> Result<Value, HostError> {

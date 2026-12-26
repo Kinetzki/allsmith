@@ -20,14 +20,31 @@ pub struct SimulationReport {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum JobState {
+    /// For the ones that were started before.
+    Waiting,
     Running,
-    Done { measurements: Vec<Measured> },
-    Stopped,
-    Failed { error: SessionError },
+    Done {
+        measurements: Vec<Measured>,
+    },
+    Stopped {
+        why: WhyStopped,
+    },
+    Failed {
+        error: SessionError,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WhyStopped {
+    /// By the user, an agent, or the end of the program.
+    Asked,
+    /// It took longer than 10 minutes (A323).
+    TookTooLong,
 }
 
 impl JobState {
     pub fn is_over(&self) -> bool {
-        !matches!(self, Self::Running)
+        !matches!(self, Self::Waiting | Self::Running)
     }
 }

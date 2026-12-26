@@ -11,7 +11,7 @@ use crate::{
     runner::{Event, HostLink},
 };
 
-pub fn install(ctx: &Ctx<'_>, tools: &[String], link: HostLink) -> rquickjs::Result<()> {
+pub fn install(ctx: &Ctx<'_>, tools: &[String], elsewhere: &[String], link: HostLink) -> rquickjs::Result<()> {
     let globals = ctx.globals();
     globals.set("console", console(ctx, link.events.clone())?)?;
 
@@ -19,6 +19,10 @@ pub fn install(ctx: &Ctx<'_>, tools: &[String], link: HostLink) -> rquickjs::Res
     let design = Object::new(ctx.clone())?;
     for tool in tools {
         design.set(tool.as_str(), tool_function(ctx, tool.clone(), link.clone())?)?;
+    }
+    for tool in elsewhere {
+        // Unlike `set`, this keeps it out of `Object.keys`.
+        design.prop(tool.as_str(), tool_function(ctx, tool.clone(), link.clone())?)?;
     }
     globals.set("design", design)
 }

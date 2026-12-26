@@ -14,19 +14,10 @@ use allsmith_electronics_model::{CircuitEdit, Component, Details};
 use allsmith_ids::{CircuitId, JobId};
 use allsmith_session::{Actor, ChangeRequest, ErrorCode};
 use allsmith_simulation_jobs::{JobState, SimulationJobs, SimulationRequest};
-use allsmith_simulation_state::{Measured, Outcome, WhyLeftOut};
+use allsmith_simulation_state::{Measured, Outcome, Unit, WhyLeftOut};
 use allsmith_simulator_client::{Run, SimulatorError, testing::FakeSimulator};
 
-use crate::bench::{Bench, at_rest};
-
-fn waiting() -> Arc<FakeSimulator> {
-    Arc::new(FakeSimulator::new(|_, stop| {
-        while !stop.is_set() {
-            thread::sleep(Duration::from_millis(5));
-        }
-        Err(SimulatorError::Stopped)
-    }))
-}
+use crate::bench::{Bench, SOON, at_rest, waiting};
 
 #[test]
 fn t_simjob_01_a_simulation_is_started_and_waited_for() {
@@ -34,8 +25,9 @@ fn t_simjob_01_a_simulation_is_started_and_waited_for() {
     let bench = Bench::new(simulator.clone());
     let revision = bench.session.snapshot().revision;
     let end = bench.simulate(at_rest());
-    let measurements = vec![Measured { name: "output".into(), outcome: Outcome::Volts(4.5) }];
-    assert_eq!(end.state, JobState::Done { measurements });
+    let outcome = Outcome::Value { value: 4.5, unit: Unit::Volts };
+    let measured = Measured { name: "output".into(), outcome, passed: None, without: vec!["U1".into()] };
+    assert_eq!(end.state, JobState::Done { measurements: vec![measured] });
     assert_eq!((end.circuit, end.actor, end.revision), (bench.circuit, Actor::Agent, revision));
     assert_eq!(end.rests_on.zero.as_str(), "GND");
     let left_out: Vec<_> = end.rests_on.left_out.iter().map(|part| (&*part.reference, part.reason)).collect();
@@ -53,7 +45,7 @@ fn t_simjob_03_a_simulation_that_fails_says_why() {
         ),
         (Ok(Run { result: None, log: "something else\n".into() }), ErrorCode::SimulatorFailed),
         (Ok(Run { result: Some(b"nonsense".to_vec()), log: String::new() }), ErrorCode::SimulatorFailed),
-        (Err(SimulatorError::Failed { reason: "it crashed".into() }), ErrorCode::SimulatorFailed),
+        (Err(SimulatorError::Failed { reason: "it crashed".into(), log: String::new() }), ErrorCode::SimulatorFailed),
         (Err(SimulatorError::Unavailable { reason: "it is missing".into() }), ErrorCode::SimulatorUnavailable),
     ];
     for (answer, code) in cases {
@@ -78,28 +70,16 @@ fn what_cannot_be_simulated_is_refused_at_once() {
 }
 
 #[test]
-fn t_simjob_10_no_more_than_eight_simulations_wait() {
-    let bench = Bench::new(waiting());
-    let first = bench.start(at_rest()).unwrap();
-    assert_eq!(first.state, JobState::Running);
-    for _ in 0..8 {
-        bench.start(at_rest()).unwrap();
+fn t_simjob_03_a_failure_shows_the_last_lines_of_the_log() {
+    let log = (1..=20).map(|line| format!("line {line}\r\n\r\n")).collect::<String>();
+    let answers =
+        [Ok(Run { result: None, log: log.clone() }), Err(SimulatorError::Failed { reason: "it crashed".into(), log })];
+    for answer in answers {
+        let bench = Bench::new(Arc::new(FakeSimulator::new(move |_, _| answer.clone())));
+        let JobState::Failed { error } = bench.simulate(at_rest()).state else { panic!("it has no result") };
+        let shown = error.details["log"].as_str().unwrap();
+        assert_eq!((shown.lines().count(), shown.lines().last()), (8, Some("line 20")));
     }
-    assert_eq!(bench.start(at_rest()).unwrap_err().code, ErrorCode::SimulatorBusy);
-    bench.jobs.stop(first.job).unwrap();
-    assert_eq!(bench.jobs.wait(first.job, Duration::from_secs(20)).unwrap().state, JobState::Stopped);
-    bench.start(at_rest()).expect("there is room again");
-}
-
-#[test]
-fn only_simulations_of_agents_end_when_agents_are_locked_out() {
-    let bench = Bench::new(waiting());
-    let of_agent = bench.start(at_rest()).unwrap().job;
-    let request = SimulationRequest { actor: Actor::User, circuit: bench.circuit, setup: at_rest() };
-    let of_user = bench.jobs.start(request).unwrap().job;
-    bench.jobs.stop_for_agents();
-    assert_eq!(bench.jobs.wait(of_agent, Duration::from_secs(20)).unwrap().state, JobState::Stopped);
-    assert_eq!(bench.jobs.wait(of_user, Duration::ZERO).unwrap().state, JobState::Running);
 }
 
 #[test]
@@ -156,7 +136,7 @@ fn t_simjob_02_a_result_belongs_to_the_version_it_was_started_with() {
     let started = bench.start(at_rest()).unwrap();
     change_values(&bench, ["2k", "2u"]);
     bench.jobs.stop(started.job).unwrap();
-    let end = bench.jobs.wait(started.job, Duration::from_secs(20)).unwrap();
+    let end = bench.jobs.wait(started.job, SOON).unwrap();
     assert_eq!(end.revision, started.revision);
     assert_eq!(bench.session.snapshot().revision, started.revision + 1, "only the change of the user");
 }

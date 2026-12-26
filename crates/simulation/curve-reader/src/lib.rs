@@ -6,7 +6,7 @@ mod trouble;
 use std::collections::BTreeMap;
 
 use allsmith_electronics_model::NetName;
-use allsmith_simulation_state::{Axis, Curves, Named, Names, Voltages};
+use allsmith_simulation_state::{Axis, Curves, Named, Names, Values};
 use thiserror::Error;
 
 use crate::header::{Header, Plot};
@@ -17,7 +17,7 @@ const NUMBER: usize = size_of::<f64>();
 pub enum ReadError {
     #[error("the simulator found no solution{}", trouble::describe(places, *time))]
     NoSolution {
-        /// Nets, components and sources where it gave up.
+        /// Nets, components, sources and the like where it gave up.
         places: Vec<String>,
         /// In seconds, when it is a matter of time.
         time: Option<f64>,
@@ -26,7 +26,7 @@ pub enum ReadError {
     Damaged { reason: &'static str },
 }
 
-/// `result` is a file in the simulator's binary format. `names` lists the nets whose voltages have to be in it.
+/// `result` is a file in the simulator's binary format. `names` lists the nets and pins that have to be in it.
 pub fn read(result: &[u8], log: &str, names: &Names) -> Result<Curves, ReadError> {
     if let Some(error) = no_solution(log, names) {
         return Err(error);
@@ -36,21 +36,24 @@ pub fn read(result: &[u8], log: &str, names: &Names) -> Result<Curves, ReadError
         return Err(ReadError::NoSolution { places: Vec::new(), time: None });
     }
     let columns = Columns::new(&header, numbers)?;
-    let first_voltage = usize::from(header.plot != Plot::AtRest);
+    let first_curve = usize::from(header.plot != Plot::AtRest);
     let axis = match header.plot {
         Plot::AtRest => Axis::AtRest,
         Plot::OverTime => Axis::Time(columns.axis()?),
         Plot::OverFrequency => Axis::Frequency(columns.axis()?),
     };
     let mut nets = BTreeMap::new();
-    for (index, variable) in header.variables.iter().enumerate().skip(first_voltage) {
-        let net = net_of(variable, names).ok_or(damaged("it has a voltage that nobody asked for"))?;
-        nets.insert(net.clone(), columns.voltages(index)?);
+    let mut currents = BTreeMap::new();
+    for (index, variable) in header.variables.iter().enumerate().skip(first_curve) {
+        match recorded(variable, names).ok_or(damaged("it has a curve that nobody asked for"))? {
+            Recorded::Voltage(net) => nets.insert(net.clone(), columns.values(index)?),
+            Recorded::Current(pin) => currents.insert(pin.to_owned(), columns.values(index)?),
+        };
     }
-    if nets.len() != names.nets.len() {
-        return Err(damaged("voltages are missing"));
+    if nets.len() != names.nets.len() || currents.len() != names.pins.len() {
+        return Err(damaged("curves are missing"));
     }
-    Ok(Curves { axis, nets })
+    Ok(Curves { axis, nets, currents })
 }
 
 /// Whether the simulator gave up, which it says only in its log. It can do so and still leave numbers.
@@ -62,10 +65,18 @@ fn damaged(reason: &'static str) -> ReadError {
     ReadError::Damaged { reason }
 }
 
-fn net_of<'a>(variable: &str, names: &'a Names) -> Option<&'a NetName> {
-    match names.find(variable.strip_prefix("v(")?.strip_suffix(')')?)? {
-        Named::Net(net) => Some(net),
-        Named::Component(_) | Named::Source(_) => None,
+enum Recorded<'a> {
+    Voltage(&'a NetName),
+    Current(&'a str),
+}
+
+/// The voltage of a net is called `v(n1)`, the current into a pin `i(vp1)`.
+fn recorded<'a>(variable: &str, names: &'a Names) -> Option<Recorded<'a>> {
+    let (kind, name) = variable.strip_suffix(')')?.split_once('(')?;
+    match (kind, names.find(name)?) {
+        ("v", Named::Net(net)) => Some(Recorded::Voltage(net)),
+        ("i", Named::Pin(pin)) => Some(Recorded::Current(pin)),
+        _ => None,
     }
 }
 
@@ -88,13 +99,13 @@ impl<'a> Columns<'a> {
         Ok(Self { numbers, bytes, is_complex })
     }
 
-    fn voltages(&self, variable: usize) -> Result<Voltages, ReadError> {
+    fn values(&self, variable: usize) -> Result<Values, ReadError> {
         if self.is_complex {
             let points = self.numbers.chunks_exact(self.bytes);
             let pairs = points.map(|point| Ok([number(point, 2 * variable)?, number(point, 2 * variable + 1)?]));
-            pairs.collect::<Result<_, _>>().map(Voltages::Complex)
+            pairs.collect::<Result<_, _>>().map(Values::Complex)
         } else {
-            self.real(variable).map(Voltages::Real)
+            self.real(variable).map(Values::Real)
         }
     }
 

@@ -158,7 +158,7 @@ Operation names are this design's own. External APIs are checked against install
 
 ### ScriptSandbox (new) · Full
 - **Interface:** `run(code, host)` → result and logs, SCRIPT_ERROR(line), SCRIPT_TIMEOUT, SCRIPT_MEMORY.
-- **Security:** only the injected tool host; no modules, files, network or processes; fresh context per run. Scripts get every tool that reads or changes the design, but not run_script, render_view, undo, redo, import_step or export_file.
+- **Security:** only the injected tool host; no modules, files, network or processes; fresh context per run. Scripts get every tool that reads or changes the design, but not run_script, render_view, undo, redo, import_step or export_file. A call of one of these is refused, saying what to do instead.
 - **Invariant:** all-or-nothing, one undo step.
 - **Failure behavior:** 30 s and 256 MB limits; user can cancel. A script stuck in a built-in operation that ignores the stop is left behind on its own thread; while 4 of those still run, new scripts are refused.
 - **Concurrency:** holds the session transaction; user edits wait (A22). **Observability:** log duration and outcome, not source.

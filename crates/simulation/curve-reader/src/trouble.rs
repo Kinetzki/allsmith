@@ -22,6 +22,8 @@ pub fn find(log: &str, names: &Names) -> Option<(Vec<String>, Option<f64>)> {
                 Some(Named::Net(net)) => net.to_string(),
                 Some(Named::Component(reference)) => reference.to_owned(),
                 Some(Named::Source(name)) => format!("source {name}"),
+                Some(Named::Load(name)) => format!("load {name}"),
+                Some(Named::Pin(pin)) => pin.to_owned(),
                 None => continue,
             };
             if !places.contains(&place) {

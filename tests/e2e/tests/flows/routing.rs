@@ -2,12 +2,10 @@
 
 use std::{
     collections::BTreeMap,
-    env, fs,
-    io::{BufRead, BufReader},
+    fs,
     path::Path,
-    process::{Child, Command as Program, Stdio},
+    process::Command as Program,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
-    thread,
     time::{Duration, Instant},
 };
 
@@ -21,10 +19,10 @@ use serde_json::{Value, json};
 
 use crate::support::{
     agent::{Agent, is_over},
-    built, open, user,
+    built, open,
+    programs::{app_folder, start_app, work_until_killed},
+    user,
 };
-
-const FOLDER_VARIABLE: &str = "ALLSMITH_ROUTING_TEST_FOLDER";
 
 /// The router has to be gone this soon after whoever started it (Q9).
 const GONE_AFTER: Duration = Duration::from_secs(2);
@@ -132,29 +130,15 @@ fn t_mcp_06_when_its_client_leaves_in_the_first_round_nothing_is_changed() {
 #[test]
 #[ignore = "not a test: the app that t_e2e_13 starts and kills"]
 fn app_with_a_running_job() {
-    let Some(folder) = env::var_os(FOLDER_VARIABLE) else { return };
-    let session = Arc::new(open(Path::new(&folder), HostMode::App));
+    let Some(folder) = app_folder() else { return };
+    let session = Arc::new(open(&folder, HostMode::App));
     let board = session.snapshot().project.boards[0].id;
     user(&session, vec![Command::AddPart { id: PartId::new(), name: "Unsaved".into() }]).unwrap();
     let router = Arc::new(RouterProgram::beside(&built("cad-mcp")));
     let jobs = RoutingJobs::new(session, router, |_| {});
     jobs.start(RouteRequest { actor: Actor::User, base_revision: None, board, nets: None }).unwrap();
     while running_routers() == 0 {}
-    println!("routing");
-    thread::sleep(Duration::from_secs(60));
-}
-
-/// Returns once its router runs.
-fn start_app(folder: &Path) -> Child {
-    let mut app = Program::new(env::current_exe().unwrap())
-        .args(["--exact", "routing::app_with_a_running_job", "--ignored", "--nocapture"])
-        .env(FOLDER_VARIABLE, folder)
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut lines = BufReader::new(app.stdout.take().unwrap()).lines();
-    assert!(lines.any(|line| line.unwrap().contains("routing")), "the app ended early");
-    app
+    work_until_killed();
 }
 
 #[test]
@@ -163,7 +147,7 @@ fn t_e2e_13_a_crash_while_routing_costs_nothing_that_was_there_before() {
     let _turn = turn();
     let folder = tempfile::tempdir().unwrap();
     let board = import(MIXER, folder.path());
-    let mut app = start_app(folder.path());
+    let mut app = start_app("routing::app_with_a_running_job", folder.path());
     app.kill().unwrap();
     app.wait().unwrap();
     assert_router_goes(Instant::now());

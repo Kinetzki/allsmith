@@ -13,6 +13,11 @@ use thiserror::Error;
 pub trait ToolHost {
     /// Tool names offered to the script as functions on the global `design` object.
     fn tools(&self) -> Vec<String>;
+    /// Names of tools that scripts cannot use, and `call` says what to do instead. The script does not see them in a list
+    /// of its functions.
+    fn tools_elsewhere(&self) -> Vec<String> {
+        Vec::new()
+    }
     fn call(&mut self, tool: &str, arguments: Value) -> Result<Value, HostError>;
     /// Receives each `console.log` line as it is written, so logs survive a script that fails.
     fn log(&mut self, _line: &str) {}

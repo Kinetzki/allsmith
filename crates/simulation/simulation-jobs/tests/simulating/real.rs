@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use allsmith_session::ErrorCode;
 use allsmith_simulation_jobs::JobState;
-use allsmith_simulation_state::Outcome;
+use allsmith_simulation_state::{Outcome, Unit};
 use allsmith_simulator_client::SimulatorProgram;
 
 use crate::bench::{Bench, supply, switched_on};
@@ -15,8 +15,8 @@ fn bench() -> Bench {
 
 fn output(state: &JobState) -> f64 {
     let JobState::Done { measurements } = state else { panic!("{state:?}") };
-    let Outcome::Volts(volts) = measurements[0].outcome else { panic!("{measurements:?}") };
-    volts
+    let Outcome::Value { value, unit: Unit::Volts } = measurements[0].outcome else { panic!("{measurements:?}") };
+    value
 }
 
 #[test]

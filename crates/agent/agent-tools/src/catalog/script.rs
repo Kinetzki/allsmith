@@ -24,8 +24,8 @@ for repeated or calculated geometry.
 
 Every design tool is a function on the global `design`, takes one object with the same arguments, and returns the \
 tool's result directly: design.add_part, add_sketch, add_feature, get_topology, check_interference and so on. Leave \
-`base_revision` out inside the script. Not available: run_script, render_view, render_sheet, undo, redo, import_step, \
-import_kicad, export_file.
+`base_revision` out inside the script. Not available: run_script, route_board, simulate_circuit, get_simulation, \
+render_view, render_sheet, undo, redo, import_step, import_kicad, export_file.
 
 The value of a top-level `return` comes back as `result` and must be JSON. Lines from console.log come back as `logs`. A \
 failing tool throws an Error with `code` and `message`. There is no network, file access, import or timer. Limits: 30 \

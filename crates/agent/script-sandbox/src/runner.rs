@@ -48,7 +48,13 @@ pub fn run(
     let (event_sender, events) = mpsc::channel();
     let (replies, reply_receiver) = mpsc::channel();
 
-    let script = engine::Script { source: source.to_owned(), tools: host.tools(), limits, stop: stop.clone() };
+    let script = engine::Script {
+        source: source.to_owned(),
+        tools: host.tools(),
+        tools_elsewhere: host.tools_elsewhere(),
+        limits,
+        stop: stop.clone(),
+    };
     let link = HostLink { events: event_sender.clone(), replies: reply_receiver };
     let thread = thread::Builder::new()
         .name("agent-script".to_owned())

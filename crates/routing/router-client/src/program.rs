@@ -139,6 +139,7 @@ impl Router for RouterProgram {
         let result = match ending {
             Ok(Ending::Stopped) => return Err(RouterError::Stopped),
             Ok(Ending::TooLate) => Err(RouterError::failed("it did not end in time")),
+            Ok(Ending::OutOfMemory) => Err(RouterError::failed("it needed too much memory")),
             Ok(Ending::Exited(status)) if !status.success() => Err(ended(status)),
             Ok(Ending::Exited(_)) => read_results(&folder),
             Err(error) => Err(RouterError::failed(format!("nobody knows whether it still runs: {error}"))),

@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use allsmith_electronics_model::{Component, ComponentId, Passive, Symbol};
-use allsmith_electronics_state::{CircuitState, Net};
+use allsmith_electronics_state::{CircuitState, Net, NetPin};
 use allsmith_simulation_state::{LeftOut, WhyLeftOut};
 
 /// Connectors, test points, mounting holes and marks for the assembly (A305).
@@ -15,8 +15,17 @@ pub struct Element {
     pub reference: String,
     pub kind: Passive,
     pub value: f64,
-    /// By number.
-    pub pins: [String; 2],
+    /// Their numbers.
+    pins: [String; 2],
+}
+
+impl Element {
+    /// Each with a name such as `R1.1`.
+    pub fn pins(&self) -> [(String, NetPin); 2] {
+        self.pins.each_ref().map(|number| {
+            (format!("{}.{number}", self.reference), NetPin { component: self.component, number: number.clone() })
+        })
+    }
 }
 
 #[derive(Default)]

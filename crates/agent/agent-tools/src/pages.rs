@@ -29,6 +29,21 @@ pub fn add(reply: &mut Value, name: &str, items: Vec<Value>, start: usize) {
     }
 }
 
+/// Adds the items that fit beside a list of those that do not, and says how many these are.
+pub fn add_fitting(reply: &mut Value, name: &str, items: Vec<Value>) -> usize {
+    let mut room = (MAX_BYTES - MAX_BYTES / 4).saturating_sub(reply.to_string().len());
+    let fits = |item: &Value| {
+        let size = item.to_string().len();
+        let fits = size <= room;
+        room = room.saturating_sub(size);
+        fits
+    };
+    let shown: Vec<Value> = items.into_iter().take_while(fits).collect();
+    let count = shown.len();
+    reply[name] = Value::Array(shown);
+    count
+}
+
 /// For a list that no later call can go on with. It takes up to a quarter of a reply.
 pub fn first_of(items: &[impl Serialize]) -> Outcome {
     let mut room = MAX_BYTES / 4;

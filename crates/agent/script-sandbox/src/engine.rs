@@ -34,6 +34,7 @@ type StandardObjects = (
 pub struct Script {
     pub source: String,
     pub tools: Vec<String>,
+    pub tools_elsewhere: Vec<String>,
     pub limits: Limits,
     pub stop: StopSignal,
 }
@@ -75,7 +76,7 @@ fn execute(
 ) -> Result<serde_json::Value, Thrown> {
     let thrown = |error| Thrown::from_engine(ctx, error);
     ctx.eval::<(), _>(GUARDS).map_err(thrown)?;
-    bindings::install(ctx, &script.tools, link).map_err(thrown)?;
+    bindings::install(ctx, &script.tools, &script.tools_elsewhere, link).map_err(thrown)?;
 
     // Opening the wrapper on the first source line keeps the author's line numbers.
     let wrapped = format!("(async () => {{{}\n}})()", script.source);

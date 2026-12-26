@@ -25,9 +25,11 @@ const FRAGMENTS: [(&str, &str, &str); 7] = [
 ];
 
 /// What the examples leave open, and the name from `scene` that takes its place.
-const PLACEHOLDERS: [(&str, &str); 15] = [
+const PLACEHOLDERS: [(&str, &str); 17] = [
     ("base_revision: 12", "base_revision"),
     ("[\"U1\", \"C1\", \"C2\"]", "[\"R1\", \"R2\"]"),
+    ("job: \"<uuid>\", nets", "job: simulation, nets"),
+    ("nets: [\"OUT\"]", "nets: [\"MID\"]"),
     ("job: \"<uuid>\"", "job"),
     ("type: \"circuit\", id: \"<uuid>\"", "type: \"circuit\", id: circuit"),
     ("type: \"board\", id: \"<uuid>\"", "type: \"board\", id: board"),
@@ -46,7 +48,7 @@ const PLACEHOLDERS: [(&str, &str); 15] = [
 /// A project that has everything the examples speak of, and the names they use for it.
 fn scene() -> (Bench, Value) {
     let router = FakeRouter::new(|_, _| Ok(round(&[], 0)));
-    let bench = Bench::with(HostMode::App, router, FakeSimulator::at_rest(&[2.5, 5.0]));
+    let bench = Bench::with(HostMode::App, router, FakeSimulator::over_time(2, 100));
     bench.repository.add_external("vendor/motor.step", "solid");
     bench.add_kicad_project();
     let part = bench.add_box("Plate", [40.0, 20.0, 10.0]).part;
@@ -71,7 +73,11 @@ fn scene() -> (Bench, Value) {
     let assembly = bench.change("add_assembly", json!({ "name": "Case" }))["assembly"].clone();
     let inserted = json!([{ "type": "add_instance", "instance": { "board": board, "grounded": true } }]);
     bench.change("edit_assembly", json!({ "assembly": assembly, "edits": inserted }));
+    let supply = json!({ "name": "supply", "plus": { "net": "VIN" }, "gives": { "voltage": { "type": "constant", "value": 5 } } });
+    let setup = json!({ "sources": [supply], "calculation": { "type": "over_time", "duration": 1 } });
+    let simulated = bench.call("simulate_circuit", json!({ "circuit": divider, "test_setup": setup })).unwrap();
     let mut names = json!({
+        "simulation": simulated["job"],
         "part": part,
         "sketch": drawn["sketch"],
         "constraint": drawn["ids"]["pad.width"],
@@ -132,7 +138,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 42, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 43, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

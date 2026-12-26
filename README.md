@@ -20,7 +20,7 @@ Allsmith is a CAD program for Windows in which you and an AI agent design mechan
 - **KiCad:** Allsmith opens projects of KiCad 8 to 10 with up to 32 copper layers and saves projects for KiCad 10. What the other side has no place for is listed, never dropped in silence.
 - **Your own parts:** import a KiCad symbol or footprint, or have an agent describe one from its data sheet, and keep it in your library.
 - **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP, STL, PDF and DXF.
-- **Agents:** 41 MCP tools and sandboxed JavaScript, over stdio or HTTP. Agent access is off until you switch it on, and no other computer can connect.
+- **Agents:** 42 MCP tools and sandboxed JavaScript, over stdio or HTTP. Agent access is off until you switch it on, and no other computer can connect.
 
 ## Build it
 

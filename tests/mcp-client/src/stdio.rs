@@ -105,6 +105,17 @@ impl Client {
         replies::outcome(&self.request("tools/call", json!({ "name": tool, "arguments": arguments })))
     }
 
+    /// Of the server's process.
+    pub fn id(&self) -> u32 {
+        self.server.id()
+    }
+
+    /// Ends the server without giving it a chance to tidy up.
+    pub fn kill(mut self) {
+        self.server.kill().unwrap();
+        self.server.wait().unwrap();
+    }
+
     /// Hangs up, waits for the server to end, and returns its log.
     pub fn finish(mut self) -> String {
         self.input.take();

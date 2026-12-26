@@ -97,6 +97,10 @@ opt-level = 1
 opt-level = 1
 [profile.dev.package.allsmith-copper-geometry]
 opt-level = 1
+[profile.dev.package.allsmith-curve-meter]
+opt-level = 1
+[profile.dev.package.allsmith-curve-reader]
+opt-level = 1
 [profile.dev.package.allsmith-placer]
 opt-level = 1
 [profile.dev.package.allsmith-renderer]

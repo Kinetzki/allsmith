@@ -1,6 +1,6 @@
 # allsmith: circuit simulation, release 3 (design)
 
-**Status:** Agreed, being built since 2026-12-27. P10 and B50 are done · **Last updated:** 2026-12-27 · **Builds on:** [release 1](cad-foundation.md) and [release 2](pcb-foundation.md) · **Details:** [circuit-simulation.components.md](circuit-simulation.components.md) · **Test spec:** [circuit-simulation.tests.md](circuit-simulation.tests.md)
+**Status:** Agreed, being built since 2026-12-27. P10, B50 and B51 are done · **Last updated:** 2026-12-27 · **Builds on:** [release 1](cad-foundation.md) and [release 2](pcb-foundation.md) · **Details:** [circuit-simulation.components.md](circuit-simulation.components.md) · **Test spec:** [circuit-simulation.tests.md](circuit-simulation.tests.md)
 
 Every ID means one thing across all three documents. Release 2 is still getting new entries, so the numbers here leave a gap and begin at R40, Q20, F40, D70, A300, S100, P10 and B50. What releases 1 and 2 say still holds unless this document changes it.
 
@@ -12,7 +12,7 @@ Every ID means one thing across all three documents. Release 2 is still getting 
 
 **Decided:** D70 to D83, in three rounds of questions on 2026-12-27 (section 7).
 
-**Accepted defaults:** A300 to A339, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A300 to A349, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
 
 - A306: a net that nothing holds at a voltage is tied to ground through 1 GΩ and marked, because the simulator would otherwise report a plausible but made-up number.
 - A301: results are not saved in the project. They are gone when it is closed.
@@ -242,7 +242,7 @@ In [circuit-simulation.components.md](circuit-simulation.components.md#key-flows
 
 ## 8. Assumptions
 
-The owner has accepted A300 to A339 on 2026-12-27. They stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it. None is waiting now.
+The owner has accepted A300 to A349 on 2026-12-27. They stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it. None is waiting now.
 
 ## 9. Build plan
 
@@ -308,4 +308,4 @@ Highest-risk cases:
 1. The test skeletons of a slice are written when it begins, not all at once: ten of the crates do not exist yet, and 0.2.0 should not ship with pending tests of release 3.
 2. `tests/architecture` reads this document's code map already and accepts that places in it are missing. That ends with B59 (T-ARCH-10).
 3. RunPlanner comes with B56, because a single run needs no plan.
-4. After B50 comes B51.
+4. After B51 comes P11, whether manufacturers' models can be used, and then B52.
