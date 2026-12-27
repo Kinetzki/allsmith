@@ -12,27 +12,23 @@ Every ID means one thing across all three documents. Release 2 is still getting 
 
 **Decided:** D70 to D83, in three rounds of questions on 2026-12-27 (section 7).
 
-**Accepted defaults:** A300 to A354, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A300 to A455, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
 
-- A306: a net that nothing holds at a voltage is tied to ground through 1 GΩ and marked, because the simulator would otherwise report a plausible but made-up number.
 - A301: results are not saved in the project. They are gone when it is closed.
+- A306: a net that nothing holds at a voltage is tied to ground through 1 GΩ and marked, because the simulator would otherwise report a plausible but made-up number.
 - A319: digital and special parts inside models are refused. That rules out some manufacturers' models and 6 of KiCad's 18 simulation demos.
 - A323: one simulation runs at a time, for 10 minutes at most.
-- A327: when a KiCad project is saved, test setups are missing in it.
+- A327, A444: a project that is saved for KiCad takes its models along, but no test setups.
 - A333: allsmith builds ngspice from its source instead of shipping the ready-made program, because that one needs a library that we may not be allowed to pass on.
-- A353: with a model from a file, the state at rest is found in two ways, because the simulator can report a wrong one as a success.
-
-**Waiting for the owner:** A355 to A455 (section 8), marked ASSUMED. They came up while building B52 to B59 and were decided as recommended, because the owner was away and had asked for that. Some change what was accepted before: A410 and A444 change A327, A411 with A412 widens A353, A337 takes `1g` as well, and A455 makes an exception from A351. These weigh most:
-
+- A353, A411: with a model from a file, or with two or more amplifying parts, the state at rest is found in two ways, because the simulator can report a wrong one as a success.
 - A355: when a manufacturer's model only numbers its pins, somebody has to say which pin of the component each one is.
 - A358: a model that ngspice would silently calculate wrong is refused.
-- A398: over time, the simulator steps by another rule than usual, because its own invents oscillations after a jump.
-- A368: a result is also outdated when a limit, a tolerance or the name of a net or of a part in it has changed.
-- A438: when the simulator finds no step in time that is short enough, it calculates again less exactly, and the result says so.
-- A377: a run that fails counts as not passed.
-- A379: of tolerances, only the curves of the first run and of the outermost ones are kept.
+- A377: of a sweep or of tolerances, a run that fails counts as not passed.
+- A398, A438: over time, the simulator steps by another rule than usual, because its own invents oscillations after a jump. When it finds no step that is short enough, it calculates again less exactly, and the result says so.
 - A410: a source that is drawn in a KiCad schematic becomes a source of the test setup "KiCad". Another test setup has no supply until somebody gives it one.
-- A411: circuits with two or more amplifying parts are switched on from zero as well to find their state at rest, with a tiny push that no real circuit is without.
+- A452: a symbol of the own library names its model file with the whole path on this computer, and KiCad copies that path into its schematic.
+
+**Waiting for the owner:** the review after B54 ([section 9](#9-build-plan)), which is to simulate one of their own circuits in the window.
 
 **Build vs. buy:** the simulator is adopted, not written (D71). Test setups, the filter for models, measurements and curves are our own, because no program offers them to agents together with the board.
 
@@ -276,145 +272,7 @@ In [circuit-simulation.components.md](circuit-simulation.components.md#key-flows
 
 ## 8. Assumptions
 
-The owner has accepted A300 to A354 on 2026-12-27. They stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
-
-**ASSUMED:** A355 to A455. They came up while building B52 to B59 on 2026-12-27 and are built this way. The owner was away and had asked to go by the recommendations. Each can be changed later without touching saved projects.
-
-**Models of components**
-
-| ID | Default |
-|---|---|
-| A355 | When a model only numbers its pins, these numbers do not count as those of the component, because manufacturers often count in an order of their own (narrows A320). Somebody has to say which pin is which. Names match by themselves, also those that mean the same, such as `VCC` and `V+`, or `K` and `Cathode` |
-| A356 | The reader writes these forms the way PSpice means them, because ngspice silently calculates something else (F57; goes on from A351): `PWR(x,y)` is the size of x to the power of y, and `PWRS(x,y)` keeps the sign of x. Letters behind a number give its size as in SPICE (`100uF`, `1MEGOHM`), and its unit goes. `TABLE` stays at its first and last point (A436). `^` between two conditions means "one of them, but not both", everywhere else a power |
-| A357 | When a file calls a value, a net or an element E, PI, VT, TEMP, TEMPER, TIME, HERTZ, VALUE or TABLE, the name gets a `_` at its end, because ngspice would put its own value there. So does a value that is called like a function of the simulator or like another of its words (F67). So a pin can appear as `TEMP_` |
-| A358 | A `.model` of a resistor, capacitor or inductor with a factor other than 1 is refused, because ngspice takes the factor for the value |
-| A359 | In the simulator's text, the parts inside each model get names that occur nowhere else (F56). In the project they keep theirs |
-| A360 | From a file with several models, the one that is named is taken, or the only one that is not a piece of another. Otherwise the refusal lists them |
-| A361 | A model that is added without a number it needs (A352) is MODEL_REFUSED, naming that. A number for something the model does not know is INVALID_ARGS, naming what it knows |
-| A362 | The same model is never kept twice in a project. When a component gets another model, a data sheet model that nothing uses any more is deleted in the same step, because its values can be given again. A model from a file stays, and so does the generic one that a part of the library has brought along (A322). Both can be chosen again |
-| A363 | A data sheet model is called as somebody says, otherwise like the value of the first component, or like its reference. "Also for all alike" (A321) means the same symbol and the same value |
-| A364 | Whoever states the pins names every pin of the model once, also those that stay open. An open pin gets 1 GΩ to 0 V. A component of which nothing is connected is not simulated |
-| A365 | A component whose model is missing in the files of the project is marked with a warning. That blocks no export |
-| A366 | A circuit has at most 200 test setups. A model in the project has at most 4 million characters and 1,000 numbers that were given with it |
-| A386 | What can be read in two ways is refused: a number such as `4K7` or `5d3`, a formula such as `a<b<c`, a name that would mean something else where it is used than where it is written, and two models of the same name in a file. Capitals make no difference |
-| A387 | Besides A319 and A354, these are refused: `FREQ`, `SDT`, `SFFM`, charges given with `Q=`, variants with `AKO`, tolerances with `DEV` and `LOT`, ideal diodes, soft switches, MOS models of other levels than 1, 2, 3, 7, 8, 14, 49 and 54, nets that are the same in the whole circuit, and a part that is called with other nets or values than it has |
-| A388 | A model with all that it uses has at most 2 MB, 9 parts within one another, 100 brackets within one another, 100 functions that call each other, 100,000 characters in a statement and 100 in a name. All models of a file have at most 32 MB together, counting all that the reader writes for them on the way. Real files need up to 6 times their own size, and a file of 2 MB that is made to keep the reader busy does so for up to 1.4 s (measured). What a model does not use is dropped, and what several of its parts use is copied into each |
-| A389 | `mfg=` and `type=` in a `.model`, and starting voltages outside of parts, are left out and listed. A bare `.model` of a resistor, capacitor or inductor needs the number `value`, because it only says how a value changes |
-| A399 | A switch whose resistance is higher when it is on is written the other way round, which describes the same switch (F61) |
-| A401 | Every value of a data sheet model is from 1e-15 to 1e15, or 0 where that makes sense. Real parts are far inside, and beyond it a calculation could become infinite |
-| A400 | The comments directly above a model and below its first line are shown when somebody has to say which pin is which: at most 40 lines of 200 characters. They get neither into the project nor to the simulator |
-| A435 | A net called `GND` inside a model is 0 V when it is no pin of it, as in KiCad's simulator, LTspice and most others. PSpice takes it for a net of the model's own. None of the 90 files of P11 has one, but KiCad's demo of an audio amplifier does. A function with such a net is refused, and so is a part or model of that name |
-| A436 | The points of a `TABLE` are numbers or names of values, also when the table is a source (`E1 a b TABLE {…} = …`), for which ngspice has a form of its own that rounds the corners. Numbers that fall are refused. When values that somebody sets make the points fall, the simulation fails and says which model it is. Before, it calculated nonsense without a word |
-| A437 | `AC` at a source inside a model is left out, because over frequency only the input of the test setup has a signal. Otherwise the curves would show the sum of both and not the gain |
-| A454 | `//` begins a comment, like `;`, anywhere on a line but within quotes, as in ngspice. KiCad's own model file has one |
-| A455 | Goes on from A351. `log(c+exp(x))` with a number or a name as `c` is written as `if(x>0, x+log(1+c*exp(-x)), log(c+exp(x)))`, which is the same and exact for every x (F70). `exp` stands there as a power of e. Everywhere else `exp` keeps the straight line above 80, because beyond it the simulator would need a step for each unit of x |
-| A416 | Where the values of a data sheet (A318) leave something open, a model does what usual parts do. Diodes: at a hundredth of the current the voltage is still 70 %, for LEDs 80 %. It falls by 2 mV per kelvin, breakdown begins at 1 % of the forward current, and the capacitance is the one without voltage. A diode or LED that blocks has 1e8 times its resistance forwards (F65). Zener diodes: 0.75 V forwards at the Zener current, no change with temperature. Bipolar transistors: gain and base voltage count at 5 V, 100 V Early voltage, 150 MHz transit frequency, and above 2 V several junctions in a row as in a Darlington. MOSFETs: the threshold counts at 250 µA, the whole input capacitance lies between gate and source, a diode leads from source to drain, and off they have 1e11 times their on-resistance, but at most 1 GΩ |
-| A417 | The same for chips and the rest. Op-amps: a gain of 100 dB, no input current, an offset of 1 µV, and an output that keeps its distance to the supply. Comparators: they work from 1 V on, and a push-pull output is equally strong both ways. Regulators: 0.2 % less at the highest current, a limit at 1.02 times it, a dropout that goes with the current, 1 MΩ backwards. A resistance of 0 is left out in batteries and capacitors and counts as 1 mΩ in coils, fuses and closed switches. An open switch has 1e12 Ω |
-
-**State at rest**
-
-| ID | Default |
-|---|---|
-| A367 | In detail for A353: voltages below 10 µV and held nets do not count when the two ways are compared. When the simulator cannot work out how the circuit is switched on, the state that it has found counts, and the result calls it unconfirmed. Over time, "from the state at rest" begins at the state that counts. With several runs, the least certain state of all is shown |
-| A411 | Goes on from A353: the second way is also taken when at least two amplifying stages take part, because then a circuit can have several states at rest (F63). An op-amp, a comparator, a switch from a file and a whole part from a file count as two stages, a transistor or a regulator as one. When there are two such parts or more, they get a push of a few nanoamperes, and a MOSFET without a given capacitance the least that real ones have. Which side of two equal halves comes on is chance in reality and decided by the push here |
-| A412 | Changes the times of A353: everything stays switched on for 20 ms, then ten times as long, up to 2000 s, until the voltages hold still. A state that the simulator does not find near those voltages gets more time as well (F64). A circuit that still moves after 2000 s, or that takes the computer longer than 60 s for one of these times, has an unconfirmed state at rest. One that swings without end has none, and the error says so. When the steps on the way there get too short, the last try is less exact (1e-12 C, as in A438). Nobody is told, because only the state where it ends counts, and that one is still compared with what the simulator finds there |
-
-**KiCad**
-
-| ID | Default |
-|---|---|
-| A410 | Changes A327: a source that is drawn in the schematic becomes a source of the test setup "KiCad", with the name of its component and at its pins (`V1.1`, `V1.2`), when a test setup can hold it: constant, sine, pulses or points. The component is then left out on purpose. The setup also comes without a command, and then calculates at rest. Other sources, such as exponential ones, sines that fade and formulas, stay components with a model. Noise, random and modulated sources are listed instead, because ModelReader takes only pulses, sines, exponential curves and points. Saved for KiCad, a source of the setup that belongs to a component becomes KiCad's own again, as it is in the first test setup that does not sweep it. Its inner resistance has no place there and is listed. So a second test setup has no supply until somebody gives it one or copies "KiCad" |
-| A413 | Commands come from the texts in the schematic first, then from the workbook of KiCad's simulator, with one test setup for each of its tabs. Equal ones come once. A `.dc` sweep with more than 50 values is thinned so that both ends stay, and that is listed. So are texts that couple coils and options for the simulator, because a test setup has no place for them |
-| A414 | A symbol of KiCad's library that says for the simulation that it is a diode or a transistor (`Sim.Device`), but names no model, gets the simulator's usual part and is called generic. These are most ordinary diodes (126 of 138) and single bipolar transistors (173 of 184). Apart from KiCad's simulation symbols, no LED, no Zener or Schottky diode and no MOSFET says so, and they begin without a model. Symbols that are sources get none. Of KiCad's own model files only the one for its simulation symbols is known, from the copy in the shipped library, whatever is installed |
-| A434 | A pin of a model that KiCad's list of pins does not mention belongs to the pin of the symbol with the number of its place, as KiCad's own simulator has it |
-| A415 | A model that cannot be used costs only the model, and the answer to the change names it with the reason, the file and the line. The window says it in the message bar, with a button for the list, each time such a part is placed |
-| A441 | Goes on from A410 and A413. Test setups stand in the order of their texts on the page, from top to bottom, and the sources in the order of their references. A circuit has at most 200 test setups, and further commands are listed. A largest step that `.tran` names is taken over. Without one, KiCad's usual step counts only when it is finer than a thousandth of the duration. Of a sweep with more than 50 values, or 20 temperatures, as many are kept as fit with equal distances and both ends, and that is listed. A second swept value and the time from which KiCad records are listed, too. Over frequency, the first source with a small signal is the input. Another size than 1 V and further such sources are listed, and `.ac lin` becomes 20 points per decade. Curves such as `V(/out)` of a tab become the shown curves of its test setup, and others are listed. A source whose two pins are not at two nets with other pins is listed. A workbook that is damaged or missing never keeps the project from opening |
-| A442 | Goes on from A414. A model that KiCad builds from numbers in the schematic is called after the value of its component, one without numbers after its kind. The first is a model of its own, the second is generic. A potentiometer becomes two resistors. The fourth pin of a transistor counts only when KiCad's list of pins names it. Kinds that ModelReader does not know, such as MESFETs, VBIC and HICUM transistors, program code and IBIS, are listed. A component that gets no model keeps KiCad's fields for it as they are, and they are written again |
-| A443 | Without fields for a simulation, only the value of a resistor, a capacitor or an inductor says something, and it is read as KiCad reads it. Where allsmith reads the same, the component stays without a model. Where KiCad reads more, as `1U` at a capacitor in an old schematic, it gets a model with that size. A value that says nothing is not worth a message, except at a source |
-| A444 | Changes A327: saved for KiCad, each model gets a file `<project>.models/<its name>.lib`, always as a part (`.subckt`). Comments above it keep its name, the file it came from, that it is generic, and the values of its data sheet. So all of that comes back when the project is read again. A model from data sheet values stays one as long as nobody has changed its text in the file. Otherwise it is a text from then on |
-| A445 | The parts in all model files of a saved project have different names, because KiCad's simulator gets all files at once (F56). The later one gets `_2` and comes back with that name |
-| A446 | KiCad knows neither several copies of a model in one component (A334) nor one pin of a component that is two pins of its model. Such a component gets a part around them, called `<name>_x2`, which is dissolved again when it is read |
-| A447 | A component that is not fitted is excluded from KiCad's simulation, because KiCad would simulate it. Read again, that does not count as left out on purpose, and its model stays |
-| A448 | In a circuit with a test setup, a value that KiCad would misread, such as `4k02` or `1F`, is given to it as a number as well |
-| A449 | Each test setup is listed as something that KiCad has no place for, and so are the inner resistances of drawn sources. Edges of pulses that nobody has given are written as numbers. Commands that stand as texts on a page stay there. What stood only in KiCad's workbook, such as its tabs, does not come back |
-
-**Own library**
-
-| ID | Default |
-|---|---|
-| A418 | A component goes into the own library under its value, such as `Own:BAT54`, with symbol, footprint and simulation model. Without a value of its own it keeps the name of its symbol. A footprint that no library has, as most of those in KiCad's projects, goes into the own library, too, with a number behind its name when another one has it there. A symbol that is added takes a model along only when all its components that have one have the same one at the same pins. Otherwise the answer says that they differ |
-| A419 | A part of the own library brings its model along even when the project has a copy of its symbol already. If that copy lacks a pin that the model needs, the part comes without the model, and the answer names the pin |
-| A420 | "Add to own library" stands in the details of every component, also of one without a model, and asks before it replaces a part. An agent names the component by its reference. When several circuits have it, the refusal lists them |
-| A450 | KiCad's model files (`*.sp` beside its symbols) lie in the packed library, whose format is 2 from now on. They are found in whatever case their name is written |
-| A451 | Goes on from A328. Each symbol of the own library has a model file of its own, `Own.models/<file of the symbol>.lib`. So a symbol that is replaced gets another model, and all others keep theirs. One that is replaced by a symbol without a model leaves its file there, unused. Two models with the same names of parts but another text do not get along in KiCad, so the later one gets `_2` |
-| A452 | A symbol of the own library names its model file with the whole path, because KiCad looks for anything shorter in the folder of the project. The path never gets into a project of allsmith, but KiCad copies it into its schematic when such a symbol is placed there. When the library is moved, allsmith still finds the file, KiCad only after the symbol was added again |
-| A453 | A model that cannot be written keeps its symbol out of the library, with the reason. Symbols of the own library open only files inside its folder, and KiCad's own |
-
-**Results**
-
-| ID | Default |
-|---|---|
-| A368 | In detail for A302: a result is also outdated when something that it names is called differently: a net, a component whose pin is measured or recorded, one that is swept or has a tolerance, one with a model, or one that is left out. Also when a measurement, one of its limits or a tolerance has changed, or when other parts are missing in it. It stays current when a symbol is moved, when any other component, a test setup or a model gets another name, or when a connector is added. When the test setup cannot run any more, its result is outdated |
-| A369 | In detail for A301: only curves make room for newer ones. Measurements, their limits at that time, and what a result rests on can be read until the project is closed. Whoever wants a curve that is gone is told to simulate again |
-| A370 | An agent can read the latest result of a saved test setup, whoever has started it, and learns whether it is outdated. A reply shows at most 100 measurements and says how many more there are |
-| A398 | Over time, and while everything is switched on to find the state at rest, the simulator steps by Gear's rule and with its strictest control of errors (F60). A swing without any losses fades by 1 % in 16 periods, which the usual rule would keep |
-| A438 | Over time, the simulator can give up because no step is short enough for its accuracy (F62, F68). Then the same calculation runs again with a coarser one, up to twice: a charge may be wrong by 1e-12 C, and after that by 1e-11 C, instead of 1e-14 C. Each run of a sweep or of tolerances decides for itself. All tries share the 10 minutes (A323), and "Stop" ends each of them. When the last one gives up too, its error is told. Apart from the way to a state at rest (A412), nothing else is tried again. The result counts the runs that needed it, and window and agents say that quick changes at small capacitances or with small signals can be less exact |
-| A439 | Over frequency, the simulator calculates exactly at the lowest and the highest frequency. When the points per decade do not fit into the range, there are a few more of them, never fewer. Below a decade the steps are equal in hertz, and the first one is at most as wide as asked for |
-| A440 | The simulator does not record the moment of switching on. What is asked for before the first recorded point, such as the voltage at time 0, has the value of that point |
-| A371 | Simulations of a test setup that an agent only sends along do not appear in the window. When an agent changes a saved test setup, the curves that the window shows for it stay chosen |
-| A402 | In detail for A326: the table has a line for each point that the simulator has calculated and a column for each curve, with every digit. Several runs stand one below the other, with the number of the run and the swept value in front. Voltages are called `V(OUT) [V]` and currents `I(R1.1) [A]`, and over frequency each has its size in dB and its angle. A net that nothing holds is marked as floating. Columns are divided by commas and numbers have a decimal point, whatever Windows is set to |
-| A403 | A table has at most 1,048,576 lines, which is what Excel opens, and 10 million numbers. A larger one is refused with the advice to choose fewer curves or a part of them. The window exports the curves and the part that it shows. An agent chooses nets, currents and a part, or gets everything |
-
-**Several runs**
-
-| ID | Default |
-|---|---|
-| A372 | The first run of "random" is the circuit as drawn. It comes on top of the runs that were asked for and counts like them, so with 100 of them "101 of 101 passed" is the best |
-| A373 | "Extremes" goes on with those measurements that have a value in the first run, and ends after it when none has. When nothing has a tolerance above 0, both ways are refused |
-| A374 | A part that changes a measurement by less than the 6 digits of A343 counts as without influence. For each measurement at most 10 parts are listed, the strongest first |
-| A375 | The field `Tolerance` (A317) is read as `5%`, `5 %`, `±5%`, `+/-5%` or `0`. Anything else could mean something different, such as `5`, a letter code, `+80/-20%`, or 100 % and more: then the part stays as drawn, and the result names it. An empty field counts as none |
-| A376 | A sweep can change parts that are simulated by their value, and constant sources. A resistor can go down to 0, a capacitor or inductor cannot |
-| A377 | A run that fails counts as not passed. The first 10 are listed with their values, together with the number of all. When every run fails, the simulation has failed with the first error. A missing simulator ends all runs at once |
-| A378 | All runs of a simulation share its 10 minutes (A323). After a stop, the finished runs count as the latest result. Its limits are violated or undecided, never passed |
-| A379 | A sweep keeps the curves of all its runs, up to 1 GB together. Tolerances keep those of the first run and of the runs with a lowest or highest value |
-
-**Window**
-
-| ID | Default |
-|---|---|
-| A380 | The simulation panel shows at most 8 curves at once. Until somebody chooses, it shows what is measured. Voltages and currents, or dB and angle, stand in two drawings, one above the other |
-| A381 | While the panel is open, a click on a net or pin selects it as usual and also adds its curve or takes it away. For a pin that is the current into it. When that was not recorded, a button adds it to the test setup |
-| A382 | Dragging over the curves shows that part, the wheel zooms at the pointer, the right or middle button or Shift moves, and Home, F or a double click shows everything. The height follows what is visible, and the visible part stays the same from run to run |
-| A383 | At rest, all values stand in a table, those that somebody has clicked first. A value that does not exist stands there with its reason |
-| A384 | The schematic keeps 55 % of the height when the panel opens, and can be given 15 to 85 %. "Simulate" in the toolbar opens and closes the panel. Every view has its own panel, test setup and curves |
-| A385 | A simulation that somebody has stopped leaves no message, one that took longer than 10 minutes does. The advice to begin with everything at 0 V appears only when there is no state at rest and the test setup does not begin that way already |
-| A390 | A new test setup is empty, calculates at rest and opens in its form. A copy gets the next number behind its name. Deleting one does not ask, because undo brings it back. Each finished entry in the form is one undo step |
-| A391 | A new source, load or measurement first asks for its place, which is clicked in the schematic or typed. Until then, a click there goes to that field alone. A net without a name is saved as one of its pins. A place that does not exist can be typed, and the start says that it is missing |
-| A392 | A new source gives 5 V, a new load draws 10 mA. A sine has 1 kHz, pulses last 0.5 ms and come every 1 ms. Over time begins with 10 ms, over frequency with 10 Hz to 1 MHz |
-| A393 | A measurement names itself until somebody gives it a name. Its limits go when its unit changes. With another calculation, the measurements turn into those that fit it |
-| A394 | The source that is the input over frequency cannot be deleted. When a source gets another name, the calculation and a sweep that name it follow |
-| A395 | The form stands left of the results, and fills a narrow pane. A refusal stands beside the entry or field it is about, also when another one was edited |
-| A396 | Which curves somebody looks at belongs to the view and is not saved with the test setup. An agent can save a choice with it, and the window begins with that |
-| A397 | A page or board that nobody has moved or zoomed stays whole when its pane changes its size, so that the panel does not cut it off. That holds for circuits, boards and the pictures of the library, also without a simulation |
-| A404 | The models of a project stand in a folded group of their own in the tab Circuits, under the symbols, with who uses each of them below its name. A click opens nothing. Two models of the same name are told apart by who uses them, such as `LED (D1)` and `LED (unused)` |
-| A405 | The details of a component have one field "Simulation". It offers what the value gives, or that there is no model, being left out on purpose, each model of the project, values of a data sheet, and a file. Below it stands where the behaviour comes from: the value as it was read, the file, the data sheet, or that it behaves like any part of its kind |
-| A406 | A component that gets a model of the project, which another one with the same symbol has already, takes over its pins without a question. A button gives a model to all components with the same symbol and value ("Also for D2 and D3"). Several components that are selected at once have no field for it |
-| A407 | "Change values" of a data sheet model keeps its name and pins and concerns this component only. The others keep the old values until somebody clicks "Also for". The fields begin empty, with a usual value in grey, and something that cannot be read blocks the button, also in a field that may stay empty |
-| A408 | Of a file, the window suggests the only whole model, or the one that is called like the value of the component. Pieces that belong to other models stand at the end. What was not taken is listed with its reason and line |
-| A409 | In the table of pins every pin of the model needs an answer, and "Stays open" is one. Pins of the component that nobody has chosen, or that are chosen twice, are pointed out but allowed. A step back keeps everything that was typed |
-| A421 | A sweep or tolerances draw one line for each run, in shades of the net's colour and with the value beside the line. Pointing at a row, a line or a small picture lets that run stand out everywhere. With several runs, the run before is neither drawn nor offered. All curves of one answer have at most 60,000 points together |
-| A422 | At rest, a sweep is drawn over the swept value, with dots, and with a gap where a run failed. Values that spread over decades get a logarithmic axis, temperatures never. For tolerances at rest the table shows the values as drawn |
-| A423 | How many runs passed is shown for sweeps and "random", not for "extremes". What moves a measurement most has 3 digits, and limits appear in the small picture only when they are near. Failed runs are grouped by reason, the first 10 with their values. After a stop the window says how many runs are done, and a limit that is still open is "Not decided". Tolerances that cannot be read are listed among the doubts of a result, each leading to its component |
-| A424 | A new sweep begins with the first constant source, otherwise with the first part, in 5 values up to 20 % below and above. Temperatures begin with -40, 25 and 85 °C, tolerances with "extremes" and no percentages. In a list, commas, semicolons or lines separate the values, and `4,7` is asked about instead of guessed |
-| A425 | A source whose value is swept cannot be deleted |
-| A426 | The export is a menu in the header of the panel: the curves that are shown, the visible part of them, or everything that was recorded. At rest there is only the last one |
-| A427 | The window shows and takes slew rates in V/µs |
-| A428 | For what it replaces as a whole, such as a test setup, the window names the state that it has read. When somebody else was quicker, it makes the change again from the latest project, at most 10 times. So an entry that had to wait for an agent's script keeps what the script has changed |
-| A429 | "Run" and "Copy this one" come after all entries that still wait. While the window asks for a place (A391), a click in the schematic answers that alone, what was typed by half is not sent, and a click at nothing changes nothing |
-| A430 | The form knows its sources, loads and measurements by name. The open one stays open when others are deleted or when it gets another name, a double click deletes one and not two, and one new item is added at a time |
-| A431 | An outdated result keeps the names that the nets had when it ran. The part of the swept values that somebody has chosen is kept only for the same quantity. Over time the axis begins at 0. A drag that only goes up or down chooses no part |
-| A432 | A refusal whose field is gone stands in the header of the panel, with item and field, until the next entry. Why a start was refused is told until the circuit changes or a simulation begins |
-| A433 | dB and degrees have at most 3 decimals, and less than 0.001 counts as 0. When the simulator gives up after a while, the panel advises a capacitor of 10 pF from that place to 0 V |
+None is open. The owner has accepted A300 to A455; they stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -478,8 +336,9 @@ Highest-risk cases:
 
 ## 12. Open questions and next steps
 
-All slices are built, and every row of the test specification has a test. Three things are open:
+The owner confirmed the design and A300 to A455 on 2026-12-27.
 
-1. The owner has confirmed A300 to A354. A355 to A455 were decided as recommended and wait for that.
-2. The review after B54 (section 9): the owner simulates one of their own circuits in the window.
-3. Makers of chips other than Texas Instruments are not covered by F53. A few of their models, downloaded by hand in a browser, would show whether the rules are wide enough for them.
+All slices are built, and every row of the test specification has a test. Two things are open:
+
+1. The review after B54 (section 9): the owner simulates one of their own circuits in the window.
+2. Makers of chips other than Texas Instruments are not covered by F53. A few of their models, downloaded by hand in a browser, would show whether the rules are wide enough for them.
