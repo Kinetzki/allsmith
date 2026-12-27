@@ -15,7 +15,7 @@ pub use data_sheet::{Channel, DataSheet, OutputStage, Polarity};
 pub use kinds::{DataSheetField, DataSheetKind, data_sheet_kinds};
 pub use pins::{ModelCopy, PinPairs, matching_pins, pin_pairs};
 
-use crate::Quantity;
+use crate::{Quantity, quantity::is_same_value};
 
 /// Belongs to the project, like a symbol. Several components can use the same (A321).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
@@ -76,6 +76,10 @@ pub enum ComponentSimulation {
         model: SimulationModelId,
         /// One in most parts. A part such as a double op-amp has a copy of the model for each half (A334).
         copies: Vec<ModelCopy>,
+        /// The value for which the component got the model, once it has another one that the model may not fit (A456).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        for_value: Option<String>,
     },
     /// On purpose, so nobody has to be told that it is missing (A305).
     LeftOut,
@@ -88,6 +92,11 @@ impl SimulationModel {
             Behavior::File(text) | Behavior::Generic(text) => text.pins.iter().map(String::as_str).collect(),
             Behavior::DataSheet(values) => values.pins().to_vec(),
         }
+    }
+
+    /// Whether a component that has this model can get another value without being asked about it (A456).
+    pub(crate) fn also_fits(&self, value: &str) -> bool {
+        is_same_value(&self.name, value) || self.behavior.origin() == ModelOrigin::Generic
     }
 }
 
@@ -106,9 +115,22 @@ impl Behavior {
             Self::DataSheet(_) => None,
         }
     }
+
+    /// Only known of data sheet values (A458). A text does not say what is missing in it.
+    pub fn lacks(&self) -> Option<&'static str> {
+        match self {
+            Self::File(_) | Self::Generic(_) => None,
+            Self::DataSheet(values) => values.lacks(),
+        }
+    }
 }
 
 impl ComponentSimulation {
+    /// For the value that the component has.
+    pub fn given(model: SimulationModelId, copies: Vec<ModelCopy>) -> Self {
+        Self::Model { model, copies, for_value: None }
+    }
+
     pub fn model(&self) -> Option<SimulationModelId> {
         match self {
             Self::Model { model, .. } => Some(*model),

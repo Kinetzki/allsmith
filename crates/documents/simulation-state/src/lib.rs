@@ -13,7 +13,7 @@ mod voltages;
 
 pub use asked::{Asked, PinAt, Subject};
 pub use at_rest::AtRest;
-pub use basis::{Basis, LeftOut, PartInBasis, UsedModel, WhyLeftOut};
+pub use basis::{Basis, LeftOut, OldModel, PartInBasis, UsedModel, WhyLeftOut};
 pub use changes::{Changes, PartValue};
 pub use curves::{Axis, Curves, Values};
 pub use measured::{Measured, NoValue, Outcome, Unit, rounded};

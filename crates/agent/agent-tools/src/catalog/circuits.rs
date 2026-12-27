@@ -45,7 +45,7 @@ their nets. `place_text` moves or hides the reference or value of a component.
 - For people who read the pages: `add_wires`, `add_labels`, `add_supplies` with symbols such as power:GND, and \
 `add_texts`. `delete` takes away what get_circuit lists as `item`.
 - `set_test_setup` saves with the circuit what simulate_circuit takes, `delete_test_setup` deletes it. \
-`set_simulation` takes a simulation model away.
+`set_simulation` takes a simulation model away. A new `value` alone keeps it.
 
 Two resistors in series:
 edits: [{type: \"add_components\", components: [{symbol: \"Device:R\", reference: \"R1\", value: \"10k\", footprint: \

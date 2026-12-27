@@ -98,8 +98,7 @@ fn t_elec_21_test_setups_and_models_follow_pins_that_get_other_numbers() {
     let mut sample = sample.with("D", &["D1"]).connect("OUT", &[("D1", "1")]);
     let model = &sample.simulation_models[0];
     let copies = matching_pins(model, sample.symbol("D")).unwrap();
-    Arc::make_mut(&mut sample.circuit.components[3]).simulation =
-        Some(ComponentSimulation::Model { model: model.id, copies });
+    Arc::make_mut(&mut sample.circuit.components[3]).simulation = Some(ComponentSimulation::given(model.id, copies));
     let mut setup = every_test_setup().remove(0);
     setup.setup.currents = vec!["D1.1".into(), "d1.2".into(), "R1.1".into()];
     sample.circuit.test_setups = vec![setup.into()];

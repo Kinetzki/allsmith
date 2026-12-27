@@ -37,7 +37,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
   - Calculation: at rest; over time{duration, start, largest step}; over frequency{from, to, points per decade, input}. Variation: none; sweep{what, values}; temperatures; tolerances{way, runs, starting number, by kind}.
   - Measurement{name, kind, of what, part of the time, lowest, highest}.
   - SimulationModel{name, origin, either text with the entry to use, its pins and the numbers given with it, or a kind with data sheet values}. A document of the project, like a symbol.
-  - Component gets: a model with the pins that belong together, once or for each unit (A334); or "left out on purpose"; or nothing.
+  - Component gets: a model with the pins that belong together, once or for each unit (A334); or "left out on purpose"; or nothing. As long as its value is another one than that for which it got the model, it says for which (A456).
 - **New edits:** add, change and delete a test setup; say what components are to a simulation: a model with its pins, their value, or left out on purpose. Renaming a net also changes it in the test setups. A model in use cannot be deleted (IN_USE).
 - `pin_pairs(model, symbol)` → which pins clearly belong together, for each copy of the model, and whether that is all of them (A320, A334, A355).
 - Values of a data sheet that contradict each other are refused here, naming both (A318). `data_sheet_kinds()` says which values each kind takes, with units and usual numbers, for the window.
@@ -48,6 +48,10 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - A project also lists simulation models, in the folder `simulation-models/`. Files get schema version 3, and versions 1 and 2 are upgraded when read (A329).
 
 ## Circuits
+
+### CircuitChecker (modified) · Pure
+- **New rule:** `model_of_old_value`, a warning for each component whose model was chosen for another value than the one it has (A456). It names the component, its model and both values.
+- Pure: no I/O.
 
 ### CircuitDrafter (modified) · Pure
 - A part that is placed gets the model and the pins that Session has found for it (A322, A419). The project gets a copy of the model, but never a second one.
@@ -65,7 +69,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Pure: no I/O.
 
 ### ModelMaker (new) · Pure
-- **Interface:** `lines(values)` → the text of a model with its pins. The values are checked already, by ElectronicsModel, which also says which ones each kind takes.
+- **Interface:** `lines(values)` → the text of a model with its pins. The values are checked already, by ElectronicsModel, which also says which ones each kind takes, and what a model lacks without some of them (A458).
 - Pure: no I/O.
 
 ### KicadFormat (modified) · Pure
@@ -102,7 +106,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 
 ### DeckWriter (new) · Pure
 - **Interface:** `write_changed(circuit state, setup, changes of this run)` → deck{text, names, what it rests on}, or SETUP_INVALID(field, reason), NOTHING_TO_SIMULATE, TOO_MANY_STEPS(what would fit), MODEL_REFUSED; `write` is the same without changes. `part_values(circuit state)` → the resistors, capacitors and inductors that are simulated by their value, for RunPlanner. `roles(circuit state)` → what each component is to a simulation, for the window. `less_exact(text)` → the same text with coarser accuracies, only for calculations over time (A438).
-- **What it rests on:** components left out, with the nets they touch; generic models; held nets; how many parts there was nothing to simulate for.
+- **What it rests on:** components left out, with the nets they touch; generic models; models of an older value (A456); what a model lacks (A458); held nets; how many parts there was nothing to simulate for.
 - Nets, components and models get neutral names, and the table leads back. Every number is written by us, without letters such as `k` or `M`. So no text of the user reaches the simulator except model text that ModelReader has put together.
 - Over time, the text names the rule for the steps and how strictly errors are controlled (A398).
 - Where a circuit can have several states at rest, "at rest" gets more texts, which switch everything on from zero for longer and longer times, with a push where two parts could hold each other in the balance. "Over frequency" and "over time" take the voltages found that way as their start (A353, A411, A412).
@@ -201,7 +205,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Depends on: AppShell
 
 ### CircuitUI (modified) · Compact
-- The details of a component show its simulation model and where it comes from, and take one from a file, from values, or from the project; a table joins pins when they do not match. While simulation is open, a click on a net or pin adds its curve.
+- The details of a component show its simulation model and where it comes from, and take one from a file, from values, or from the project; a table joins pins when they do not match. A model of an older value is marked there, and a click keeps it for the new one (A456). While simulation is open, a click on a net or pin adds its curve.
 - Depends on: SimulationUI
 
 ### PanelsUI (modified) · Compact
@@ -391,7 +395,7 @@ The owner confirmed all of them on 2026-12-27. A355 to A455 came up while buildi
 | A413 | Commands come from the texts in the schematic first, then from the workbook of KiCad's simulator, with one test setup for each of its tabs. Equal ones come once. A `.dc` sweep with more than 50 values is thinned so that both ends stay, and that is listed. So are texts that couple coils and options for the simulator, because a test setup has no place for them |
 | A414 | A symbol of KiCad's library that says for the simulation that it is a diode or a transistor (`Sim.Device`), but names no model, gets the simulator's usual part and is called generic. These are most ordinary diodes (126 of 138) and single bipolar transistors (173 of 184). Apart from KiCad's simulation symbols, no LED, no Zener or Schottky diode and no MOSFET says so, and they begin without a model. Symbols that are sources get none. Of KiCad's own model files only the one for its simulation symbols is known, from the copy in the shipped library, whatever is installed |
 | A415 | A model that cannot be used costs only the model, and the answer to the change names it with the reason, the file and the line. The window says it in the message bar, with a button for the list, each time such a part is placed |
-| A416 | Where the values of a data sheet (A318) leave something open, a model does what usual parts do. Diodes: at a hundredth of the current the voltage is still 70 %, for LEDs 80 %. It falls by 2 mV per kelvin, breakdown begins at 1 % of the forward current, and the capacitance is the one without voltage. A diode or LED that blocks has 1e8 times its resistance forwards (F65). Zener diodes: 0.75 V forwards at the Zener current, no change with temperature. Bipolar transistors: gain and base voltage count at 5 V, 100 V Early voltage, 150 MHz transit frequency, and above 2 V several junctions in a row as in a Darlington. MOSFETs: the threshold counts at 250 µA, the whole input capacitance lies between gate and source, a diode leads from source to drain, and off they have 1e11 times their on-resistance, but at most 1 GΩ |
+| A416 | Where the values of a data sheet (A318) leave something open, a model does what usual parts do. Diodes: at a hundredth of the current the voltage is still 70 %, for LEDs 80 %. It falls by 2 mV per kelvin, breakdown begins at 1 % of the forward current, and the capacitance is the one without voltage. A diode or LED that blocks has 1e8 times its resistance forwards (F65). Zener diodes: 0.75 V forwards at the Zener current, no change with temperature. Bipolar transistors: gain and base voltage count at 5 V, 100 V Early voltage, 150 MHz transit frequency, and above 2 V several junctions in a row as in a Darlington. MOSFETs: the threshold counts at 250 µA, the whole input capacitance lies between gate and source, unless the charge between gate and drain is given (A458), a diode leads from source to drain, and off they have 1e11 times their on-resistance, but at most 1 GΩ |
 | A417 | The same for chips and the rest. Op-amps: a gain of 100 dB, no input current, an offset of 1 µV, and an output that keeps its distance to the supply. Comparators: they work from 1 V on, and a push-pull output is equally strong both ways. Regulators: 0.2 % less at the highest current, a limit at 1.02 times it, a dropout that goes with the current, 1 MΩ backwards. A resistance of 0 is left out in batteries and capacitors and counts as 1 mΩ in coils, fuses and closed switches. An open switch has 1e12 Ω |
 | A418 | A component goes into the own library under its value, such as `Own:BAT54`, with symbol, footprint and simulation model. Without a value of its own it keeps the name of its symbol. A footprint that no library has, as most of those in KiCad's projects, goes into the own library, too, with a number behind its name when another one has it there. A symbol that is added takes a model along only when all its components that have one have the same one at the same pins. Otherwise the answer says that they differ |
 | A419 | A part of the own library brings its model along even when the project has a copy of its symbol already. If that copy lacks a pin that the model needs, the part comes without the model, and the answer names the pin |
@@ -431,3 +435,6 @@ The owner confirmed all of them on 2026-12-27. A355 to A455 came up while buildi
 | A453 | A model that cannot be written keeps its symbol out of the library, with the reason. Symbols of the own library open only files inside its folder, and KiCad's own |
 | A454 | `//` begins a comment, like `;`, anywhere on a line but within quotes, as in ngspice. KiCad's own model file has one |
 | A455 | Goes on from A351. `log(c+exp(x))` with a number or a name as `c` is written as `if(x>0, x+log(1+c*exp(-x)), log(c+exp(x)))`, which is the same and exact for every x (F70). `exp` stands there as a power of e. Everywhere else `exp` keeps the straight line above 80, because beyond it the simulator would need a step for each unit of x |
+| A456 | A component that gets another value keeps its simulation model, and remembers for which value it got it. As long as the two differ, the check of the circuit warns (`model_of_old_value`), so the reply to the change names it, and every result that rests on the model says so. This ends when the component gets a model again, also the same one, when it is left out on purpose, or when its old value comes back. It does not begin with a generic model, which holds for any part of its kind, nor when the component had no value before, nor when the model is called like the new value. Capitals only count where they tell a thousandth from a million, as in 1m and 1M. A result from before the change counts as outdated. An accepted warning counts again when the value changes once more. Projects saved earlier do not know for which value a model was chosen, so a difference that is already in them stays silent |
+| A457 | A component whose model belongs to an older value goes into the own library without that model, and the reply says so. Saved as KiCad project, the model goes along as before, and the component is listed, because KiCad has no place for the difference |
+| A458 | Goes on from A318 and A416. A MOSFET also takes the charge between gate and drain (Qgd) and the drain voltage with which that was measured: both or none, and only together with the input capacitance. The quotient of the two lies between gate and drain, the rest of the input capacitance between gate and source. A quotient that is not below the input capacitance is refused, naming the values. Tool and form ask for the supply of the circuit instead of the voltage of the data sheet, if the supply is lower (F71). So a fast edge at the drain lifts the gate, and switching takes the time that the charge asks for. Without these values the model says what it lacks: in the reply when it is made, in the window, and in every result that rests on it. That the diode of such a MOSFET stores no charge, that nothing lies between drain and source, that the resistance inside its gate is missing, and that the lift of its gate is therefore a rough estimate, stands only where the values are entered |

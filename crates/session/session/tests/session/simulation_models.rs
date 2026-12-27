@@ -356,10 +356,7 @@ fn no_text_gets_into_a_project_that_the_reader_has_not_put_together() {
     let id = bench.models()[0].id;
     let edit = CircuitEdit::SetSimulation {
         components: vec![bench.sample.id_of("U1")],
-        simulation: Some(ComponentSimulation::Model {
-            model: id,
-            copies: vec![[("IN".to_owned(), "3".to_owned())].into()],
-        }),
+        simulation: Some(ComponentSimulation::given(id, vec![[("IN".to_owned(), "3".to_owned())].into()])),
     };
     bench.rig.user(vec![Command::EditCircuit { circuit: bench.sample.circuit.id, edits: vec![edit] }]).unwrap();
 }
@@ -401,7 +398,7 @@ fn t_session_44_a_part_whose_model_is_refused_comes_without_it_and_the_reason_is
     assert_eq!((outcome.revision, outcome.left_out), (before.revision + 1, vec![reason]));
     let [copy] = &bench.models()[..] else { panic!("one model") };
     assert_eq!((&copy.name, &copy.behavior), (&model.name, &model.behavior));
-    let given = Some(ComponentSimulation::Model { model: copy.id, copies });
+    let given = Some(ComponentSimulation::given(copy.id, copies));
     assert_eq!(["D4", "D5", "D6"].map(|reference| bench.simulation(reference)), [given.clone(), None, given]);
 
     bench.rig.session.undo(Actor::User, None).unwrap();

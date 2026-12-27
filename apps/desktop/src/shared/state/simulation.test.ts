@@ -17,7 +17,7 @@ function report(job: string, state: State, test_setup: string | null = SETUP): S
     test_setup,
     actor: "user" as const,
     revision: 1,
-    rests_on: { zero: "GND", left_out: [], models: [], held: [], nothing_to_simulate: 0 },
+    rests_on: { zero: "GND", left_out: [], models: [], held: [], nothing_to_simulate: 0, old_models: [] },
   };
   switch (state) {
     case "done":

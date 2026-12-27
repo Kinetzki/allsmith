@@ -8,7 +8,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    AcceptedProblem, ComponentSimulation, Frame, Length, NetName, Point, Presence, SavedSetup, Size, TextPlace, Turn,
+    AcceptedProblem, Catalog, ComponentSimulation, Frame, Length, NetName, Point, Presence, SavedSetup, Size,
+    TextPlace, Turn, quantity::is_same_value,
 };
 
 /// A schematic on one or more pages. What it holds is shared between undo steps (A160).
@@ -180,6 +181,29 @@ impl Component {
     /// None also when it is left out on purpose.
     pub fn simulation_model(&self) -> Option<SimulationModelId> {
         self.simulation.as_ref().and_then(ComponentSimulation::model)
+    }
+
+    /// The value for which it got its simulation model, if that may not fit the one it has by now (A456).
+    pub fn value_of_model(&self) -> Option<&str> {
+        match &self.simulation {
+            Some(ComponentSimulation::Model { for_value, .. }) => for_value.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// Its simulation model stays, and with it for which value it was given (A456).
+    pub fn set_value(&mut self, new: String, catalog: Catalog) {
+        let old = std::mem::replace(&mut self.value, new);
+        if is_same_value(&old, &self.value) {
+            return;
+        }
+        let Some(ComponentSimulation::Model { model, for_value, .. }) = &mut self.simulation else { return };
+        let first = for_value.take().unwrap_or(old);
+        let fits = catalog.simulation_model(*model).is_ok_and(|model| model.also_fits(&self.value));
+        // Without a value, there was no other part that the model could belong to.
+        if !fits && !is_same_value(&first, &self.value) && !first.trim().is_empty() {
+            *for_value = Some(first);
+        }
     }
 }
 

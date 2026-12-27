@@ -75,7 +75,7 @@ fn t_session_44_a_new_component_gets_the_model_of_its_symbol_and_the_others_stay
     let [used] = &bench.project.simulation_models[..] else { panic!("one model") };
     assert_eq!((&used.name, &used.behavior), (&model.name, &model.behavior));
     assert_ne!(used.id, model.id, "a copy is something of its own");
-    let given = Some(ComponentSimulation::Model { model: used.id, copies });
+    let given = Some(ComponentSimulation::given(used.id, copies));
     let simulations = ["R1", "R2", "C1", "R3"].map(|reference| bench.component(reference).simulation.clone());
     assert_eq!(simulations, [None, given.clone(), None, given.clone()]);
 

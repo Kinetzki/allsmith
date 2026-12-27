@@ -93,9 +93,10 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-DRC-04 | two net classes next to each other | checked | the larger distance counts | | unit | R22, A130 |
 | T-DRC-05 | items in a keep-out area | checked | an error for what the area forbids, nothing for the rest | tracks; vias; areas; components | unit | R22 |
 | T-DRC-06 | an accepted violation | the board changes | it stays accepted while the items at it are the same, and otherwise counts again | unrelated track; one of the items moved by 1 µm | unit | D53, A132 |
-| T-DRC-07 | KiCad's demo boards | checked by both programs | the same wrong distances, touching nets and open connections | routed; unrouted; with mistakes put in; vias without rings | contract | R22, Q10 |
+| T-DRC-07 | KiCad's demo boards | checked by both programs | the same wrong distances, touching nets and open connections | routed; unrouted; with mistakes put in, such as a component over the pins of another one; vias without rings | contract | R22, Q10, A279 |
 | T-DRC-08 | a new track or via | compared with what is there | the first rule it breaks, with item, measured and needed value, or nothing | foreign pad; edge; keep-out; too narrow; own net | unit | D43, A135 |
 | T-DRC-09 | foreign copper next to a via that has no ring on that layer | checked; laid; an area around it is filled | the distance counts from the hole, and from the ring on layers that have one | track between ring and hole; track into the hole; via that is laid again | unit | R22, D43, A254 |
+| T-DRC-10 | a hole of one component in the courtyard of another one | checked | an error that names the hole, the component and how many more holes there are; nothing when the hole only touches it | pin under a component on the other side, either way round; a hole whose rim alone reaches in; hole for a screw; slot; several pins and a peg at once, under a component that takes both sides; courtyards that overlap anyway: only that is listed; its own pins; a via; a hole under 0.4 mm, as in the pad under a chip; a component without a place | unit | R22, A204, A279 |
 
 ## BoardSync
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -231,6 +232,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-CIRCUITUI-02 | a wire that would join two named nets | it is finished | the window asks which name stays; Cancel changes nothing | | unit | A118 |
 | T-CIRCUITUI-03 | a problem in the list | clicked | its page opens and the place is shown | | unit | R16 |
 | T-CIRCUITUI-04 | the name or value of a component on a page | dragged, turned, deleted, shown again, put back | matching commands, each one undo step; the component stays where it is | taken hold of between its letters | unit | R15, D12, A255, A257 |
+| T-CIRCUITUI-05 | a web view whose scrolling answers with a promise | another page is opened, another result of the library is marked | the view goes on as before | tabs of the pages; results of the library | unit | R15, R24, F30 |
 
 ## BoardUI
 | ID | Given | When | Then | Probes | Level | Covers |

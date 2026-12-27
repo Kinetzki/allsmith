@@ -16,7 +16,10 @@ use allsmith_model_reader::{read_again, usable_name, with_names};
 use regex::Regex;
 
 use super::file_names::{Taken, file_name};
-use crate::simulation::{Fields, PartModel, loss, model_file, numbers_of_pins, reason, written_number};
+use crate::{
+    reader::shortened,
+    simulation::{Fields, PartModel, loss, model_file, numbers_of_pins, reason, written_number},
+};
 
 /// For a model that is called nothing that a file can be called.
 const NAMELESS: &str = "model";
@@ -83,16 +86,16 @@ impl<'a> Simulation<'a> {
 
     pub fn of(&mut self, component: &Component, symbol: &Symbol) -> Said {
         let mut said = match &component.simulation {
-            Some(ComponentSimulation::Model { model, copies }) => {
-                let fields = match self.models.get_mut(model) {
-                    Some(Ok(library)) => library.fields(copies, symbol, &mut self.parts),
+            Some(ComponentSimulation::Model { model, copies, .. }) => {
+                let said = match self.models.get_mut(model) {
+                    Some(Ok(library)) => library.fields(copies, symbol, &mut self.parts).map(|fields| {
+                        let doubt = older_value(component).map(|doubt| lost(&library.name, &doubt));
+                        Said { fields, lost: doubt.into_iter().collect(), ..Said::default() }
+                    }),
                     Some(Err(reason)) => Err(reason.clone()),
                     None => Err(loss("the project does not have it")),
                 };
-                match fields {
-                    Ok(fields) => Said { fields, ..Said::default() },
-                    Err(reason) => Said { lost: vec![reason], ..Said::default() },
-                }
+                said.unwrap_or_else(|reason| Said { lost: vec![reason], ..Said::default() })
             }
             Some(ComponentSimulation::LeftOut) => {
                 return drawn::source(component, symbol, &self.state.circuit.test_setups)
@@ -273,6 +276,16 @@ impl Library {
 
 fn lost(model: &str, reason: &str) -> String {
     loss(&format!("{model}: {reason}"))
+}
+
+/// That the model of a component was chosen for another value than the one it has (A457).
+fn older_value(component: &Component) -> Option<String> {
+    let first = shortened(component.value_of_model()?);
+    let now = match component.value.trim() {
+        "" => "no value any more".to_owned(),
+        value => format!("the value {}", shortened(value)),
+    };
+    Some(format!("it was chosen for {first}, but {} has {now}", component.reference))
 }
 
 /// Those that say something.

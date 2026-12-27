@@ -53,7 +53,7 @@ fn modelled(references: &[&str], lines: &[&str]) -> Sample {
     let copies = matching_pins(&model, &regulator()).unwrap();
     for component in &mut sample.circuit.components {
         let copies = copies.clone();
-        Arc::make_mut(component).simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+        Arc::make_mut(component).simulation = Some(ComponentSimulation::given(model.id, copies));
     }
     sample.simulation_models.push(Arc::new(model));
     sample

@@ -179,7 +179,7 @@ pub fn electronic_project() -> Project {
     let lines = [".subckt part A K", "r1 A K 100", ".ends"];
     sample.simulation_models.push(model_from_file("<b>\"'; .end \\ 東京", &["A", "K"], &lines).into());
     let copies = vec![[("1", "1"), ("2", "2")].map(|(pin, number)| (pin.to_owned(), number.to_owned())).into()];
-    let of_file = ComponentSimulation::Model { model: sample.simulation_models[9].id, copies };
+    let of_file = ComponentSimulation::given(sample.simulation_models[9].id, copies);
     for (component, simulation) in sample.circuit.components.iter_mut().zip([of_file, ComponentSimulation::LeftOut]) {
         Arc::make_mut(component).simulation = Some(simulation);
     }

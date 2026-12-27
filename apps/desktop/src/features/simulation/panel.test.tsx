@@ -244,6 +244,7 @@ describe("SimulationPanel", () => {
       models: [],
       held: ["SDA"],
       nothing_to_simulate: 1,
+      old_models: [],
     };
     await runToTheEnd(fake);
     press("1 part left out");

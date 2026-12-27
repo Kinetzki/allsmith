@@ -3,6 +3,7 @@
 mod basis;
 mod measured;
 mod models;
+mod old_models;
 mod runs;
 mod setups;
 mod sources;

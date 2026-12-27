@@ -23,6 +23,8 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-ELEC-24 | a simulation model that a component uses | it is deleted | IN_USE naming the components; once nothing uses it, it can be deleted | | unit | R42, A321 |
 | T-ELEC-25 | three components with the same symbol and value | one gets a model; then all of them on request; one is left out on purpose | only the one; all three; the last has no model and is not reported as missing | | unit | R42, A305, A321 |
 | T-ELEC-26 | the value of a component | it is read as a number | `4k7` 4700; `4.7k` 4700; `0R1` 0.1; `100n` 1e-7; `10uF/25V` 1e-5; `1M` 1e6; `1G` and `1g` 1e9; `1m` 1e-3 | `100n 50V`; `4.7 kΩ`; not readable: `DNP`; empty; `2,2k`; `-5`; `1e999`; `10` for a capacitor | unit | R40, A304 |
+| T-ELEC-28 | the data sheet values of a MOSFET | asked what they lack | a sentence without the charge between gate and drain, another one without any capacitance, none with all values | values of other kinds; the charge without its voltage or without the input capacitance is refused, naming both | unit | R42, A318, A458 |
+| T-ELEC-29 | a component with a model | its value changes | it keeps the model and remembers the value for which it got it | the old value comes back; the same model given again; left out; two changes in a row; the value taken away and another one given; no value before: no mark; a generic model: no mark; a model called like the new value: no mark; `BAT54` to `bat54`: no mark; `1m` to `1M` with a model called `1m`: marked; a file from before: no mark | unit | R42, A456 |
 
 ## DocModel
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -31,6 +33,11 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-DOC-21 | simulation models | written and read again | equal documents, one file each, the same text again | from a file; from values; generic; hostile name | unit | R42, D19 |
 | T-DOC-22 | a malformed file of a model, or a component whose model is gone | read | CORRUPT_FILE naming the file; the component is kept and marked | wrong kind; pin without a number; values missing | unit | R42, D14, Q5, A365 |
 | T-DOC-23 | a circuit with test setups | written and read again | the same setups, and the same text again | every kind of source, calculation, variation and measurement | unit | R41, D72, D19 |
+
+## CircuitChecker
+| ID | Given | When | Then | Probes | Level | Covers |
+|---|---|---|---|---|---|---|
+| T-ERC-07 | a component whose model belongs to an older value | checked | a warning that names the component, its model and both values; it can be accepted, until the value changes again | a model that fits; a change of nothing but the simulation brings the check up to date | unit | R43, A456 |
 
 ## ModelReader
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -58,9 +65,10 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 |---|---|---|---|---|---|---|
 | T-MAKEMODEL-01 | the values of each kind | its lines are made | text that ModelReader accepts, with the pins of that kind | all kinds of A318 | unit | R42, A318 |
 | T-MAKEMODEL-02 | the values of each kind | simulated in the circuit of its data sheet | each given value is met within 5 % | all kinds of A318 | contract | R42, A318 |
-| T-MAKEMODEL-03 | values that contradict each other | checked | INVALID_ARGS naming both | highest output below the lowest; output above the supply; current 0; 1e300 V; NaN | unit | R42, A318, A401 |
+| T-MAKEMODEL-03 | values that contradict each other | checked | INVALID_ARGS naming both | highest output below the lowest; output above the supply; current 0; 1e300 V; NaN; the charge between gate and drain, divided by its drain voltage, exactly at the input capacitance and above it | unit | R42, A318, A401, A458 |
 | T-MAKEMODEL-04 | the list of kinds | read | each value has a unit and a usual number, and those alone give a valid model | | unit | R42, A318 |
 | T-MAKEMODEL-05 | usual circuits of nothing but data sheet parts | simulated over time | they run to their end, with plausible voltages and few steps | a rectifier in which all diodes block; an oscillator that is perfectly balanced; a flasher with two transistors | contract | R42, A416, A417 |
+| T-MAKEMODEL-06 | a MOSFET with its charge between gate and drain | its drain rises fast while a resistor holds the gate; a constant current switches it on | the gate rises as calculated by hand, and the charge is met within 5 % | N and P channel; without the charge, where the gate stays at rest; a half bridge that runs to its end | contract | R42, A318, A458 |
 
 ## KicadFormat
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -70,6 +78,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-KICAD-22 | texts on the page, the workbook of KiCad's simulator, and drawn sources | read | `.tran`, `.ac`, `.op` and `.dc` become the test setup "KiCad" with the drawn sources, others are listed | with units; two of them; `.control`; a tab each; no command: at rest; a source that a test setup cannot hold stays a component with a model; 51 values | unit | R48, A327, A410, A413 |
 | T-KICAD-23 | components with models | saved for KiCad and read again | the same models and pins; model files lie in `<project>.models` | from a file; from values, and with its text changed there; generic; left out on purpose; not fitted; two units; several copies; two models with parts of the same name; a source of the setup "KiCad"; a value that KiCad would misread | unit | R48, D77, A410, A444, A445, A446, A447, A448 |
 | T-KICAD-24 | a circuit with test setups | saved for KiCad | each is listed as something KiCad has no place for | | unit | R48, D77, D48 |
+| T-KICAD-25 | a component whose model belongs to an older value | saved for KiCad | the model goes along, and the component is listed as something KiCad has no place for | | unit | R48, D48, A457 |
 
 ## PartLibrary
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -91,6 +100,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-SESSION-42 | a model that is refused, a file outside the project, or a revision that is out of date | an agent adds it | typed error, and document, revision and undo steps stay as they were | | integration | R42, R14, A19, D20 |
 | T-SESSION-43 | an agent and a user | each adds a part with its model to the own library | it is there with its model; an agent replaces none, a user only when asked | a part of this name is there already; a component with a value of its own, without one, with another footprint; a symbol whose components have different models; placed where an older copy of the symbol is | integration | R49, D78, D62, A418, A419 |
 | T-SESSION-44 | a KiCad project, or a part of the library, of which one model is refused | opened; added | everything else is there, the component has no model, and the refusal is listed with its line | pins that do not match | integration | R48, D77, A327, A415 |
+| T-SESSION-48 | a component whose model belongs to an older value | added to the own library | symbol and footprint go in without the model, and the reply says so | the model given again before: it goes along; a part of the library placed with another value than its own is marked from the start | unit | R49, A456, A457 |
 | T-SESSION-45 | a model that needs a value from outside | it is added | without the value MODEL_REFUSED naming it, nothing changed; with it, the number is kept with the model after saving and opening | a value that is not a number; a preset that is changed; a name that the model does not know | integration | R42, A352 |
 
 ## DeckWriter
@@ -117,6 +127,8 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-DECK-19 | a coil and a capacitor behind a current that jumps | simulated over time with the real simulator | the coil is quiet soon after the jump, and the capacitor's voltage does not shoot over its end | | integration | Q23, A398 |
 | T-DECK-20 | a calculation over frequency | written, and simulated with the real simulator | it ends exactly at the highest frequency, nothing comes from beyond it, and no step is wider than the points per decade ask for | whole decades: the text as before; a decade and more; less than a decade; less than one step | integration | R41, A311, A439 |
 | T-DECK-21 | a calculation over time | written less exactly | the same text twice, with a coarser accuracy each time, and nothing else differs | | unit | Q21, A438 |
+| T-DECK-22 | a circuit with a MOSFET whose values lack something | written | what the result rests on names the model, its components and what it lacks | with all values: nothing | unit | R43, A458 |
+| T-DECK-23 | a component whose model belongs to an older value | written | what the result rests on names the component, its model and both values | a generic model; a model that fits its value | unit | R43, A456 |
 
 ## RunPlanner
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -169,7 +181,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-SIMJOB-03 | a simulator that fails | started | failed with the typed error; project and undo steps stay as they were | no solution; crash; missing | unit | Q21 |
 | T-SIMJOB-04 | a saved test setup | an agent runs it | the user gets the same result, with the agent's name | the other way round | unit | R50, D83 |
 | T-SIMJOB-05 | a test setup that was sent along | the result is asked for without the job, or by the job of another agent | it is not listed; only its own job name leads to it | | unit | D82, D83 |
-| T-SIMJOB-06 | a result | the circuit is changed, the change undone, a symbol moved | outdated; current; current | other test setup changed; model changed; the setup itself changed; only a limit; only a tolerance; another reference: of a part that the result does not name (current), of one whose current is measured, that is swept, varied, left out or has a model (outdated) | unit | R43, D75, A302, A368 |
+| T-SIMJOB-06 | a result | the circuit is changed, the change undone, a symbol moved | outdated; current; current | other test setup changed; model changed; the setup itself changed; only a limit; only a tolerance; another reference: of a part that the result does not name (current), of one whose current is measured, that is swept, varied, left out or has a model (outdated); a component with a model gets another value (outdated), and its model once more (outdated until the next run) | unit | R43, D75, A302, A368, A456 |
 | T-SIMJOB-07 | results up to 1 GB | one more is added | the oldest go first, never the one that is shown last | one that is larger alone | unit | A301 |
 | T-SIMJOB-08 | a saved test setup with a result | it runs again; it runs and fails | the earlier one is kept as "the one before"; the failure replaces nothing | a third run | unit | R47, A301 |
 | T-SIMJOB-09 | results and a running simulation | the project is closed | the simulator is ended, and the results are gone | another project opened | unit | Q21, A301 |
@@ -195,6 +207,8 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-TOOLS-23 | a component without a model | `add_simulation_model` from a file, text and values | the component has it, and `simulate_circuit` says where it comes from; a refusal carries line or pin names, so the agent can correct it | | integration | R50, R42, D74 |
 | T-TOOLS-24 | a circuit | `edit_circuit` adds, changes and deletes test setups, then `get_circuit` | they are listed, with models and components without one; a stale revision is refused | | integration | R50, R41, R14 |
 | T-TOOLS-25 | a result | an agent exports it as CSV | a new file in the project folder with a column for each curve; texts that a spreadsheet would run are made harmless | outside the folder; file exists; net `=cmd()`; result gone | integration | R47, A326, A157, A13, A19 |
+| T-TOOLS-36 | a MOSFET | an agent gives it a model from data sheet values and simulates | both replies say what the model lacks | with all values: nothing | unit | R43, R50, A458 |
+| T-TOOLS-37 | a component with a model | an agent changes its value | the reply names the new problem, get_problems lists it, and so does a result, until the component gets its model again | model first and value afterwards; both in one call | unit | R43, R50, A456 |
 | T-TOOLS-26 | a script of an agent | it calls `simulate_circuit` | refused, naming the way without a script | `get_simulation`; `route_board` | integration | R50, D15 |
 
 ## McpServer
@@ -224,14 +238,17 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-SIMUI-10 | a sweep | shown | one curve for each value with its value, and a curve of each measurement over the values | temperatures; a failed run; a second sweep of something else | unit | R45, A431 |
 | T-SIMUI-11 | tolerances | shown | lowest, highest and as drawn, which parts do most, how many parts have no tolerance, and that this is no proof | random: how many passed | unit | R46, D81, A316 |
 | T-SIMUI-12 | a result | "export as CSV" is chosen | the matching call; without a result it cannot be chosen | | unit | R47, A326 |
+| T-SIMUI-13 | a result that rests on a model that lacks something | shown | the component stands among the doubts with what its model lacks, and a click leads to it | | unit | R43, A458 |
+| T-SIMUI-14 | a result that rests on a model of an older value | shown | the component stands among the doubts with its model and both values, and a click leads to it | | unit | R43, A456 |
 
 ## CircuitUI
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-CIRCUITUI-10 | a component | its details are opened; a model is chosen from a file, from values, from the project; it is left out on purpose | matching calls; origin and, for a generic one, that word are shown | R, C, L: "from its value" | unit | R42, R43 |
+| T-CIRCUITUI-10 | a component | its details are opened; a model is chosen from a file, from values, from the project; it is left out on purpose | matching calls; origin and, for a generic one, that word are shown | R, C, L: "from its value"; a MOSFET, whose form says what the model always leaves out | unit | R42, R43, A458 |
 | T-CIRCUITUI-11 | simulation is open | a net or a pin is clicked | its voltage or current is added to the curves; clicked again it is taken away | simulation closed: selected as usual | unit | R47, A332 |
 | T-CIRCUITUI-12 | a model whose pins do not match | the table of pins is filled in | it can be confirmed only when complete; clear pairs are filled in already | | unit | R42, A320 |
 | T-CIRCUITUI-13 | a part of the library whose model cannot be used | placed in the schematic | it is there without the model; the message bar says so, and "Show why" lists the reason, the file and the line | placed twice: said twice | unit | R42, R43, A415 |
+| T-CIRCUITUI-14 | a component whose model belongs to an older value | its details are opened | they say for which value the model was chosen, and a click keeps it for the new one | as long as that is open, the model is not offered to others of the same value | unit | R42, R43, A456 |
 
 ## PanelsUI
 | ID | Given | When | Then | Probes | Level | Covers |

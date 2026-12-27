@@ -15,6 +15,7 @@ const SPELLED: Record<string, string> = {
   p: "P-channel",
   push_pull: "Push-pull",
   base_emitter_voltage: "Base-emitter voltage",
+  gate_drain_charge: "Gate-drain charge",
   is_closed: "Closed",
 };
 

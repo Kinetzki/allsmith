@@ -20,8 +20,10 @@ use crate::bench::{Bench, at_rest};
 fn model(kind: &str) -> SimulationModel {
     let mut model = models_from_values().into_iter().find(|model| model.name == kind).unwrap();
     // Without one, nothing slows it down.
-    if let Behavior::DataSheet(DataSheet::Mosfet { input_capacitance, .. }) = &mut model.behavior {
-        *input_capacitance = None;
+    if let Behavior::DataSheet(DataSheet::Mosfet { input_capacitance, gate_drain_charge, drain_voltage, .. }) =
+        &mut model.behavior
+    {
+        (*input_capacitance, *gate_drain_charge, *drain_voltage) = (None, None, None);
     }
     model
 }
@@ -52,7 +54,7 @@ fn circuit(parts: &[(&str, &str, &[&str])]) -> Sample {
         let mut copies = matching_pins(&model, symbol).unwrap();
         // The second half of an op-amp is not used.
         copies.truncate(1);
-        Arc::make_mut(component).simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+        Arc::make_mut(component).simulation = Some(ComponentSimulation::given(model.id, copies));
         if !sample.simulation_models.iter().any(|known| known.id == model.id) {
             sample.simulation_models.push(model);
         }

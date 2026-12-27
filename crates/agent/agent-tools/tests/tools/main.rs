@@ -15,6 +15,7 @@ mod examples;
 mod exchange;
 mod invalid_input;
 mod long_replies;
+mod old_models;
 mod parts;
 mod problems;
 mod projects;

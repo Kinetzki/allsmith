@@ -127,11 +127,14 @@ const areErrors = (details: unknown): details is { total: number; problems: Prob
 export const informExported = (path: string) => inform(`Exported to ${path}`);
 
 /** Says as well what a part has taken along. */
-export function informAdded({ names, simulation_model, models_differ }: AddedParts): void {
+export function informAdded({ names, simulation_model, models_differ, model_of_old_value }: AddedParts): void {
   const added = `${names.join(" and its footprint ")} ${names.length > 1 ? "are" : "is"} in your library now`;
   if (models_differ) {
     const why = "without a simulation model, because its components have different ones";
     warn(`${added}, but ${why}. To keep a model, add its component instead.`);
+  } else if (model_of_old_value) {
+    const why = "without its simulation model, because that was chosen for another value";
+    warn(`${added}, but ${why}. If it fits, keep it in the details of the component and add the part again.`);
   } else {
     inform(simulation_model ? `${added}, with the simulation model ${simulation_model}.` : `${added}.`);
   }

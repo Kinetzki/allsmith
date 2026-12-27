@@ -9,7 +9,10 @@ use allsmith_doc_model::Command;
 use allsmith_electronics_model::{
     CircuitEdit, Component, ComponentSimulation, Details, Label, LabelId, Measurand, NetName, Page, PinKind, PinRow,
     Place, Point, SavedSetup, SymbolEdit, TestSetup, Turn, Variation, Wire, WireId, matching_pins,
-    testing::simulating::{diode, models_from_values},
+    testing::{
+        Sample,
+        simulating::{diode, models_from_values},
+    },
 };
 use allsmith_ids::{ComponentId, PageId, TestSetupId};
 use allsmith_session::{Actor, ChangeRequest, ErrorCode};
@@ -134,17 +137,55 @@ fn t_simjob_06_a_result_is_outdated_when_a_simulation_would_bring_another_one() 
     assert!(is_outdated(), "now there is nothing to simulate");
 }
 
-#[test]
-fn t_simjob_06_a_result_is_outdated_when_a_part_that_it_names_gets_another_reference() {
+/// The LED `D1` from `OUT` to `GND` besides what the sample has.
+fn with_led() -> Sample {
     let mut sample = sample();
     sample.symbols.push(Arc::new(diode()));
     let mut sample = sample.with("D", &["D1"]).connect("OUT", &[("D1", "2")]).connect("GND", &[("D1", "1")]);
     let model = models_from_values().into_iter().find(|model| model.name == "led").unwrap();
     let copies = matching_pins(&model, &diode()).unwrap();
     let component = Arc::make_mut(sample.circuit.components.last_mut().unwrap());
-    component.simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+    component.value = "Red".into();
+    component.simulation = Some(ComponentSimulation::given(model.id, copies));
     sample.simulation_models.push(Arc::new(model));
-    let bench = Bench::with(sample, Arc::new(SimulatorProgram::beside_current_exe().unwrap()));
+    sample
+}
+
+#[test]
+fn t_simjob_06_a_result_is_outdated_when_a_part_with_a_model_gets_another_value_or_its_model_again() {
+    let sample = with_led();
+    let led = Component::clone(sample.circuit.by_reference("D1").unwrap());
+    let bench = Bench::with(sample, Arc::new(FakeSimulator::at_rest(&[4.5, 5.0])));
+    let setup = save(&bench, at_rest());
+    let set_value = |value: &str| {
+        let details = Details { value: value.into(), ..led.details() };
+        bench.change(vec![CircuitEdit::SetDetails { component: led.id, details }]);
+    };
+    let is_outdated = || results(&bench, setup).is_outdated;
+    // For which value the model was chosen, and which one the part has.
+    let rests_on = || {
+        let old = simulate(&bench, Actor::User, setup).rests_on.old_models.into_iter();
+        old.map(|old| (old.part.reference, old.for_value, old.value)).collect::<Vec<_>>()
+    };
+    let named = |value: &str| vec![("D1".to_owned(), "Red".to_owned(), value.to_owned())];
+
+    assert_eq!(rests_on(), []);
+    set_value("Blue");
+    assert!(is_outdated(), "it says nothing about the model of a red one");
+    assert_eq!(rests_on(), named("Blue"));
+    assert!(!is_outdated());
+    set_value("Green");
+    assert!(is_outdated(), "it tells of a blue one");
+    assert_eq!(rests_on(), named("Green"));
+    bench.change(vec![CircuitEdit::SetSimulation { components: vec![led.id], simulation: led.simulation.clone() }]);
+    assert!(is_outdated(), "it doubts a model that is meant");
+    assert_eq!(rests_on(), []);
+    assert!(!is_outdated());
+}
+
+#[test]
+fn t_simjob_06_a_result_is_outdated_when_a_part_that_it_names_gets_another_reference() {
+    let bench = Bench::with(with_led(), Arc::new(SimulatorProgram::beside_current_exe().unwrap()));
     let rename = |from: &str, to: &str| {
         let circuit = Arc::clone(&bench.session.view().circuit(bench.circuit).unwrap().circuit);
         let Component { id, value, footprint, fitted, presence, fields, .. } =

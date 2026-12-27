@@ -22,6 +22,8 @@ const TOLERANCE: f64 = 0.0011;
 /// KiCad has nothing like these.
 const OURS_ALONE: [BoardRule; 4] =
     [BoardRule::NotPlaced, BoardRule::OutsideBoard, BoardRule::AreaNotFilled, BoardRule::BrokenLink];
+/// Here all holes of a component under another one are one problem, so they are compared by component.
+const OF_HOLES: [BoardRule; 2] = [BoardRule::PthInsideCourtyard, BoardRule::NpthInsideCourtyard];
 
 #[derive(Deserialize)]
 struct Checked {
@@ -69,9 +71,13 @@ fn of_kicad(problems: Vec<Problem>, ours: &Problems) -> Problems {
     let mut found = Problems::new();
     for Problem { rule, items, measured } in problems {
         let is_known = BoardRule::ALL.iter().any(|known| known.key() == rule);
-        // For a pair of items KiCad speaks of the copper and once more of a hole in it. Here that is one problem.
-        let is_said =
-            rule == BoardRule::HoleClearance.key() && ours.keys().any(|(other, pair)| *other != rule && *pair == items);
+        // For a pair of items KiCad speaks of the copper and once more of a hole in it, or of the courtyards and once
+        // more of the holes in them. Here that is one problem.
+        let is_said = if OF_HOLES.iter().any(|of_holes| of_holes.key() == rule) {
+            ours.contains_key(&(BoardRule::CourtyardsOverlap.key().to_owned(), items.clone()))
+        } else {
+            rule == BoardRule::HoleClearance.key() && ours.keys().any(|(other, pair)| *other != rule && *pair == items)
+        };
         if is_known && !is_said {
             add(&mut found, rule, items, measured);
         }
@@ -88,7 +94,11 @@ fn of_allsmith(state: &BoardState, first: [i64; 2]) -> (Problems, BTreeMap<Strin
         if problem.rule == BoardRule::UnconnectedItems {
             *open.entry(sheet.net(problem.items[0])).or_default() += 1;
         } else {
-            let items = problem.items.iter().map(|item| sheet.name(*item)).collect();
+            let named = |item: &BoardItem| match item.owner().filter(|_| OF_HOLES.contains(&problem.rule)) {
+                Some(owner) => sheet.name(BoardItem::Footprint(owner)),
+                None => sheet.name(*item),
+            };
+            let items = problem.items.iter().map(named).collect();
             add(&mut found, problem.rule.key().to_owned(), items, problem.sizes.map(|sizes| sizes.measured.mm()));
         }
     }

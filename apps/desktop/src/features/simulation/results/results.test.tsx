@@ -5,7 +5,7 @@ import type { Basis, Measured, UnreadTolerance } from "../../../shared/contract"
 import { Measurements } from "./Measurements";
 import { ResultBasis } from "./ResultBasis";
 
-const SOUND: Basis = { zero: "GND", left_out: [], models: [], held: [], nothing_to_simulate: 0 };
+const SOUND: Basis = { zero: "GND", left_out: [], models: [], held: [], nothing_to_simulate: 0, old_models: [] };
 const DOUBTFUL: Basis = {
   ...SOUND,
   left_out: [
@@ -44,6 +44,37 @@ describe("ResultBasis", () => {
     expect(show.toComponent).toHaveBeenLastCalledWith("q1");
     choose("1 held net", "SDA");
     expect(show.toNet).toHaveBeenLastCalledWith("SDA");
+  });
+
+  it("T-SIMUI-13: says what a model lacks, for each component that has it", () => {
+    const part = (reference: string) => ({ component: reference.toLowerCase(), reference });
+    const show = showBasis({
+      ...SOUND,
+      models: [
+        { name: "AO3400A", origin: "data_sheet", lacks: "its charge", components: [part("Q1"), part("Q3")] },
+        { name: "CSD18510Q5B", origin: "data_sheet", components: [part("Q2")] },
+      ],
+    });
+    expect(screen.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["1 incomplete model"]);
+    choose("1 incomplete model", "Q1 lacks its charge");
+    expect(show.toComponent).toHaveBeenLastCalledWith("q1");
+    choose("1 incomplete model", "Q3 lacks its charge");
+    expect(show.toComponent).toHaveBeenLastCalledWith("q3");
+  });
+
+  it("T-SIMUI-14: names the components that got another value after their model, with a way to each", () => {
+    const older = { model: "Fast diode", for_value: "1N4148" };
+    const show = showBasis({
+      ...SOUND,
+      old_models: [
+        { component: "d1", reference: "D1", ...older, value: "SS34" },
+        { component: "d2", reference: "D2", ...older, value: "" },
+      ],
+    });
+    choose("2 models of old values", "D1: Fast diode was chosen for 1N4148, not for SS34");
+    expect(show.toComponent).toHaveBeenLastCalledWith("d1");
+    choose("2 models of old values", "D2: Fast diode was chosen for 1N4148");
+    expect(show.toComponent).toHaveBeenLastCalledWith("d2");
   });
 
   it("T-SIMUI-11: names tolerances that cannot be read, with a way to each", () => {

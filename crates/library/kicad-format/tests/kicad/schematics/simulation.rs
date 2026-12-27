@@ -54,7 +54,7 @@ fn component<'p>(project: &'p KicadProject, reference: &str) -> &'p Component {
 
 /// The model of a component, and which pins it has there.
 fn model<'p>(project: &'p KicadProject, reference: &str) -> (&'p SimulationModel, &'p [ModelCopy]) {
-    let Some(ComponentSimulation::Model { model, copies }) = &component(project, reference).simulation else {
+    let Some(ComponentSimulation::Model { model, copies, .. }) = &component(project, reference).simulation else {
         panic!("{reference} has no model");
     };
     (project.models.iter().find(|known| known.id == *model).unwrap(), copies)

@@ -4,7 +4,7 @@ use std::{path::Path, sync::Arc};
 
 use allsmith_doc_model::{CircuitId, Command, SymbolId};
 use allsmith_electronics_model::{
-    Circuit, CircuitEdit, ComponentSimulation, Footprint, LibraryRef, ModelCopy, SimulationModel, Symbol,
+    Circuit, CircuitEdit, ComponentSimulation, Details, Footprint, LibraryRef, ModelCopy, SimulationModel, Symbol,
     testing::{
         Sample, chip,
         simulating::{diode, model_from_file},
@@ -85,11 +85,18 @@ fn model(name: &str) -> SimulationModel {
 /// `pins` are those of the component that are the anode and the cathode.
 fn given(model: &SimulationModel, pins: [&str; 2]) -> ComponentSimulation {
     let copy = ["A", "K"].into_iter().zip(pins).map(|(pin, number)| (pin.to_owned(), number.to_owned()));
-    ComponentSimulation::Model { model: model.id, copies: vec![ModelCopy::from_iter(copy)] }
+    ComponentSimulation::given(model.id, vec![ModelCopy::from_iter(copy)])
 }
 
 fn simulate(rig: &Rig, sample: &Sample, reference: &str, simulation: Option<ComponentSimulation>) {
     let edit = CircuitEdit::SetSimulation { components: vec![sample.id_of(reference)], simulation };
+    rig.user(vec![Command::EditCircuit { circuit: sample.circuit.id, edits: vec![edit] }]).unwrap();
+}
+
+fn set_value(rig: &Rig, sample: &Sample, reference: &str, value: &str) {
+    let component = sample.id_of(reference);
+    let before = rig.session.snapshot().project.circuits[0].component(component).unwrap().details();
+    let edit = CircuitEdit::SetDetails { component, details: Details { value: value.into(), ..before } };
     rig.user(vec![Command::EditCircuit { circuit: sample.circuit.id, edits: vec![edit] }]).unwrap();
 }
 
@@ -99,10 +106,14 @@ fn component(sample: &Sample, reference: &str) -> ProjectPart {
 
 /// Places a part as somebody does who has found it in the library.
 fn place(session: &Session, circuit: CircuitId, symbol: &LibraryRef) -> ChangeOutcome {
+    place_as(session, circuit, symbol, None)
+}
+
+fn place_as(session: &Session, circuit: CircuitId, symbol: &LibraryRef, value: Option<&str>) -> ChangeOutcome {
     let new = NewComponent {
         symbol: symbol.clone(),
         reference: None,
-        value: None,
+        value: value.map(str::to_owned),
         footprint: None,
         unit: 1,
         page: None,
@@ -170,9 +181,8 @@ fn t_session_43_a_component_is_the_same_part_in_another_project_however_often_it
     let before = rig.session.snapshot();
     let name = LibraryRef::own("BAT54");
     let added = rig.session.add_to_library(Actor::User, component(&sample, "D1"), false).unwrap();
-    let expected =
-        AddedParts { names: vec![name.clone()], simulation_model: Some("BAT54".into()), models_differ: false };
-    assert_eq!(added, expected);
+    let simulation_model = Some("BAT54".into());
+    assert_eq!(added, AddedParts { names: vec![name.clone()], simulation_model, ..AddedParts::default() });
     assert_eq!(rig.session.snapshot().revision, before.revision, "the project stays as it is");
 
     let other = other_project(rig.library.clone());
@@ -260,7 +270,7 @@ fn t_session_43_a_symbol_takes_the_model_along_that_all_its_components_have() {
     let (symbol, name) = (ProjectPart::Symbol { symbol: sample.symbol("D").id }, LibraryRef::own("D"));
     let add = || rig.session.add_to_library(Actor::User, symbol, true).unwrap();
     let kept = || rig.library.simulation(&name).unwrap().model;
-    let differ = AddedParts { names: vec![name.clone()], simulation_model: None, models_differ: true };
+    let differ = AddedParts { names: vec![name.clone()], models_differ: true, ..AddedParts::default() };
     assert_eq!((add(), kept()), (differ.clone(), None));
 
     simulate(&rig, &sample, "D3", None);
@@ -313,4 +323,51 @@ fn t_session_43_a_model_of_the_library_needs_the_pins_that_it_was_made_for() {
     assert_eq!(place(&rig.session, sample.circuit.id, &name).left_out, [missing]);
     let project = &rig.session.snapshot().project;
     assert_eq!(project.circuits[0].by_reference("D6").unwrap().simulation, None);
+}
+
+#[test]
+fn t_session_48_a_component_goes_without_a_model_of_another_value_until_it_is_said_to_fit() {
+    let (rig, sample) = with_diodes();
+    let (diode, name) = (component(&sample, "D1"), LibraryRef::own("SS34"));
+    set_value(&rig, &sample, "D1", "SS34");
+    let added = rig.session.add_to_library(Actor::User, diode, false).unwrap();
+    let expected = AddedParts { names: vec![name.clone()], model_of_old_value: true, ..AddedParts::default() };
+    assert_eq!(added, expected);
+    assert_eq!(rig.library.simulation(&name), Ok(PartSimulation::default()));
+
+    simulate(&rig, &sample, "D1", Some(given(&sample.simulation_models[0], ["2", "1"])));
+    let added = rig.session.add_to_library(Actor::User, diode, true).unwrap();
+    let simulation_model = Some("BAT54".into());
+    assert_eq!(added, AddedParts { names: vec![name.clone()], simulation_model, ..AddedParts::default() });
+    assert_eq!(rig.library.simulation(&name).unwrap().model.unwrap().model.name, "BAT54");
+}
+
+#[test]
+fn t_session_48_a_symbol_goes_by_those_of_its_components_that_have_a_model_of_their_own_value() {
+    let (rig, sample) = with_diodes();
+    let (symbol, name) = (ProjectPart::Symbol { symbol: sample.symbol("D").id }, LibraryRef::own("D"));
+    let add = || rig.session.add_to_library(Actor::User, symbol, true).unwrap();
+    let nothing = AddedParts { names: vec![name.clone()], ..AddedParts::default() };
+
+    set_value(&rig, &sample, "D3", "SS34");
+    assert_eq!(add(), AddedParts { simulation_model: Some("BAT54".into()), ..nothing.clone() }, "D1 and D2 agree");
+    for reference in ["D1", "D2"] {
+        set_value(&rig, &sample, reference, "SS34");
+    }
+    assert_eq!(add(), AddedParts { model_of_old_value: true, ..nothing });
+    assert_eq!(rig.library.simulation(&name).unwrap().model, None);
+}
+
+#[test]
+fn t_session_48_a_part_of_the_library_that_is_placed_with_another_value_is_marked_from_the_start() {
+    let (rig, sample) = with_diodes();
+    let name = LibraryRef::own("BAT54");
+    rig.session.add_to_library(Actor::User, component(&sample, "D1"), false).unwrap();
+    for (value, expected) in [(None, None), (Some("bat54"), None), (Some("SS34"), Some("BAT54"))] {
+        assert_eq!(place_as(&rig.session, sample.circuit.id, &name, value).left_out, []);
+        let project = &rig.session.snapshot().project;
+        let placed = project.circuits[0].components.last().unwrap();
+        assert_eq!(placed.simulation_model(), Some(sample.simulation_models[0].id), "{value:?}");
+        assert_eq!((&*placed.value, placed.value_of_model()), (value.unwrap_or("BAT54"), expected));
+    }
 }

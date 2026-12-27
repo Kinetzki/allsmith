@@ -5,8 +5,14 @@ use std::sync::Arc;
 use allsmith_doc_model::Project;
 use allsmith_electronics_builder::{ElectronicsState, SolveSketch, accepted_in_circuit, accepted_on_board, update};
 use allsmith_electronics_model::{
-    CopperLayer, Point, Track,
-    testing::{Sample, track},
+    CircuitEdit, ComponentSimulation, CopperLayer, Details, Point, Track,
+    apply::edited_circuit,
+    matching_pins,
+    testing::{
+        Sample,
+        simulating::{diode, model_from_file},
+        track,
+    },
 };
 use allsmith_electronics_state::{BoardRule, BoardState, CircuitRule, CircuitState};
 
@@ -20,6 +26,7 @@ fn project(sample: &Sample) -> Project {
     project.circuits.push(Arc::new(sample.circuit.clone()));
     project.symbols.clone_from(&sample.symbols);
     project.footprints.clone_from(&sample.footprints);
+    project.simulation_models.clone_from(&sample.simulation_models);
     project
 }
 
@@ -104,4 +111,51 @@ fn t_erc_06_an_accepted_problem_counts_again_when_a_pin_of_it_gets_another_net()
     assert_eq!(elsewhere.note.as_deref(), Some(NOTE), "a change somewhere else");
     let another = changed(&|sample| sample.connect("B", &[("R1", "1")]));
     assert_eq!((&another.items, another.note), (&problem.items, None), "the same pin on another net");
+}
+
+#[test]
+fn t_erc_07_an_accepted_warning_about_a_model_counts_again_when_the_value_changes_again() {
+    let mut sample = Sample::new();
+    sample.symbols.push(diode().into());
+    sample.simulation_models.push(model_from_file("1N4148", &["A", "K"], &["*"]).into());
+    let sample = sample.with("D", &["D1"]);
+    let (id, model) = (sample.id_of("D1"), &sample.simulation_models[0]);
+    let given = ComponentSimulation::given(model.id, matching_pins(model, sample.symbol("D")).unwrap());
+    let edit = |project: &mut Project, edit: CircuitEdit| {
+        let circuit = edited_circuit(&project.circuits[0], project.catalog(), &[edit]).unwrap();
+        project.circuits[0] = Arc::new(circuit);
+    };
+    let set_value = |project: &mut Project, value: &str| {
+        let details = Details { value: value.into(), ..project.circuits[0].component(id).unwrap().details() };
+        edit(project, CircuitEdit::SetDetails { component: id, details });
+    };
+    let give_model = |project: &mut Project| {
+        let simulation = Some(given.clone());
+        edit(project, CircuitEdit::SetSimulation { components: vec![id], simulation });
+    };
+    let mut state = ElectronicsState::default();
+    let mut warning = |project: &Project| {
+        state = update(project, &state, NO_SKETCHES);
+        let circuit = Arc::clone(&state.circuits[&project.circuits[0].id]);
+        let found = circuit.problems.iter().find(|problem| problem.rule == CircuitRule::ModelOfOldValue).cloned();
+        (circuit, found)
+    };
+
+    let mut project = project(&sample);
+    set_value(&mut project, "1N4148");
+    give_model(&mut project);
+    assert_eq!(warning(&project).1, None);
+    set_value(&mut project, "SS34");
+    let (circuit, Some(problem)) = warning(&project) else { panic!("it is still the old part") };
+    let accepted = accepted_in_circuit(&circuit, &problem, NOTE.into());
+    Arc::make_mut(&mut project.circuits[0]).accepted.push(Arc::new(accepted));
+    let mut note = |project: &Project| warning(project).1.expect("it is still the old part").note;
+    assert_eq!(note(&project).as_deref(), Some(NOTE));
+    set_value(&mut project, "BAT54");
+    assert_eq!(note(&project), None, "nobody has accepted that for this part");
+    set_value(&mut project, "SS34");
+    assert_eq!(note(&project).as_deref(), Some(NOTE), "this was accepted");
+
+    give_model(&mut project);
+    assert_eq!(warning(&project).1, None, "nothing but the simulation is another one now");
 }

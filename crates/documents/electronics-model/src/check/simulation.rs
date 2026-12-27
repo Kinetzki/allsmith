@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, sync::Arc};
 
-use allsmith_doc_checks::{Check, Within, ensure, invalid, name, unique_ids};
+use allsmith_doc_checks::{Check, Within, ensure, invalid, name, text, unique_ids};
 
 use super::values::at_most;
 use crate::{
@@ -39,7 +39,8 @@ fn model_text(text: &ModelText) -> Check {
 }
 
 pub(super) fn component_simulation(simulation: &ComponentSimulation) -> Check {
-    let ComponentSimulation::Model { copies, .. } = simulation else { return Ok(()) };
+    let ComponentSimulation::Model { copies, for_value, .. } = simulation else { return Ok(()) };
+    for_value.as_ref().map_or(Ok(()), |value| text("for_value", value))?;
     ensure(!copies.is_empty(), "copies", "must hold at least one copy of the model")?;
     at_most("copies of a simulation model", copies.len(), MAX_UNITS)?;
     for (index, copy) in copies.iter().enumerate() {

@@ -129,15 +129,16 @@ function asPart({ symbols, footprints }: Project, component: Component): Circuit
   return value && value !== symbol.value ? { ...symbol, name: value, value, footprint } : { ...symbol, footprint };
 }
 
-/** A symbol has the one that all its components have. */
-function modelOf(project: Project, part: ProjectPart): Pick<AddedParts, "simulation_model" | "models_differ"> {
+/** A symbol has the one that all its components have. One that was chosen for another value does not count (A457). */
+function modelOf(project: Project, part: ProjectPart): Omit<AddedParts, "names"> {
   const isMeant = ({ id, symbol }: Component) =>
     part.type === "component" ? id === part.component : part.type === "symbol" && symbol === part.symbol;
-  const given = componentsOf(project)
+  const all = componentsOf(project)
     .filter(isMeant)
     .flatMap(({ simulation }) => (simulation?.type === "model" ? [simulation] : []));
+  const given = all.filter(({ for_value }) => !for_value);
   const [first] = given;
   const models_differ = given.some((other) => JSON.stringify(other) !== JSON.stringify(first));
   const model = first && !models_differ ? find(project.simulation_models, first.model).name : null;
-  return { simulation_model: model, models_differ };
+  return { simulation_model: model, models_differ, model_of_old_value: !first && all.length > 0 };
 }

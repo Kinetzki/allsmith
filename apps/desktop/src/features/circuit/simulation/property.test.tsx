@@ -203,6 +203,45 @@ describe("T-CIRCUITUI-10: other components of the same kind", () => {
   });
 });
 
+describe("T-CIRCUITUI-14: a simulation model that was chosen for an older value", () => {
+  const doubt = () => document.querySelector(".ci-doubt")?.textContent;
+  const buttons = () => [...document.querySelectorAll(".ci-model-actions button")].map(({ textContent }) => textContent);
+  const CHOSEN_FOR_RED = "This model was chosen for the value red";
+
+  it("is named with both values, until a click keeps it for the new one", async () => {
+    const { fake } = await openPart(D1);
+    expect(doubt()).toBeUndefined();
+    await enter("Value", "SS34");
+    expect([shownSimulation()[0], doubt()]).toEqual(["Red LED", `${CHOSEN_FOR_RED}, not for SS34.`]);
+    await submit("Keep this model");
+    await settle();
+    expect([doubt(), simulationOf(fake, D1)]).toEqual([undefined, isModel(RED, AS_LED)]);
+    expect(fake.applied.map(({ label }) => label)).toEqual(["Keep simulation model"]);
+    await act(undo);
+    expect(doubt()).toBe(`${CHOSEN_FOR_RED}, not for SS34.`);
+  });
+
+  it("is not in doubt any more when the old value comes back or another model is chosen", async () => {
+    await openPart(D1);
+    await enter("Value", "");
+    expect(doubt()).toBe(`${CHOSEN_FOR_RED}.`);
+    await enter("Value", "red");
+    expect(doubt()).toBeUndefined();
+    await enter("Value", "green");
+    await chooseSimulation("Green LED");
+    expect([shownSimulation()[0], doubt()]).toEqual(["Green LED", undefined]);
+  });
+
+  it("is offered to others of the same value only after it is kept", async () => {
+    await openPart(D1, othersWith({ value: "SS34" }));
+    await enter("Value", "SS34");
+    expect(buttons()).toEqual(["Keep this model", "Change values…", "Add to own library"]);
+    await submit("Keep this model");
+    await settle();
+    expect(buttons()).toEqual(["Change values…", "Also for D2", "Add to own library"]);
+  });
+});
+
 describe("T-LIBRARYUI-03: a component in the user's own library", () => {
   function heard() {
     const onAdded = vi.fn<(added: AddedParts) => void>();
@@ -219,7 +258,7 @@ describe("T-LIBRARYUI-03: a component in the user's own library", () => {
     await submit("Add to own library");
     const sent = fake.calls.filter(({ command }) => command === "library_add").map(({ args }) => args);
     expect(sent).toEqual([{ part: { type: "component", circuit: CIRCUIT.id, component: part }, replace: false }]);
-    expect(told).toEqual([[{ ...added, models_differ: false }]]);
+    expect(told).toEqual([[{ ...added, models_differ: false, model_of_old_value: false }]]);
     expect(fake.applied).toEqual([]);
   });
 

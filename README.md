@@ -8,7 +8,7 @@ Allsmith is a CAD program for Windows in which you and an AI agent design mechan
 
 ![A simulated power supply: its voltages over time, and a regulator that gives off more heat than allowed](docs/images/simulation.png)
 
-**State:** version 0.3.0 has everything described here, but there is no download yet, so you [build it yourself](#build-it). It is not ready for production use: [three known problems](docs/design/circuit-simulation.md#12-open-questions-and-next-steps) make its output wrong without a warning. Check a board in KiCad before you order it.
+**State:** version 0.3.0 has everything described here, but there is no download yet, so you [build it yourself](#build-it). Allsmith is new, and it does not know yet whether copper is thick and wide enough for its current. Check a board in KiCad, and its currents by hand, before you order it.
 
 ## What it can do
 

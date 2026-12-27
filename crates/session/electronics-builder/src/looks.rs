@@ -50,7 +50,7 @@ pub fn on_pages(state: &CircuitState, wanted: &HashSet<PageItem>) -> HashMap<Pag
     for component in state.circuit.components.iter().filter(|component| owners.contains(&component.id)) {
         for place in &component.units {
             let item = PageItem::Unit { component: component.id, unit: place.unit };
-            add(item, format!("{} {}", component.symbol, of_unit(component, place.unit)));
+            add(item, format!("{} {}{}", component.symbol, of_unit(component, place.unit), of_old_model(component)));
         }
         let units = state.symbol_of(component).into_iter().flat_map(|symbol| symbol.units.iter().zip(1..));
         for (pin, unit) in units.flat_map(|(own, unit)| own.pins.iter().map(move |pin| (pin, unit))) {
@@ -143,6 +143,12 @@ fn of_pad(pad: &PlacedPad) -> String {
 fn of_unit(component: &Component, unit: u16) -> String {
     let place = component.units.iter().find(|place| place.unit == unit);
     place.map(|at| format!("{} {} {:?} {}", at.page, point(at.at), at.turn, at.mirrored)).unwrap_or_default()
+}
+
+/// Nothing as long as its simulation model belongs to its value, so that files from before stay as they are (A456).
+fn of_old_model(component: &Component) -> String {
+    let old = component.simulation_model().zip(component.value_of_model());
+    old.map(|(model, first)| format!(" {model} {first}|{}", component.value)).unwrap_or_default()
 }
 
 fn of_pin(pin: &Pin) -> String {

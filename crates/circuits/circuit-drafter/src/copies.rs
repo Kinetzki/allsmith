@@ -79,7 +79,7 @@ impl<'a, P: Parts> Copies<'a, P> {
         }
         let simulation = self.library.simulation(symbol).map(|(model, copies)| {
             let model = SimulationModel { id: SimulationModelId::new(), ..model };
-            ComponentSimulation::Model { model: self.shelf.take_simulation_model(model).id, copies }
+            ComponentSimulation::given(self.shelf.take_simulation_model(model).id, copies)
         });
         self.known_simulations.insert(symbol.clone(), simulation.clone());
         simulation

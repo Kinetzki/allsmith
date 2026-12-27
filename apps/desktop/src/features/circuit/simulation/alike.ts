@@ -1,8 +1,8 @@
 import type { Circuit, Component, ComponentSimulation, Project } from "../../../shared/contract";
 
-/** Those with the same symbol and value that are simulated in another way (A321). */
+/** Those with the same symbol and value that are simulated in another way (A321). A model in doubt is for none of them. */
 export function othersAlike({ components }: Circuit, { id, symbol, value, simulation }: Component): Component[] {
-  if (!simulation) return [];
+  if (!simulation || (simulation.type === "model" && simulation.for_value)) return [];
   const isAlike = (one: Component) => one.id !== id && one.symbol === symbol && one.value.trim() === value.trim();
   const chosen = JSON.stringify(simulation);
   return components.filter((one) => isAlike(one) && JSON.stringify(one.simulation) !== chosen);

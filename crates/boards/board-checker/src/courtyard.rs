@@ -5,6 +5,7 @@ use allsmith_electronics_state::{BoardState, FootprintOwner, PlacedFootprint};
 
 use crate::{
     lines::{Line, lines, meeting},
+    off_limits::OffLimits,
     overlap::overlap,
 };
 
@@ -48,6 +49,11 @@ impl Courtyard {
 
     pub fn shares_with(&self, rings: &[Path], least: f64) -> Option<Point> {
         overlap(&self.rings, rings).filter(|shared| shared.thickness > least).map(|shared| shared.at)
+    }
+
+    /// What others have to stay out of.
+    pub fn room(&self) -> Option<OffLimits> {
+        OffLimits::within(self.rings.clone())
     }
 }
 

@@ -38,6 +38,18 @@ const pages = (...all: Page[]) => (project: Project) => {
 const sized = (size: Size) => pages(page(ITEMS.mainPage, "Main", { size }), page(ITEMS.powerPage, "Power"));
 const changedPage = (change: object) => ({ type: "change_page", page: ITEMS.mainPage, ...change });
 
+describe("T-CIRCUITUI-05: a web view whose scrolling answers with a promise", () => {
+  it("opens one page after the other", async () => {
+    await open(CIRCUIT);
+    expect(nav().scrollIntoView()).toBeInstanceOf(Promise);
+    for (const name of ["Power", "Main"]) {
+      fireEvent.click(tab(name));
+      await settle();
+      expect(openTab()).toBe(name);
+    }
+  });
+});
+
 describe("T-CIRCUITUI-01: adding pages", () => {
   it("opens the new one, as large as the last, with one change that undo takes back", async () => {
     const { fake } = await open(CIRCUIT, pages(page(ITEMS.mainPage, "Main"), page(ITEMS.powerPage, "Power", { size: [420, 594] })));

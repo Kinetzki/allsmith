@@ -130,6 +130,25 @@ describe("T-CIRCUITUI-10: a simulation model from the values of a data sheet", (
     expect(choicesOf(screen.getByLabelText("Output"))).toEqual([["", "Open collector"], ["", "Push-pull"]]);
   });
 
+  it("says of a MOSFET what the model leaves out, always and without some of the values", async () => {
+    await askForValues();
+    fill("Kind of part", "MOSFET");
+    expect(noteAt("Kind of part")).toBe(
+      "Its diode stores no charge, there is no capacitance between drain and source, and the resistance inside its " +
+        "gate (Rg) is missing. So how far a fast edge at its drain lifts its gate is a rough estimate even with the " +
+        "gate-drain charge: mostly too much, by up to three times, but too little where Rg is not small beside the " +
+        "resistor at the gate.",
+    );
+    expect(inputs().slice(-3)).toEqual([
+      ["Input capacitance", "Optional, for example 630 pF"],
+      ["Gate-drain charge", "Optional, for example 1.8 nC"],
+      ["Drain voltage", "Optional, for example 15 V"],
+    ]);
+    expect(noteAt("Gate-drain charge")).toContain("Without it, the transistor switches too fast");
+    fill("Kind of part", "LED");
+    expect(noteAt("Kind of part")).toBeNull();
+  });
+
   it("keeps what two kinds of parts have in common", async () => {
     await askForValues();
     fill("Kind of part", "Diode");

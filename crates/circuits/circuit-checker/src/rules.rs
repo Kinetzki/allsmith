@@ -5,6 +5,7 @@ mod footprints;
 mod grid;
 mod grounds;
 mod labels;
+mod old_models;
 mod same_net;
 mod similar;
 mod split_pins;
@@ -26,4 +27,5 @@ pub fn check(survey: &Survey, findings: &mut Findings) {
     grid::check(survey, findings);
     units::check(survey, findings);
     footprints::check(survey, findings);
+    old_models::check(survey, findings);
 }

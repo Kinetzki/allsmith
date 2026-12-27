@@ -9,6 +9,7 @@ import type {
   SimulatedPart,
 } from "../../../shared/contract";
 import { AddToLibrary } from "../../../shared/flat/AddToLibrary";
+import { Icon } from "../../../shared/icons/Icon";
 import { backend } from "../../../shared/ipc/backend";
 import { usersOf } from "../../../shared/model/usage";
 import { giveSimulationModel, useSession } from "../../../shared/state/session";
@@ -29,8 +30,9 @@ const LEFT_OUT = "left_out";
 const MODEL = "model:";
 const DATA_SHEET = "data_sheet";
 const FILE = "file";
-/** Has a button instead of an option. */
+/** These two have buttons instead of options. */
 const OTHERS_TOO = "others_too";
+const KEEP = "keep";
 
 /** What a component is in simulations, and everything that it can be instead. */
 export function SimulationProperty({ open, component }: { open: OpenPage; component: Component }) {
@@ -67,6 +69,8 @@ export function SimulationProperty({ open, component }: { open: OpenPage; compon
         return set([id], { type: "left_out" }, "Leave out of simulations");
       case OTHERS_TOO:
         return set(others.map((one) => one.id), simulation, "Set simulation model");
+      case KEEP:
+        return set([id], simulation, "Keep simulation model");
       case DATA_SHEET:
         return attempt(circuit.id, async () => {
           setQuestion({ type: "data_sheet", kinds: await backend.simulation.dataSheets() });
@@ -84,6 +88,8 @@ export function SimulationProperty({ open, component }: { open: OpenPage; compon
   const chosen = simulation === null ? USUAL : simulation.type === "left_out" ? LEFT_OUT : MODEL + simulation.model;
   const present = project.simulation_models.find((model) => MODEL + model.id === chosen);
   const hasValues = present?.behavior.origin === "data_sheet";
+  const olderValue = present && simulation?.type === "model" ? simulation.for_value : undefined;
+  const value = component.value.trim();
   return (
     <div>
       <Select
@@ -100,7 +106,21 @@ export function SimulationProperty({ open, component }: { open: OpenPage; compon
         error={refusal}
         onChange={choose}
       />
+      {olderValue && (
+        <p className="ui-chooser ci-doubt">
+          <Icon name="warning" size={14} />
+          <span>
+            This model was chosen for the value {olderValue}
+            {value && `, not for ${value}`}.
+          </span>
+        </p>
+      )}
       <div className="ui-chooser ci-model-actions">
+        {olderValue && (
+          <Button title="It fits the new value as well" onClick={() => choose(KEEP)}>
+            Keep this model
+          </Button>
+        )}
         {hasValues && <Button onClick={() => choose(DATA_SHEET)}>Change values…</Button>}
         {others.length > 0 && (
           <Button title="They have the same symbol and value" onClick={() => choose(OTHERS_TOO)}>

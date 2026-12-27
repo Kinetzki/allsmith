@@ -50,11 +50,8 @@ pub fn bipolar(polarity: Polarity, [gain, current, voltage]: [f64; 3]) -> Vec<St
     vec!["Q1 C B E Q".to_owned(), device("Q", kind, &values)]
 }
 
-pub fn mosfet(
-    channel: Channel,
-    [threshold, resistance, gate]: [f64; 3],
-    input_capacitance: Option<f64>,
-) -> Vec<String> {
+/// `of_gate` is its whole capacitance, and the part of that which lies between gate and drain.
+pub fn mosfet(channel: Channel, [threshold, resistance, gate]: [f64; 3], of_gate: Option<[f64; 2]>) -> Vec<String> {
     let (kind, sign) = match channel {
         Channel::N => ("NMOS", 1.0),
         Channel::P => ("PMOS", -1.0),
@@ -74,7 +71,13 @@ pub fn mosfet(
     ];
     let off = (OFF_TO_ON * resistance).min(MOST_OFF_RESISTANCE);
     let mut lines = vec!["M1 D G S S M".to_owned(), format!("R1 D S {off:e}")];
-    lines.extend(input_capacitance.map(|capacitance| format!("C1 G S {capacitance:e}")));
+    if let Some([whole, to_drain]) = of_gate {
+        lines.push(format!("C1 G S {:e}", whole - to_drain));
+        // A real one gets smaller as the drain rises, by another curve in each type. This one carries the same charge.
+        if to_drain > 0.0 {
+            lines.push(format!("C2 G D {to_drain:e}"));
+        }
+    }
     lines.push(device("M", kind, &values));
     lines
 }

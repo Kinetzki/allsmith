@@ -153,7 +153,7 @@ impl<'a> Draft<'a> {
             Err(_) | Ok(Found::Nothing | Found::Source(..)) if !is_simulated => return (None, None),
             Ok(Found::Nothing) => return (None, None),
             Ok(Found::ByValue) => (None, None),
-            Ok(Found::Model { model, copies }) => (Some(ComponentSimulation::Model { model, copies }), None),
+            Ok(Found::Model { model, copies }) => (Some(ComponentSimulation::given(model, copies)), None),
             Ok(Found::Source(drawn, ends)) => {
                 let source = DrawnSource { reference: self.reference.clone(), drawn, ends };
                 (Some(ComponentSimulation::LeftOut), Some(source))

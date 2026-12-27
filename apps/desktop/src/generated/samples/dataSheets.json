@@ -1,6 +1,7 @@
 [
   {
     "kind": "diode",
+    "hint": null,
     "pins": [
       "A",
       "K"
@@ -42,6 +43,7 @@
   },
   {
     "kind": "zener_diode",
+    "hint": null,
     "pins": [
       "A",
       "K"
@@ -75,6 +77,7 @@
   },
   {
     "kind": "led",
+    "hint": null,
     "pins": [
       "A",
       "K"
@@ -100,6 +103,7 @@
   },
   {
     "kind": "bipolar_transistor",
+    "hint": null,
     "pins": [
       "C",
       "B",
@@ -145,6 +149,7 @@
   },
   {
     "kind": "mosfet",
+    "hint": "Its diode stores no charge, there is no capacitance between drain and source, and the resistance inside its gate (Rg) is missing. So how far a fast edge at its drain lifts its gate is a rough estimate even with the gate-drain charge: mostly too much, by up to three times, but too little where Rg is not small beside the resistor at the gate",
     "pins": [
       "D",
       "G",
@@ -189,15 +194,32 @@
       {
         "name": "input_capacitance",
         "unit": "F",
-        "hint": "Of the gate",
+        "hint": "Of the gate, called Ciss",
         "is_optional": true,
         "usual": 6.3e-10,
+        "choices": []
+      },
+      {
+        "name": "gate_drain_charge",
+        "unit": "C",
+        "hint": "Called Qgd. Without it, the transistor switches too fast, and a fast edge at its drain does not lift its gate",
+        "is_optional": true,
+        "usual": 1.8e-9,
+        "choices": []
+      },
+      {
+        "name": "drain_voltage",
+        "unit": "V",
+        "hint": "With which that charge was measured, or the supply of the circuit if that is lower",
+        "is_optional": true,
+        "usual": 15.0,
         "choices": []
       }
     ]
   },
   {
     "kind": "op_amp",
+    "hint": null,
     "pins": [
       "IN+",
       "IN-",
@@ -266,6 +288,7 @@
   },
   {
     "kind": "comparator",
+    "hint": null,
     "pins": [
       "IN+",
       "IN-",
@@ -321,6 +344,7 @@
   },
   {
     "kind": "linear_regulator",
+    "hint": null,
     "pins": [
       "IN",
       "GND",
@@ -363,6 +387,7 @@
   },
   {
     "kind": "battery",
+    "hint": null,
     "pins": [
       "+",
       "-"
@@ -388,6 +413,7 @@
   },
   {
     "kind": "capacitor",
+    "hint": null,
     "pins": [
       "1",
       "2"
@@ -421,6 +447,7 @@
   },
   {
     "kind": "inductor",
+    "hint": null,
     "pins": [
       "1",
       "2"
@@ -446,6 +473,7 @@
   },
   {
     "kind": "switch",
+    "hint": null,
     "pins": [
       "1",
       "2"
@@ -471,6 +499,7 @@
   },
   {
     "kind": "fuse",
+    "hint": null,
     "pins": [
       "1",
       "2"

@@ -109,6 +109,17 @@
   gap: 4px;
 }
 
+.ci-doubt {
+  display: flex;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.ci-doubt > .ui-icon {
+  flex: none;
+  color: var(--warning);
+}
+
 .ci-asking {
   display: grid;
   gap: var(--gap-2);

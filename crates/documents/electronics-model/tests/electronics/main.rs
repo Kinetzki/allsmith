@@ -8,6 +8,7 @@ mod files;
 mod geometry;
 mod limits;
 mod motion;
+mod old_models;
 mod quantities;
 mod shelf;
 mod simulation;

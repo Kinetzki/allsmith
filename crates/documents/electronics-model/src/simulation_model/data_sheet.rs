@@ -2,15 +2,15 @@
 
 use std::ops::RangeInclusive;
 
-use allsmith_doc_checks::{Check, ensure};
+use allsmith_doc_checks::{Check, ensure, invalid};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::Quantity;
 
-/// In volts, amperes, ohms, farads, henries, hertz and seconds. Voltages and currents of a PNP or P-channel transistor
-/// are given without their sign.
+/// In volts, amperes, ohms, farads, henries, coulombs, hertz and seconds. Voltages and currents of a PNP or P-channel
+/// transistor are given without their sign.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 #[ts(export, export_to = "simulation/")]
@@ -50,16 +50,25 @@ pub enum DataSheet {
         collector_current: Quantity,
         base_emitter_voltage: Quantity,
     },
-    /// With the pins D, G and S.
+    /// With the pins D, G and S. Its diode stores no charge, there is no capacitance between drain and source, and the
+    /// resistance inside its gate (Rg) is missing. So how far a fast edge at its drain lifts its gate is a rough
+    /// estimate even with `gate_drain_charge`: mostly too much, by up to three times, but too little where Rg is not
+    /// small beside the resistor at the gate.
     Mosfet {
         channel: Channel,
         threshold_voltage: Quantity,
         on_resistance: Quantity,
         /// Between gate and source, with which that resistance was measured.
         gate_voltage: Quantity,
-        /// Of the gate.
+        /// Of the gate, called Ciss.
         #[serde(default)]
         input_capacitance: Option<Quantity>,
+        /// Between gate and drain, called Qgd. It needs `drain_voltage` and `input_capacitance`.
+        #[serde(default)]
+        gate_drain_charge: Option<Quantity>,
+        /// With which that charge was measured, or the supply of the circuit if that is lower.
+        #[serde(default)]
+        drain_voltage: Option<Quantity>,
     },
     /// With the pins IN+, IN-, V+, V- and OUT.
     OpAmp {
@@ -182,8 +191,16 @@ impl DataSheet {
                 let reason = format!("times zener_current must be below zener_voltage, which is {voltage}");
                 ensure(is_possible, "zener_resistance", &reason)
             }
-            Self::Mosfet { threshold_voltage, gate_voltage, .. } => {
-                above(("gate_voltage", gate_voltage), ("threshold_voltage", threshold_voltage))
+            Self::Mosfet {
+                threshold_voltage,
+                gate_voltage,
+                input_capacitance,
+                gate_drain_charge,
+                drain_voltage,
+                ..
+            } => {
+                above(("gate_voltage", gate_voltage), ("threshold_voltage", threshold_voltage))?;
+                check_gate_drain_charge(gate_drain_charge, drain_voltage, input_capacitance)
             }
             Self::OpAmp { supply_voltage, highest_output, lowest_output, .. } => {
                 above(("highest_output", highest_output), ("lowest_output", lowest_output))?;
@@ -191,6 +208,22 @@ impl DataSheet {
                 ensure(highest_output <= supply_voltage, "highest_output", &reason)
             }
             _ => Ok(()),
+        }
+    }
+
+    /// What these values leave out, and what that changes in a simulation. It ends a sentence that begins with
+    /// "It lacks" (A458).
+    pub fn lacks(&self) -> Option<&'static str> {
+        match self {
+            Self::Mosfet { input_capacitance: None, .. } => Some(
+                "every capacitance of its gate, so it switches at once, and a fast edge at its drain does not lift its \
+                 gate",
+            ),
+            Self::Mosfet { gate_drain_charge: None, .. } => Some(
+                "the charge between gate and drain, so it switches too fast, and a fast edge at its drain does not \
+                 lift its gate",
+            ),
+            _ => None,
         }
     }
 
@@ -216,13 +249,26 @@ impl DataSheet {
                 ("collector_current", collector_current, AboveZero),
                 ("base_emitter_voltage", base_emitter_voltage, AboveZero),
             ],
-            Self::Mosfet { channel: _, threshold_voltage, on_resistance, gate_voltage, input_capacitance } => {
+            Self::Mosfet {
+                channel: _,
+                threshold_voltage,
+                on_resistance,
+                gate_voltage,
+                input_capacitance,
+                gate_drain_charge,
+                drain_voltage,
+            } => {
                 let always = [
                     ("threshold_voltage", threshold_voltage, AboveZero),
                     ("on_resistance", on_resistance, AboveZero),
                     ("gate_voltage", gate_voltage, AboveZero),
                 ];
-                always.into_iter().chain(given("input_capacitance", input_capacitance)).collect()
+                let if_given = [
+                    given("input_capacitance", input_capacitance),
+                    given("gate_drain_charge", gate_drain_charge),
+                    given("drain_voltage", drain_voltage),
+                ];
+                always.into_iter().chain(if_given.into_iter().flatten()).collect()
             }
             Self::OpAmp {
                 gain_bandwidth,
@@ -276,6 +322,21 @@ const CALCULABLE: RangeInclusive<f64> = 1e-15..=1e15;
 enum Least {
     AboveZero,
     Zero,
+}
+
+/// Its capacitance is a part of the whole one of the gate.
+fn check_gate_drain_charge(charge: Option<Quantity>, drain: Option<Quantity>, whole: Option<Quantity>) -> Check {
+    match (charge, drain, whole) {
+        (None, None, _) => Ok(()),
+        (None, Some(_), _) => Err(invalid("gate_drain_charge", "must be given with drain_voltage")),
+        (Some(_), None, _) => Err(invalid("drain_voltage", "must be given with gate_drain_charge")),
+        (Some(_), Some(_), None) => Err(invalid("input_capacitance", "must be given with gate_drain_charge")),
+        (Some(charge), Some(drain), Some(whole)) => {
+            let whole = whole.get();
+            let reason = format!("divided by drain_voltage must be below input_capacitance, which is {whole:e}");
+            ensure(charge.get() / drain.get() < whole, "gate_drain_charge", &reason)
+        }
+    }
 }
 
 fn above((field, value): (&str, Quantity), (other, limit): (&str, Quantity)) -> Check {

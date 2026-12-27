@@ -17,7 +17,7 @@ interface PageTabsProps {
 export function PageTabs({ circuit, open, renamed, onRename }: PageTabsProps) {
   const current = useRef<HTMLButtonElement>(null);
   // A page can also be opened from the list of components, while its tab is out of sight.
-  useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), [open.id]);
+  useEffect(() => void current.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), [open.id]);
 
   const finish = (page: PageId, name: string | null) => {
     onRename(undefined);

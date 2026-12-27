@@ -117,8 +117,8 @@ pub fn write_changed(state: &CircuitState, setup: &TestSetup, changes: &Changes)
 
     let held = groups.iter().flatten().map(|net| nets.known_as(*net).clone()).collect();
     let zero = nets.known_as(NetNumber::ZERO).clone();
-    let Parts { left_out, nothing_to_simulate, models, .. } = parts;
-    let basis = Basis { zero, left_out, models: models.into_basis(), held, nothing_to_simulate };
+    let Parts { left_out, nothing_to_simulate, old_models, models, .. } = parts;
+    let basis = Basis { zero, left_out, models: models.into_basis(), held, nothing_to_simulate, old_models };
     let names = Names {
         nets: nets.into_names(),
         components,

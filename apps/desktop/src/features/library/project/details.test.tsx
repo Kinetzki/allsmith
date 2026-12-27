@@ -19,7 +19,7 @@ const REGULATOR = { type: "symbol", id: id(591) } as const;
 const HOUSING = { type: "footprint", id: id(592) } as const;
 
 const TEXTS = { prefix: "R", value: "Resistor", description: "", datasheet: "" };
-const WITHOUT_MODEL = { simulation_model: null, models_differ: false };
+const WITHOUT_MODEL = { simulation_model: null, models_differ: false, model_of_old_value: false };
 
 /** A symbol that the user imported, with the footprint that it proposes. Nothing uses them yet. */
 const withOwnParts = (project: Project) => {

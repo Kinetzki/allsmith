@@ -16,6 +16,8 @@ pub struct Basis {
     pub held: Vec<NetName>,
     /// How many components have nothing to simulate, such as connectors (A305).
     pub nothing_to_simulate: usize,
+    /// Components that were simulated as the part they were before they got another value (A456).
+    pub old_models: Vec<OldModel>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -33,7 +35,23 @@ pub struct LeftOut {
 pub struct UsedModel {
     pub name: String,
     pub origin: ModelOrigin,
+    /// What the values of a data sheet leave out, and what that changes (A458).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub lacks: Option<&'static str>,
     pub components: Vec<PartInBasis>,
+}
+
+/// A component with a model that was chosen for another value than the one it has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "simulation/")]
+pub struct OldModel {
+    #[serde(flatten)]
+    pub part: PartInBasis,
+    /// What the model is called.
+    pub model: String,
+    pub for_value: String,
+    pub value: String,
 }
 
 /// As it was called when it was simulated.

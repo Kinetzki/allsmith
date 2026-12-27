@@ -31,6 +31,17 @@ export function ResultBasis({ basis, unread, show }: ResultBasisProps) {
     .flatMap(({ name, components }) =>
       components.map(({ component, reference }) => entry(`${reference}: ${name}`, () => show.toComponent(component))),
     );
+  const incomplete = basis.models.filter(({ lacks }) => lacks);
+  const lacking = incomplete.flatMap(({ lacks, components }) =>
+    components.map(({ component, reference }) =>
+      entry(`${reference} lacks ${lacks}`, () => show.toComponent(component)),
+    ),
+  );
+  const old = basis.old_models.map(({ component, reference, model, for_value, value }) =>
+    entry(`${reference}: ${model} was chosen for ${for_value}${value && `, not for ${value}`}`, () =>
+      show.toComponent(component),
+    ),
+  );
   const held = basis.held.map((net) => entry(net, () => show.toNet(net)));
   const unreadable = unread.map(({ component, reference, text }) =>
     entry(`${reference}: ${text}`, () => show.toComponent(component)),
@@ -48,6 +59,18 @@ export function ResultBasis({ basis, unread, show }: ResultBasisProps) {
         nouns={["generic part", "generic parts"]}
         meaning="These behave like any part of their kind:"
         entries={generic}
+      />
+      <Doubts
+        amount={incomplete.length}
+        nouns={["incomplete model", "incomplete models"]}
+        meaning="Values from the data sheets of these are missing:"
+        entries={lacking}
+      />
+      <Doubts
+        amount={old.length}
+        nouns={["model of an old value", "models of old values"]}
+        meaning="These got another value after their model:"
+        entries={old}
       />
       <Doubts
         amount={held.length}

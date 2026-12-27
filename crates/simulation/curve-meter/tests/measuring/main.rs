@@ -37,8 +37,8 @@ fn divider() -> Curves {
 }
 
 fn basis() -> Basis {
-    let (left_out, models) = (Vec::new(), Vec::new());
-    Basis { zero: "GND".into(), left_out, models, held: vec!["LOOSE".into()], nothing_to_simulate: 0 }
+    let (left_out, models, old_models) = (Vec::new(), Vec::new(), Vec::new());
+    Basis { zero: "GND".into(), left_out, models, held: vec!["LOOSE".into()], nothing_to_simulate: 0, old_models }
 }
 
 fn quantity(value: f64) -> Quantity {

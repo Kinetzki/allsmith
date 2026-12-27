@@ -84,6 +84,7 @@ const EXAMPLES: Record<string, string> = {
   A: "20 mA or 1.5 A",
   Ω: "330 or 4.7 kΩ",
   F: "100 nF or 10 µF",
+  C: "1.8 nC or 500 pC",
   H: "10 µH or 1 mH",
   W: "250 mW or 2 W",
   s: "10 ms or 0.5",

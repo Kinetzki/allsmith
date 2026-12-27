@@ -35,8 +35,9 @@ fn t_deck_05_parts_with_nothing_to_simulate_are_only_counted() {
     let mut sample = with_values(rc().with("Conn", &["J1"]).with("R", &["R2"]), &[("R2", "1k")]);
     Arc::make_mut(&mut sample.circuit.components[3]).fitted = false;
     let deck = write(&state(&sample), &at_rest()).unwrap();
-    let (left_out, models, held) = (Vec::new(), Vec::new(), Vec::new());
-    assert_eq!(deck.basis, Basis { zero: "GND".into(), left_out, models, held, nothing_to_simulate: 2 });
+    let (left_out, models, held, old_models) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let expected = Basis { zero: "GND".into(), left_out, models, held, nothing_to_simulate: 2, old_models };
+    assert_eq!(deck.basis, expected);
 
     let connector = parts().with("Conn", &["J1"]).connect("GND", &[("J1", "1")]).connect("VIN", &[("J1", "2")]);
     assert_eq!(write(&state(&connector), &at_rest()), Err(DeckError::NothingToSimulate));

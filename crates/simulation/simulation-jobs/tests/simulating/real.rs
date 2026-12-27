@@ -72,7 +72,7 @@ fn t_seam_61_a_component_has_the_voltage_that_its_data_sheet_names() {
     let model = SimulationModel { id: SimulationModelId::new(), name: "LED".into(), behavior };
     let copies = matching_pins(&model, &diode()).unwrap();
     let [led, resistor] = &mut sample.circuit.components[..] else { panic!("two components") };
-    Arc::make_mut(led).simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+    Arc::make_mut(led).simulation = Some(ComponentSimulation::given(model.id, copies));
     Arc::make_mut(resistor).value = "150".into();
     sample.simulation_models.push(Arc::new(model));
     let simulator = Arc::new(SimulatorProgram::beside_current_exe().unwrap());
@@ -138,7 +138,7 @@ fn regulated(files: [&[&str]; 2]) -> Sample {
     for (component, file) in sample.circuit.components.iter_mut().zip(files) {
         let model = model_from_file("REG", &["GND", "IN", "OUT"], file);
         let copies = matching_pins(&model, &regulator()).unwrap();
-        Arc::make_mut(component).simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+        Arc::make_mut(component).simulation = Some(ComponentSimulation::given(model.id, copies));
         sample.simulation_models.push(Arc::new(model));
     }
     for component in &mut sample.circuit.components[2..] {

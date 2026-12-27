@@ -3,8 +3,8 @@ use allsmith_model_maker::lines;
 use allsmith_model_reader::read_again;
 use serde_json::{Value, json};
 
-/// A common part, and that part with every other choice, without each value that it need not have, and with the smallest
-/// and the largest number for each.
+/// A common part, and that part with every other choice, without each value and several values that it need not have, and
+/// with the smallest and the largest number for each.
 fn variants(kind: &DataSheetKind) -> Vec<DataSheet> {
     let usual = serde_json::to_value(kind.usual()).unwrap();
     let mut variants = vec![usual.clone()];
@@ -23,6 +23,11 @@ fn variants(kind: &DataSheetKind) -> Vec<DataSheet> {
             variant[field.name] = other;
             variant
         }));
+    }
+    let mut fewer = usual;
+    for field in kind.fields.iter().rev().filter(|field| field.is_optional) {
+        fewer[field.name] = Value::Null;
+        variants.push(fewer.clone());
     }
     let values = variants.into_iter().map(|variant| serde_json::from_value::<DataSheet>(variant).unwrap());
     values.filter(|values| values.check().is_ok()).collect()

@@ -11,6 +11,8 @@ use super::DataSheet;
 #[ts(export, export_to = "simulation/")]
 pub struct DataSheetKind {
     pub kind: &'static str,
+    /// What holds for all of them, whatever their values are.
+    pub hint: Option<&'static str>,
     pub pins: &'static [&'static str],
     pub fields: Vec<DataSheetField>,
 }
@@ -33,9 +35,13 @@ pub struct DataSheetField {
 
 impl DataSheetKind {
     fn new(kind: &'static str, fields: Vec<DataSheetField>) -> Self {
-        let mut found = Self { kind, pins: &[], fields };
+        let mut found = Self { kind, hint: None, pins: &[], fields };
         found.pins = found.usual().pins();
         found
+    }
+
+    fn hint(self, hint: &'static str) -> Self {
+        Self { hint: Some(hint), ..self }
     }
 
     /// A common part of this kind.
@@ -119,8 +125,21 @@ pub fn data_sheet_kinds() -> Vec<DataSheetKind> {
                 number("on_resistance", "Ω", 0.03),
                 number("gate_voltage", "V", 4.5)
                     .hint("Between gate and source, with which the resistance was measured"),
-                number("input_capacitance", "F", 6.3e-10).optional().hint("Of the gate"),
+                number("input_capacitance", "F", 6.3e-10).optional().hint("Of the gate, called Ciss"),
+                number("gate_drain_charge", "C", 1.8e-9).optional().hint(
+                    "Called Qgd. Without it, the transistor switches too fast, and a fast edge at its drain does not \
+                     lift its gate",
+                ),
+                number("drain_voltage", "V", 15.0)
+                    .optional()
+                    .hint("With which that charge was measured, or the supply of the circuit if that is lower"),
             ],
+        )
+        .hint(
+            "Its diode stores no charge, there is no capacitance between drain and source, and the resistance inside \
+             its gate (Rg) is missing. So how far a fast edge at its drain lifts its gate is a rough estimate even \
+             with the gate-drain charge: mostly too much, by up to three times, but too little where Rg is not small \
+             beside the resistor at the gate",
         ),
         kind(
             "op_amp",

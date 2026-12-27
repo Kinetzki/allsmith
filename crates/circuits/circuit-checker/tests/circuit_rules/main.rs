@@ -4,6 +4,7 @@ mod driven;
 mod footprints;
 mod lists;
 mod names;
+mod old_models;
 mod open_pins;
 mod pin_kinds;
 mod shared_pins;

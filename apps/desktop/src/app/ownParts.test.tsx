@@ -43,14 +43,16 @@ describe("own symbols and footprints in the window", () => {
     expect(text("alert")).toContain("The folder cannot be written.");
   });
 
+  const older = { ...isModel(RED), for_value: "1k" };
   it.each([
-    [[RED, RED], "status", "Own:Resistor is in your library now, with the simulation model Red LED."],
-    [[RED, GREEN], "alert", "but without a simulation model, because its components have different ones."],
-  ] as const)("T-LIBRARYUI-03 say which simulation model a symbol took along: %s", async (models, role, sentence) => {
+    [[isModel(RED), isModel(RED)], "status", "Own:Resistor is in your library now, with the simulation model Red LED."],
+    [[isModel(RED), isModel(GREEN)], "alert", "but without a simulation model, because its components have different ones."],
+    [[older, older], "alert", "but without its simulation model, because that was chosen for another value."],
+  ] as const)("T-LIBRARYUI-03 say which simulation model a symbol took along: %j", async (given, role, sentence) => {
     await openResistor((project) => {
       withModels(project);
       const resistors = project.circuits[0]?.components ?? [];
-      models.forEach((model, index) => Object.assign(resistors[index] ?? {}, { simulation: isModel(model) }));
+      given.forEach((simulation, index) => Object.assign(resistors[index] ?? {}, { simulation }));
     });
     await submit("Add to own library");
     expect(text(role)).toContain(sentence);

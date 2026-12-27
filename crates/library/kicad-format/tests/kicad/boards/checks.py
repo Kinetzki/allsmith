@@ -21,6 +21,8 @@ import wx
 wx.Log.EnableLogging(False)
 
 MM = 1_000_000
+# KiCad lists each hole of a component under another one. For us all of them are one problem, so the component is named.
+OF_HOLES = ["pth_inside_courtyard", "npth_inside_courtyard"]
 
 
 def spread(items, count):
@@ -72,15 +74,23 @@ def put_mistakes_into(board):
     for pad in spread([pad for pad in pads if pad.GetAttribute() == pcbnew.PAD_ATTRIB_PTH], 4):
         x, y = xy(pad.GetPosition())
         add_via(board, vector(x + pad.GetDrillSize().x / 2 + 0.25 * MM, y), pad.GetNetCode())
-    first, second, *_ = [one for one in board.GetFootprints() if one.GetPadCount() > 1]
+    first, second, *others = [one for one in board.GetFootprints() if one.GetPadCount() > 1]
     first.SetPosition(second.GetPosition() + vector(0.3 * MM, 0.2 * MM))
+    pins = lambda footprint: [pad for pad in footprint.Pads() if pad.GetAttribute() == pcbnew.PAD_ATTRIB_PTH]
+    with_pins = max(others, key=lambda footprint: len(pins(footprint)))
+    flat = [one for one in others if one.GetPadCount() >= 8 and not any(pad.HasHole() for pad in one.Pads())]
+    behind = min(flat, key=lambda footprint: footprint.GetPadCount())
+    # The first pin can stand at the edge of the board, and pads beyond it are another mistake.
+    behind.SetPosition(pins(with_pins)[0].GetPosition() + vector(1 * MM, 0))
+    if behind.GetLayer() == with_pins.GetLayer():
+        behind.Flip(behind.GetPosition(), pcbnew.FLIP_DIRECTION_TOP_BOTTOM)
     return removed
 
 
 def described(board):
-    """What each item is, in the same words as in checks.rs."""
+    """What each item is, in the same words as in checks.rs, and to which component each pad belongs."""
     at = lambda point: f"{point.x},{point.y}"
-    names = {}
+    names, owners = {}, {}
     for track in board.GetTracks():
         ends = " ".join(sorted([at(track.GetStart()), at(track.GetEnd())]))
         kind = "via" if track.GetClass() == "PCB_VIA" else f"track {pcbnew.LSET.Name(track.GetLayer())}"
@@ -90,11 +100,12 @@ def described(board):
         for pad in footprint.Pads():
             name = f"pad {footprint.GetReference()} {pad.GetNumber()} {at(pad.GetPosition())}"
             names[pad.m_Uuid.AsString()] = name
+            owners[pad.m_Uuid.AsString()] = names[footprint.m_Uuid.AsString()]
     for zone in board.Zones():
         names[zone.m_Uuid.AsString()] = f"area {at(zone.GetCornerPosition(0))}"
     for drawing in board.GetDrawings():
         names[drawing.m_Uuid.AsString()] = "edge" if drawing.GetLayer() == pcbnew.Edge_Cuts else drawing.GetClass()
-    return names
+    return names, owners
 
 
 def nets_of(board):
@@ -102,10 +113,12 @@ def nets_of(board):
     return {pad.GetNetnameMsg(): pad.GetNetname() for pad in board.GetPads()}
 
 
-def drop_foreign_rules(project):
-    """Our model has no pairs of tracks that may be nearer to each other, and no pads that need fewer spokes."""
+def use_our_rules(project):
+    """Our model has no pairs of tracks that may be nearer to each other, and no pads that need fewer spokes. It always
+    looks for holes under components, whatever a project says."""
     settings = json.loads(project.read_text(encoding="utf-8"))
     settings["board"]["design_settings"].setdefault("rules", {})["min_resolved_spokes"] = 2
+    settings["board"]["design_settings"].setdefault("rule_severities", {}).update(dict.fromkeys(OF_HOLES, "error"))
     for one in settings["net_settings"]["classes"]:
         one["diff_pair_gap"] = 10.0
     project.write_text(json.dumps(settings), encoding="utf-8")
@@ -124,10 +137,10 @@ def prepared(path, variant):
     copy = path.parent / variant / path.name
     copy.parent.mkdir()
     removed = VARIANTS[variant](board)
-    return board, copy, removed, described(board), nets_of(board), xy(board.GetFootprints()[0].GetPosition())
+    return board, copy, removed, *described(board), nets_of(board), xy(board.GetFootprints()[0].GetPosition())
 
 
-def checked(copy, names, nets):
+def checked(copy, names, owners, nets):
     report = copy.with_suffix(".json")
     options = ["--format", "json", "--severity-all", "--all-track-errors", "--refill-zones"]
     command = [pathlib.Path(sys.executable).with_name("kicad-cli.exe"), "pcb", "drc", *options, "-o", report, copy]
@@ -136,7 +149,8 @@ def checked(copy, names, nets):
     problems = []
     for one in found["violations"]:
         measured = re.search(r"actual (-?[\d.]+(?:e-?\d+)?)", one["description"])
-        items = {names.get(item["uuid"], "something drawn") for item in one["items"]} - {"edge"}
+        named = {**names, **owners} if one["type"] in OF_HOLES else names
+        items = {named.get(item["uuid"], "something drawn") for item in one["items"]} - {"edge"}
         problems.append({"rule": one["type"], "items": [*items], "measured": float(measured[1]) if measured else None})
     # Which two of many items an open connection names is a matter of taste.
     shown = (re.search(r"\[.*\]", one["items"][0]["description"])[0] for one in found["unconnected_items"])
@@ -148,14 +162,14 @@ if __name__ == "__main__":
     variants = [prepared(pathlib.Path(path), variant) for path in paths for variant in VARIANTS]
     found = []
     # From the first one on that is removed, Python no longer knows of which kind KiCad's objects are.
-    for board, copy, removed, names, nets, first in variants:
+    for board, copy, removed, names, owners, nets, first in variants:
         for track in removed:
             board.Remove(track)
         pcbnew.SaveBoard(str(copy), board)
         # Whoever opens a board gives the nets of pads to the tracks that touch them.
         pcbnew.SaveBoard(str(copy), pcbnew.LoadBoard(str(copy)))
         # KiCad has written the rules of the board that it opened beside each copy.
-        drop_foreign_rules(copy.with_suffix(".kicad_pro"))
-        found.append({"board": str(copy), "first": first, **checked(copy, names, nets)})
+        use_our_rules(copy.with_suffix(".kicad_pro"))
+        found.append({"board": str(copy), "first": first, **checked(copy, names, owners, nets)})
     with open(output, "w", encoding="utf-8") as file:
         json.dump(found, file)

@@ -19,6 +19,7 @@ import { footprintFrom, symbolFrom } from "./library";
 import { find, without } from "./lists";
 import { checkNames, placed, renameNet, rounded } from "./nets";
 import { refusal } from "./refusal";
+import { setValue } from "./simulationModels";
 
 type Step<T extends CircuitStep["type"]> = Extract<CircuitStep, { type: T }>;
 
@@ -157,7 +158,7 @@ function changeComponent(project: Project, circuit: Circuit, step: Step<"change_
     throw refusal("REFERENCE_TAKEN", `edits[0].reference: ${reference} is taken already`, { field: "edits[0].reference" });
   }
   component.reference = reference ?? component.reference;
-  component.value = value ?? component.value;
+  if (value !== undefined) setValue(project, component, value);
   if (footprint !== undefined) component.footprint = footprintFrom(project, footprint).id;
   component.fitted = fitted ?? component.fitted;
   component.presence = {

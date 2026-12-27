@@ -24,7 +24,7 @@ export const optionId = (list: string, position: number): string => `${list}-${p
 /** What was found. The search field keeps the focus, so that one can go on typing at any time. */
 export function ResultList({ id, kind, entries, position, onMove, onTake, onEnd }: ResultListProps) {
   const current = useRef<HTMLLIElement>(null);
-  useEffect(() => current.current?.scrollIntoView({ block: "nearest" }), [position, entries]);
+  useEffect(() => void current.current?.scrollIntoView({ block: "nearest" }), [position, entries]);
 
   const onScroll = ({ currentTarget }: UIEvent<HTMLElement>) => {
     const { scrollHeight, scrollTop, clientHeight } = currentTarget;

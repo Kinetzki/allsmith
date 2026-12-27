@@ -166,7 +166,8 @@ impl CircuitEditor {
         let Details { reference, value, footprint, fitted, presence, fields } = details.clone();
         let prefix = if reference.trim().is_empty() { &catalog.symbol(component.symbol)?.prefix } else { "" };
         let reference = self.reference(&reference, prefix, Some(place))?;
-        component = Component { reference, value, footprint, fitted, presence, fields, ..component };
+        component = Component { reference, footprint, fitted, presence, fields, ..component };
+        component.set_value(value, catalog);
         check::component(&component, |_| true)?;
         let before = self.circuit.components[place].reference.clone();
         self.by_reference.remove(&before.to_lowercase());
@@ -207,11 +208,16 @@ impl CircuitEditor {
     }
 
     fn set_simulation(&mut self, catalog: Catalog, ids: &[ComponentId], new: Option<&ComponentSimulation>) -> Check {
+        let mut new = new.cloned();
+        // Whoever gives a model says that it fits the value that is there now (A456).
+        if let Some(ComponentSimulation::Model { for_value, .. }) = &mut new {
+            *for_value = None;
+        }
         for id in ids {
             let place = self.place_of(*id)?;
-            let component = Component { simulation: new.cloned(), ..Component::clone(&self.circuit.components[place]) };
+            let component = Component { simulation: new.clone(), ..Component::clone(&self.circuit.components[place]) };
             check::component(&component, |_| true)?;
-            new.map_or(Ok(()), |new| can_have(catalog, catalog.symbol(component.symbol)?, new))?;
+            new.as_ref().map_or(Ok(()), |new| can_have(catalog, catalog.symbol(component.symbol)?, new))?;
             self.circuit.components[place] = Arc::new(component);
         }
         Ok(())
@@ -270,7 +276,7 @@ fn has_units(symbol: &Symbol, places: &[UnitPlace]) -> Check {
 
 /// Whether the project has the model, and both sides the pins that are to belong together.
 fn can_have(catalog: Catalog, symbol: &Symbol, simulation: &ComponentSimulation) -> Check {
-    let ComponentSimulation::Model { model, copies } = simulation else { return Ok(()) };
+    let ComponentSimulation::Model { model, copies, .. } = simulation else { return Ok(()) };
     let model = catalog.simulation_model(*model)?;
     let known = model.pins();
     for (pin, number) in copies.iter().flatten() {

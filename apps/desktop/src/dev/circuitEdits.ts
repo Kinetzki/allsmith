@@ -3,6 +3,7 @@ import { find, withAll, without } from "./lists";
 import { checkNames, pinOf, renameNet } from "./nets";
 import { decide } from "./problems";
 import { refusal } from "./refusal";
+import { asGiven, setValue } from "./simulationModels";
 
 /** Changes a circuit exactly as it is told, where the steps of the drafter only say what is meant. */
 export function editCircuit(project: Project, circuit: Circuit, edit: CircuitEdit): void {
@@ -13,9 +14,12 @@ export function editCircuit(project: Project, circuit: Circuit, edit: CircuitEdi
     case "add_component":
       circuit.components.push(edit.component);
       return;
-    case "set_details":
-      Object.assign(find(circuit.components, edit.component), edit.details);
+    case "set_details": {
+      const component = find(circuit.components, edit.component);
+      setValue(project, component, edit.details.value);
+      Object.assign(component, edit.details);
       return;
+    }
     case "set_pins": {
       const { pins } = find(circuit.components, edit.component);
       for (const [number, use] of Object.entries(edit.pins)) {
@@ -41,7 +45,7 @@ export function editCircuit(project: Project, circuit: Circuit, edit: CircuitEdi
     case "rename_net":
       return renameNet(circuit, edit);
     case "set_simulation":
-      for (const id of edit.components) find(circuit.components, id).simulation = edit.simulation;
+      for (const id of edit.components) find(circuit.components, id).simulation = asGiven(edit.simulation);
       return;
     case "set_test_setup":
       circuit.test_setups = withAll(circuit.test_setups, [edit.test_setup]);

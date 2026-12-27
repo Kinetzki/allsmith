@@ -218,6 +218,7 @@ export function playSimulations(simulator: FakeSimulator, [circuit]: Circuit[]):
     models: [{ name: GREEN_LED.name, origin: "generic", components: [part("D1")] }],
     held: ["MISO", "MOSI", "SCK"],
     nothing_to_simulate: 1,
+    old_models: [],
   };
   simulator.varying = MOST_VARYING;
   let count = 0;

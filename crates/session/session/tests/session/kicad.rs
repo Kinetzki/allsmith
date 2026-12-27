@@ -241,7 +241,9 @@ fn t_session_44_of_a_kicad_project_only_the_model_that_is_refused_is_missing() {
 
         let simulation = |reference: &str| circuit.by_reference(reference).unwrap().simulation.clone();
         let [copy] = &project.simulation_models[..] else { panic!("one model: {:?}", project.simulation_models) };
-        let Some(ComponentSimulation::Model { model: given, copies }) = simulation("R1") else { panic!("no model") };
+        let Some(ComponentSimulation::Model { model: given, copies, .. }) = simulation("R1") else {
+            panic!("no model")
+        };
         assert_eq!((given, copy.name.as_str()), (copy.id, "GOOD"));
         assert_eq!(copies, [[("A", "1"), ("K", "2")].map(|(pin, number)| (pin.to_owned(), number.to_owned())).into()]);
         assert_eq!(simulation("D1"), None, "{model}");

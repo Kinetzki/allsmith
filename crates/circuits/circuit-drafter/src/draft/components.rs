@@ -27,10 +27,10 @@ impl<P: Parts> Draft<'_, P> {
             reference_text: None,
             value_text: None,
         });
-        let component = Component {
+        let mut component = Component {
             id: ComponentId::new(),
             reference: new.reference.clone().unwrap_or_default(),
-            value: new.value.clone().unwrap_or_else(|| symbol.value.clone()),
+            value: symbol.value.clone(),
             symbol: symbol.id,
             footprint: footprint.as_ref().map(|footprint| footprint.id),
             units: place.into_iter().collect(),
@@ -40,6 +40,10 @@ impl<P: Parts> Draft<'_, P> {
             fields: BTreeMap::new(),
             simulation: self.copies.simulation(&new.symbol),
         };
+        // The library has its model for the value that the symbol has there (A456).
+        if let Some(value) = &new.value {
+            component.set_value(value.clone(), self.copies.catalog());
+        }
         let id = component.id;
         self.edit(CircuitEdit::AddComponent { component }).map_err(|error| {
             renamed(error, |field| match field.strip_prefix("component.").unwrap_or(field) {

@@ -109,6 +109,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 
 ### BoardChecker (new) · Pure
 - **Interface:** `check(state)` → problems; `checkNew(pieces, state)` → the first rule each piece breaks. The refusal of a change, the red preview and the list of problems all come from here.
+- Components take each other's room when their courtyards overlap, or when pins or screws of one come out under the other (A279).
 - Pure: no I/O.
 - Depends on: CopperGeometry
 
@@ -553,3 +554,4 @@ The owner confirmed A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, A253
 | A276 | Saving takes the revision like a change does. If the user has changed something since, the agent has to read first, so it never saves what it does not know. Without a window everything is saved already, and the tool says so |
 | A277 | Listing, creating, opening, reloading and closing projects works only over the port of the app, because a `cad-mcp` belongs to one project. `list_projects` names what can be opened. The folder for new projects is chosen in the settings, and until then none can be created. A KiCad project that becomes a new project lies in that folder, too. A router that works counts as unsaved (A173), and what would lose work is refused as UNSAVED_WORK, for the window as well |
 | A278 | Restoring is refused when files have changed since the crash; only the user puts the work over them or discards it |
+| A279 | A pin or a screw that goes through the board needs its place on both sides. A hole that reaches into the courtyard of another component, on either side, is an error, as in KiCad 10: `pth_inside_courtyard`, and for a hole without copper `npth_inside_courtyard`. All such holes of one component under the same other one are one problem, which names the first and counts the rest. Where the courtyards of both overlap anyway, that is not listed once more (A204). Vias do not count, because nothing sticks out of them. That goes for round plated holes under 0.4 mm in footprints too, such as those that lead heat away from a chip: 505 of the 15,468 footprints in KiCad's library have some, and none is for a pin. KiCad instead leaves out what a footprint marks as a heat sink. 73 of the 505 lack that mark, and so do the copies in projects. A project that was free of errors can get some by this, and then has no factory files until they are gone or accepted (D53) |

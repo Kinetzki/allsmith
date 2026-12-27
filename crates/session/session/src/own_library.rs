@@ -27,19 +27,23 @@ impl Session {
             ProjectPart::Symbol { symbol } => {
                 let symbol = project.catalog().symbol(symbol)?;
                 let components = project.circuits.iter().flat_map(|circuit| &circuit.components);
-                let mut models = components.filter(|one| one.symbol == symbol.id).filter_map(|one| model_of(one));
+                let components: Vec<_> = components.filter(|component| component.symbol == symbol.id).collect();
+                let mut models = components.iter().filter_map(|component| model_of(component));
                 let first = models.next();
                 let models_differ = first.is_some_and(|first| models.any(|other| other != first));
                 let model = first.filter(|_| !models_differ);
+                let has_other_value = |component: &&Arc<Component>| component.value_of_model().is_some();
+                let model_of_old_value = first.is_none() && components.iter().any(has_other_value);
                 let added = self.add_symbol(project, Symbol::clone(symbol), None, model, replace)?;
-                Ok(AddedParts { models_differ, ..added })
+                Ok(AddedParts { models_differ, model_of_old_value, ..added })
             }
             ProjectPart::Component { circuit, component } => {
                 let component = component_of(project, circuit, component)?;
                 let symbol = Symbol::clone(project.catalog().symbol(component.symbol)?);
                 let footprint = component.footprint.map(|id| project.catalog().footprint(id)).transpose()?;
                 let symbol = called_like_value(symbol, &component.value);
-                self.add_symbol(project, symbol, footprint, model_of(component), replace)
+                let added = self.add_symbol(project, symbol, footprint, model_of(component), replace)?;
+                Ok(AddedParts { model_of_old_value: component.value_of_model().is_some(), ..added })
             }
         }
     }
@@ -58,7 +62,7 @@ impl Session {
             return Err(LibraryError::Exists { name }.into());
         }
         let model = match simulation {
-            Some(ComponentSimulation::Model { model, copies }) => {
+            Some(ComponentSimulation::Model { model, copies, .. }) => {
                 let model = SimulationModel::clone(project.catalog().simulation_model(*model)?);
                 Some(PartModel { model, copies: copies.clone() })
             }
@@ -76,7 +80,7 @@ impl Session {
         let symbol = Symbol { footprint, ..symbol };
         let mut names = vec![self.library.add(OwnPart::Symbol { symbol: &symbol, model: model.as_ref() }, replace)?];
         names.extend(symbol.footprint.filter(|_| is_new));
-        Ok(AddedParts { names, simulation_model: model.map(|taken| taken.model.name), models_differ: false })
+        Ok(AddedParts { names, simulation_model: model.map(|taken| taken.model.name), ..AddedParts::default() })
     }
 
     /// Where every project finds this footprint, and whether that is new. The own library gets those that no library
@@ -116,9 +120,10 @@ pub(crate) fn component_of(
     circuit.component(component).ok_or_else(|| not_found("component", component))
 }
 
-/// What says how a component behaves, if anything does.
+/// What says how a component behaves, if anything does. A model of an older value says it of another part (A457).
 fn model_of(component: &Component) -> Option<&ComponentSimulation> {
-    component.simulation.as_ref().filter(|simulation| simulation.model().is_some())
+    let is_model = |simulation: &&ComponentSimulation| simulation.model().is_some();
+    component.simulation.as_ref().filter(is_model).filter(|_| component.value_of_model().is_none())
 }
 
 /// The symbol as a part of its own, because it can stand for many of them.

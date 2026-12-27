@@ -107,6 +107,8 @@ rules! {
         PinWithoutPad "pin_without_pad" "Pin without a pad",
         /// Once the circuit has a board.
         NoFootprint "no_footprint" "Component without a footprint",
+        /// It was chosen for another value than the one that its component has (A456).
+        ModelOfOldValue "model_of_old_value" "Simulation model of the old value",
         /// It names something that the project lacks (A168).
         BrokenLink "broken_link" "Missing in the project",
     }
@@ -134,6 +136,8 @@ rules! {
         IsolatedCopper "isolated_copper" "Copper without a connection",
         StarvedThermal "starved_thermal" "Too few spokes to a pad",
         CourtyardsOverlap "courtyards_overlap" "Components overlap",
+        PthInsideCourtyard "pth_inside_courtyard" "Pin under a component",
+        NpthInsideCourtyard "npth_inside_courtyard" "Hole under a component",
         MalformedCourtyard "malformed_courtyard" "Courtyard not closed",
         InvalidOutline "invalid_outline" "No outline",
         /// It lies beside the board until it gets a place (A129).

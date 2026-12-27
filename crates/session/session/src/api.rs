@@ -127,6 +127,8 @@ pub struct AddedParts {
     pub simulation_model: Option<String>,
     /// It took none along, because the components with this symbol have different ones.
     pub models_differ: bool,
+    /// It took none along, because the model was chosen for a value that the part no longer has (A457).
+    pub model_of_old_value: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

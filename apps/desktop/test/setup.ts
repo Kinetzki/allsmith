@@ -48,6 +48,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   if (this.isConnected && before instanceof HTMLElement) before.focus();
   setTimeout(() => this.dispatchEvent(new Event("close")));
 };
-Element.prototype.scrollIntoView ??= () => undefined;
+// Web views answer with a promise since version 150. React would call it if an effect returned it.
+Element.prototype.scrollIntoView ??= () => Promise.resolve();
 Element.prototype.setPointerCapture ??= () => undefined;
 Element.prototype.releasePointerCapture ??= () => undefined;

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use allsmith_deck_writer::{Deck, DeckError, roles, write};
 use allsmith_electronics_model::{
-    Behavior, ComponentSimulation, Measurand, ModelOrigin, Quantity, Reading, SimulationModel, TestSetup,
+    Behavior, ComponentSimulation, DataSheet, Measurand, ModelOrigin, Quantity, Reading, SimulationModel, TestSetup,
     matching_pins,
     testing::{
         Sample,
@@ -23,7 +23,7 @@ pub fn with_model(mut sample: Sample, reference: &str, model: &SimulationModel) 
     let component = sample.circuit.components.iter_mut().find(|component| component.reference == reference).unwrap();
     let symbol = sample.symbols.iter().find(|symbol| symbol.id == component.symbol).unwrap();
     let copies = matching_pins(model, symbol).unwrap();
-    Arc::make_mut(component).simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+    Arc::make_mut(component).simulation = Some(ComponentSimulation::given(model.id, copies));
     sample
 }
 
@@ -93,6 +93,7 @@ fn t_deck_07_each_model_stands_in_a_part_of_its_own() {
     let used = |name: &str, references: &[&str]| UsedModel {
         name: name.into(),
         origin: ModelOrigin::File,
+        lacks: None,
         components: references
             .iter()
             .map(|reference| PartInBasis { component: sample.id_of(reference), reference: (*reference).into() })
@@ -100,6 +101,26 @@ fn t_deck_07_each_model_stands_in_a_part_of_its_own() {
     };
     assert_eq!(deck.basis.models, [used("Old", &["U1", "U3"]), used("New", &["U2"])]);
     assert_eq!(deck.basis.left_out, []);
+}
+
+#[test]
+fn t_deck_22_what_a_result_rests_on_says_what_a_mosfet_lacks() {
+    let complete = from_values("mosfet");
+    let mut lacking = from_values("mosfet");
+    let Behavior::DataSheet(DataSheet::Mosfet { gate_drain_charge, drain_voltage, .. }) = &mut lacking.behavior else {
+        panic!("{lacking:?}")
+    };
+    (*gate_drain_charge, *drain_voltage) = (None, None);
+    let mut sample = sample().with("Q_NMOS", &["Q1", "Q2", "Q3"]);
+    for (reference, model) in [("Q1", &lacking), ("Q2", &complete), ("Q3", &lacking)] {
+        sample = with_model(sample, reference, model);
+        sample = sample.connect("VIN", &[(reference, "1"), (reference, "2")]).connect("GND", &[(reference, "3")]);
+    }
+    let deck = write(&state(&sample), &at_rest()).unwrap();
+    let references = |model: &UsedModel| model.components.iter().map(|part| part.reference.clone()).collect::<Vec<_>>();
+    let found: Vec<_> = deck.basis.models.iter().map(|model| (references(model).join(" "), model.lacks)).collect();
+    assert_eq!(found, [("Q1 Q3".to_owned(), lacking.behavior.lacks()), ("Q2".to_owned(), None)]);
+    assert!(lacking.behavior.lacks().is_some_and(|lacks| lacks.starts_with("the charge between gate and drain")));
 }
 
 #[test]

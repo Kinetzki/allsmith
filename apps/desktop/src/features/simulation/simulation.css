@@ -384,7 +384,13 @@
 
 .sm-doubts .ui-menu-list {
   overflow: auto;
+  width: max-content;
+  max-width: 380px;
   max-height: 320px;
+}
+
+.sm-doubts .ui-menu-list button {
+  white-space: normal;
 }
 
 .sm-undecided {

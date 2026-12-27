@@ -23,6 +23,7 @@ pub struct Models {
 struct Used {
     name: String,
     origin: ModelOrigin,
+    lacks: Option<&'static str>,
     components: Vec<PartInBasis>,
     text: Text,
 }
@@ -57,8 +58,8 @@ impl Models {
                     Behavior::File(text) | Behavior::Generic(text) => from_text(&model.name, text)?,
                     Behavior::DataSheet(values) => from_values(values),
                 };
-                let (name, origin) = (model.name.clone(), model.behavior.origin());
-                self.used.push(Used { name, origin, components: Vec::new(), text });
+                let (name, origin, lacks) = (model.name.clone(), model.behavior.origin(), model.behavior.lacks());
+                self.used.push(Used { name, origin, lacks, components: Vec::new(), text });
                 self.places.insert(model.id, self.used.len() - 1);
                 self.used.len() - 1
             }
@@ -107,7 +108,7 @@ impl Models {
     pub fn into_basis(self) -> Vec<UsedModel> {
         self.used
             .into_iter()
-            .map(|Used { name, origin, components, .. }| UsedModel { name, origin, components })
+            .map(|Used { name, origin, lacks, components, .. }| UsedModel { name, origin, lacks, components })
             .collect()
     }
 }

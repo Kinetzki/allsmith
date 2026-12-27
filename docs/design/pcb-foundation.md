@@ -1,6 +1,6 @@
 # allsmith: circuit boards, release 2 (design)
 
-**Status:** Agreed, built as version 0.2.0 · **Last updated:** 2026-12-27 · **Builds on:** [release 1](cad-foundation.md) · **Details:** [pcb-foundation.components.md](pcb-foundation.components.md) · **Test spec:** [pcb-foundation.tests.md](pcb-foundation.tests.md)
+**Status:** Agreed, built as version 0.2.0 · **Last updated:** 2026-12-28 · **Builds on:** [release 1](cad-foundation.md) · **Details:** [pcb-foundation.components.md](pcb-foundation.components.md) · **Test spec:** [pcb-foundation.tests.md](pcb-foundation.tests.md)
 
 Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so every ID means one thing across both documents. What release 1 says still holds unless this document changes it.
 
@@ -12,7 +12,7 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 
 **Decided:** D34 to D54 in three rounds of questions, D55 to D63 after building (section 7).
 
-**Accepted defaults:** A115 to A278, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A115 to A279, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
 
 - A118: a change that would join two named nets is refused until it says which name stays.
 - A125: new boards have 2 or 4 copper layers. KiCad boards with up to 32 layers open, too.
@@ -22,6 +22,7 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 - A149: a headless server also reads three folders outside the project. This widens A2.
 - A155: where a KiCad schematic and its board differ, connections come from the schematic and footprints from the board.
 - A163: what release 2 leaves out.
+- A279: a pin or a screw that comes out under another component is an error, on either side of the board.
 
 **Top risks** (section 10): a mistake in factory files costs a batch of boards; KiCad projects can lose something when opened; 23 new components are a lot for one developer.
 
@@ -94,6 +95,7 @@ Rules of release 1 that hold for the new documents too, and that the tests cite:
 | F27 | KiCad's demo boards (measured): on 4 of 19 the ends of the edge miss each other, by up to 0.0035 mm; on 2 part of the edge lies in a footprint; 11 keep footprints out of the placement list; 4 have net ties; all cover their vias with solder mask. Ten footprints in two of them differ from the shipped ones of the same name | A174, A176 to A178 |
 | F28 | `rmcp` 3.17 also answers MCP over HTTP, for clients of all protocol versions from 2024-11-05 to 2026-07-28 and without sessions. It does not listen by itself (read in its source) | AgentPort listens with hyper (MIT) and hands the requests to `rmcp` |
 | F29 | Since version 2026-07-28, [MCP over HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) knows no sessions, and closing the connection cancels a call. Claude Code 2.1.358 asks for that version first, needs nothing but address and header, and says when the key is refused (measured). Codex takes a fixed header from its settings (read in its source) | No sessions, so agents go on working after allsmith was restarted. A call that an older client gives up runs to its end |
+| F30 | Since version 150, scrolling returns a promise in Chromium ([caniuse](https://caniuse.com/wf-scroll-promises)). React calls what an effect returns as its clean-up, so an effect that hands that promise on stops its whole view. The app did that with web view 159 when the circuit view closed, and not with 147 (measured). Windows updates the web view by itself, so the same build works on one computer and not on another | No effect returns what a call answers, and the stand-in of the window's tests answers with a promise (B43) |
 
 **Build vs. buy:** D2 settled this for the product: own app and data model, exchange with KiCad. Bought in are KiCad's libraries, Freerouting as router, and polygon operations.
 
@@ -388,7 +390,7 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 
 ## 8. Assumptions
 
-None is open. The owner has accepted A115 to A278; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+None is open. The owner has accepted A115 to A279; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -433,6 +435,8 @@ None is open. The owner has accepted A115 to A278; they stand in [pcb-foundation
 | B39 | Agents move and change what lies on a board | ElectronicsModel (motion), Session (move), AgentTools | B38 | T-ELEC-27, T-SESSION-45, T-TOOLS-31, T-TOOLS-32 |
 | B40 | Agents see the window and lead it | AgentTools, AppShell (questions to the window, picture), PanelsUI | B38 | T-TOOLS-33, T-SHELL-24, T-PANEL-21, T-E2E-28 |
 | B41 | Agents save, open and restore projects and add own parts | Session (save, restore), PartLibrary (add), AgentTools, AppShell (projects), PanelsUI (settings), McpServer (host) | B40 | T-SESSION-46, T-SESSION-47, T-TOOLS-34, T-TOOLS-35, T-SHELL-25, T-PANEL-22, T-SEAM-70 |
+| B42 | The board check finds holes under components | BoardChecker | B41 | T-DRC-10 |
+| B43 | The circuit view and the library go on working in newer web views | CircuitUI (tabs of the pages), LibraryUI (results) | B42 | T-CIRCUITUI-05 |
 
 After every slice there is a portable build to try (D33). It brings the library along from B12 and the router from B21, each with its notice.
 
@@ -457,12 +461,12 @@ After every slice there is a portable build to try (D33). It brings the library 
 
 ## 11. Test plan and verification
 
-276 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 183 unit, 72 integration, 11 contract, 10 end to end. All 166 of release 1 keep passing.
+278 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 185 unit, 72 integration, 11 contract, 10 end to end. All 166 of release 1 keep passing.
 
 - `cargo test --tests -p <crate>` while working on one crate: nothing that depends on it is compiled.
 - `cargo quick` when the crate is finished: it takes less than a minute, and nothing else has to be installed.
 - `cargo full`, and `npm test` in `apps/desktop`, before a slice is done.
-- `npm run test:window` in `apps/desktop` after a portable build: it drives the built app in its real window, out of sight.
+- `npm run test:window` in `apps/desktop` after a portable build: it drives the built app in its real window, out of sight. Before a release, run it with the current web view as well (F30): unpack Microsoft's [fixed version](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) into a folder and set `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` to the one with `msedgewebview2.exe` in it.
 
 Highest-risk cases:
 - T-FAB-03: every layer of our factory files shows the same picture as KiCad's.
@@ -480,6 +484,6 @@ Contract tests need KiCad 10 on the computer. Its demo projects are the test mat
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, and A258 to A278 on 2026-12-27. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
+The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, A258 to A278 on 2026-12-27, and A279 on 2026-12-28. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
 
-All slices are built, and every row of the test specification has a test. One of the three blockers for production use concerns boards: a hole under a component on the other side is not found. All three stand in [section 12 of release 3](circuit-simulation.md#12-open-questions-and-next-steps).
+All slices are built, and every row of the test specification has a test. B42 came after the first large design had shown that a hole under a component on the other side was not found, one of three blockers for production use ([section 12 of release 3](circuit-simulation.md#12-open-questions-and-next-steps)). B43 keeps the window working in web views from version 150 on (F30).

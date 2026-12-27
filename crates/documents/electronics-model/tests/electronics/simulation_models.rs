@@ -101,6 +101,19 @@ fn t_makemodel_03_values_that_no_part_can_have_are_refused_with_the_field() {
         ),
         ("mosfet", "gate_voltage", json!(1.1), "behavior.gate_voltage must be above threshold_voltage, which is 1.1"),
         (
+            "mosfet",
+            "gate_drain_charge",
+            json!(6.3e-10 * 15.0),
+            "behavior.gate_drain_charge divided by drain_voltage must be below input_capacitance, which is 6.3e-10",
+        ),
+        (
+            "mosfet",
+            "drain_voltage",
+            json!(2.8),
+            "behavior.gate_drain_charge divided by drain_voltage must be below input_capacitance, which is 6.3e-10",
+        ),
+        ("mosfet", "drain_voltage", json!(0), "behavior.drain_voltage must be above 0"),
+        (
             "op amp",
             "highest_output",
             json!(0.005),
@@ -128,6 +141,47 @@ fn t_makemodel_03_values_that_no_part_can_have_are_refused_with_the_field() {
     assert!(
         serde_json::from_str::<Behavior>(r#"{"origin": "data_sheet", "kind": "fuse", "resistance": 1e999}"#).is_err()
     );
+}
+
+/// A usual one, as somebody writes it who does not know these values.
+fn mosfet_without(fields: &[&str]) -> DataSheet {
+    let mut values = serde_json::to_value(from_values("mosfet").behavior).unwrap();
+    let given = values.as_object_mut().unwrap();
+    for field in fields.iter().chain(&["origin"]) {
+        given.remove(*field).unwrap();
+    }
+    serde_json::from_value(values).unwrap()
+}
+
+#[test]
+fn t_elec_28_a_mosfet_says_what_its_values_leave_out() {
+    let no_charge = mosfet_without(&["gate_drain_charge", "drain_voltage"]);
+    let no_capacitance = mosfet_without(&["input_capacitance", "gate_drain_charge", "drain_voltage"]);
+    for (values, expected) in [
+        (&no_charge, "the charge between gate and drain, so it switches too fast, "),
+        (&no_capacitance, "every capacitance of its gate, so it switches at once, "),
+    ] {
+        values.check().unwrap();
+        let lacks = values.lacks().unwrap();
+        assert!(lacks.starts_with(expected), "{lacks}");
+        assert!(lacks.ends_with("and a fast edge at its drain does not lift its gate"), "{lacks}");
+    }
+    for kind in data_sheet_kinds() {
+        assert_eq!(kind.usual().lacks(), None, "{}", kind.kind);
+    }
+}
+
+#[test]
+fn t_elec_28_the_charge_between_gate_and_drain_needs_its_voltage_and_the_whole_capacitance() {
+    for (missing, expected) in [
+        ("drain_voltage", "drain_voltage must be given with gate_drain_charge"),
+        ("gate_drain_charge", "gate_drain_charge must be given with drain_voltage"),
+        ("input_capacitance", "input_capacitance must be given with gate_drain_charge"),
+    ] {
+        let refused = mosfet_without(&[missing]).check();
+        let Err(DocError::InvalidArgs { field, reason }) = refused else { panic!("{missing}: {refused:?}") };
+        assert_eq!(format!("{field} {reason}"), expected);
+    }
 }
 
 #[test]
@@ -196,8 +250,7 @@ fn t_elec_25_only_the_named_components_get_a_model_or_are_left_out() {
     sample.simulation_models.push(from_values("diode").into());
     let sample = sample.with("D", &["D1", "D2", "D3"]);
     let model = &sample.simulation_models[0];
-    let simulation =
-        ComponentSimulation::Model { model: model.id, copies: matching_pins(model, sample.symbol("D")).unwrap() };
+    let simulation = ComponentSimulation::given(model.id, matching_pins(model, sample.symbol("D")).unwrap());
     let set = |circuit: &Circuit, references: &[&str], simulation: Option<&ComponentSimulation>| {
         let components = references.iter().map(|reference| circuit.by_reference(reference).unwrap().id).collect();
         let edit = CircuitEdit::SetSimulation { components, simulation: simulation.cloned() };
@@ -217,7 +270,7 @@ fn t_elec_25_only_the_named_components_get_a_model_or_are_left_out() {
 
     let refused = |change: fn(&mut SimulationModelId, &mut Vec<ModelCopy>)| {
         let mut wrong = simulation.clone();
-        let ComponentSimulation::Model { model, copies } = &mut wrong else { panic!("{wrong:?}") };
+        let ComponentSimulation::Model { model, copies, .. } = &mut wrong else { panic!("{wrong:?}") };
         change(model, copies);
         set(&sample.circuit, &["D1"], Some(&wrong)).unwrap_err().to_string()
     };
@@ -235,7 +288,7 @@ fn a_new_component_can_bring_its_model_along() {
     sample.simulation_models.push(from_values("diode").into());
     let model = &sample.simulation_models[0];
     let copies = matching_pins(model, sample.symbol("D")).unwrap();
-    let simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+    let simulation = Some(ComponentSimulation::given(model.id, copies));
     let component = Component { simulation, ..sample.component("D", "D1") };
     let add = |catalog| {
         edited_circuit(&sample.circuit, catalog, &[CircuitEdit::AddComponent { component: component.clone() }])

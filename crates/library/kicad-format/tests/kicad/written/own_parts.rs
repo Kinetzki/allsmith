@@ -110,7 +110,7 @@ fn t_lib_21_a_project_does_not_tell_where_the_library_lies() {
         let name = read.part.name.clone();
         sample.symbols.push(Arc::new(read.part));
         sample = sample.with(&name, &[reference]);
-        component(&mut sample, reference).simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+        component(&mut sample, reference).simulation = Some(ComponentSimulation::given(model.id, copies));
         sample.simulation_models.push(Arc::new(model));
     }
     let sample = connected(sample);

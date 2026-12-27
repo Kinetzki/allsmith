@@ -1,4 +1,4 @@
-//! T-KICAD-23 and T-KICAD-24: how the parts of a circuit behave, on the way to KiCad and back.
+//! T-KICAD-23 to T-KICAD-25: how the parts of a circuit behave, on the way to KiCad and back.
 
 use std::{
     collections::BTreeMap,
@@ -88,7 +88,7 @@ fn give(sample: &mut Sample, reference: &str, model: &Arc<SimulationModel>, copi
     let id = component(sample, reference).symbol;
     let units = sample.symbols.iter().find(|symbol| symbol.id == id).unwrap().units.len();
     let component = component(sample, reference);
-    component.simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+    component.simulation = Some(ComponentSimulation::given(model.id, copies));
     let first = component.units[0];
     let place = |unit: usize| UnitPlace {
         unit: unit as u16 + 1,
@@ -400,6 +400,34 @@ fn t_kicad_23_a_model_that_cannot_be_used_costs_only_the_model() {
     assert_eq!(models(&saved), ["Sample.models/Fast_diode.lib"], "it is there, but nobody has it");
     for reference in ["D1", "D2", "D3", "D4", "D5"] {
         assert_eq!((said(&saved, reference), is_excluded(&saved, reference)), (vec![], false), "{reference}");
+    }
+}
+
+/// KiCad's own simulator would take it for the new part as well.
+#[test]
+fn t_kicad_25_a_model_of_another_value_goes_along_and_its_component_is_named() {
+    let mut sample = sample([diode()]).with("D", &["D1", "D2", "D3"]);
+    let fast = fast();
+    for (reference, value, older) in [("D1", "SS34", Some("1N4148")), ("D2", "SS34", None), ("D3", "", Some("BAS16"))] {
+        give(&mut sample, reference, &fast, &[&[("A", "2"), ("K", "1")]]);
+        let component = component(&mut sample, reference);
+        component.value = value.into();
+        let Some(ComponentSimulation::Model { for_value, .. }) = &mut component.simulation else { unreachable!() };
+        *for_value = older.map(str::to_owned);
+    }
+    let saved = documents_of(&sample, None).save();
+    let mut losses = losses(&saved);
+    losses.sort();
+    let expected = [
+        ("simulation models: Fast diode: it was chosen for 1N4148, but D1 has the value SS34", 1),
+        ("simulation models: Fast diode: it was chosen for BAS16, but D3 has no value any more", 1),
+    ];
+    assert_eq!(losses, expected);
+    let circuit = read_again(&saved).item.circuit.unwrap();
+    for reference in ["D1", "D2", "D3"] {
+        assert_eq!(said(&saved, reference).len(), 4, "{reference}");
+        let component = circuit.by_reference(reference).unwrap();
+        assert!(component.simulation_model().is_some() && component.value_of_model().is_none(), "{reference}");
     }
 }
 

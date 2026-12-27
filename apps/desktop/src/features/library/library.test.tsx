@@ -100,6 +100,16 @@ describe("T-LIBRARYUI-01: searching", () => {
   });
 });
 
+describe("T-CIRCUITUI-05: a web view whose scrolling answers with a promise", () => {
+  it("marks one result after the other", async () => {
+    await openLibrary();
+    await key("ArrowDown");
+    expect(current()).toBe(names()[1]);
+    await key("ArrowUp");
+    expect(current()).toBe(names()[0]);
+  });
+});
+
 describe("T-LIBRARYUI-01: looking", () => {
   it("shows picture, pins by number and the proposed footprint of the first result, and of the one that is chosen", async () => {
     const { renderer } = await openLibrary("symbol", "lm");

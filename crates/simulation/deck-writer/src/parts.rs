@@ -9,7 +9,7 @@ use allsmith_electronics_model::{
     Component, ComponentId, ComponentSimulation, ModelCopy, Passive, SimulationModel, Symbol,
 };
 use allsmith_electronics_state::{CircuitState, Net, NetPin};
-use allsmith_simulation_state::{self as state, LeftOut, PartInBasis, PartValue, SimulatedPart, WhyLeftOut};
+use allsmith_simulation_state::{self as state, LeftOut, OldModel, PartInBasis, PartValue, SimulatedPart, WhyLeftOut};
 
 use crate::{DeckError, models::Models};
 
@@ -55,6 +55,7 @@ pub struct Parts {
     pub models: Models,
     pub left_out: Vec<LeftOut>,
     pub nothing_to_simulate: usize,
+    pub old_models: Vec<OldModel>,
 }
 
 enum Role<'a> {
@@ -75,6 +76,10 @@ impl Parts {
                     Kind::Element { kind, value: changed.get(&component.id).copied().unwrap_or(value), pins }
                 }
                 Role::Modelled { model, copies } => {
+                    if let Some(first) = component.value_of_model() {
+                        let (model, value) = (model.name.clone(), component.value.clone());
+                        parts.old_models.push(OldModel { part: in_basis(), model, for_value: first.to_owned(), value });
+                    }
                     let model = parts.models.place_of(model, in_basis())?;
                     let pins = parts.models.pins(model);
                     let copies = copies.iter().map(|copy| pins.iter().map(|pin| number_of(copy, pin)).collect());
@@ -159,7 +164,7 @@ fn role<'a>(component: &'a Component, state: &'a CircuitState) -> Role<'a> {
     let Some(symbol) = state.symbol_of(component) else { return Role::LeftOut(WhyLeftOut::NoModel) };
     match &component.simulation {
         Some(ComponentSimulation::LeftOut) => Role::Nothing,
-        Some(ComponentSimulation::Model { model, copies }) => match state.simulation_models.get(model) {
+        Some(ComponentSimulation::Model { model, copies, .. }) => match state.simulation_models.get(model) {
             Some(model) => Role::Modelled { model, copies },
             None => Role::LeftOut(WhyLeftOut::NoModel),
         },

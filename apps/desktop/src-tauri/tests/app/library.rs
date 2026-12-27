@@ -63,7 +63,9 @@ fn t_session_43_the_window_adds_a_component_to_the_own_library_and_hears_what_we
     rig.window.call("change_apply", json!({ "commands": commands, "label": null }));
     let part = json!({ "type": "component", "circuit": sample.circuit.id, "component": sample.id_of("U1") });
     let add = json!({ "part": part, "replace": false });
-    let added = json!({ "names": ["Own:MCU"], "simulation_model": null, "models_differ": false });
+    let added = json!({
+        "names": ["Own:MCU"], "simulation_model": null, "models_differ": false, "model_of_old_value": false,
+    });
     assert_eq!(rig.window.call("library_add", add.clone()), added);
     assert_eq!(rig.window.refusal("library_add", add)["details"]["id"], "Own:MCU");
 }

@@ -111,7 +111,7 @@ pub fn state(sample: &Sample) -> CircuitState {
     let symbols = sample.symbols.iter().map(|symbol| (symbol.id, Arc::clone(symbol))).collect();
     let netlist = allsmith_netlister::nets(&sample.circuit, &symbols);
     let circuit = Arc::new(sample.circuit.clone());
-    let simulation_models = Default::default();
+    let simulation_models = sample.simulation_models.iter().map(|model| (model.id, Arc::clone(model))).collect();
     CircuitState { circuit, symbols, footprints: None, simulation_models, netlist, problems: Vec::new() }
 }
 

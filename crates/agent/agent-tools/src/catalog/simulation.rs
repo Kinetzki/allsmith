@@ -22,24 +22,25 @@ use crate::{
 const SIMULATE_CIRCUIT: &str = "\
 Calculates the voltages and currents in a schematic, as SPICE does. It changes nothing.
 
-Start with `circuit` and `test_setup`: the sources that supply the circuit, loads, what to calculate and to measure. Or \
-with `saved_setup` from get_circuit; the user sees that result, too. Nets are named as in get_circuit, {pin: \"U1.3\"} \
-is the net of a pin. Quantities are plain numbers in volts, amperes, ohms, seconds and hertz.
+Start with `circuit` and `test_setup`: its sources and loads, what to calculate and to measure. Or with `saved_setup` \
+from get_circuit; the user sees that result, too. Nets are named as in get_circuit, {pin: \"U1.3\"} is the net of a \
+pin. Quantities are plain numbers in V, A, Ω, s and Hz.
 
-The reply comes when it is over, but after 40 seconds or `wait_seconds` at the latest. While `state` is `waiting` or \
-`running`, call again with only its `job` to wait on, or with `stop` to give it up.
+The reply comes after 40 seconds or `wait_seconds` at the latest. While `state` is `waiting` or `running`, call again \
+with only its `job` to wait on, or with `stop` to give it up.
 
 Each measurement has its `value`, or `no_value` with the reason, and `passed` tells whether it keeps to its limits. \
-get_simulation shows the curves. With a `variation` in the test setup there are several `runs`, and a `spread` with the \
-lowest and highest value takes the place of `value`. Tolerances tried like this prove nothing.
+get_simulation shows the curves. With a `variation` there are several `runs`, and a `spread` with the lowest and \
+highest value takes the place of `value`. Tolerances tried like this prove nothing.
 
 Resistors, capacitors and inductors take their `value`, such as 4k7. Other parts need a model from \
-add_simulation_model. Without one they are left out, and a load can stand in for them.
+add_simulation_model, or they are left out. A load can stand in for them.
 
 Read `rests_on` before you trust a result. A measurement near a part in `left_out` names it in `without`. `models` says \
-where the others come from; `generic` ones are only typical. Nothing holds the nets in `held` at a voltage, so theirs \
-means nothing. With `at_rest` \"unconfirmed\", the circuit may not get into this state by itself. `less_exact` counts \
-runs that needed a coarser accuracy: quick changes of less than 10 pC can be off.
+where the others come from: `generic` ones are only typical, and `lacks` says what one does without. Parts in \
+`old_models` got another value, but still behave like the old part. Nothing holds the nets in `held`, so their voltages \
+mean nothing. With `at_rest` \"unconfirmed\", the circuit may not get into this state by itself. `less_exact` counts \
+runs with a coarser accuracy: quick changes of less than 10 pC can be off.
 
 5 V switched on at VIN, and OUT has to be above 3 V after 1 ms:
 simulate_circuit {circuit: \"<uuid>\", test_setup: {sources: [{name: \"supply\", plus: {net: \"VIN\"}, gives: {voltage: \
@@ -164,6 +165,7 @@ fn shown(report: SimulationReport) -> Outcome<ToolOutput> {
     value["rests_on"]["left_out"] = pages::first_if_any(&report.rests_on.left_out)?;
     value["rests_on"]["models"] = pages::first_if_any(&report.rests_on.models)?;
     value["rests_on"]["held"] = pages::first_if_any(&report.rests_on.held)?;
+    value["rests_on"]["old_models"] = pages::first_if_any(&report.rests_on.old_models)?;
     if report.runs.is_some() {
         shorten_runs(&mut value);
     }

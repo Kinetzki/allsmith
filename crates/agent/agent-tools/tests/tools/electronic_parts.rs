@@ -93,8 +93,11 @@ fn t_tools_35_a_component_goes_into_the_own_library_with_its_simulation_model() 
     let add = |reference: &str, circuit: &Value| {
         bench.call("add_to_library", json!({ "kind": "component", "name": reference, "circuit": circuit }))
     };
-    let added = |names: &[&str]| json!({ "added": names, "simulation_model": "LDO", "models_differ": false });
-    assert_eq!(add("u1", &Value::Null).unwrap(), added(&["Own:LDO", "Own:LDO"]), "with its own footprint");
+    fn added(names: &[&str], model: Value, is_old: bool) -> Value {
+        json!({ "added": names, "simulation_model": model, "models_differ": false, "model_of_old_value": is_old })
+    }
+    let with_footprint = added(&["Own:LDO", "Own:LDO"], json!("LDO"), false);
+    assert_eq!(add("u1", &Value::Null).unwrap(), with_footprint);
     assert_eq!(add("U1", &circuit).unwrap_err().code, "FILE_EXISTS");
     assert_eq!(add("U7", &Value::Null).unwrap_err().code, "NOT_FOUND");
 
@@ -107,7 +110,8 @@ fn t_tools_35_a_component_goes_into_the_own_library_with_its_simulation_model() 
     for (name, id) in [("Supply", &circuit), ("Charger", &other)] {
         assert!(refused.message.contains(&format!("{name} ({})", id.as_str().unwrap())), "{refused}");
     }
-    assert_eq!(add("U1", &other).unwrap(), added(&["Own:LDO-5"]), "called like its value");
+    let without_model = added(&["Own:LDO-5"], Value::Null, true);
+    assert_eq!(add("U1", &other).unwrap(), without_model, "called like its value, and the model is that of the LDO");
 }
 
 #[test]

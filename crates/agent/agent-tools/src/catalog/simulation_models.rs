@@ -18,11 +18,15 @@ leaves it out.
 
 `components` are references, and `and_alike` takes all others with the same symbol and value as well. `model` is one of:
 - {type: \"data_sheet\", values: {kind: ...}}: made from a few values of the part's data sheet, for diodes, \
-transistors, op-amps, regulators and others. Take the values from the data sheet or from the user, not from memory.
+transistors, op-amps, regulators and others. Take the values from the data sheet or from the user, not from memory. \
+Give the optional ones, too: `lacks` in the reply says what the model does without.
 - {type: \"file\", path, entry, values}: a SPICE model of the manufacturer in the project folder. `entry` names one if \
 the file has several, `values` are numbers that it needs.
 - {type: \"text\", text, entry, values}: the same without a file.
 - {type: \"project\", model}: one that get_circuit lists under `models`.
+
+A component that gets another value keeps its model, and the check of the circuit warns with `model_of_old_value`. Give \
+it the model of the new part, or the same one again if that fits, too.
 
 Pins are matched by their names. When that leaves a doubt, PINS_UNMATCHED lists the pins of both, and as `notes` the \
 comments of the file, which often say what each pin is. Then call again with `pins`: one object for each copy of the \
@@ -70,16 +74,17 @@ fn add_simulation_model(tools: &AgentTools, arguments: AddSimulationModel) -> Ou
     };
     let GivenModel { outcome, model, components, left_out, refused } = session.give_simulation_model(request)?;
     let snapshot = session.snapshot();
-    let name = snapshot.project.simulation_models.iter().find(|known| known.id == model).map(|known| &known.name);
+    let given = snapshot.project.simulation_models.iter().find(|known| known.id == model);
     let known = snapshot.project.circuit(circuit);
     let reference = |id: &ComponentId| Some(&known?.component(*id)?.reference);
-    let more = vec![
+    let mut more = vec![
         ("model", json!(model)),
-        ("name", json!(name)),
+        ("name", json!(given.map(|given| &given.name))),
         ("components", json!(components.iter().filter_map(reference).collect::<Vec<_>>())),
         ("left_out", pages::first_if_any(&left_out)?),
         ("refused", pages::first_if_any(&refused)?),
     ];
+    more.extend(given.and_then(|given| given.behavior.lacks()).map(|lacks| ("lacks", json!(lacks))));
     Ok(ToolOutput::Json { value: changes::describe(&snapshot, &outcome, more)? })
 }
 

@@ -2,6 +2,7 @@ import type {
   CircuitEdit,
   Command,
   Component,
+  ComponentSimulation,
   DataSheetKind,
   GivenModel,
   ModelInFile,
@@ -119,6 +120,23 @@ export class FakeModels {
     return [...(this.dataSheets.find(({ kind }) => kind === behavior.kind)?.pins ?? [])];
   }
 }
+
+const isSame = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+
+/** A model stays, and remembers for which value it was chosen unless it fits the new one as well (A456). */
+export function setValue({ simulation_models }: Project, component: Component, value: string): void {
+  const { simulation, value: before } = component;
+  component.value = value;
+  if (simulation?.type !== "model" || isSame(before, value)) return;
+  const { for_value = before.trim(), ...given } = simulation;
+  const { name, behavior } = find(simulation_models, simulation.model);
+  const fits = !for_value || behavior.origin === "generic" || [for_value, name].some((one) => isSame(one, value));
+  component.simulation = fits ? given : { ...given, for_value };
+}
+
+/** Belongs to the value of that moment, also when it is the same model once more. */
+export const asGiven = (simulation: ComponentSimulation | null): ComponentSimulation | null =>
+  simulation?.type === "model" ? { type: "model", model: simulation.model, copies: simulation.copies } : simulation;
 
 function roleOf(project: Project, { fitted, simulation, symbol, value }: Component): Role {
   if (!fitted || simulation?.type === "left_out") return { role: "nothing_to_simulate" };

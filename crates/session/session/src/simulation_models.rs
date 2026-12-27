@@ -377,7 +377,7 @@ fn edits(
         }
     }
     let edit = |(copies, components)| {
-        let simulation = Some(ComponentSimulation::Model { model: model.id, copies });
+        let simulation = Some(ComponentSimulation::given(model.id, copies));
         CircuitEdit::SetSimulation { components, simulation }
     };
     Ok(groups.into_iter().map(edit).collect())

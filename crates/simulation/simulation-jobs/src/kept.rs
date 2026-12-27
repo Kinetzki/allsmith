@@ -38,7 +38,7 @@ impl Kept {
         let Deck { text, names, asked, basis, switched_on: _ } = &self.deck;
         self.plan == *plan
             && (text, &names.nets, &names.pins, asked) == (&now.text, &now.names.nets, &now.names.pins, &now.asked)
-            && basis.left_out == now.basis.left_out
+            && (&basis.left_out, &basis.old_models) == (&now.basis.left_out, &now.basis.old_models)
             && modelled(basis).eq(modelled(&now.basis))
     }
 }

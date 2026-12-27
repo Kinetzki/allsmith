@@ -148,6 +148,14 @@ impl Passive {
     }
 }
 
+/// Whether two values stand for the same part. Capitals only count where they tell a thousandth from a million (A456).
+pub(crate) fn is_same_value(one: &str, other: &str) -> bool {
+    let (one, other) = (one.trim(), other.trim());
+    // Of all sizes, only that of a resistor can be either.
+    let sizes = Passive::Resistor.read(one).zip(Passive::Resistor.read(other));
+    one.to_lowercase() == other.to_lowercase() && sizes.is_none_or(|(one, other)| one == other)
+}
+
 fn split_number(text: &str) -> (&str, &str) {
     text.split_at(text.find(|letter: char| !letter.is_ascii_digit() && letter != '.').unwrap_or(text.len()))
 }

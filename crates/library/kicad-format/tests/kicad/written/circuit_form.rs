@@ -90,7 +90,7 @@ fn component(component: &Component, state: &CircuitState, footprints: &[Arc<Foot
 }
 
 fn simulation(simulation: &ComponentSimulation, state: &CircuitState) -> Value {
-    let ComponentSimulation::Model { model, copies } = simulation else { return json!("left out") };
+    let ComponentSimulation::Model { model, copies, .. } = simulation else { return json!("left out") };
     let model = &state.simulation_models[model];
     json!({ "model": model.name, "behavior": model.behavior, "copies": copies })
 }

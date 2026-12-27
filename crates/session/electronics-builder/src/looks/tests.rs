@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    Angle, AreaFill, AreaId, Board, CopperLayer, Side, TextStyle,
+    Angle, AreaFill, AreaId, Board, ComponentSimulation, CopperLayer, Side, SimulationModelId, TextStyle,
     testing::{Sample, every_board_item, every_circuit_item, track, via},
 };
 use allsmith_electronics_state::{FootprintOwner, Netlist, Outline};
@@ -117,19 +117,23 @@ fn every_item_has_a_look_of_its_own() {
     assert!(gone.is_empty());
 }
 
-#[test]
-fn items_on_pages_are_known_by_their_place_and_net() {
-    let sample = Sample::new().with("R", &["R1"]).connect("GND", &[("R1", "2")]);
-    let component = &sample.circuit.components[0];
-    let place = &component.units[0];
-    let state = CircuitState {
+fn circuit_state(sample: &Sample) -> CircuitState {
+    CircuitState {
         circuit: Arc::new(sample.circuit.clone()),
         symbols: sample.symbols.iter().map(|symbol| (symbol.id, Arc::clone(symbol))).collect(),
         footprints: None,
         simulation_models: Default::default(),
         netlist: Netlist::default(),
         problems: Vec::new(),
-    };
+    }
+}
+
+#[test]
+fn items_on_pages_are_known_by_their_place_and_net() {
+    let sample = Sample::new().with("R", &["R1"]).connect("GND", &[("R1", "2")]);
+    let component = &sample.circuit.components[0];
+    let place = &component.units[0];
+    let state = circuit_state(&sample);
     let unit = PageItem::Unit { component: component.id, unit: 1 };
     let pin = PageItem::Pin { component: component.id, number: "2".into() };
     let looks = on_pages(&state, &[unit.clone(), pin.clone()].into());
@@ -137,4 +141,22 @@ fn items_on_pages_are_known_by_their_place_and_net() {
     assert_eq!(looks[&unit], format!("{} {on_page}", component.symbol));
     assert_eq!(looks[&pin], format!("{on_page} 0,-3810000 Passive "));
     assert_eq!(looks.len(), 2);
+}
+
+#[test]
+fn t_erc_07_a_unit_tells_of_a_model_that_was_chosen_for_another_value() {
+    let mut sample = Sample::new().with("R", &["R1"]);
+    let unit = PageItem::Unit { component: sample.id_of("R1"), unit: 1 };
+    let look = |sample: &Sample| on_pages(&circuit_state(sample), &[unit.clone()].into()).remove(&unit).unwrap();
+    let without = look(&sample);
+    let model = SimulationModelId::new();
+    let mut with_model = |for_value: Option<&str>| {
+        let component = Arc::make_mut(&mut sample.circuit.components[0]);
+        component.value = "SS34".into();
+        let for_value = for_value.map(str::to_owned);
+        component.simulation = Some(ComponentSimulation::Model { model, copies: Vec::new(), for_value });
+        look(&sample)
+    };
+    assert_eq!(with_model(None), without);
+    assert_eq!(with_model(Some("1N4148")), format!("{without} {model} 1N4148|SS34"));
 }

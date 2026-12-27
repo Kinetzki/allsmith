@@ -16,15 +16,20 @@ fn t_makemodel_02_capacitances_and_inductances() {
         "kind": "diode", "forward_voltage": 0.72, "forward_current": 0.01, "capacitance": 4e-12,
     }));
     bench.expect_at(1e6, of_capacitance(1e6, 4e-12), &diode, &two_pins);
-    let mosfet = values(json!({
+    let mut mosfet = json!({
         "kind": "mosfet",
         "channel": "n",
         "threshold_voltage": 1.1,
         "on_resistance": 0.03,
         "gate_voltage": 4.5,
         "input_capacitance": 6.3e-10,
-    }));
-    bench.expect_at(1e6, of_capacitance(1e6, 6.3e-10), &mosfet, &format!("{INTO_PINS}x1@ 0 n@ 0 part"));
+    });
+    let gate = format!("{INTO_PINS}x1@ 0 n@ 0 part");
+    bench.expect_at(1e6, of_capacitance(1e6, 6.3e-10), &values(mosfet.clone()), &gate);
+    (mosfet["gate_drain_charge"], mosfet["drain_voltage"]) = (json!(1.8e-9), json!(15));
+    let mosfet = values(mosfet);
+    bench.expect_at(1e6, of_capacitance(1e6, 6.3e-10), &mosfet, &gate);
+    bench.expect_at(1e6, of_capacitance(1e6, 1.8e-9 / 15.0), &mosfet, &format!("{INTO_PINS}x1@ n@ 0 0 part"));
     let capacitor = values(json!({
         "kind": "capacitor", "capacitance": 1e-4, "series_resistance": 0.2, "series_inductance": 5e-9,
     }));

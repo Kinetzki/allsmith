@@ -56,7 +56,7 @@ export class FakeSimulator {
   atRest: Done["at_rest"];
   lessExact: Done["less_exact"];
   /** What the next one to be started rests on, besides the net that counts as 0 V. */
-  basis: Omit<Basis, "zero"> = { left_out: [], models: [], held: [], nothing_to_simulate: 0 };
+  basis: Omit<Basis, "zero"> = { left_out: [], models: [], held: [], nothing_to_simulate: 0, old_models: [] };
   /** How many values tolerances vary. "Extremes" takes a run for each. */
   varying = 0;
   /** How many milliseconds a simulation takes, or `null` to wait for `finish`. */

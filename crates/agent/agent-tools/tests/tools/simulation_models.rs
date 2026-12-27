@@ -1,6 +1,6 @@
 //! Models for the simulator, as an agent gives them to components.
 
-use allsmith_simulator_client::SimulatorProgram;
+use allsmith_simulator_client::{SimulatorProgram, testing::FakeSimulator};
 use serde_json::{Value, json};
 
 use crate::support::Bench;
@@ -82,6 +82,32 @@ fn t_tools_23_a_component_gets_a_model_and_the_result_says_where_it_comes_from()
         }
         bench.change("undo", json!({}));
     }
+}
+
+#[test]
+fn t_tools_36_both_replies_say_what_a_mosfet_lacks() {
+    let bench = Bench::simulated_by(FakeSimulator::at_rest(&[0.0, 5.0]));
+    let circuit = supply(&bench);
+    let what_it_lacks = |values: &Value| {
+        // These tests have no symbol of a transistor.
+        let pins = json!([{ "D": "2", "G": "3", "S": "1" }]);
+        let model = json!({ "type": "data_sheet", "values": values });
+        let arguments = json!({ "circuit": circuit, "components": ["U1"], "model": model, "pins": pins });
+        let given = bench.change("add_simulation_model", arguments);
+        let result = simulated(&bench, &circuit);
+        let used = &result["rests_on"]["models"]["first"][0];
+        assert_eq!(used["origin"], "data_sheet", "{result}");
+        [given.get("lacks").cloned(), used.get("lacks").cloned()]
+    };
+    let mut values = json!({
+        "kind": "mosfet", "channel": "n", "threshold_voltage": 1.1, "on_resistance": 0.03, "gate_voltage": 4.5,
+        "input_capacitance": 6.3e-10,
+    });
+    let [given, used] = what_it_lacks(&values).map(|lacks| lacks.unwrap().as_str().unwrap().to_owned());
+    assert!(given.starts_with("the charge between gate and drain, so it switches too fast"), "{given}");
+    assert_eq!(given, used);
+    (values["gate_drain_charge"], values["drain_voltage"]) = (json!(1.8e-9), json!(15));
+    assert_eq!(what_it_lacks(&values), [None, None]);
 }
 
 #[test]

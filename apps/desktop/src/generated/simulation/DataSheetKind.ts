@@ -4,4 +4,8 @@ import type { DataSheetField } from "./DataSheetField";
 /**
  * For a form that knows neither kinds nor fields by itself.
  */
-export type DataSheetKind = { kind: string, pins: Array<string>, fields: Array<DataSheetField>, };
+export type DataSheetKind = { kind: string, 
+/**
+ * What holds for all of them, whatever their values are.
+ */
+hint: string | null, pins: Array<string>, fields: Array<DataSheetField>, };

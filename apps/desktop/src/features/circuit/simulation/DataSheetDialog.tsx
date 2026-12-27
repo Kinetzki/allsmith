@@ -44,6 +44,7 @@ export function DataSheetDialog({ kinds, present, pinsFor, failure, onGive, ...r
     >
       <Select
         label="Kind of part"
+        hint={asSentence(kind?.hint)}
         value={chosen}
         options={kinds.map((one) => ({ value: one.kind, label: inWords(one.kind) }))}
         onChange={setChosen}
@@ -61,6 +62,8 @@ export function DataSheetDialog({ kinds, present, pinsFor, failure, onGive, ...r
   );
 }
 
+const asSentence = (hint: string | null | undefined) => (hint ? `${hint}.` : undefined);
+
 interface DataSheetInputProps {
   field: DataSheetField;
   value: ReturnType<typeof valueIn>;
@@ -70,7 +73,7 @@ interface DataSheetInputProps {
 
 function DataSheetInput({ field, value, error, onChange }: DataSheetInputProps) {
   const { name, unit, is_optional, usual, choices } = field;
-  const hint = field.hint ? `${field.hint}.` : undefined;
+  const hint = asSentence(field.hint);
   const common = { label: inWords(name), hint, error };
   if (typeof value === "boolean") {
     return (

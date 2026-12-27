@@ -45,6 +45,9 @@ like its value, such as `Own:BAT54`.
 simulation model along when all of its components have the same. With `models_differ` it took none, and you can add \
 the components themselves to keep theirs.
 
+With `model_of_old_value` the part went in without a model, because its component got another value after the model. If \
+the model fits the new value, too, give it once more with add_simulation_model before you add the part.
+
 `added` names the part, and the footprint that came along because no library has it. A part that is in the user's \
 library already is never replaced (FILE_EXISTS), even if yours is newer: only the user can do that, in the app.
 
@@ -118,14 +121,20 @@ fn add_to_library(tools: &AgentTools, AddToLibrary { kind, name, circuit }: AddT
         }
     };
     let added = session.add_to_library(Actor::Agent, part, false);
-    let AddedParts { names, simulation_model, models_differ } = added.map_err(|refused| match refused.code {
+    let added = added.map_err(|refused| match refused.code {
         ErrorCode::FileExists => {
             let message = "The user's own library has a part with this name already, and only the user can replace it.";
             errors::error("FILE_EXISTS", message)
         }
         _ => refused.into(),
     })?;
-    let value = json!({ "added": names, "simulation_model": simulation_model, "models_differ": models_differ });
+    let AddedParts { names, simulation_model, models_differ, model_of_old_value } = added;
+    let value = json!({
+        "added": names,
+        "simulation_model": simulation_model,
+        "models_differ": models_differ,
+        "model_of_old_value": model_of_old_value,
+    });
     Ok(ToolOutput::Json { value })
 }
 

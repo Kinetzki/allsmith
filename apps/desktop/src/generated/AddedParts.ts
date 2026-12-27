@@ -16,4 +16,8 @@ simulation_model: string | null,
 /**
  * It took none along, because the components with this symbol have different ones.
  */
-models_differ: boolean, };
+models_differ: boolean, 
+/**
+ * It took none along, because the model was chosen for a value that the part no longer has (A457).
+ */
+model_of_old_value: boolean, };

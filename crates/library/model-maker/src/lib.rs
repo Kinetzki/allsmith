@@ -31,9 +31,19 @@ pub fn lines(values: &DataSheet) -> Vec<String> {
             let values = [gain, collector_current, base_emitter_voltage].map(given);
             ("bipolar_transistor", transistors::bipolar(polarity, values))
         }
-        DataSheet::Mosfet { channel, threshold_voltage, on_resistance, gate_voltage, input_capacitance } => {
+        DataSheet::Mosfet {
+            channel,
+            threshold_voltage,
+            on_resistance,
+            gate_voltage,
+            input_capacitance,
+            gate_drain_charge,
+            drain_voltage,
+        } => {
             let values = [threshold_voltage, on_resistance, gate_voltage].map(given);
-            ("mosfet", transistors::mosfet(channel, values, input_capacitance.map(given)))
+            let to_drain = gate_drain_charge.zip(drain_voltage).map(|(charge, voltage)| charge.get() / voltage.get());
+            let of_gate = input_capacitance.map(|whole| [whole.get(), to_drain.unwrap_or(0.0)]);
+            ("mosfet", transistors::mosfet(channel, values, of_gate))
         }
         DataSheet::OpAmp {
             gain_bandwidth,

@@ -5,8 +5,8 @@ import type { OutputStage } from "./OutputStage";
 import type { Polarity } from "./Polarity";
 
 /**
- * In volts, amperes, ohms, farads, henries, hertz and seconds. Voltages and currents of a PNP or P-channel transistor
- * are given without their sign.
+ * In volts, amperes, ohms, farads, henries, coulombs, hertz and seconds. Voltages and currents of a PNP or P-channel
+ * transistor are given without their sign.
  */
 export type DataSheet = { "kind": "diode", forward_voltage: Quantity, 
 /**
@@ -42,9 +42,17 @@ collector_current: Quantity, base_emitter_voltage: Quantity, } | { "kind": "mosf
  */
 gate_voltage: Quantity, 
 /**
- * Of the gate.
+ * Of the gate, called Ciss.
  */
-input_capacitance: Quantity | null, } | { "kind": "op_amp", 
+input_capacitance: Quantity | null, 
+/**
+ * Between gate and drain, called Qgd. It needs `drain_voltage` and `input_capacitance`.
+ */
+gate_drain_charge: Quantity | null, 
+/**
+ * With which that charge was measured, or the supply of the circuit if that is lower.
+ */
+drain_voltage: Quantity | null, } | { "kind": "op_amp", 
 /**
  * The frequency at which it no longer amplifies.
  */

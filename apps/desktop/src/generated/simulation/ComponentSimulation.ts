@@ -8,4 +8,8 @@ export type ComponentSimulation = { "type": "model", model: SimulationModelId,
 /**
  * One in most parts. A part such as a double op-amp has a copy of the model for each half (A334).
  */
-copies: Array<{ [key in string]: string }>, } | { "type": "left_out" };
+copies: Array<{ [key in string]: string }>, 
+/**
+ * The value for which the component got the model, once it has another one that the model may not fit (A456).
+ */
+for_value?: string, } | { "type": "left_out" };

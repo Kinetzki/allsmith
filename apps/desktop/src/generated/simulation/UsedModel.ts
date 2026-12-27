@@ -2,4 +2,8 @@
 import type { ModelOrigin } from "./ModelOrigin";
 import type { PartInBasis } from "./PartInBasis";
 
-export type UsedModel = { name: string, origin: ModelOrigin, components: Array<PartInBasis>, };
+export type UsedModel = { name: string, origin: ModelOrigin, 
+/**
+ * What the values of a data sheet leave out, and what that changes (A458).
+ */
+lacks?: string, components: Array<PartInBasis>, };
