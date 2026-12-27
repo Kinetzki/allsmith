@@ -276,7 +276,8 @@ describe("a symbol or footprint and its picture", () => {
     await click(renderer, "pad:110");
     expect(lines("Pads")).toHaveLength(120);
     expect(focused()).toBe("Number of pad 111");
-  });
+    // So many rows take two seconds, and more than the usual five on a busy computer.
+  }, 20_000);
 
   it("is renewed after a change without moving what one looks at", async () => {
     const { fake, renderer } = await openPart(RESISTOR);

@@ -72,7 +72,9 @@ pub(crate) fn changes(before: &Model, after: &Model) -> Vec<ChangedItem> {
     let symbols = differing(&symbols(before), &symbols(after)).into_iter().map(ChangedItem::Symbol);
     let footprints = |model: &Model| by_id(&model.project.footprints, |footprint| footprint.id);
     let footprints = differing(&footprints(before), &footprints(after)).into_iter().map(ChangedItem::Footprint);
-    circuits.chain(boards).chain(symbols).chain(footprints).collect()
+    let models = |model: &Model| by_id(&model.project.simulation_models, |model| model.id);
+    let models = differing(&models(before), &models(after)).into_iter().map(ChangedItem::SimulationModel);
+    circuits.chain(boards).chain(symbols).chain(footprints).chain(models).collect()
 }
 
 fn by_id<K: Ord, T>(items: &[Arc<T>], id: impl Fn(&T) -> K) -> BTreeMap<K, Arc<T>> {

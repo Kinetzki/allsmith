@@ -6,10 +6,11 @@ mod trouble;
 use std::collections::BTreeMap;
 
 use allsmith_electronics_model::NetName;
-use allsmith_simulation_state::{Axis, Curves, Named, Names, Values};
+use allsmith_simulation_state::{Axis, Curves, Named, Names, Values, Voltages};
 use thiserror::Error;
 
 use crate::header::{Header, Plot};
+pub use crate::trouble::falling_table;
 
 const NUMBER: usize = size_of::<f64>();
 
@@ -26,43 +27,84 @@ pub enum ReadError {
     Damaged { reason: &'static str },
 }
 
-/// `result` is a file in the simulator's binary format. `names` lists the nets and pins that have to be in it.
+/// `result` is a file in the simulator's binary format. `names` lists the nets and pins that have to be in it, and
+/// nothing else may be there.
 pub fn read(result: &[u8], log: &str, names: &Names) -> Result<Curves, ReadError> {
-    if let Some(error) = no_solution(log, names) {
-        return Err(error);
+    let table = Table::open(result, log, names)?;
+    if table.variables().any(|(_, variable)| recorded(variable, names).is_none()) {
+        return Err(damaged("it has a curve that nobody asked for"));
     }
-    let (header, numbers) = Header::read(result)?;
-    if header.points == 0 {
-        return Err(ReadError::NoSolution { places: Vec::new(), time: None });
-    }
-    let columns = Columns::new(&header, numbers)?;
-    let first_curve = usize::from(header.plot != Plot::AtRest);
-    let axis = match header.plot {
-        Plot::AtRest => Axis::AtRest,
-        Plot::OverTime => Axis::Time(columns.axis()?),
-        Plot::OverFrequency => Axis::Frequency(columns.axis()?),
-    };
-    let mut nets = BTreeMap::new();
-    let mut currents = BTreeMap::new();
-    for (index, variable) in header.variables.iter().enumerate().skip(first_curve) {
-        match recorded(variable, names).ok_or(damaged("it has a curve that nobody asked for"))? {
-            Recorded::Voltage(net) => nets.insert(net.clone(), columns.values(index)?),
-            Recorded::Current(pin) => currents.insert(pin.to_owned(), columns.values(index)?),
-        };
-    }
-    if nets.len() != names.nets.len() || currents.len() != names.pins.len() {
-        return Err(damaged("curves are missing"));
-    }
-    Ok(Curves { axis, nets, currents })
+    table.curves(names)
 }
 
-/// Whether the simulator gave up, which it says only in its log. It can do so and still leave numbers.
+/// For a simulation that has recorded everything. Also returns where it has ended.
+pub fn read_with_end(result: &[u8], log: &str, names: &Names) -> Result<(Curves, Voltages), ReadError> {
+    let table = Table::open(result, log, names)?;
+    Ok((table.curves(names)?, table.end()?))
+}
+
+/// Why there is no result, if the log says so.
 pub fn no_solution(log: &str, names: &Names) -> Option<ReadError> {
-    trouble::find(log, names).map(|(places, time)| ReadError::NoSolution { places, time })
+    trouble::find(log, names, false).map(|(places, time)| ReadError::NoSolution { places, time })
 }
 
 fn damaged(reason: &'static str) -> ReadError {
     ReadError::Damaged { reason }
+}
+
+struct Table<'a> {
+    header: Header<'a>,
+    columns: Columns<'a>,
+}
+
+impl<'a> Table<'a> {
+    fn open(result: &'a [u8], log: &str, names: &Names) -> Result<Self, ReadError> {
+        // The simulator can give up and still leave numbers.
+        if let Some((places, time)) = trouble::find(log, names, true) {
+            return Err(ReadError::NoSolution { places, time });
+        }
+        let (header, numbers) = Header::read(result)?;
+        if header.points == 0 {
+            return Err(no_solution(log, names).unwrap_or(ReadError::NoSolution { places: Vec::new(), time: None }));
+        }
+        let columns = Columns::new(&header, numbers)?;
+        Ok(Self { header, columns })
+    }
+
+    /// Without the axis. Each with its place.
+    fn variables(&self) -> impl Iterator<Item = (usize, &'a str)> {
+        self.header.variables.iter().copied().enumerate().skip(usize::from(self.header.plot != Plot::AtRest))
+    }
+
+    fn curves(&self, names: &Names) -> Result<Curves, ReadError> {
+        let axis = match self.header.plot {
+            Plot::AtRest => Axis::AtRest,
+            Plot::OverTime => Axis::Time(self.columns.axis()?),
+            Plot::OverFrequency => Axis::Frequency(self.columns.axis()?),
+        };
+        let mut nets = BTreeMap::new();
+        let mut currents = BTreeMap::new();
+        for (index, variable) in self.variables() {
+            match recorded(variable, names) {
+                Some(Recorded::Voltage(net)) => drop(nets.insert(net.clone(), self.columns.values(index)?)),
+                Some(Recorded::Current(pin)) => drop(currents.insert(pin.to_owned(), self.columns.values(index)?)),
+                None => {}
+            }
+        }
+        if nets.len() != names.nets.len() || currents.len() != names.pins.len() {
+            return Err(damaged("curves are missing"));
+        }
+        Ok(Curves { axis, nets, currents })
+    }
+
+    fn end(&self) -> Result<Voltages, ReadError> {
+        let voltages =
+            self.variables().filter_map(|(index, name)| Some((index, name.strip_prefix("v(")?.strip_suffix(')')?)));
+        voltages
+            .map(|(index, name)| Ok((name.to_owned(), self.columns.last(index)?)))
+            .collect::<Result<_, _>>()
+            .map(Voltages)
+    }
 }
 
 enum Recorded<'a> {
@@ -113,6 +155,11 @@ impl<'a> Columns<'a> {
     fn axis(&self) -> Result<Vec<f64>, ReadError> {
         let points = self.real(0)?;
         if points.is_sorted() { Ok(points) } else { Err(damaged("its points are out of order")) }
+    }
+
+    fn last(&self, variable: usize) -> Result<f64, ReadError> {
+        let column = if self.is_complex { 2 * variable } else { variable };
+        number(&self.numbers[self.numbers.len() - self.bytes..], column)
     }
 
     fn real(&self, column: usize) -> Result<Vec<f64>, ReadError> {

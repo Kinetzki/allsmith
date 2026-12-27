@@ -178,7 +178,7 @@ Design: [cad-foundation.md](cad-foundation.md) · 166 rows (88 unit, 68 integrat
 ## AppShell
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-SHELL-01 | an open project | the web view invokes a command | session runs it as user; typed result | error case | integration | R2, D12 |
+| T-SHELL-01 | an open project | the web view invokes a command | session runs it as user; typed result | error case; a change that was made from an older state is refused | integration | R2, D12 |
 | T-SHELL-02 | an agent change | applied | event carries revision, actor and changed items | | integration | R4, D4 |
 | T-SHELL-03 | the access setting | toggled | listener starts or stops, and a running agent change is refused; off on first run | a second window; settings that cannot be saved | integration | Q4, A1, A54, A95 |
 | T-SHELL-04 | unsaved work | window closed | asks save, discard or cancel; discarded work does not come back | a change still being built; discarding fails; restored once changed files are back, or over them after a second question; the window does not react, also when it reacts again after the answer | integration | Q5, A31, A64, A94, D28 |

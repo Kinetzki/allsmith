@@ -18,7 +18,7 @@ impl Drawing {
     fn new() -> Self {
         let (rig, circuit, page) = (Rig::new(), CircuitId::new(), PageId::new());
         let pages = vec![Arc::new(Page::new(page, "Page 1"))];
-        let new = Circuit { id: circuit, name: "Main".into(), pages, components: Vec::new(), accepted: Vec::new() };
+        let new = Circuit::new(circuit, "Main", pages);
         let commands = [Command::AddCircuit { circuit: Arc::new(new) }];
         rig.window.call("change_apply", json!({ "commands": commands, "label": null }));
         Self { rig, circuit, page }

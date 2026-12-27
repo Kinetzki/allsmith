@@ -3,19 +3,20 @@ use std::{
     time::Duration,
 };
 
-use allsmith_deck_writer::{DeckError, write};
-use allsmith_doc_checks::DocError;
-use allsmith_electronics_model::TestSetup;
-use allsmith_ids::{CircuitId, JobId};
+use allsmith_electronics_model::{Circuit, TestSetup};
+use allsmith_ids::{CircuitId, JobId, TestSetupId};
 use allsmith_session::{Actor, ErrorCode, Session, SessionError};
+use allsmith_simulation_state::Basis;
 use allsmith_simulator_client::Simulator;
-use serde_json::json;
 
 use crate::{
-    CurvesRequest, JobState, ShownCurves, SimulationReport,
-    curves::{MOST_BYTES, shown, too_many},
-    job::{Job, Work},
+    CurvesRequest, JobState, Runs, ShownCurves, SimulationReport, SimulationResults, TableRequest,
+    curves::shown,
+    job::{Job, Listener, Task},
+    kept::{Kept, MOST_BYTES, OF_A_TEST_SETUP, surplus},
     line::{Line, MOST_AT_ONCE, Refusal},
+    runs::Work,
+    table::table,
 };
 
 /// The simulations of a project. The simulator takes them one after the other.
@@ -23,9 +24,10 @@ pub struct SimulationJobs {
     session: Arc<Session>,
     line: Arc<Line>,
     jobs: Arc<Jobs>,
+    listener: Listener,
 }
 
-/// The oldest first. They stay until the project is closed, but only the newest keep their curves (A301).
+/// The oldest first. Their reports stay until the project is closed, but only the newest keep their curves (A301).
 #[derive(Default)]
 struct Jobs(Mutex<Vec<Arc<Job>>>);
 
@@ -33,13 +35,26 @@ struct Jobs(Mutex<Vec<Arc<Job>>>);
 pub struct SimulationRequest {
     pub actor: Actor,
     pub circuit: CircuitId,
-    /// Sent along for this one simulation (D82).
-    pub setup: TestSetup,
+    pub setup: Setup,
+}
+
+#[derive(Debug, Clone)]
+pub enum Setup {
+    /// One of the circuit. User and agents see the same results of it (D83).
+    Saved(TestSetupId),
+    /// Sent along for this one simulation. Its result is only for whoever knows the job (D82).
+    Sent(Box<TestSetup>),
 }
 
 impl SimulationJobs {
-    pub fn new(session: Arc<Session>, simulator: Arc<dyn Simulator>) -> Self {
-        Self { session, line: Arc::new(Line::new(simulator)), jobs: Arc::default() }
+    /// The listener hears of every step of each simulation in their order, before anybody else does. It must return
+    /// quickly, and must not ask anything here.
+    pub fn new(
+        session: Arc<Session>,
+        simulator: Arc<dyn Simulator>,
+        listener: impl Fn(&SimulationReport) + Send + Sync + 'static,
+    ) -> Self {
+        Self { session, line: Arc::new(Line::new(simulator)), jobs: Arc::default(), listener: Arc::new(listener) }
     }
 
     /// Returns as soon as the simulation runs or stands in line.
@@ -49,21 +64,28 @@ impl SimulationJobs {
             let view = self.session.view();
             (view.revision(), view.circuit(circuit)?)
         };
-        let deck = write(&state, &setup).map_err(refused)?;
+        let (test_setup, setup) = match setup {
+            Setup::Saved(id) => (Some(id), saved(&state.circuit, id)?.clone()),
+            Setup::Sent(setup) => (None, *setup),
+        };
+        let work = Work::new(state, setup)?;
+        let of = work.plan.count(&[]);
         let report = SimulationReport {
             job: JobId::new(),
             circuit,
+            test_setup,
             actor,
             revision,
             state: JobState::Waiting,
-            rests_on: deck.basis.clone(),
+            runs: work.plan.has_variation().then(|| Runs { of, ..Runs::default() }),
+            rests_on: work.deck.basis.clone(),
         };
-        let job = Arc::new(Job::new(report));
+        let job = Arc::new(Job::new(report, Arc::clone(&self.listener)));
         let jobs = Arc::clone(&self.jobs);
-        let work = Work { deck, keep: Box::new(move || jobs.make_room()) };
+        let task = Task { work, make_room: Box::new(move || jobs.make_room()) };
         // Held until it is listed, so that whoever stops all of them does not miss it.
         let mut all = self.jobs.all();
-        self.line.join(&job, work).map_err(|refusal| match refusal {
+        self.line.join(&job, task).map_err(|refusal| match refusal {
             Refusal::Full => {
                 let message = format!("{MOST_AT_ONCE} simulations are running or waiting already");
                 SessionError::new(ErrorCode::SimulatorBusy, message)
@@ -95,20 +117,41 @@ impl SimulationJobs {
         self.stop_all(|report| report.actor == Actor::Agent);
     }
 
+    pub fn results(&self, circuit: CircuitId, test_setup: TestSetupId) -> Result<SimulationResults, SessionError> {
+        let state = self.session.view().circuit(circuit)?;
+        let setup = saved(&state.circuit, test_setup)?.clone();
+        let mut latest = self.jobs.latest(circuit, test_setup).into_iter();
+        let (report, kept) = latest.next().unzip();
+        let is_outdated = kept.is_some_and(|kept| !Work::new(state, setup).is_ok_and(|now| kept.is_up_to_date(&now)));
+        Ok(SimulationResults { latest: report, before: latest.next().map(|(report, _)| report), is_outdated })
+    }
+
     pub fn curves(&self, job: JobId, request: &CurvesRequest) -> Result<ShownCurves, SessionError> {
+        let (kept, rests_on) = self.kept(job)?;
+        shown(&kept, &rests_on, request)
+    }
+
+    /// The same curves with all of their points, as CSV.
+    pub fn table(&self, job: JobId, request: &TableRequest) -> Result<String, SessionError> {
+        let (kept, rests_on) = self.kept(job)?;
+        table(&kept, &rests_on, request)
+    }
+
+    fn kept(&self, job: JobId) -> Result<(Arc<Kept>, Basis), SessionError> {
         let job = self.jobs.find(job)?;
-        let report = job.report().clone();
-        let curves = match report.state {
-            JobState::Done { .. } => {
-                job.curves().clone().ok_or("has lost its curves, because newer ones needed the room; simulate again")
+        let SimulationReport { state, rests_on, .. } = job.report().clone();
+        let why = match (state, job.kept()) {
+            (JobState::Done { .. } | JobState::Stopped { .. }, Some(kept)) => return Ok((kept, rests_on)),
+            (JobState::Failed { error }, _) => return Err(error),
+            (JobState::Waiting | JobState::Running, _) => "has no curves yet, because it is not over",
+            (JobState::Stopped { measurements, .. }, None) if measurements.is_empty() => {
+                "has no curves, because it was stopped"
             }
-            JobState::Failed { error } => return Err(error),
-            JobState::Waiting | JobState::Running => Err("has no curves yet, because it is not over"),
-            JobState::Stopped { .. } => Err("has no curves, because it was stopped"),
+            (JobState::Done { .. } | JobState::Stopped { .. }, None) => {
+                "has lost its curves, because newer ones needed the room; simulate again"
+            }
         };
-        let missing = |why| SessionError::new(ErrorCode::NotFound, format!("the simulation {why}"));
-        let curves = curves.map_err(missing)?;
-        shown(&curves, &report.rests_on, request)
+        Err(SessionError::new(ErrorCode::NotFound, format!("the simulation {why}")))
     }
 
     /// Stops all simulations and waits until the simulator is gone.
@@ -142,25 +185,32 @@ impl Jobs {
         found.ok_or_else(|| SessionError::new(ErrorCode::NotFound, format!("there is no simulation {job}")))
     }
 
+    /// Those that still have a result, the newest first.
+    fn latest(&self, circuit: CircuitId, test_setup: TestSetupId) -> Vec<(SimulationReport, Arc<Kept>)> {
+        let jobs = self.all();
+        let of_setup = jobs.iter().rev().filter_map(|job| {
+            let report = job.report();
+            let is_of_setup = report.circuit == circuit && report.test_setup == Some(test_setup);
+            is_of_setup.then(|| report.clone()).filter(|report| report.state.is_over()).zip(job.kept())
+        });
+        of_setup.take(OF_A_TEST_SETUP).collect()
+    }
+
     fn make_room(&self) {
-        let jobs = self.all().clone();
-        let with_curves: Vec<_> = jobs.iter().filter(|job| job.curves().is_some()).collect();
-        let size = |job: &&Arc<Job>| job.curves().as_ref().map_or(0, |curves| curves.bytes());
-        let sizes: Vec<usize> = with_curves.iter().copied().map(|job| size(&job)).collect();
-        for job in &with_curves[..too_many(&sizes, MOST_BYTES)] {
-            *job.curves() = None;
+        let jobs = self.all();
+        let results: Vec<_> = jobs.iter().filter_map(|job| Some((job, job.kept()?.bytes()))).collect();
+        let sizes = results.iter().map(|(job, bytes)| {
+            let report = job.report();
+            (report.test_setup.map(|setup| (report.circuit, setup)), *bytes)
+        });
+        for place in surplus(sizes, MOST_BYTES) {
+            results[place].0.forget();
         }
     }
 }
 
-fn refused(error: DeckError) -> SessionError {
-    let message = error.to_string();
-    match error {
-        DeckError::SetupInvalid(DocError::InvalidArgs { field, .. }) => {
-            SessionError::new(ErrorCode::SetupInvalid, message).with_details(json!({ "field": field }))
-        }
-        DeckError::SetupInvalid(_) => SessionError::new(ErrorCode::SetupInvalid, message),
-        DeckError::NothingToSimulate => SessionError::new(ErrorCode::NothingToSimulate, message),
-        DeckError::TooLarge { .. } => SessionError::new(ErrorCode::TooManySteps, message),
-    }
+fn saved(circuit: &Circuit, id: TestSetupId) -> Result<&TestSetup, SessionError> {
+    let found = circuit.test_setups.iter().find(|saved| saved.id == id);
+    let missing = || SessionError::new(ErrorCode::NotFound, format!("the circuit has no test setup {id}"));
+    found.map(|saved| &saved.setup).ok_or_else(missing)
 }

@@ -6,7 +6,10 @@ use allsmith_board_checker::check_new;
 use allsmith_doc_model::Project;
 use allsmith_electronics_builder::{BoardVersion, ElectronicsState, SolveSketch, update};
 use allsmith_electronics_model::{Track, Via};
-use allsmith_kicad_format::{read_project, testing::kicad};
+use allsmith_kicad_format::{
+    read_project,
+    testing::{kicad, no_models},
+};
 use allsmith_router_client::{Limits, Router, RouterProgram, Stop, Task};
 use allsmith_specctra::{read, write};
 
@@ -22,7 +25,7 @@ fn mixer() -> Arc<BoardVersion> {
         let is_wanted = [".kicad_pcb", ".kicad_pro"].iter().any(|ending| name.ends_with(ending));
         Ok::<_, Infallible>(is_wanted.then(|| fs::read(folder.join(name)).ok()).flatten())
     };
-    let kicad = read_project("multichannel_mixer", &file).unwrap().item;
+    let kicad = read_project("multichannel_mixer", &file, &no_models).unwrap().item;
     let mut board = kicad.board.unwrap();
     board.tracks.clear();
     board.vias.clear();

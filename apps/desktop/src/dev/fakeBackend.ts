@@ -2,6 +2,7 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 
 import type {
   AgentStatus,
+  ChangeOutcome,
   CheckedItem,
   CircuitStep,
   Command,
@@ -14,6 +15,7 @@ import type {
   Motion,
   Project,
   ProjectInfo,
+  Recorded,
   RecoveryAnswer,
   SceneRequest,
   Settings,
@@ -37,15 +39,18 @@ import { acceptance, withdrawal } from "./problems";
 import { refusal } from "./refusal";
 import { renderSheet } from "./renderSheet";
 import { FakeRouter } from "./routing";
+import { FakeSimulator } from "./simulating";
+import { FakeModels, type WantedModel } from "./simulationModels";
 import { completeUpdate } from "./snapshotUpdate";
 import { trackTo } from "./tracking";
 
 type Args = Record<string, unknown>;
+type Part = [from: number, to: number] | null;
 type MeantProblem = { item: CheckedItem; rule: string; items: string[] };
 
 const FOLDER = "C:\\Projects\\Bracket";
 /** These go to the session, which exists only while a project is open. */
-const FOR_THE_SESSION = /^(change|drawing|exchange|flat_scene|library(?!_own)|query|routing|scene)_|^project_(recover|reload|save)$/;
+const FOR_THE_SESSION = /^(change|drawing|exchange|flat_scene|library(?!_own)|query|routing|scene|simulation)_|^project_(recover|reload|save)$/;
 
 /**
  * Answers the window's calls without the real app, for tests and for the browser. It refuses what the app
@@ -68,6 +73,8 @@ export class FakeBackend extends FakeSession {
   };
   agentKey = "0a".repeat(32);
   readonly router = new FakeRouter(this);
+  readonly simulator = new FakeSimulator(this);
+  readonly models = new FakeModels(this);
   readonly library = new FakeLibrary(this);
   /** What the user picks in the dialog for a folder. Nothing when they cancel it. */
   folder: string | null = null;
@@ -105,6 +112,15 @@ export class FakeBackend extends FakeSession {
 
   count(command: string): number {
     return this.calls.filter((call) => call.command === command).length;
+  }
+
+  /** What the window has sent may say which revision it was made from. */
+  applyAsUser({ commands, label, baseRevision }: Args): ChangeOutcome {
+    this.refuseBeforeRecovery();
+    if (typeof baseRevision === "number" && baseRevision !== this.revision) {
+      throw refusal("STALE_REVISION", `the project is no longer at revision ${baseRevision}; read it again`);
+    }
+    return this.change("user", commands as Command[], (label as string | null) ?? undefined);
   }
 
   private refuseToLoseWork(discard: unknown): void {
@@ -220,8 +236,7 @@ export class FakeBackend extends FakeSession {
         void this.emit({ type: "saved", revision: this.revision });
         return null;
       case "change_apply":
-        this.refuseBeforeRecovery();
-        return this.change("user", args.commands as Command[], (args.label as string | null) ?? undefined);
+        return this.applyAsUser(args);
       case "change_draft":
         this.refuseBeforeRecovery();
         return this.draft("user", args.circuit as string, args.steps as CircuitStep[], (args.label as string | null) ?? "Edit");
@@ -285,6 +300,27 @@ export class FakeBackend extends FakeSession {
         return this.router.stop();
       case "routing_report":
         return this.router.report;
+      case "simulation_start":
+        return this.simulator.start("user", args.circuit as string, args.testSetup as string);
+      case "simulation_stop":
+        return this.simulator.stop(args.job as string);
+      case "simulation_results":
+        return this.simulator.results(args.circuit as string, args.testSetup as string);
+      case "simulation_curves": {
+        const part = args.part as Part;
+        return this.simulator.curvesOf(args.job as string, args.of as Recorded[], part, args.points as number);
+      }
+      case "simulation_export":
+        return this.simulator.exportOf(FOLDER, args.job as string, args.of as Recorded[], args.part as Part);
+      case "simulation_parts":
+        return this.models.partsOf(args.circuit as string);
+      case "simulation_data_sheets":
+        return this.models.dataSheets;
+      case "simulation_open_models":
+        return this.models.picked;
+      case "simulation_give_model":
+        this.refuseBeforeRecovery();
+        return this.models.give(args as unknown as WantedModel);
       case "drawing_render":
         return { revision: this.revision, sheet: renderSheet(find(drawings, args.drawing as string), parts, units) };
       case "exchange_import_step":

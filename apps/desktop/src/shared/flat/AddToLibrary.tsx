@@ -1,20 +1,19 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
-import type { LibraryRef, ProjectPart } from "../../../shared/contract";
-import { backend } from "../../../shared/ipc/backend";
-import { type Failure, toFailure } from "../../../shared/ipc/failure";
-import { Button, Dialog, ToolButton } from "../../../shared/ui";
-import type { OnFailure } from "./corrections";
+import type { ProjectPart } from "../contract";
+import { type Failure, toFailure } from "../ipc/failure";
+import { addToLibrary } from "../state/ownLibrary";
+import { Button, Dialog } from "../ui";
 
 interface AddToLibraryProps {
   part: ProjectPart;
-  /** Hears what everything that was added is called there. */
-  onAdded(names: LibraryRef[]): void;
-  onFailure: OnFailure;
+  /** What is clicked for it. */
+  button(props: { disabled: boolean; onClick(): void }): ReactNode;
+  onFailure(failure: Failure): void;
 }
 
 /** Copies a part of the project into the user's own library. What is there already is replaced only when they agree. */
-export function AddToLibrary({ part, onAdded, onFailure }: AddToLibraryProps) {
+export function AddToLibrary({ part, button, onFailure }: AddToLibraryProps) {
   const [isBusy, setBusy] = useState(false);
   const [taken, setTaken] = useState<string>();
 
@@ -22,7 +21,7 @@ export function AddToLibrary({ part, onAdded, onFailure }: AddToLibraryProps) {
     setTaken(undefined);
     setBusy(true);
     try {
-      onAdded(await backend.library.add(part, replace));
+      await addToLibrary(part, replace);
     } catch (cause) {
       const failure = toFailure(cause);
       const known = takenName(failure);
@@ -36,7 +35,7 @@ export function AddToLibrary({ part, onAdded, onFailure }: AddToLibraryProps) {
   const close = () => setTaken(undefined);
   return (
     <>
-      <ToolButton icon="library" label="Add to own library" disabled={isBusy} onClick={() => void add(false)} />
+      {button({ disabled: isBusy, onClick: () => void add(false) })}
       {taken && (
         <Dialog
           title="Replace the part in your library?"

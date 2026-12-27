@@ -11,6 +11,7 @@ import { PaneContext } from "../../shared/state/pane";
 import {
   activatePane,
   closePane,
+  moveDivider,
   useActivePane,
   useDocumentIn,
   useModeIn,
@@ -36,8 +37,13 @@ export function Panes({ snapshot }: { snapshot: Snapshot }) {
           <PaneContent id={id} snapshot={snapshot} />
         </section>
       ))}
-      {dividers.map((divider) => (
-        <PaneDivider key={divider.split} {...divider} />
+      {dividers.map(({ split, ...divider }) => (
+        <PaneDivider
+          key={split}
+          {...divider}
+          label="Divider between views"
+          onMove={(share) => moveDivider(split, share)}
+        />
       ))}
     </div>
   );

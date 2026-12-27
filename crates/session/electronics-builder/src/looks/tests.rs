@@ -126,6 +126,7 @@ fn items_on_pages_are_known_by_their_place_and_net() {
         circuit: Arc::new(sample.circuit.clone()),
         symbols: sample.symbols.iter().map(|symbol| (symbol.id, Arc::clone(symbol))).collect(),
         footprints: None,
+        simulation_models: Default::default(),
         netlist: Netlist::default(),
         problems: Vec::new(),
     };

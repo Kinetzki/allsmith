@@ -3,6 +3,7 @@ import { memo, useId, useState } from "react";
 import type { DisplayUnits } from "../contract";
 import { formatAngle, parseAngle } from "../units/angle";
 import { formatLength, type Parsed, parseLength, trimmed, unitSymbol, withinReach } from "../units/length";
+import { formatQuantity, parseQuantity } from "../units/quantity";
 import { Field } from "./Field";
 
 interface InputProps<T> {
@@ -84,6 +85,20 @@ export function LengthInput({ units, ...rest }: QuantityInputProps & { units: Di
 export function AngleInput(props: QuantityInputProps) {
   return <QuantityInput {...props} suffix="°" format={formatAngle} parse={parseAngle} />;
 }
+
+/** So many digits of what was typed are shown again. */
+const TYPED_DIGITS = 12;
+
+/** Volts, ohms, seconds and the like, with the prefix that suits the value. Reports the unit itself. */
+export const ElectricInput = ({ unit, ...rest }: QuantityInputProps & { unit: string }) => (
+  <QuantityInput
+    key={unit}
+    {...rest}
+    suffix=""
+    format={(value) => formatQuantity(value, unit, TYPED_DIGITS).replace("\u00a0", " ")}
+    parse={(text) => parseQuantity(text, unit)}
+  />
+);
 
 function parseCount(text: string): Parsed {
   return /^\d+$/.test(text.trim()) ? withinReach(Number(text)) : { ok: false, reason: "Enter a whole number." };

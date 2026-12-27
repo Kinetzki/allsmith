@@ -11,10 +11,12 @@ use super::{homeless::Homeless, places::rounded};
 use crate::{
     left_out::LeftOuts,
     schematic::is_free_name,
+    simulation::Fields,
     write::{
         footprint::{DATASHEET, DESCRIPTION},
         ids::derived,
         names::Names,
+        simulation::Simulation,
     },
 };
 
@@ -33,6 +35,8 @@ pub(super) struct About {
     pub fields: Vec<(String, String)>,
     pub presence: Presence,
     pub is_fitted: bool,
+    /// Whether KiCad's simulator has to go without it.
+    pub is_out_of_simulation: bool,
 }
 
 /// One unit of a symbol on a sheet.
@@ -64,13 +68,20 @@ impl<'a> Standing<'a> {
 pub(super) struct Gatherer<'a> {
     pub state: &'a CircuitState,
     pub names: &'a Names,
+    pub simulation: Simulation<'a>,
     pub left_out: LeftOuts,
     /// The file that messages name.
     pub file: String,
 }
 
+pub(super) struct Gathered<'a> {
+    pub standing: Vec<Standing<'a>>,
+    pub left_out: LeftOuts,
+    pub simulation: Simulation<'a>,
+}
+
 impl<'a> Gatherer<'a> {
-    pub fn gather(mut self) -> (Vec<Standing<'a>>, LeftOuts) {
+    pub fn gather(mut self) -> Gathered<'a> {
         let circuit: &'a Circuit = &self.state.circuit;
         let mut standing = Vec::new();
         let mut homeless = Homeless::beside(circuit.pages.first());
@@ -80,7 +91,7 @@ impl<'a> Gatherer<'a> {
                 continue;
             };
             self.note_pins(component, symbol);
-            let about = Rc::new(self.about(component));
+            let about = Rc::new(self.about(component, symbol));
             for (index, place) in self.places(component, symbol, &mut homeless).into_iter().enumerate() {
                 let id = component.id.to_string();
                 let id = if index == 0 { id } else { derived(&format!("{id}:unit:{}", place.unit)) };
@@ -97,7 +108,8 @@ impl<'a> Gatherer<'a> {
                 standing.push(self.supply(page, supply, symbol, &mut references));
             }
         }
-        (standing, self.left_out)
+        circuit.test_setups.iter().for_each(|_| self.leave_out("test setups"));
+        Gathered { standing, left_out: self.left_out, simulation: self.simulation }
     }
 
     fn leave_out(&mut self, what: &str) {
@@ -137,7 +149,7 @@ impl<'a> Gatherer<'a> {
         places
     }
 
-    fn about(&mut self, component: &Component) -> About {
+    fn about(&mut self, component: &Component, symbol: &Symbol) -> About {
         let reference = &component.reference;
         if reference.starts_with(NO_PART) {
             self.leave_out("references that mean something else in KiCad");
@@ -148,15 +160,22 @@ impl<'a> Gatherer<'a> {
         if footprint == Some(None) {
             self.leave_out("footprints that the project does not have");
         }
+        let simulated = self.simulation.of(component, symbol);
+        simulated.lost.iter().for_each(|lost| self.leave_out(lost));
         let given = |name: &str| component.fields.get(name).cloned().unwrap_or_default();
         let mut fields = [DATASHEET, DESCRIPTION].map(|name| (name.to_owned(), given(name))).to_vec();
         for (name, text) in &component.fields {
+            if Fields::is_one(name) && !simulated.fields.is_empty() {
+                // Whoever gave the component its model has replaced what KiCad once knew about it.
+                continue;
+            }
             if is_free_name(name) {
                 fields.push((name.clone(), text.clone()));
             } else if name != DATASHEET && name != DESCRIPTION {
                 self.leave_out("fields that are called like those of KiCad");
             }
         }
+        fields.extend(simulated.fields);
         About {
             reference: reference.clone(),
             value: component.value.clone(),
@@ -164,6 +183,7 @@ impl<'a> Gatherer<'a> {
             fields,
             presence: component.presence,
             is_fitted: component.fitted,
+            is_out_of_simulation: simulated.is_left_out,
         }
     }
 
@@ -175,6 +195,7 @@ impl<'a> Gatherer<'a> {
             fields: [DATASHEET, DESCRIPTION].map(|name| (name.to_owned(), String::new())).to_vec(),
             presence: symbol.presence,
             is_fitted: true,
+            is_out_of_simulation: false,
         };
         let Supply { at, turn, mirrored, .. } = *supply;
         let place = UnitPlace { unit: 1, page: page.id, at, turn, mirrored, reference_text: None, value_text: None };

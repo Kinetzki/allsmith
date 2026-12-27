@@ -6,6 +6,7 @@ import type { Project } from "../../src/shared/contract";
 import { backend } from "../../src/shared/ipc/backend";
 import { hearOfRouting } from "../../src/shared/state/routing";
 import { enterProject, handleSessionEvent } from "../../src/shared/state/session";
+import { hearOfSimulation } from "../../src/shared/state/simulation";
 
 /** Opens the sample project against a stand-in backend and follows its events like the app does. */
 export async function openSample(prepare: (project: Project) => void = () => undefined): Promise<FakeBackend> {
@@ -14,6 +15,7 @@ export async function openSample(prepare: (project: Project) => void = () => und
   const fake = new FakeBackend(project).install();
   await backend.on.session((event) => void handleSessionEvent(event));
   await backend.on.routing(hearOfRouting);
+  await backend.on.simulation(hearOfSimulation);
   if (fake.info) await enterProject(fake.info);
   return fake;
 }

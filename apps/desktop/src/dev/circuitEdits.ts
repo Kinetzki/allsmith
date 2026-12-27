@@ -1,5 +1,5 @@
 import type { Circuit, CircuitEdit, Point, Project } from "../shared/contract";
-import { find, withAll } from "./lists";
+import { find, withAll, without } from "./lists";
 import { checkNames, pinOf, renameNet } from "./nets";
 import { decide } from "./problems";
 import { refusal } from "./refusal";
@@ -40,6 +40,15 @@ export function editCircuit(project: Project, circuit: Circuit, edit: CircuitEdi
     }
     case "rename_net":
       return renameNet(circuit, edit);
+    case "set_simulation":
+      for (const id of edit.components) find(circuit.components, id).simulation = edit.simulation;
+      return;
+    case "set_test_setup":
+      circuit.test_setups = withAll(circuit.test_setups, [edit.test_setup]);
+      return;
+    case "delete_test_setup":
+      circuit.test_setups = without(circuit.test_setups, edit.test_setup);
+      return;
     case "accept_problem":
     case "take_back_accepted":
       return decide(circuit, edit);

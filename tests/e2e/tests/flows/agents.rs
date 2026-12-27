@@ -4,6 +4,8 @@ use std::{path::Path, sync::Arc};
 
 use allsmith_agent_tools::{AgentTools, LazyRenderer};
 use allsmith_attach_channel::AttachServer;
+use allsmith_doc_model::{Command, TestSetupId};
+use allsmith_electronics_model::{CircuitEdit, SavedSetup};
 use allsmith_project_store::{FolderRepository, ProjectRepository};
 use allsmith_router_client::RouterProgram;
 use allsmith_routing_jobs::RoutingJobs;
@@ -12,21 +14,27 @@ use allsmith_simulation_jobs::SimulationJobs;
 use allsmith_simulator_client::SimulatorProgram;
 use serde_json::json;
 
-use crate::support::{agent::Agent, assert_near, body, built, divider::routed_divider, open, resize, user};
+use crate::support::{
+    agent::Agent,
+    assert_near, body, built,
+    divider::routed_divider,
+    filter::{halved, supply},
+    open, resize, user,
+};
 
 const PLATE_VOLUME: f64 = 8000.0 - std::f64::consts::PI * 9.0 * 10.0;
 
 /// The app without its window.
-fn app(folder: &Path) -> (Arc<Session>, AttachServer) {
+fn app(folder: &Path) -> (Arc<Session>, Arc<SimulationJobs>, AttachServer) {
     let session = Arc::new(open(folder, HostMode::App));
     let router = Arc::new(RouterProgram::beside(&built("cad-mcp")));
     let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), router, |_| {}));
     let simulator = Arc::new(SimulatorProgram::beside(&built("cad-mcp")));
-    let simulations = Arc::new(SimulationJobs::new(Arc::clone(&session), simulator));
+    let simulations = Arc::new(SimulationJobs::new(Arc::clone(&session), simulator, |_| {}));
     let renderer = Arc::new(LazyRenderer::default());
-    let tools = AgentTools::new(Arc::clone(&session), jobs, simulations, renderer);
+    let tools = AgentTools::new(Arc::clone(&session), jobs, Arc::clone(&simulations), renderer);
     let access = AttachServer::start(folder, Arc::new(tools)).unwrap();
-    (session, access)
+    (session, simulations, access)
 }
 
 #[test]
@@ -47,7 +55,7 @@ fn t_e2e_01_an_agent_without_the_app_builds_a_part_the_app_can_open() {
 #[test]
 fn t_e2e_02_an_agent_works_in_the_open_app() {
     let folder = tempfile::tempdir().unwrap();
-    let (session, _access) = app(folder.path());
+    let (session, _, _access) = app(folder.path());
     let mut agent = Agent::start(folder.path());
     let part = agent.plate_with_a_hole();
 
@@ -68,7 +76,7 @@ fn t_e2e_02_an_agent_works_in_the_open_app() {
 #[test]
 fn t_e2e_03_an_agent_that_missed_an_edit_has_to_read_again() {
     let folder = tempfile::tempdir().unwrap();
-    let (session, _access) = app(folder.path());
+    let (session, _, _access) = app(folder.path());
     let sample = box_part("Block", [30.0, 20.0, 10.0]);
     user(&session, sample.commands.clone()).unwrap();
     let mut agent = Agent::start(folder.path());
@@ -137,7 +145,7 @@ fn a_script_builds_checks_and_draws_an_assembly_in_one_step() {
 #[test]
 fn t_e2e_10_the_board_follows_what_agent_and_user_do_to_the_schematic() {
     let folder = tempfile::tempdir().unwrap();
-    let (session, _access) = app(folder.path());
+    let (session, _, _access) = app(folder.path());
     let mut agent = Agent::start(folder.path());
     let (circuit, board) = routed_divider(&mut agent);
     let id = serde_json::from_value(board).unwrap();
@@ -156,5 +164,38 @@ fn t_e2e_10_the_board_follows_what_agent_and_user_do_to_the_schematic() {
 
     session.undo(Actor::User, None).unwrap();
     assert_eq!(on_board(), ("R1 R2".to_owned(), 6, 0));
+    agent.client.finish();
+}
+
+#[test]
+fn t_e2e_22_user_and_agent_see_how_far_a_divider_can_be_off() {
+    let folder = tempfile::tempdir().unwrap();
+    let (session, simulations, _access) = app(folder.path());
+    let mut agent = Agent::start(folder.path());
+    let circuit = halved(&mut agent);
+    let middle = json!({ "voltage": { "plus": { "net": "OUT" } } });
+    let setup = json!({
+        "sources": [supply()],
+        "calculation": { "type": "at_rest" },
+        "measurements": [{ "name": "middle", "of": middle, "value": { "type": "at_rest" } }],
+        "variation": { "type": "tolerances", "way": { "type": "extremes" }, "of": { "resistors": 1 } },
+    });
+    let (id, setup) = (TestSetupId::new(), serde_json::from_value(setup).unwrap());
+    let test_setup = SavedSetup { id, name: "At 5 V".into(), setup, shown: Vec::new() };
+    let of = session.snapshot().project.circuits[0].id;
+    user(&session, vec![Command::EditCircuit { circuit: of, edits: vec![CircuitEdit::SetTestSetup { test_setup }] }])
+        .unwrap();
+
+    let listed = agent.read("get_circuit", json!({ "circuit": circuit, "list": "test_setups" }));
+    let saved = &listed["test_setups"][0];
+    assert_eq!(saved["name"], "At 5 V");
+    let read = agent.read("simulate_circuit", json!({ "circuit": circuit, "saved_setup": saved["id"] }));
+    let shown = json!(simulations.results(of, id).unwrap().latest.expect("the agent has simulated it"));
+    for (who, report) in [("agent", &read), ("user", &shown)] {
+        let spread = &report["measurements"][0]["spread"];
+        let ends = ["lowest", "highest"].map(|end| spread[end]["value"].as_f64().unwrap());
+        assert_eq!(ends, [2.475, 2.525], "{who}: {report}");
+    }
+    assert_eq!((&shown["job"], &shown["actor"]), (&read["job"], &json!("agent")));
     agent.client.finish();
 }

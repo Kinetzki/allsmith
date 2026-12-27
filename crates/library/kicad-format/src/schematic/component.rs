@@ -6,7 +6,8 @@ use std::{
 };
 
 use allsmith_electronics_model::{
-    Circuit, CircuitId, Component, ComponentId, LibraryRef, Page, Presence, Symbol, TextPlace, UnitPlace, check,
+    Circuit, CircuitId, Component, ComponentId, ComponentSimulation, LibraryRef, Page, Presence, Symbol, TextPlace,
+    UnitPlace, check,
 };
 
 use super::{
@@ -15,8 +16,10 @@ use super::{
     field::Field,
     placed::{FOOTPRINT, VALUE},
     places::on_page,
+    references::prefix,
     texts::unit_texts,
 };
+use crate::simulation::{self, DrawnSource, Fields, Found, PINS, Part, merged_pins};
 
 /// Stands in front of the references of symbols that are no parts, such as a logo.
 const NO_PART: char = '#';
@@ -52,7 +55,7 @@ impl<'a> Draft<'a> {
         let on_pages = self.units.clone();
         // KiCad keeps the texts at all units the same. If they differ, those of the first count.
         self.units.sort_by_key(Standing::number);
-        let component = self.component(gatherer);
+        let (component, source) = self.component(gatherer);
         if let Err(reason) = allowed(&component) {
             for unit in &self.units {
                 gatherer.losses.add(&unit.file.name, &format!("components: {reason}"), unit.placed.origin);
@@ -62,6 +65,9 @@ impl<'a> Draft<'a> {
         let id = component.id;
         if let Some(footprint) = self.footprint(gatherer) {
             schematic.footprints.insert(id, footprint);
+        }
+        if let (Some(source), Some(unit)) = (source, self.units.first()) {
+            gatherer.simulation.add_source(index, source, &unit.file.name, unit.placed.origin);
         }
         for unit in &self.units {
             if let Some(sheet) = gatherer.tree.sheets.get(unit.sheet) {
@@ -73,16 +79,19 @@ impl<'a> Draft<'a> {
         on_pages.into_iter().map(|unit| Standing { role: role(&unit), ..unit }).collect()
     }
 
-    fn component(&self, gatherer: &mut Gatherer<'_, 'a>) -> Component {
+    /// Also says what it gives if it is a source.
+    fn component(&self, gatherer: &mut Gatherer<'_, 'a>) -> (Component, Option<DrawnSource>) {
         let sheets = &gatherer.tree.sheets;
         let mut presence = Presence::default();
-        let mut is_fitted = true;
+        let (mut is_fitted, mut is_simulated) = (true, true);
         for unit in &self.units {
             presence = presence.and(unit.placed.presence);
             is_fitted &= unit.placed.is_fitted;
+            is_simulated &= unit.placed.is_simulated;
             if let Some(sheet) = sheets.get(unit.sheet) {
                 presence = presence.and(sheet.presence);
                 is_fitted &= sheet.is_fitted;
+                is_simulated &= sheet.is_simulated;
             }
         }
         if self.reference.starts_with(NO_PART) {
@@ -102,18 +111,62 @@ impl<'a> Draft<'a> {
                 value_text: texts.and_then(|texts| own(texts.value, self.part.value_text)),
             })
         });
-        Component {
+        let places = places.collect();
+        let value = self.first_text(gatherer, VALUE);
+        let mut fields = self.fields(gatherer);
+        // KiCad simulates parts that are not fitted, unless somebody excludes them, as we do ourselves when we write a
+        // project. What such a part would do is worth knowing for when it is fitted.
+        let (simulation, source) = if is_simulated || !is_fitted {
+            self.behavior(gatherer, &value, &mut fields, is_simulated)
+        } else {
+            (Some(ComponentSimulation::LeftOut), None)
+        };
+        let component = Component {
             id: ComponentId::new(),
             reference: self.reference.clone(),
             symbol: self.part.id,
             footprint: None,
-            units: places.collect(),
+            units: places,
             pins: BTreeMap::new(),
             fitted: is_fitted,
             presence,
-            value: self.first_text(gatherer, VALUE),
-            fields: self.fields(gatherer),
-        }
+            value,
+            fields,
+            simulation,
+        };
+        (component, source)
+    }
+
+    /// KiCad's fields for it are taken away once they are understood, because nothing here keeps them up to date.
+    fn behavior(
+        &self,
+        gatherer: &mut Gatherer<'_, 'a>,
+        value: &str,
+        fields: &mut BTreeMap<String, String>,
+        is_simulated: bool,
+    ) -> (Option<ComponentSimulation>, Option<DrawnSource>) {
+        let mut said = Fields::default();
+        fields.iter().for_each(|(name, text)| said.take(name, text));
+        let part = Part { fields: &said, prefix: prefix(&self.reference), value, symbol: &self.part };
+        let found = match gatherer.simulation.of_part(&self.reference, &part) {
+            // Nobody misses it before the part is fitted.
+            Err(_) | Ok(Found::Nothing | Found::Source(..)) if !is_simulated => return (None, None),
+            Ok(Found::Nothing) => return (None, None),
+            Ok(Found::ByValue) => (None, None),
+            Ok(Found::Model { model, copies }) => (Some(ComponentSimulation::Model { model, copies }), None),
+            Ok(Found::Source(drawn, ends)) => {
+                let source = DrawnSource { reference: self.reference.clone(), drawn, ends };
+                (Some(ComponentSimulation::LeftOut), Some(source))
+            }
+            Err(reason) => {
+                if let Some(unit) = self.units.first() {
+                    gatherer.losses.add(&unit.file.name, &simulation::loss(&reason), unit.placed.origin);
+                }
+                return (None, None);
+            }
+        };
+        fields.retain(|name, _| !Fields::is_one(name));
+        found
     }
 
     /// What the first unit says that has something there.
@@ -130,9 +183,21 @@ impl<'a> Draft<'a> {
             for field in unit.placed.own_fields().filter(|field| !is_empty(field)) {
                 if !fields.contains_key(&field.name) {
                     let tree = gatherer.tree;
-                    let text = tree.shown(unit.sheet, unit.placed, &self.reference, &field.text, gatherer.losses);
+                    let text = if Fields::is_one(&field.name) {
+                        // Folders have names there that only KiCad knows, such as `${KICAD10_SYMBOL_DIR}`.
+                        tree.expanded_at(unit.sheet, unit.placed, &self.reference, &field.text).text
+                    } else {
+                        tree.shown(unit.sheet, unit.placed, &self.reference, &field.text, gatherer.losses)
+                    };
                     fields.insert(field.name.clone(), text);
                 }
+            }
+        }
+        if self.part.units.len() > 1 {
+            // Each unit can say it about its own pins only.
+            let pins = merged_pins(self.units.iter().map(|unit| unit.placed.text(PINS)));
+            if !pins.is_empty() {
+                fields.insert(PINS.to_owned(), pins);
             }
         }
         fields
@@ -165,7 +230,6 @@ fn allowed(component: &Component) -> Result<(), String> {
     let pages = component.units.iter().map(|unit| unit.page).collect::<BTreeSet<_>>();
     let pages = pages.into_iter().map(|id| Arc::new(Page::new(id, "Page"))).collect();
     let components = vec![Arc::new(component.clone())];
-    let circuit =
-        Circuit { id: CircuitId::new(), name: "Component".to_owned(), pages, components, accepted: Vec::new() };
+    let circuit = Circuit { components, ..Circuit::new(CircuitId::new(), "Component", pages) };
     check::circuit(&circuit).map_err(|reason| reason.to_string().replace("components[0].", ""))
 }

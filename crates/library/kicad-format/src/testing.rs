@@ -2,6 +2,8 @@
 
 use std::{env, path::PathBuf};
 
+use crate::ModelPlace;
+
 /// A small project: its files by their paths, seen from its folder.
 ///
 /// `R1` and `D1` stand on the first sheet, `C1` on the second one. According to KiCad, schematic and board differ in
@@ -14,6 +16,11 @@ pub const BLINKER: [(&str, &str); 5] = [
     ("blinker.kicad_pcb", include_str!("testing/blinker/blinker.kicad_pcb")),
     ("sheets/supply.kicad_sch", include_str!("testing/blinker/sheets/supply.kicad_sch")),
 ];
+
+/// For a project that needs no files with models.
+pub fn no_models(_: ModelPlace<'_>) -> Result<Vec<u8>, String> {
+    Err("the test has no models".to_owned())
+}
 
 /// The folder of KiCad 10, for the tests that compare with it.
 ///

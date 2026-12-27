@@ -14,6 +14,7 @@ mod number;
 mod project;
 mod schematic;
 mod shape;
+mod simulation;
 mod symbol;
 mod tables;
 mod text;
@@ -25,7 +26,7 @@ use allsmith_electronics_state::{BoardState, CircuitState};
 use thiserror::Error;
 
 use crate::{
-    LeftOut,
+    LeftOut, PartModel,
     left_out::LeftOuts,
     source_words::{split, with_source},
     version::{BOARDS, Formats, PROGRAM, SYMBOLS},
@@ -66,6 +67,14 @@ pub struct SavedPart {
     pub left_out: Vec<LeftOut>,
 }
 
+/// A symbol and its model as two files for a library. They have the same name, and the one with the model ends in
+/// `.lib`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SavedSymbol {
+    pub symbol: SavedPart,
+    pub model: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum SaveError {
     #[error("there is neither a circuit nor a board to save")]
@@ -90,9 +99,29 @@ pub fn write_project(
 
 /// A library with this one symbol.
 pub fn write_symbol(symbol: &Symbol, keywords: &str) -> SavedPart {
+    saved_symbol(symbol, keywords, &[])
+}
+
+/// The same with a model, whose file KiCad finds in `folder`. `others` are the names without their ending and the texts
+/// of the files that lie there. The error says why the model cannot be written.
+pub fn write_symbol_with_model(
+    symbol: &Symbol,
+    keywords: &str,
+    model: &PartModel,
+    folder: &str,
+    others: &[(String, String)],
+) -> Result<SavedSymbol, String> {
+    let name = part_file_name(&symbol.name);
+    let is_other = |file: &str| file.to_lowercase() != name.to_lowercase();
+    let others: Vec<&str> = others.iter().filter(|(file, _)| is_other(file)).map(|(_, text)| text.as_str()).collect();
+    let (fields, model) = simulation::of_symbol(symbol, model, &format!("{folder}/{name}.lib"), &others)?;
+    Ok(SavedSymbol { symbol: saved_symbol(symbol, keywords, &fields), model })
+}
+
+fn saved_symbol(symbol: &Symbol, keywords: &str, simulation: &[(String, String)]) -> SavedPart {
     let (name, inside) = (part_file_name(&symbol.name), names::symbol_name(&symbol.name));
     let file = format!("{name}.kicad_sym");
-    let (text, mut left_out) = symbol_library(&file, &[(inside.as_str(), symbol)], keywords);
+    let (text, mut left_out) = symbol_library(&file, &[(inside.as_str(), symbol)], keywords, simulation);
     if names::is_changed(&inside, &symbol.name) {
         left_out.add_unwritten(names::OTHER_SYMBOLS, &file);
     }
@@ -100,12 +129,17 @@ pub fn write_symbol(symbol: &Symbol, keywords: &str) -> SavedPart {
 }
 
 /// `symbols` come with their names in the library, in the order of these.
-fn symbol_library(file: &str, symbols: &[(&str, &Symbol)], keywords: &str) -> (String, LeftOuts) {
+fn symbol_library(
+    file: &str,
+    symbols: &[(&str, &Symbol)],
+    keywords: &str,
+    simulation: &[(String, String)],
+) -> (String, LeftOuts) {
     Lists::write(file, "kicad_symbol_lib", Grid::SYMBOL, |lists| {
         header(lists, &SYMBOLS);
         for (name, symbol) in symbols {
             let keywords = words(lists, symbol.source.as_ref(), keywords);
-            SymbolBody { symbol, name, keywords: &keywords }.write(lists, name);
+            SymbolBody { symbol, name, keywords: &keywords, simulation }.write(lists, name);
         }
     })
 }

@@ -1,28 +1,31 @@
 //! The curves of finished simulations, small enough to be shown.
 
-use std::collections::BTreeSet;
+use std::{borrow::Cow, collections::BTreeSet};
 
 use allsmith_curve_meter::{angles, gains, thin};
 use allsmith_electronics_model::NetName;
 use allsmith_session::{ErrorCode, SessionError};
 use allsmith_simulation_state::{Axis, Basis, Curves, Unit, Values};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
-/// All that are kept together (A301).
-pub const MOST_BYTES: usize = 1_000_000_000;
+use crate::kept::Kept;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CurvesRequest {
     /// All that were recorded, when it is empty. One that is named twice comes once.
     pub of: Vec<Recorded>,
+    /// Of several, all that have kept their curves, when it is empty.
+    pub runs: Vec<usize>,
     /// From and to, in seconds or hertz. The whole curve when left out.
     pub part: Option<[f64; 2]>,
     /// At most, for each curve.
     pub points: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "simulation/")]
 pub enum Recorded {
     /// The voltage of a net.
     Net(NetName),
@@ -30,28 +33,50 @@ pub enum Recorded {
     Current(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "simulation/")]
 pub struct ShownCurves {
     /// Seconds or hertz. None at rest.
     pub axis: Option<Unit>,
     pub curves: Vec<Curve>,
+    /// What was asked for, but has no curve in this simulation.
+    pub missing: Vec<MissingCurve>,
+    /// Runs that were asked for, but have no curves. Either they have failed, or nothing in them was farthest off.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<usize>>")]
+    pub missing_runs: Vec<usize>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "simulation/")]
+pub struct MissingCurve {
+    #[serde(flatten)]
+    pub of: Recorded,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "simulation/")]
 pub struct Curve {
     #[serde(flatten)]
     pub of: Recorded,
+    /// None when the simulation has only one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub run: Option<usize>,
     /// Over frequency there are two curves of each: in dB, and as an angle.
     pub unit: Unit,
     /// Nothing holds this net at a voltage, so the curve means nothing (A306).
     #[serde(rename = "held", skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
     pub is_held: bool,
     #[serde(flatten)]
     pub shown: Shown,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "simulation/")]
 pub enum Shown {
     /// At rest.
     Value(f64),
@@ -59,65 +84,100 @@ pub enum Shown {
     Points(Vec<[f64; 2]>),
 }
 
-pub fn shown(curves: &Curves, basis: &Basis, request: &CurvesRequest) -> Result<ShownCurves, SessionError> {
-    let axis = match curves.axis {
-        Axis::AtRest if request.part.is_some() => {
-            return Err(SessionError::new(ErrorCode::InvalidArgs, "a simulation at rest has no parts"));
+pub fn shown(kept: &Kept, basis: &Basis, request: &CurvesRequest) -> Result<ShownCurves, SessionError> {
+    let axis = kept.curves.values().next().map(|curves| &curves.axis);
+    axis.map_or(Ok(()), |axis| check_part(axis, request.part))?;
+    let axis = match axis {
+        None | Some(Axis::AtRest) => None,
+        Some(Axis::Time(_)) => Some(Unit::Seconds),
+        Some(Axis::Frequency(_)) => Some(Unit::Hertz),
+    };
+    let known = kept.curves.keys();
+    let runs = if request.runs.is_empty() { known.collect() } else { request.runs.iter().collect::<BTreeSet<_>>() };
+    let missing_runs = runs.iter().filter(|run| !kept.curves.contains_key(**run)).map(|run| **run).collect();
+    let runs: Vec<(usize, &Curves)> = runs.into_iter().filter_map(|run| Some((*run, kept.curves.get(run)?))).collect();
+    let mut shown = ShownCurves { axis, curves: Vec::new(), missing: Vec::new(), missing_runs };
+    // What was recorded is the same in all of them.
+    let Some((_, first)) = runs.first() else { return Ok(shown) };
+    for of in wanted(&request.of, first) {
+        if of.find(first).is_none() {
+            shown.missing.push(MissingCurve { of: of.clone(), reason: not_recorded(&of, basis) });
         }
-        Axis::AtRest => None,
-        Axis::Time(_) => Some(Unit::Seconds),
-        Axis::Frequency(_) => Some(Unit::Hertz),
-    };
-    let all: Vec<Recorded>;
-    let wanted = if request.of.is_empty() {
-        let nets = curves.nets.keys().cloned().map(Recorded::Net);
-        all = nets.chain(curves.currents.keys().cloned().map(Recorded::Current)).collect();
-        &all
-    } else {
-        &request.of
-    };
-    let (mut found, mut known) = (Vec::new(), BTreeSet::new());
-    for of in wanted.iter().filter(|of| known.insert(*of)) {
-        let (values, unit) = match of {
-            Recorded::Net(net) => (curves.nets.get(net), Unit::Volts),
-            Recorded::Current(pin) => (curves.currents.get(pin), Unit::Amperes),
-        };
-        let values = values.ok_or_else(|| not_recorded(of, basis))?;
-        let is_held = matches!(of, Recorded::Net(net) if basis.held.contains(net));
-        let mut add = |unit, values: &[f64]| -> Result<(), SessionError> {
-            let shown = match curves.axis {
-                Axis::AtRest => Shown::Value(values[0]),
-                Axis::Time(_) | Axis::Frequency(_) => {
-                    let thinned = thin(&curves.axis, values, request.part, request.points);
-                    Shown::Points(thinned.ok_or_else(|| outside(&curves.axis))?)
-                }
-            };
-            found.push(Curve { of: of.clone(), unit, is_held, shown });
-            Ok(())
-        };
-        match values {
-            Values::Real(values) => add(unit, values)?,
-            Values::Complex(values) => {
-                add(Unit::Decibels, &gains(values))?;
-                add(Unit::Degrees, &angles(values))?;
+        let is_held = matches!(&of, Recorded::Net(net) if basis.held.contains(net));
+        for (run, curves) in &runs {
+            let run = kept.plan.has_variation().then_some(*run);
+            let found = of.find(curves).map(readable).into_iter().flatten();
+            for (unit, values) in units(&of, &curves.axis).iter().zip(found) {
+                let (of, unit) = (of.clone(), *unit);
+                shown.curves.push(Curve { of, run, unit, is_held, shown: thinned(&curves.axis, &values, request)? });
             }
         }
     }
-    Ok(ShownCurves { axis, curves: found })
+    Ok(shown)
 }
 
-fn not_recorded(of: &Recorded, basis: &Basis) -> SessionError {
-    let message = match of {
+pub fn check_part(axis: &Axis, part: Option<[f64; 2]>) -> Result<(), SessionError> {
+    if matches!(axis, Axis::AtRest) && part.is_some() {
+        return Err(SessionError::new(ErrorCode::InvalidArgs, "a simulation at rest has no parts"));
+    }
+    Ok(())
+}
+
+/// Each of them once, and all that were recorded when there are none.
+pub fn wanted(of: &[Recorded], curves: &Curves) -> Vec<Recorded> {
+    if of.is_empty() {
+        let nets = curves.nets.keys().cloned().map(Recorded::Net);
+        return nets.chain(curves.currents.keys().cloned().map(Recorded::Current)).collect();
+    }
+    let mut known = BTreeSet::new();
+    of.iter().filter(|of| known.insert(*of)).cloned().collect()
+}
+
+impl Recorded {
+    pub fn find<'a>(&self, curves: &'a Curves) -> Option<&'a Values> {
+        match self {
+            Self::Net(net) => curves.nets.get(net),
+            Self::Current(pin) => curves.currents.get(pin),
+        }
+    }
+}
+
+/// Of the curves that `readable` makes of it.
+pub fn units(of: &Recorded, axis: &Axis) -> &'static [Unit] {
+    match (axis, of) {
+        (Axis::Frequency(_), _) => &[Unit::Decibels, Unit::Degrees],
+        (_, Recorded::Net(_)) => &[Unit::Volts],
+        (_, Recorded::Current(_)) => &[Unit::Amperes],
+    }
+}
+
+pub fn readable(values: &Values) -> Vec<Cow<'_, [f64]>> {
+    match values {
+        Values::Real(values) => vec![values.into()],
+        Values::Complex(values) => vec![gains(values).into(), angles(values).into()],
+    }
+}
+
+fn thinned(axis: &Axis, values: &[f64], request: &CurvesRequest) -> Result<Shown, SessionError> {
+    match axis {
+        Axis::AtRest => Ok(Shown::Value(values[0])),
+        Axis::Time(_) | Axis::Frequency(_) => {
+            thin(axis, values, request.part, request.points).map(Shown::Points).ok_or_else(|| outside(axis))
+        }
+    }
+}
+
+pub fn not_recorded(of: &Recorded, basis: &Basis) -> String {
+    match of {
         Recorded::Net(net) if *net == basis.zero => format!("{net} is the net that counts as 0 V, so it has no curve"),
         Recorded::Net(net) => format!("the simulated circuit has no net {net}"),
         Recorded::Current(pin) => {
             format!("no current into {pin} was recorded; name it in the `currents` of a test setup")
         }
-    };
-    SessionError::new(ErrorCode::NotFound, message)
+    }
 }
 
-fn outside(axis: &Axis) -> SessionError {
+pub fn outside(axis: &Axis) -> SessionError {
     let places = match axis {
         Axis::AtRest => &Vec::new(),
         Axis::Time(places) | Axis::Frequency(places) => places,
@@ -125,37 +185,4 @@ fn outside(axis: &Axis) -> SessionError {
     let [first, last] = [places.first(), places.last()].map(|place| place.copied().unwrap_or_default());
     let message = format!("nothing was recorded in this part; the curves go from {first} to {last}");
     SessionError::new(ErrorCode::InvalidArgs, message)
-}
-
-/// How many of the oldest have to go, so that the others have room. The newest always stays.
-pub fn too_many(sizes: &[usize], most: usize) -> usize {
-    let mut room = most;
-    let fits = |size: &&usize| {
-        let fits = **size <= room;
-        room = room.saturating_sub(**size);
-        fits
-    };
-    let kept = sizes.iter().rev().take_while(fits).count();
-    sizes.len() - kept.max(1).min(sizes.len())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::too_many;
-
-    #[test]
-    fn a301_the_oldest_curves_make_room_for_new_ones() {
-        for (sizes, expected) in [
-            (vec![], 0),
-            (vec![10], 0),
-            (vec![11], 0),
-            (vec![4, 4, 2], 0),
-            (vec![4, 4, 3], 1),
-            (vec![1, 11], 1),
-            (vec![1, 11, 1], 2),
-            (vec![5, 1, 10], 2),
-        ] {
-            assert_eq!(too_many(&sizes, 10), expected, "{sizes:?}");
-        }
-    }
 }

@@ -6,7 +6,8 @@ use std::{
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
 
 use crate::{
-    Entry, Folders, Library, LibraryError, OwnPart, OwnState, PartKind, PartSource, Query, SearchPage, ShapeError,
+    Entry, Folders, Library, LibraryError, OwnPart, OwnState, PartKind, PartSimulation, PartSource, Query, SearchPage,
+    ShapeError,
 };
 
 /// Holds what a test puts into it. Its search finds names that contain the text.
@@ -20,6 +21,8 @@ struct Parts {
     symbols: Vec<Symbol>,
     footprints: Vec<Footprint>,
     shapes: BTreeMap<String, Vec<u8>>,
+    simulations: BTreeMap<LibraryRef, PartSimulation>,
+    model_files: BTreeMap<String, Vec<u8>>,
     folders: Folders,
 }
 
@@ -33,6 +36,16 @@ impl MemoryLibrary {
     /// Puts a STEP file where footprints find it by this name. Before the first one, no KiCad is installed.
     pub fn add_shape(&self, name: &str, file: &[u8]) {
         self.parts().shapes.insert(name.to_owned(), file.to_vec());
+    }
+
+    /// Says how the symbol with this source behaves. All others have no model.
+    pub fn add_simulation(&self, symbol: LibraryRef, simulation: PartSimulation) {
+        self.parts().simulations.insert(symbol, simulation);
+    }
+
+    /// Puts it among KiCad's symbols.
+    pub fn add_model_file(&self, name: &str, file: &[u8]) {
+        self.parts().model_files.insert(name.to_owned(), file.to_vec());
     }
 
     /// Puts the part in the place of the one with the same source.
@@ -92,6 +105,16 @@ impl PartSource for MemoryLibrary {
         }
         parts.shapes.get(name).cloned().ok_or_else(|| ShapeError::NotFound { name: name.to_owned() })
     }
+
+    fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError> {
+        self.symbol(symbol)?;
+        Ok(self.parts().simulations.get(symbol).cloned().unwrap_or_default())
+    }
+
+    fn kicad_model_file(&self, name: &str) -> Result<Vec<u8>, LibraryError> {
+        let file = self.parts().model_files.get(name).cloned();
+        file.ok_or_else(|| LibraryError::NoModelFile { name: name.to_owned() })
+    }
 }
 
 /// Parts that are added keep their contents. Folders are remembered, but nothing is read from them.
@@ -103,11 +126,11 @@ impl Library for MemoryLibrary {
 
     fn add(&self, part: OwnPart<'_>, replace: bool) -> Result<LibraryRef, LibraryError> {
         let name = LibraryRef::own(match part {
-            OwnPart::Symbol(symbol) => &symbol.name,
+            OwnPart::Symbol { symbol, .. } => &symbol.name,
             OwnPart::Footprint(footprint) => &footprint.name,
         });
         let is_there = match part {
-            OwnPart::Symbol(_) => self.symbol(&name).is_ok(),
+            OwnPart::Symbol { .. } => self.symbol(&name).is_ok(),
             OwnPart::Footprint(_) => self.footprint(&name).is_ok(),
         };
         if is_there && !replace {
@@ -115,7 +138,10 @@ impl Library for MemoryLibrary {
         }
         let source = Some(name.clone());
         match part {
-            OwnPart::Symbol(symbol) => self.replace_symbol(Symbol { source, ..symbol.clone() }),
+            OwnPart::Symbol { symbol, model } => {
+                self.replace_symbol(Symbol { source, ..symbol.clone() });
+                self.add_simulation(name.clone(), PartSimulation { model: model.cloned(), left_out: Vec::new() });
+            }
             OwnPart::Footprint(footprint) => self.replace_footprint(Footprint { source, ..footprint.clone() }),
         }
         Ok(name)

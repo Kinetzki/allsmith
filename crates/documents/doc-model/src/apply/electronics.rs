@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    Board, BoardEdit, Circuit, CircuitEdit, Component, Footprint, FootprintEdit, Symbol, SymbolEdit,
+    Board, BoardEdit, Circuit, CircuitEdit, Footprint, FootprintEdit, Symbol, SymbolEdit,
     apply::{self, Renumbered},
 };
 
@@ -42,21 +42,14 @@ pub(crate) fn edited_footprint(
     apply::corrected_footprint(find(&project.footprints, id)?, edits)
 }
 
-/// What the components say about their pins goes along with the numbers.
+/// What the circuits say about the pins goes along with the numbers.
 pub(super) fn renumber_pins(project: &mut Project, symbol: SymbolId, renumbered: &Renumbered) {
     if renumbered.is_empty() {
         return;
     }
     for circuit in &mut project.circuits {
-        let has_it = |component: &Component| component.symbol == symbol && !component.pins.is_empty();
-        if !circuit.components.iter().any(|component| has_it(component)) {
-            continue;
-        }
-        for component in Arc::make_mut(circuit).components.iter_mut().filter(|component| has_it(component)) {
-            let component = Arc::make_mut(component);
-            let pins = std::mem::take(&mut component.pins).into_iter();
-            component.pins =
-                pins.map(|(number, usage)| (renumbered.get(&number).cloned().unwrap_or(number), usage)).collect();
+        if let Some(changed) = apply::renumbered_circuit(circuit, symbol, renumbered) {
+            *circuit = Arc::new(changed);
         }
     }
 }

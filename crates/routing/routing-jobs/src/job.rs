@@ -77,13 +77,12 @@ impl Job {
         });
     }
 
+    /// The listener hears of it before anybody who waits.
     fn tell(&self, change: impl FnOnce(&mut RoutingReport)) {
         let mut report = self.report();
         change(&mut report);
-        let news = report.clone();
-        drop(report);
+        (self.listener)(&report);
         self.changed.notify_all();
-        (self.listener)(&news);
     }
 
     /// The state in which the job ends, and what is open by our own count.

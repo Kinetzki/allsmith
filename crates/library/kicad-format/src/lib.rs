@@ -20,6 +20,7 @@ mod reader;
 mod runs;
 mod schematic;
 mod settings;
+mod simulation;
 mod source_words;
 mod stroke;
 mod symbol;
@@ -33,7 +34,11 @@ pub use compact::SymbolFile;
 pub use error::{KicadError, LeftOut};
 pub use project::{Difference, KicadProject, PadNets, ProjectError, Property, read_project};
 pub use reader::MAX_BYTES;
-pub use write::{SaveError, SavedFile, SavedPart, SavedProject, write_footprint, write_project, write_symbol};
+pub use simulation::{ModelFiles, ModelPlace, PartModel, SymbolSimulation};
+pub use write::{
+    SaveError, SavedFile, SavedPart, SavedProject, SavedSymbol, write_footprint, write_project, write_symbol,
+    write_symbol_with_model,
+};
 
 use allsmith_electronics_model::{Footprint, Symbol};
 
@@ -56,6 +61,8 @@ pub struct Reading<T> {
 pub struct LibraryPart<T> {
     pub part: T,
     pub keywords: String,
+    /// Only a symbol says something about it.
+    pub simulation: SymbolSimulation,
 }
 
 /// One for each symbol. One that cannot be read does not keep the others back; its error stands in its place.

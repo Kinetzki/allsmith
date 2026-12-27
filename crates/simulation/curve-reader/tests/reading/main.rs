@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use allsmith_curve_reader::{ReadError, no_solution, read};
+use allsmith_curve_reader::{ReadError, falling_table, no_solution, read, read_with_end};
 use allsmith_electronics_model::NetName;
-use allsmith_simulation_state::{Axis, Curves, Names, Values};
+use allsmith_simulation_state::{Axis, Curves, Names, Values, Voltages};
 
 fn names() -> Names {
     Names {
@@ -76,6 +76,21 @@ fn t_raw_01_the_current_into_a_pin_is_known_by_its_name() {
 }
 
 #[test]
+fn t_raw_01_a_simulation_that_records_everything_also_says_where_it_has_ended() {
+    let variables = ["time", "v(n1)", "v(x3.x1.gate)", "v(n2)", "i(v1)", "i(l.x3.x1.l1)"];
+    let numbers = [0.019, 3.0, 1.0, 5.0, -0.1, 0.0, 0.02, 3.3, 1.5, 5.0, -0.2, 0.0];
+    let result = file("Transient Analysis", "real", 2, &variables, &numbers);
+    let (found, end) = read_with_end(&result, "", &names()).unwrap();
+    let expected = curves(Axis::Time(vec![0.019, 0.02]), Values::Real(vec![3.0, 3.3]), Values::Real(vec![5.0; 2]));
+    assert_eq!(found, expected);
+    let voltages = [("n1", 3.3), ("n2", 5.0), ("x3.x1.gate", 1.5)].map(|(name, volts)| (name.to_owned(), volts));
+    assert_eq!(end, Voltages(voltages.into()));
+    assert!(matches!(read(&result, "", &names()), Err(ReadError::Damaged { .. })));
+    let without = file("Transient Analysis", "real", 2, &["time", "v(n1)"], &[0.019, 3.0, 0.02, 3.3]);
+    assert!(matches!(read_with_end(&without, "", &names()), Err(ReadError::Damaged { .. })));
+}
+
+#[test]
 fn t_raw_02_a_damaged_result_is_refused() {
     let whole = over_time();
     let text = |from: &str, to: &str| {
@@ -134,13 +149,25 @@ fn t_raw_03_a_run_without_a_solution_says_where_and_when() {
             "doAnalyses: TRAN:  Timestep too small; time = 1.25e-05, timestep = 1e-18: trouble with node \"n1\"\n",
             vec!["OUT"],
             Some(1.25e-5),
-            "the simulator found no solution at OUT after 0.0000125 s",
+            "the simulator found no solution at OUT after 12.5 µs",
+        ),
+        (
+            "doAnalyses: TRAN:  Timestep too small; time = 0.0420069, timestep = 1e-15: trouble with node \"n1\"\n",
+            vec!["OUT"],
+            Some(0.0420069),
+            "the simulator found no solution at OUT after 42.007 ms",
         ),
         (
             "Warning: singular matrix:  check nodes inner1 and iload1\n",
             vec!["source supply", "load lamp"],
             None,
             "the simulator found no solution at source supply, load lamp",
+        ),
+        (
+            "Warning: singular matrix:  check nodes x2.x1.gate and l.x1.x1.l7#branch\n",
+            vec!["L7", "R1"],
+            None,
+            "the simulator found no solution at L7, R1",
         ),
         (
             "Error: The operating point could not be simulated successfully.\n",
@@ -159,6 +186,17 @@ fn t_raw_03_a_run_without_a_solution_says_where_and_when() {
 }
 
 #[test]
+fn t_raw_03_a_table_whose_points_fall_is_found_by_its_line() {
+    let log = |words: &str| format!("Error: PWL(expr, points...) {words}\nfrom file\n  circuit.cir\n");
+    let falls = log("the abscissa of points must be ascending at line 12");
+    assert_eq!((falling_table(&falls), no_solution(&falls, &names())), (Some(12), None));
+    for other in ["only *literal* points are supported at line 12", "the abscissa of points must be ascending at line "]
+    {
+        assert_eq!(falling_table(&log(other)), None, "{other}");
+    }
+}
+
+#[test]
 fn t_raw_04_numbers_do_not_count_when_the_log_warns_of_them() {
     let log =
         "Note: Starting dynamic gmin stepping\nWarning: singular matrix:  check node n1\n\nNo. of Data Rows : 3\n";
@@ -166,6 +204,21 @@ fn t_raw_04_numbers_do_not_count_when_the_log_warns_of_them() {
         read(&over_time(), log, &names()),
         Err(ReadError::NoSolution { places: vec!["OUT".into()], time: None })
     );
+}
+
+/// A shorter step has helped, otherwise the simulator would have given up (F62).
+#[test]
+fn t_raw_04_a_failed_attempt_on_the_way_from_zero_does_not_spoil_the_numbers() {
+    let began = "Operating point simulation skipped by 'uic',\n  now using transient initial conditions.\n";
+    let log = format!("{began}Warning: singular matrix:  check node n1\n\nNo. of Data Rows : 3\n");
+    assert_eq!(read(&over_time(), &log, &names()), read(&over_time(), "", &names()));
+    assert!(read(&over_time(), &log, &names()).is_ok());
+
+    let at_out = |time| Err(ReadError::NoSolution { places: vec!["OUT".into()], time });
+    let gave_up = "doAnalyses: TRAN:  Timestep too small; time = 1e-06, timestep = 1e-18: trouble with node \"n1\"\n";
+    assert_eq!(read(&over_time(), &format!("{log}{gave_up}"), &names()), at_out(Some(1e-6)));
+    let without_points = file("Transient Analysis", "real", 0, &["time", "v(n1)", "v(n2)"], &[]);
+    assert_eq!(read(&without_points, &log, &names()), at_out(None));
 }
 
 #[test]

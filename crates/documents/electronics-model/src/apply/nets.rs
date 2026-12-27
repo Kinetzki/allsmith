@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use allsmith_doc_checks::{Check, DocError, invalid};
 
+use super::simulation::follow_net;
 use crate::{Catalog, Circuit, Component, NetName, PinUse, check};
 
 pub fn rename_net(circuit: &mut Circuit, catalog: Catalog, from: &NetName, to: &NetName, joins: bool) -> Check {
@@ -23,6 +24,7 @@ pub fn rename_net(circuit: &mut Circuit, catalog: Catalog, from: &NetName, to: &
         return Err(DocError::NotFound { what: "net", id: from.to_string() });
     }
     replace(circuit, from, to);
+    follow_net(circuit, from, to);
     Ok(())
 }
 

@@ -1,20 +1,19 @@
-import type { Command, LibraryItem, LibraryRef, Project, ProjectPart } from "../../../shared/contract";
+import type { Command, LibraryItem, Project, ProjectPart } from "../../../shared/contract";
+import { AddToLibrary } from "../../../shared/flat/AddToLibrary";
 import { toFailure } from "../../../shared/ipc/failure";
 import { usersOf } from "../../../shared/model/usage";
 import { apply } from "../../../shared/state/session";
 import { ToolButton, useAction } from "../../../shared/ui";
 import { namesInWords } from "../../../shared/units/count";
-import { AddToLibrary } from "./AddToLibrary";
 import type { OnFailure } from "./corrections";
 
 interface ProjectPartToolbarProps {
   project: Project;
   item: LibraryItem;
-  onAdded(names: LibraryRef[]): void;
   onFailure: OnFailure;
 }
 
-export function ProjectPartToolbar({ project, item, onAdded, onFailure }: ProjectPartToolbarProps) {
+export function ProjectPartToolbar({ project, item, onFailure }: ProjectPartToolbarProps) {
   const { type } = item;
   const { id } = item.type === "symbol" ? item.symbol : item.footprint;
   const part: ProjectPart = type === "symbol" ? { type, symbol: id } : { type, footprint: id };
@@ -24,7 +23,11 @@ export function ProjectPartToolbar({ project, item, onAdded, onFailure }: Projec
   const remove = () => run(() => apply([removal]).catch((cause: unknown) => onFailure(toFailure(cause))));
   return (
     <div className="ui-toolbar" role="toolbar" aria-label={type === "symbol" ? "Symbol" : "Footprint"}>
-      <AddToLibrary part={part} onAdded={onAdded} onFailure={onFailure} />
+      <AddToLibrary
+        part={part}
+        button={(props) => <ToolButton icon="library" label="Add to own library" {...props} />}
+        onFailure={onFailure}
+      />
       <ToolButton
         icon="delete"
         label="Delete"

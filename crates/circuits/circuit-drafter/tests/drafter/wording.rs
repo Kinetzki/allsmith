@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use allsmith_circuit_drafter::{CircuitStep, ComponentChange, NewComponent, NewLabel, NewSupply, NewText};
+use allsmith_circuit_drafter::{
+    CircuitStep, ComponentChange, NewComponent, NewLabel, NewSupply, NewText, WithoutModel,
+};
 use allsmith_electronics_model::*;
 
 use crate::common::*;
@@ -12,6 +14,16 @@ fn every_step_is_read_as_it_is_written() {
     let id = PageId::new();
     let page = format!(r#""page": "{id}""#);
     let at = Point::um(50_800, 101_600);
+    let test_setup = TestSetupId::new();
+    let at_rest = TestSetup {
+        zero: None,
+        sources: Vec::new(),
+        loads: Vec::new(),
+        calculation: Calculation::AtRest,
+        currents: Vec::new(),
+        measurements: Vec::new(),
+        variation: None,
+    };
     let cases = [
         (r#""add_components", "components": [{ "symbol": "Device:R" }]"#.into(), resistors(1)),
         (
@@ -136,6 +148,16 @@ fn every_step_is_read_as_it_is_written() {
             },
         ),
         (r#""delete", "items": ["R1"]"#.into(), delete(&["R1"])),
+        (
+            r#""set_test_setup", "name": "At rest", "setup": { "sources": [], "calculation": { "type": "at_rest" } }"#
+                .into(),
+            CircuitStep::SetTestSetup { id: None, name: "At rest".into(), setup: at_rest },
+        ),
+        (format!(r#""delete_test_setup", "id": "{test_setup}""#), CircuitStep::DeleteTestSetup { id: test_setup }),
+        (
+            r#""set_simulation", "components": ["U1"], "simulation": "left_out""#.into(),
+            CircuitStep::SetSimulation { components: vec!["U1".into()], simulation: WithoutModel::LeftOut },
+        ),
     ];
     for (words, expected) in cases {
         let json = format!(r#"{{ "type": {words} }}"#);
@@ -153,7 +175,7 @@ fn agents_see_every_step_with_its_fields() {
     let schema = serde_json::to_value(schemars::schema_for!(CircuitStep)).unwrap();
     let steps = schema["oneOf"].as_array().expect("one schema for each step");
     let names: Vec<&str> = steps.iter().filter_map(|step| step["properties"]["type"]["const"].as_str()).collect();
-    assert_eq!(names.len(), 18, "{names:?}");
+    assert_eq!(names.len(), 21, "{names:?}");
     let change = steps.iter().find(|step| step["properties"]["type"]["const"] == "change_component").unwrap();
     assert!(change["properties"]["fields"].is_object(), "its fields stand beside its name: {change}");
 }

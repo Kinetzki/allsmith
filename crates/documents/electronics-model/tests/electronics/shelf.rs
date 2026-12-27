@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use allsmith_electronics_model::{testing::Sample, *};
+use allsmith_electronics_model::{
+    testing::{Sample, simulating::model_from_file},
+    *,
+};
 
 fn names<T>(items: &[Arc<T>], name: fn(&T) -> &str) -> Vec<String> {
     items.iter().map(|item| name(item).to_owned()).collect()
@@ -59,11 +62,28 @@ fn what_only_the_project_knows_about_a_footprint_does_not_make_it_another() {
         ..from_library.clone()
     };
     let own = Arc::new(own);
-    let mut shelf = Shelf::new(Catalog { symbols: &[], footprints: std::slice::from_ref(&own) });
+    let mut shelf = Shelf::new(Catalog { footprints: std::slice::from_ref(&own), ..Catalog::default() });
     let again = Footprint { id: FootprintId::new(), ..from_library };
     assert!(Arc::ptr_eq(&shelf.take_footprint(again.clone()), &own));
     let elsewhere = Footprint { models: vec![model(Some("4567.step"))], ..again.clone() };
     assert_eq!(shelf.take_footprint(elsewhere).name, "Pins_1x02_2", "another shape under the same name");
     let lower = Footprint { height: Some(Length::from_um(2_500)), ..again };
     assert_eq!(shelf.take_footprint(lower).name, "Pins_1x02_3");
+}
+
+#[test]
+fn models_that_behave_the_same_are_one_whatever_they_are_called() {
+    let lines = ["D1 A K DM", ".model DM D"];
+    let own = Arc::new(model_from_file("Own", &["A", "K"], &lines));
+    let mut shelf = Shelf::new(Catalog { simulation_models: std::slice::from_ref(&own), ..Catalog::default() });
+    let again = |name: &str| SimulationModel { id: SimulationModelId::new(), name: name.into(), ..(*own).clone() };
+    assert_eq!(shelf.take_simulation_model(again("Another name")).id, own.id);
+    assert!(shelf.new_simulation_models().is_empty());
+
+    let other = model_from_file("Own", &["A", "K"], &["D1 A K DM", ".model DM D IS=1p"]);
+    assert_eq!(shelf.take_simulation_model(other.clone()).id, other.id, "the name alone does not make it the same");
+    let twin = SimulationModel { id: SimulationModelId::new(), ..other.clone() };
+    assert_eq!(shelf.take_simulation_model(twin).id, other.id);
+    assert_eq!(names(shelf.new_simulation_models(), |model| &model.name), ["Own"]);
+    assert_eq!(shelf.catalog().simulation_models.len(), 2);
 }

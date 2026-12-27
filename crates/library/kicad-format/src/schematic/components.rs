@@ -15,6 +15,7 @@ use super::{
     losses::Losses,
     placed::{PlacedSymbol, VALUE},
     references::{References, instance, is_open, prefix},
+    simulation::Simulation,
     stock::Stock,
     tree::Tree,
 };
@@ -77,6 +78,7 @@ pub(super) struct Gatherer<'t, 'a> {
     /// Of each sheet.
     pub pages: &'t [PageId],
     pub losses: &'t mut Losses<'a>,
+    pub simulation: &'t mut Simulation<'a>,
 }
 
 impl<'a> Gatherer<'_, 'a> {

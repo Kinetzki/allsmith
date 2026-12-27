@@ -3,14 +3,16 @@
 use allsmith_doc_checks::{Check, Within, ensure, invalid};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::{Place, ends, positive};
 use crate::Quantity;
 
 const MOST_POINTS: usize = 10_000;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
+#[ts(export, export_to = "simulation/")]
 pub struct Source {
     /// Such as `supply`. Unique among the sources and loads.
     pub name: String,
@@ -24,8 +26,9 @@ pub struct Source {
     pub inner_resistance: Option<Quantity>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "simulation/")]
 pub enum Supplied {
     /// In volts.
     Voltage(Signal),
@@ -34,8 +37,9 @@ pub enum Supplied {
 }
 
 /// How a voltage or a current goes on over time. All times are in seconds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export, export_to = "simulation/")]
 pub enum Signal {
     Constant {
         value: Quantity,
@@ -75,8 +79,9 @@ pub enum Signal {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
+#[ts(export, export_to = "simulation/")]
 pub struct Load {
     /// Such as `lamp`. Unique among the sources and loads.
     pub name: String,
@@ -87,8 +92,9 @@ pub struct Load {
     pub draws: Demand,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "simulation/")]
 pub enum Demand {
     /// In amperes, from `plus` to `minus`, whatever the voltage is.
     Current(Quantity),

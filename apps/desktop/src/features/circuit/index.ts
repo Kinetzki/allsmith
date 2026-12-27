@@ -7,3 +7,4 @@ export { CircuitTree } from "./CircuitTree";
 export { isInUse as isCircuitInUse } from "./editor";
 export { openPage, openPageOf } from "./pages/openPage";
 export { placeOfProblem, showProblem } from "./problems";
+export { turnToComponent, turnToNet } from "./way";

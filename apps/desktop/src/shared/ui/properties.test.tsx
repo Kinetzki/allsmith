@@ -6,6 +6,7 @@ import {
   Button,
   CheckProperty,
   CountProperty,
+  LateRefusals,
   LengthProperty,
   OptionalLengthProperty,
   SelectProperty,
@@ -87,6 +88,18 @@ describe("a field of the details", () => {
     type(" ");
     leave();
     expect(send.mock.calls).toEqual([["22 k"], [""]]);
+  });
+
+  it("is not sent when it is left for something that fills it in", async () => {
+    const send = accepts();
+    show("10k", send, { isLeftFor: (next) => next !== document.body });
+    type("22k");
+    fireEvent.blur(field(), { relatedTarget: document.body });
+    await settle();
+    expect([send.mock.calls, field().value]).toEqual([[], "22k"]);
+    leave();
+    await settle();
+    expect(send.mock.calls).toEqual([["22k"]]);
   });
 
   it("keeps what was typed until the project has it, and then shows what the project says", async () => {
@@ -323,6 +336,71 @@ describe("a choice among the details", () => {
     expect(send.mock.calls).toEqual([["front"]]);
     rerender(at("front", send));
     expect([...list().options].map(({ label }) => label)).toEqual(["Front", "Back"]);
+  });
+});
+
+describe("a refusal that comes when the field is gone", () => {
+  const isOff = { value: "off", label: "Off" };
+  const isOn = { value: "on", label: "On" };
+
+  it.each([
+    [
+      "a text",
+      (send: Send<string>) => <TextProperty label={LABEL} value="off" send={send} />,
+      () => (type("on"), leave()),
+    ],
+    [
+      "a choice",
+      (send: Send<string>) => <SelectProperty label={LABEL} value="off" options={[isOff, isOn]} send={send} />,
+      () => type("on"),
+    ],
+    [
+      "a check mark",
+      (send: Send<string>) => <CheckProperty label={LABEL} value={false} send={(value) => send(`${value}`)} />,
+      () => fireEvent.click(field()),
+    ],
+  ])("is told to whoever listens, for %s", async (_, propertyOf, change) => {
+    const { send, answer } = answersLater();
+    const heard = vi.fn();
+    const { rerender } = render(<LateRefusals value={heard}>{propertyOf(send)}</LateRefusals>);
+    change();
+    await answer("Not that one.");
+    expect([heard.mock.calls, reason()]).toEqual([[], "Not that one."]);
+    change();
+    if (send.mock.calls.length === 1) press("Enter");
+    rerender(<LateRefusals value={heard}>{null}</LateRefusals>);
+    await answer("Not that one either.");
+    expect(heard.mock.calls).toEqual([["Value: Not that one either."]]);
+  });
+
+  it.each([
+    ["is told as well when nobody can have read it before the field went", 200, [["Value: Not that one."]]],
+    ["is not told when it could be read", 2000, []],
+  ])("%s", async (_, shownFor, told) => {
+    let now = 5000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const heard = vi.fn();
+    const property = <TextProperty label={LABEL} value="off" send={refuses()} />;
+    const { rerender } = render(<LateRefusals value={heard}>{property}</LateRefusals>);
+    type("on");
+    leave();
+    await settle();
+    expect([reason(), heard.mock.calls]).toEqual(["Not that one.", []]);
+    now += shownFor;
+    rerender(<LateRefusals value={heard}>{null}</LateRefusals>);
+    expect(heard.mock.calls).toEqual(told);
+  });
+
+  it("is not told when it was taken back", async () => {
+    const heard = vi.fn();
+    const property = <TextProperty label={LABEL} value="off" send={refuses()} />;
+    const { rerender } = render(<LateRefusals value={heard}>{property}</LateRefusals>);
+    type("on");
+    leave();
+    await settle();
+    press("Escape");
+    rerender(<LateRefusals value={heard}>{null}</LateRefusals>);
+    expect(heard).not.toHaveBeenCalled();
   });
 });
 

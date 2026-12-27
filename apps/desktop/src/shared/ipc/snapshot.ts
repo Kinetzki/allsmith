@@ -35,6 +35,7 @@ export function toSnapshot({ snapshot, documents: ids }: SnapshotUpdate, known: 
       boards: documents(ids.boards, project.boards, before?.boards),
       symbols: documents(ids.symbols, project.symbols, before?.symbols),
       footprints: documents(ids.footprints, project.footprints, before?.footprints),
+      simulation_models: documents(ids.simulation_models, project.simulation_models, before?.simulation_models),
     },
     parts: states(ids.parts, snapshot.parts, known?.parts),
     assemblies: states(ids.assemblies, snapshot.assemblies, known?.assemblies),

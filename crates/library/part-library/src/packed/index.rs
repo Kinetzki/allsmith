@@ -7,6 +7,8 @@ use crate::PartKind;
 pub struct Index {
     pub symbols: Vec<Library>,
     pub footprints: Vec<Library>,
+    /// Those that the symbols name.
+    pub model_files: Vec<ModelFile>,
     /// In the order in which they lie in the file.
     pub blocks: Vec<Block>,
 }
@@ -28,7 +30,14 @@ pub struct Item {
     pub place: Place,
 }
 
-/// Where the text of an item lies: from `start` on in an unpacked block.
+/// A file of KiCad with simulation models.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ModelFile {
+    pub name: String,
+    pub place: Place,
+}
+
+/// Where a text lies: from `start` on in an unpacked block.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Place {
     pub block: u32,
@@ -53,6 +62,11 @@ impl Index {
     pub fn library(&self, kind: PartKind, name: &str) -> Option<&Library> {
         let libraries = self.libraries(kind);
         libraries.binary_search_by(|library| library.name.as_str().cmp(name)).ok().map(|at| &libraries[at])
+    }
+
+    /// Windows finds a file in whatever case its name is written.
+    pub fn model_file(&self, name: &str) -> Option<&ModelFile> {
+        self.model_files.iter().find(|file| file.name.eq_ignore_ascii_case(name))
     }
 }
 

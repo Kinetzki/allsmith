@@ -2,6 +2,7 @@
 
 use std::{
     sync::{Mutex, PoisonError},
+    thread,
     time::Duration,
 };
 
@@ -38,6 +39,16 @@ impl FakeSimulator {
         Self::new(move |_, _| Ok(Run { result: Some(result.clone()), log: String::new() }))
     }
 
+    /// One that comes to no end until it is stopped.
+    pub fn endless() -> Self {
+        Self::new(|_, stop| {
+            while !stop.is_set() {
+                thread::sleep(Duration::from_millis(5));
+            }
+            Err(SimulatorError::Stopped)
+        })
+    }
+
     /// Those that it has got so far.
     pub fn circuits(&self) -> Vec<String> {
         self.circuits.lock().unwrap_or_else(PoisonError::into_inner).clone()
@@ -54,6 +65,36 @@ impl Simulator for FakeSimulator {
 /// The file that the simulator leaves for a calculation at rest.
 pub fn at_rest(volts: &[f64]) -> Vec<u8> {
     result("Operating Point", 1, volts.len(), &[], volts.iter().copied())
+}
+
+/// The one for the end of a time in which everything was switched on. Each net has a voltage, and one that it comes to
+/// at the very last.
+pub fn switched_on(volts: &[[f64; 2]]) -> Vec<u8> {
+    through_time(&[0.015, 0.0195, 0.02], volts, |index| usize::from(index == 2))
+}
+
+/// The same for a circuit in which each net goes up and down between two voltages.
+pub fn swinging(volts: &[[f64; 2]]) -> Vec<u8> {
+    let times: Vec<f64> = (0..=20).map(|index| 0.015 + f64::from(index) * 0.000_25).collect();
+    through_time(&times, volts, |index| index % 2)
+}
+
+/// `which` says for each moment which of its two voltages a net has.
+fn through_time(times: &[f64], volts: &[[f64; 2]], which: impl Fn(usize) -> usize) -> Vec<u8> {
+    let point = |(index, time): (usize, &f64)| {
+        let which = which(index);
+        [*time].into_iter().chain(volts.iter().map(move |net| net[which]))
+    };
+    result("Transient Analysis", times.len(), volts.len(), &["time"], times.iter().enumerate().flat_map(point))
+}
+
+/// The one for a calculation at 1 and 10 Hz. Each net has the same voltage at both, without an angle.
+pub fn over_frequency(volts: &[f64]) -> Vec<u8> {
+    let point = |hertz: f64| [hertz].into_iter().chain(volts.iter().copied()).flat_map(|number| [number, 0.0]);
+    let numbers = [1.0, 10.0].into_iter().flat_map(point);
+    let real = result("AC Analysis", 2, volts.len(), &["frequency"], numbers);
+    let flags = real.windows(4).position(|bytes| bytes == b"real").expect("every result says this");
+    [&real[..flags], b"complex", &real[flags + 4..]].concat()
 }
 
 /// The one for a calculation over time.

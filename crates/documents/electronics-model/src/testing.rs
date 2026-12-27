@@ -3,6 +3,7 @@
 mod every_item;
 pub mod large;
 mod parts;
+pub mod simulating;
 
 use std::sync::Arc;
 
@@ -19,6 +20,8 @@ use crate::*;
 pub struct Sample {
     pub symbols: Vec<Arc<Symbol>>,
     pub footprints: Vec<Arc<Footprint>>,
+    /// None until a test brings some.
+    pub simulation_models: Vec<Arc<SimulationModel>>,
     pub circuit: Circuit,
 }
 
@@ -28,13 +31,8 @@ impl Default for Sample {
         Self {
             symbols: symbols.into_iter().map(Arc::new).collect(),
             footprints: [chip("R_0603"), header("Pins_1x02")].into_iter().map(Arc::new).collect(),
-            circuit: Circuit {
-                id: CircuitId::new(),
-                name: "Main".into(),
-                pages: vec![Arc::new(Page::new(PageId::new(), "Page 1"))],
-                components: Vec::new(),
-                accepted: Vec::new(),
-            },
+            simulation_models: Vec::new(),
+            circuit: Circuit::new(CircuitId::new(), "Main", vec![Arc::new(Page::new(PageId::new(), "Page 1"))]),
         }
     }
 }
@@ -45,7 +43,7 @@ impl Sample {
     }
 
     pub fn catalog(&self) -> Catalog<'_> {
-        Catalog { symbols: &self.symbols, footprints: &self.footprints }
+        Catalog { symbols: &self.symbols, footprints: &self.footprints, simulation_models: &self.simulation_models }
     }
 
     pub fn symbol(&self, name: &str) -> &Arc<Symbol> {
@@ -78,6 +76,7 @@ impl Sample {
             fitted: true,
             presence: Presence::default(),
             fields: Default::default(),
+            simulation: None,
         }
     }
 

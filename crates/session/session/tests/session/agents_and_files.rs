@@ -85,9 +85,11 @@ fn t_session_47_an_agent_restores_what_a_crash_has_left_as_one_step() {
     assert_eq!(code(rig.session.restore_for_agent(rig.base())), ErrorCode::NotFound, "there is nothing left");
 }
 
+type Spoils = fn(&Rig);
+
 #[test]
 fn t_session_47_what_cannot_be_restored_stays_for_the_user_to_decide() {
-    let spoiled: [(fn(&Rig), ErrorCode, Recovery); 2] = [
+    let spoiled: [(Spoils, ErrorCode, Recovery); 2] = [
         (|rig| rig.repository.change_outside("project.json"), ErrorCode::ExternalChangeConflict, Recovery::Available),
         (|rig| rig.repository.damage_journal(), ErrorCode::CorruptFile, Recovery::Damaged),
     ];

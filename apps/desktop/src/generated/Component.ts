@@ -5,6 +5,7 @@ import type { PinUse } from "./PinUse";
 import type { Presence } from "./Presence";
 import type { SymbolId } from "./SymbolId";
 import type { UnitPlace } from "./UnitPlace";
+import type { ComponentSimulation } from "./simulation/ComponentSimulation";
 
 export type Component = { id: ComponentId, 
 /**
@@ -27,4 +28,8 @@ fitted: boolean, presence: Presence,
 /**
  * Manufacturer, part number and whatever else the bill of materials needs.
  */
-fields: { [key in string]: string }, };
+fields: { [key in string]: string }, 
+/**
+ * None when its value says all, or nobody has said anything yet.
+ */
+simulation: ComponentSimulation | null, };

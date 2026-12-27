@@ -21,11 +21,14 @@ use allsmith_doc_model::Command;
 use allsmith_project_store::{FolderRepository, StoreError};
 use allsmith_routing_jobs::testing::endless;
 use allsmith_session::{Actor, ChangeRequest, testing::FakeKernel, testing::samples::box_part};
+use allsmith_simulation_jobs::JobState;
+use allsmith_simulator_client::testing::FakeSimulator;
 use tauri::{AppHandle, Listener, Manager, RunEvent, WebviewWindow, test::MockRuntime};
 use tempfile::TempDir;
 
 use crate::{
     routing::{TRACK, begin, saved_tracks, two_resistors},
+    simulation::{SOON, divider, started_by},
     support::{after_a_crash, build, on_disk, on_disk_with},
 };
 
@@ -83,7 +86,7 @@ fn run(folder: &Path, connect: Connect, user: impl FnOnce(&Desk) + Send + 'stati
 /// The web view of these tests never says that it asks, so the app does it after a while.
 fn run_with(answer: Ask<MockRuntime>, folder: &Path, connect: Connect, user: impl FnOnce(&Desk) + Send + 'static) {
     let disk = TempDir::new().unwrap();
-    let (app, window) = build(&disk, connect, endless(TRACK), answer);
+    let (app, window) = build(&disk, connect, endless(TRACK), FakeSimulator::endless(), answer);
     let (ask, asked) = channel();
     app.listen_any(CLOSE_REQUESTED, move |_| ask.send(()).unwrap());
     let (stay, stays) = channel();
@@ -230,6 +233,25 @@ fn t_shell_07_a_window_is_not_closed_over_a_running_router_without_an_answer() {
         assert_eq!(saved_tracks(folder.path()), expected, "{answer:?}");
         assert!(!has_unsaved_work(folder.path()));
     }
+}
+
+#[test]
+#[ignore = "slow"]
+fn t_shell_21_a_window_closes_over_a_running_simulation_without_a_question() {
+    let folder = TempDir::new().unwrap();
+    run(folder.path(), on_disk(), |desk| {
+        let project = desk.desktop.projects.opened().unwrap();
+        let test = divider(&project.session);
+        let job = started_by(Actor::User, &project, test);
+        let simulations = Arc::clone(&project.simulations);
+        assert!(desk.is_asked(), "about the circuit, which is not saved");
+        assert_eq!(simulations.wait(job, Duration::ZERO).unwrap().state, JobState::Running);
+        project.session.save().unwrap();
+        drop(project);
+        assert!(!desk.is_asked());
+        assert!(matches!(simulations.wait(job, SOON).unwrap().state, JobState::Stopped { .. }));
+    });
+    assert!(!has_unsaved_work(folder.path()));
 }
 
 #[test]

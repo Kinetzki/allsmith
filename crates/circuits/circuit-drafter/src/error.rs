@@ -21,6 +21,7 @@ pub fn invalid(field: impl Into<String>, reason: impl Into<String>) -> DocError 
 pub fn renamed(error: DocError, field_of: impl FnOnce(&str) -> String) -> DocError {
     match error {
         DocError::InvalidArgs { field, reason } => invalid(field_of(&field), reason),
+        DocError::SetupInvalid { field, reason } => DocError::SetupInvalid { field: field_of(&field), reason },
         other => other,
     }
 }

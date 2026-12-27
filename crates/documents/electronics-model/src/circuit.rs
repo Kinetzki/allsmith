@@ -1,11 +1,15 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use allsmith_ids::{CircuitId, ComponentId, FootprintId, LabelId, MarkId, PageId, SupplyId, SymbolId, WireId};
+use allsmith_ids::{
+    CircuitId, ComponentId, FootprintId, LabelId, MarkId, PageId, SimulationModelId, SupplyId, SymbolId, WireId,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{AcceptedProblem, Frame, Length, NetName, Point, Presence, Size, TextPlace, Turn};
+use crate::{
+    AcceptedProblem, ComponentSimulation, Frame, Length, NetName, Point, Presence, SavedSetup, Size, TextPlace, Turn,
+};
 
 /// A schematic on one or more pages. What it holds is shared between undo steps (A160).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
@@ -19,6 +23,9 @@ pub struct Circuit {
     pub components: Vec<Arc<Component>>,
     #[serde(default)]
     pub accepted: Vec<Arc<AcceptedProblem>>,
+    /// How it can be simulated (D72).
+    #[serde(default)]
+    pub test_setups: Vec<Arc<SavedSetup>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
@@ -139,9 +146,12 @@ pub struct Component {
     /// Manufacturer, part number and whatever else the bill of materials needs.
     #[serde(default)]
     pub fields: BTreeMap<String, String>,
+    /// None when its value says all, or nobody has said anything yet.
+    #[serde(default)]
+    pub simulation: Option<ComponentSimulation>,
 }
 
-/// What a component says about itself, besides its symbol, its pins and its places.
+/// What a component says about itself, besides its symbol, its pins, its places and its simulation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export)]
@@ -165,6 +175,11 @@ impl Component {
             presence: self.presence,
             fields: self.fields.clone(),
         }
+    }
+
+    /// None also when it is left out on purpose.
+    pub fn simulation_model(&self) -> Option<SimulationModelId> {
+        self.simulation.as_ref().and_then(ComponentSimulation::model)
     }
 }
 
@@ -224,6 +239,23 @@ impl UnitPlace {
 }
 
 impl Circuit {
+    pub fn new(id: CircuitId, name: impl Into<String>, pages: Vec<Arc<Page>>) -> Self {
+        Self { id, name: name.into(), pages, components: Vec::new(), accepted: Vec::new(), test_setups: Vec::new() }
+    }
+
+    /// Whether they differ in nothing but what simulations are told. Then the same board comes of both.
+    pub fn is_drawn_like(&self, other: &Self) -> bool {
+        let is_alike = |(a, b): (&Arc<Component>, &Arc<Component>)| {
+            Arc::ptr_eq(a, b)
+                || Component { simulation: None, ..Component::clone(a) }
+                    == Component { simulation: None, ..Component::clone(b) }
+        };
+        let Self { id, name, pages, components, accepted, test_setups: _ } = self;
+        (id, name, pages, accepted) == (&other.id, &other.name, &other.pages, &other.accepted)
+            && components.len() == other.components.len()
+            && components.iter().zip(&other.components).all(is_alike)
+    }
+
     pub fn component(&self, id: ComponentId) -> Option<&Arc<Component>> {
         self.components.iter().find(|component| component.id == id)
     }

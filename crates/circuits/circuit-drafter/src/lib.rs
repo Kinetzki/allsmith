@@ -17,10 +17,11 @@ mod touch;
 pub use error::DraftError;
 pub use steps::{
     CircuitStep, ComponentChange, ItemName, MAX_STEPS, NewComponent, NewLabel, NewSupply, NewText, PinName,
+    WithoutModel,
 };
 
 use allsmith_doc_model::{CircuitId, Command, DocError, Project};
-use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
+use allsmith_electronics_model::{Footprint, LibraryRef, ModelCopy, SimulationModel, Symbol};
 use allsmith_electronics_state::Netlist;
 
 use crate::draft::Draft;
@@ -30,6 +31,9 @@ pub trait Parts {
     type Error;
     fn symbol(&self, name: &LibraryRef) -> Result<Symbol, Self::Error>;
     fn footprint(&self, name: &LibraryRef) -> Result<Footprint, Self::Error>;
+    /// How a symbol behaves in a simulation, and which of its pins are those of the model. None when nobody knows, which
+    /// keeps no part out.
+    fn simulation(&self, symbol: &LibraryRef) -> Option<(SimulationModel, Vec<ModelCopy>)>;
 }
 
 /// The commands that carry out the steps in order. `nets` are those of the circuit as it is in the project.

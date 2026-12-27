@@ -3,8 +3,8 @@ import type { ChangedItem, Project } from "../contract";
 /** Anything in a project that has a name of its own. */
 export type ProjectItem = Exclude<ChangedItem, { type: "project" }>;
 export type ItemType = ProjectItem["type"];
-/** What the window is set up for. Symbols and footprints belong to the circuits and boards that use them. */
-export type Mode = Exclude<ItemType, "symbol" | "footprint">;
+/** What the window is set up for. The others belong to the circuits and boards that use them. */
+export type Mode = Exclude<ItemType, "symbol" | "footprint" | "simulation_model">;
 
 const LISTS = {
   part: "parts",
@@ -14,13 +14,14 @@ const LISTS = {
   board: "boards",
   symbol: "symbols",
   footprint: "footprints",
+  simulation_model: "simulation_models",
 } as const satisfies Record<ItemType, keyof Project>;
 
 /** In the order in which a project lists them. */
 export const ITEM_TYPES = Object.keys(LISTS) as ItemType[];
 
 export const modeOf = (type: ItemType): Mode => {
-  if (type === "symbol") return "circuit";
+  if (type === "symbol" || type === "simulation_model") return "circuit";
   return type === "footprint" ? "board" : type;
 };
 

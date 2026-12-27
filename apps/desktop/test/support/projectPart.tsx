@@ -2,16 +2,18 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { ProjectPartPane, ProjectPartPanel, ProjectPartToolbar } from "../../src/features/library";
-import type { LibraryItem, LibraryRef, Project } from "../../src/shared/contract";
+import type { AddedParts, LibraryItem, Project } from "../../src/shared/contract";
 import type { Failure } from "../../src/shared/ipc/failure";
 import { partCopyOf } from "../../src/shared/model/lookup";
 import type { ProjectItem } from "../../src/shared/model/projectItems";
+import { onAddedToLibrary } from "../../src/shared/state/ownLibrary";
 import { useProject } from "../../src/shared/state/session";
 import { openDocument, useDocument } from "../../src/shared/state/workspace";
 import { drawAtOnce, lendRenderer, openElectronics } from "./flat";
 import { settle } from "./open";
 
-const heard = { onAdded: vi.fn<(names: LibraryRef[]) => void>(), onFailure: vi.fn<(failure: Failure) => void>() };
+const heard = { onAdded: vi.fn<(added: AddedParts) => void>(), onFailure: vi.fn<(failure: Failure) => void>() };
+onAddedToLibrary(heard.onAdded);
 
 function Shown() {
   const project = useProject();
@@ -21,7 +23,7 @@ function Shown() {
   const shown = { project, item, onFailure: heard.onFailure };
   return (
     <div key={document?.id}>
-      <ProjectPartToolbar {...shown} onAdded={heard.onAdded} />
+      <ProjectPartToolbar {...shown} />
       <ProjectPartPane {...shown} />
       <ProjectPartPanel {...shown} />
     </div>

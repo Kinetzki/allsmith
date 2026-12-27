@@ -12,6 +12,7 @@ use crate::{
     escapes::unguarded,
     left_out::{LeftOuts, PRIVATE},
     reader::{List, shortened},
+    simulation::Fields,
 };
 
 #[derive(Default)]
@@ -28,6 +29,8 @@ pub(super) struct RawSymbol<'a> {
     pub keywords: String,
     /// The first one holds what all units have in common.
     pub units: Vec<SymbolUnit>,
+    /// The fields about its simulation, by their names.
+    pub simulation: Vec<(String, String)>,
     pub left_out: LeftOuts,
     fields: [Option<Field>; FIELDS.len()],
     format: u32,
@@ -151,6 +154,7 @@ impl<'a> RawSymbol<'a> {
             }
             "ki_locked" => self.left_out.add("units that must not be swapped", list),
             "ki_fp_filters" if !text.is_empty() => self.left_out.add("footprint filters", list),
+            _ if Fields::is_one(name) => self.simulation.push((name.to_owned(), text)),
             _ if !text.is_empty() => self.left_out.add("additional fields", list),
             _ => {}
         }

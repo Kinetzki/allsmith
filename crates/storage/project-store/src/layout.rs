@@ -6,8 +6,8 @@ use crate::digest::{self, Digest};
 
 pub const PROJECT_FILE: &str = "project.json";
 /// Each holds one JSON file per document, named by its id.
-pub const DOCUMENT_FOLDERS: [&str; 7] =
-    ["assemblies", "boards", "circuits", "drawings", "footprints", "parts", "symbols"];
+pub const DOCUMENT_FOLDERS: [&str; 8] =
+    ["assemblies", "boards", "circuits", "drawings", "footprints", "parts", "simulation-models", "symbols"];
 pub const IMPORTS_FOLDER: &str = "imports";
 
 pub const PRIVATE_FOLDER: &str = ".allsmith";
@@ -85,8 +85,9 @@ mod tests {
 
     #[test]
     fn only_the_documented_files_are_documents() {
-        let folders = ["parts", "assemblies", "drawings", "circuits", "boards", "symbols", "footprints"];
-        for path in folders.map(|folder| format!("{folder}/{ID}.json")).into_iter().chain(["project.json".to_owned()]) {
+        for path in
+            DOCUMENT_FOLDERS.map(|folder| format!("{folder}/{ID}.json")).into_iter().chain(["project.json".to_owned()])
+        {
             assert!(is_document_path(&path), "{path}");
         }
         let refused = [

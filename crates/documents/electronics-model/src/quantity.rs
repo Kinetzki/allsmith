@@ -5,10 +5,12 @@ use std::fmt;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use ts_rs::TS;
 
 /// In the basic unit of what it says, such as volts, ohms or seconds. Always finite.
-#[derive(Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(try_from = "f64", into = "f64")]
+#[ts(export, type = "number")]
 pub struct Quantity(f64);
 
 /// It is never "not a number".
@@ -140,7 +142,7 @@ impl Passive {
             "p" if self != Self::Resistor => Some(-12),
             "k" | "K" if self == Self::Resistor => Some(3),
             "M" | "Meg" | "MEG" | "meg" if self == Self::Resistor => Some(6),
-            "G" if self == Self::Resistor => Some(9),
+            "G" | "g" if self == Self::Resistor => Some(9),
             _ => None,
         }
     }

@@ -38,6 +38,7 @@ impl<P: Parts> Draft<'_, P> {
             fitted: true,
             presence: footprint.map_or(symbol.presence, |footprint| symbol.presence.and(footprint.presence)),
             fields: BTreeMap::new(),
+            simulation: self.copies.simulation(&new.symbol),
         };
         let id = component.id;
         self.edit(CircuitEdit::AddComponent { component }).map_err(|error| {

@@ -58,6 +58,7 @@ export function ProjectBrowser() {
         <ItemList type={mode} {...{ project, change }} mark={problemMark} />
       </Section>
       {mode === "circuit" && <PartCopies type="symbol" {...{ project, change }} />}
+      {mode === "circuit" && <PartCopies type="simulation_model" {...{ project, change }} />}
       {mode === "board" && <PartCopies type="footprint" {...{ project, change }} />}
       {failure && <ErrorNote>{failure.message}</ErrorNote>}
       {countsFailure && <ErrorNote>The problems could not be counted. {countsFailure.message}</ErrorNote>}

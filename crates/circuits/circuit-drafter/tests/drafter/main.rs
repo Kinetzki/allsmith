@@ -11,6 +11,7 @@ mod filling_pages;
 mod large;
 mod moving;
 mod placing;
+mod simulating;
 mod staying_connected;
 mod steps;
 mod wording;

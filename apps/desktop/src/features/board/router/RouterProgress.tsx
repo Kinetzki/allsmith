@@ -1,9 +1,7 @@
-import { useEffect, useState } from "react";
-
 import { Icon } from "../../../shared/icons/Icon";
 import { connectionsInWords } from "../../../shared/model/routing";
 import { stopRouting, useRouting } from "../../../shared/state/routing";
-import { Button, ErrorNote, type Fact, Facts, useAction } from "../../../shared/ui";
+import { Button, ErrorNote, type Fact, Facts, useAction, useTimeSince } from "../../../shared/ui";
 import { namesInWords } from "../../../shared/units/count";
 
 /** How far the router is. Nobody knows when it will be done, so nothing here promises an end. */
@@ -41,16 +39,4 @@ export function RouterProgress() {
       </div>
     </section>
   );
-}
-
-/** In minutes and seconds, counted on while it is shown. */
-function useTimeSince(start: number | null): string | undefined {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  if (start === null) return undefined;
-  const seconds = Math.max(0, Math.floor((now - start) / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

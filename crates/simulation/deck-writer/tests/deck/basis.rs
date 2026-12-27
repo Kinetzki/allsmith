@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use allsmith_deck_writer::{DeckError, write};
 use allsmith_electronics_model::NetName;
-use allsmith_simulation_state::{Basis, LeftOut, WhyLeftOut};
+use allsmith_simulation_state::{Basis, LeftOut, PartInBasis, WhyLeftOut};
 
 use crate::{at_rest, parts, rc, state, with_values};
 
@@ -17,8 +17,7 @@ fn t_deck_04_components_without_model_or_value_are_named_with_their_nets() {
     let sample = with_values(sample, &[("R2", "DNP")]);
     let deck = write(&state(&sample), &at_rest()).unwrap();
     let left_out = |reference: &str, reason, touched: &[&str]| LeftOut {
-        component: sample.id_of(reference),
-        reference: reference.into(),
+        part: PartInBasis { component: sample.id_of(reference), reference: reference.into() },
         reason,
         nets: nets(touched),
     };
@@ -36,8 +35,8 @@ fn t_deck_05_parts_with_nothing_to_simulate_are_only_counted() {
     let mut sample = with_values(rc().with("Conn", &["J1"]).with("R", &["R2"]), &[("R2", "1k")]);
     Arc::make_mut(&mut sample.circuit.components[3]).fitted = false;
     let deck = write(&state(&sample), &at_rest()).unwrap();
-    let expected = Basis { zero: "GND".into(), left_out: Vec::new(), held: Vec::new(), nothing_to_simulate: 2 };
-    assert_eq!(deck.basis, expected);
+    let (left_out, models, held) = (Vec::new(), Vec::new(), Vec::new());
+    assert_eq!(deck.basis, Basis { zero: "GND".into(), left_out, models, held, nothing_to_simulate: 2 });
 
     let connector = parts().with("Conn", &["J1"]).connect("GND", &[("J1", "1")]).connect("VIN", &[("J1", "2")]);
     assert_eq!(write(&state(&connector), &at_rest()), Err(DeckError::NothingToSimulate));

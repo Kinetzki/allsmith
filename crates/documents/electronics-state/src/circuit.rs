@@ -1,6 +1,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use allsmith_electronics_model::{Circuit, Component, Footprint, FootprintId, Symbol, SymbolId};
+use allsmith_electronics_model::{
+    Circuit, Component, Footprint, FootprintId, SimulationModel, SimulationModelId, Symbol, SymbolId,
+};
 
 use crate::{CircuitProblem, Netlist};
 
@@ -11,6 +13,8 @@ pub struct CircuitState {
     pub symbols: BTreeMap<SymbolId, Arc<Symbol>>,
     /// Those of its components, once it has a board. Before that, they do not matter to the check (A122).
     pub footprints: Option<BTreeMap<FootprintId, Arc<Footprint>>>,
+    /// Those of its components.
+    pub simulation_models: BTreeMap<SimulationModelId, Arc<SimulationModel>>,
     pub netlist: Netlist,
     pub problems: Vec<CircuitProblem>,
 }

@@ -203,5 +203,6 @@ export function sampleProject(): Project {
     boards: [],
     symbols: [],
     footprints: [],
+    simulation_models: [],
   };
 }

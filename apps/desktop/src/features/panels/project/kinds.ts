@@ -56,7 +56,7 @@ export const KINDS: Record<ItemType, ItemKind> = {
       noun: "Circuit",
       command: (id, name) => ({
         type: "add_circuit",
-        circuit: { id, name, pages: [emptyPage("Page 1")], components: [], accepted: [] },
+        circuit: { id, name, pages: [emptyPage("Page 1")], components: [], accepted: [], test_setups: [] },
       }),
     },
     rename: (circuit, name) => ({ type: "rename_circuit", circuit, name }),
@@ -77,5 +77,11 @@ export const KINDS: Record<ItemType, ItemKind> = {
     title: "Footprints",
     icon: "footprint",
     remove: (footprint) => ({ type: "delete_footprint", footprint }),
+  },
+  simulation_model: {
+    title: "Simulation models",
+    icon: "simulation_model",
+    rename: (simulation_model, name) => ({ type: "rename_simulation_model", simulation_model, name }),
+    remove: (simulation_model) => ({ type: "delete_simulation_model", simulation_model }),
   },
 };

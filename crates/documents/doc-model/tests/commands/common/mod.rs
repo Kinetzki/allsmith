@@ -4,7 +4,13 @@
 use std::sync::Arc;
 
 use allsmith_doc_model::*;
-use allsmith_electronics_model::testing::{every_board_item, every_circuit_item};
+use allsmith_electronics_model::{
+    ComponentSimulation,
+    testing::{
+        every_board_item, every_circuit_item,
+        simulating::{every_test_setup, model_from_file, models_from_values},
+    },
+};
 use uuid::Uuid;
 
 pub fn feature_id(number: u128) -> FeatureId {
@@ -165,14 +171,25 @@ pub fn every_feature() -> Vec<Feature> {
     ]
 }
 
-/// Also holds a circuit and a board with every kind of item. Their ids differ in every project that this makes.
+/// Also holds a circuit and a board with every kind of item, and what simulates them. Their ids differ in every project
+/// that this makes.
 pub fn electronic_project() -> Project {
-    let sample = every_circuit_item();
+    let mut sample = every_circuit_item();
+    sample.simulation_models = models_from_values().into_iter().map(Arc::new).collect();
+    let lines = [".subckt part A K", "r1 A K 100", ".ends"];
+    sample.simulation_models.push(model_from_file("<b>\"'; .end \\ 東京", &["A", "K"], &lines).into());
+    let copies = vec![[("1", "1"), ("2", "2")].map(|(pin, number)| (pin.to_owned(), number.to_owned())).into()];
+    let of_file = ComponentSimulation::Model { model: sample.simulation_models[9].id, copies };
+    for (component, simulation) in sample.circuit.components.iter_mut().zip([of_file, ComponentSimulation::LeftOut]) {
+        Arc::make_mut(component).simulation = Some(simulation);
+    }
+    sample.circuit.test_setups = every_test_setup().into_iter().map(Arc::new).collect();
     Project {
         circuits: vec![Arc::new(sample.circuit.clone())],
         boards: vec![Arc::new(every_board_item(&sample))],
         symbols: sample.symbols,
         footprints: sample.footprints,
+        simulation_models: sample.simulation_models,
         ..full_project()
     }
 }
@@ -220,6 +237,7 @@ pub fn full_project() -> Project {
         boards: Vec::new(),
         symbols: Vec::new(),
         footprints: Vec::new(),
+        simulation_models: Vec::new(),
         name: "Getriebe – 変速機".into(),
         units: DisplayUnits::Inches,
         parts: vec![Part { id: PART, name: "Gehäuse".into(), features: every_feature() }],

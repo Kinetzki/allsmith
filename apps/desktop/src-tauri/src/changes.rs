@@ -1,4 +1,4 @@
-//! Changes the user makes. All of them run as `Actor::User`, on the current revision.
+//! Changes the user makes. All of them run as `Actor::User`, on the current revision unless the window names another.
 
 use std::{collections::BTreeSet, sync::Arc};
 
@@ -12,15 +12,17 @@ use tauri::State;
 
 use crate::{background, state::Desktop};
 
+/// With the revision that the commands were made from, they are refused when the project has changed since. That matters
+/// for what they replace as a whole.
 #[tauri::command]
 pub async fn change_apply(
     desktop: State<'_, Arc<Desktop>>,
     commands: Vec<Command>,
     label: Option<String>,
+    base_revision: Option<u64>,
 ) -> Result<ChangeOutcome, SessionError> {
     let session = desktop.projects.session()?;
-    background::run(move || session.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label }))
-        .await
+    background::run(move || session.apply(ChangeRequest { actor: Actor::User, base_revision, commands, label })).await
 }
 
 /// A change to a schematic in the words of people.

@@ -41,6 +41,7 @@ pub(super) struct Sheet<'a> {
     /// What the marks of all sheets on the way here leave to the symbols.
     pub presence: Presence,
     pub is_fitted: bool,
+    pub is_simulated: bool,
     /// The path of the file from the folder of the project.
     key: &'a str,
 }
@@ -100,6 +101,7 @@ impl<'a> Tree<'a> {
             is_name_open: false,
             presence: Presence::default(),
             is_fitted: true,
+            is_simulated: true,
             key: new.key,
         };
         if let Some((parent, place)) = new.within
@@ -114,6 +116,7 @@ impl<'a> Tree<'a> {
             sheet.names.clone_from(&above.names);
             sheet.presence = above.presence.and(symbol.presence);
             sheet.is_fitted = above.is_fitted && symbol.is_fitted;
+            sheet.is_simulated = above.is_simulated && symbol.is_simulated;
         }
         let is_named = sheet.parent.is_some() || has_several_tops;
         self.sheets.push(sheet);
@@ -211,18 +214,22 @@ impl<'a> Tree<'a> {
         text: &str,
         losses: &mut Losses<'a>,
     ) -> String {
-        let value_of = |name: &str| {
-            let field = || placed.field(name).map(|field| field.text.as_str());
-            let own = if name.eq_ignore_ascii_case(REFERENCE) { Some(reference) } else { field() };
-            own.or_else(|| self.variable(sheet, name))
-        };
-        let expanded = self.expander.expanded(text, &value_of);
+        let expanded = self.expanded_at(sheet, placed, reference, text);
         if expanded.is_open
             && let Some(sheet) = self.sheets.get(sheet)
         {
             losses.add(&sheet.file.name, UNKNOWN_VARIABLES, placed.origin);
         }
         expanded.text
+    }
+
+    pub fn expanded_at(&self, sheet: usize, placed: &PlacedSymbol, reference: &str, text: &str) -> Expanded {
+        let value_of = |name: &str| {
+            let field = || placed.field(name).map(|field| field.text.as_str());
+            let own = if name.eq_ignore_ascii_case(REFERENCE) { Some(reference) } else { field() };
+            own.or_else(|| self.variable(sheet, name))
+        };
+        self.expander.expanded(text, &value_of)
     }
 
     fn variable(&self, sheet: usize, name: &str) -> Option<&str> {

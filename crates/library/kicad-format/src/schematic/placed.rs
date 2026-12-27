@@ -13,7 +13,7 @@ pub(super) const REFERENCE: &str = "Reference";
 pub(super) const VALUE: &str = "Value";
 pub(super) const FOOTPRINT: &str = "Footprint";
 const GIVEN: [&str; 5] = [REFERENCE, VALUE, FOOTPRINT, "Datasheet", "Description"];
-/// Older ways to say that a symbol does not take part in a simulation.
+/// Older ways to say whether a symbol takes part in a simulation.
 const FOR_SIMULATION: [&str; 2] = ["Sim.Enable", "Spice_Netlist_Enabled"];
 
 /// Whether a field of a symbol can have this name without being one of KiCad's own. It fills in the text of those that
@@ -43,6 +43,7 @@ pub(super) struct PlacedSymbol {
     pub is_mirrored: bool,
     pub presence: Presence,
     pub is_fitted: bool,
+    pub is_simulated: bool,
     pub instances: Vec<Instance>,
     pub fields: Vec<Field>,
 }
@@ -76,6 +77,7 @@ impl PlacedSymbol {
             is_mirrored: false,
             presence: Presence::default(),
             is_fitted: true,
+            is_simulated: true,
             instances: Vec::new(),
             fields: Vec::new(),
         };
@@ -131,6 +133,7 @@ impl PlacedSymbol {
             "on_board" => self.presence.on_board = list.yes()?,
             "in_pos_files" => self.presence.in_placement = list.yes()?,
             "dnp" => self.is_fitted = !list.yes()?,
+            "exclude_from_sim" => self.is_simulated &= !list.yes()?,
             "uuid" => self.id = list.id()?,
             "property" => self.read_property(list, format, left_out)?,
             "instances" => self.read_instances(list, format, left_out)?,
@@ -146,7 +149,7 @@ impl PlacedSymbol {
                     }
                 }
             }
-            "exclude_from_sim" | "fields_autoplaced" => {}
+            "fields_autoplaced" => {}
             _ => left_out.add_unknown(list),
         }
         Ok(())
@@ -160,6 +163,8 @@ impl PlacedSymbol {
     ) -> Result<(), KicadError> {
         let Some(field) = Field::read(list, format, &GIVEN, left_out)? else { return Ok(()) };
         if FOR_SIMULATION.contains(&field.name.as_str()) {
+            // `0`, `N`, `no` or `false`.
+            self.is_simulated &= !field.text.starts_with(['0', 'N', 'n', 'F', 'f']);
             return Ok(());
         }
         let is_named = |name: &str| field.name.eq_ignore_ascii_case(name);

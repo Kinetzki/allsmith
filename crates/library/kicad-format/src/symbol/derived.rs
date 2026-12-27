@@ -12,7 +12,8 @@ use super::{
     raw::{Field, Known, RawSymbol},
 };
 use crate::{
-    KicadError, LibraryPart, Reading, Symbols, effects::Effects, left_out::LeftOuts, reader::shortened, source_words,
+    KicadError, LibraryPart, Reading, SymbolSimulation, Symbols, effects::Effects, left_out::LeftOuts,
+    reader::shortened, simulation::Fields, source_words,
 };
 
 /// How often a symbol can be derived from one that is derived itself. In KiCad's libraries it is once.
@@ -53,7 +54,9 @@ impl<'s, 'a> Library<'s, 'a> {
         let (keywords, source) = source_words::split(words.unwrap_or_default());
         let part = Symbol { source, ..assembled(symbol, &ancestry, original) };
         check::symbol(&part).map_err(|reason| error(symbol, reason))?;
-        let item = LibraryPart { part, keywords: keywords.to_owned() };
+        let mut simulation = Fields::default();
+        ancestry.iter().flat_map(|symbol| &symbol.simulation).for_each(|(name, text)| simulation.take(name, text));
+        let item = LibraryPart { part, keywords: keywords.to_owned(), simulation: SymbolSimulation(simulation) };
         let mut left_out = LeftOuts::default();
         ancestry.iter().for_each(|symbol| left_out.append(&symbol.left_out));
         Ok(Reading { item, left_out: left_out.into_list() })

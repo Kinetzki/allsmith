@@ -9,7 +9,10 @@ use std::{
 
 use allsmith_simulator_client::Simulator;
 
-use crate::job::{Job, Work};
+use crate::{
+    JobState,
+    job::{Job, Task},
+};
 
 /// One is simulated, the others wait in line (A323).
 pub const MOST_AT_ONCE: usize = 9;
@@ -22,7 +25,7 @@ pub struct Line {
 
 #[derive(Default)]
 struct Places {
-    waiting: VecDeque<(Arc<Job>, Work)>,
+    waiting: VecDeque<(Arc<Job>, Task)>,
     is_simulating: bool,
     /// Whether the thread comes back for the next one. Otherwise there is none, or it is about to end.
     has_worker: bool,
@@ -39,19 +42,21 @@ impl Line {
         Self { simulator, places: Mutex::default() }
     }
 
-    pub fn join(self: &Arc<Self>, job: &Arc<Job>, work: Work) -> Result<(), Refusal> {
+    pub fn join(self: &Arc<Self>, job: &Arc<Job>, task: Task) -> Result<(), Refusal> {
         let mut places = self.places();
         if places.waiting.len() + usize::from(places.is_simulating) >= MOST_AT_ONCE {
             return Err(Refusal::Full);
         }
-        if !places.has_worker {
-            job.begin();
+        if places.has_worker {
+            job.enter(JobState::Waiting);
+        } else {
             let line = Arc::clone(self);
             let worker = thread::Builder::new().name("simulation".to_owned()).spawn(move || line.work());
             places.worker = Some(worker.map_err(Refusal::NoThread)?);
             places.has_worker = true;
+            job.enter(JobState::Running);
         }
-        places.waiting.push_back((Arc::clone(job), work));
+        places.waiting.push_back((Arc::clone(job), task));
         Ok(())
     }
 
@@ -82,8 +87,8 @@ impl Line {
                 places.has_worker = next.is_some();
                 next
             };
-            let Some((job, work)) = next else { return };
-            job.run(&work, &*self.simulator);
+            let Some((job, task)) = next else { return };
+            job.run(task, &*self.simulator);
         }
     }
 

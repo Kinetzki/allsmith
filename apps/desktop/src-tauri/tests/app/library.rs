@@ -3,7 +3,9 @@
 use std::{fs, sync::Arc};
 
 use allsmith_desktop_lib::{settings::FolderKind, state::Desktop};
+use allsmith_electronics_model::testing::Sample;
 use allsmith_flat_scene::SceneUpdate;
+use allsmith_session::testing::samples::electronics;
 use serde_json::{Value, json};
 use tauri::{Manager, ipc::InvokeResponseBody};
 
@@ -51,6 +53,19 @@ fn a_part_of_the_project_is_shown_as_it_was_corrected() {
 
     let gone = json!({ "part": { "type": "footprint", "footprint": id }, "unit": 1 });
     assert_eq!(rig.window.refusal("library_part_scene", gone)["code"], "NOT_FOUND");
+}
+
+#[test]
+fn t_session_43_the_window_adds_a_component_to_the_own_library_and_hears_what_went_along() {
+    let rig = Rig::new();
+    let sample = Sample::new().with("MCU", &["U1"]);
+    let commands = electronics(&sample, sample.board());
+    rig.window.call("change_apply", json!({ "commands": commands, "label": null }));
+    let part = json!({ "type": "component", "circuit": sample.circuit.id, "component": sample.id_of("U1") });
+    let add = json!({ "part": part, "replace": false });
+    let added = json!({ "names": ["Own:MCU"], "simulation_model": null, "models_differ": false });
+    assert_eq!(rig.window.call("library_add", add.clone()), added);
+    assert_eq!(rig.window.refusal("library_add", add)["details"]["id"], "Own:MCU");
 }
 
 #[test]

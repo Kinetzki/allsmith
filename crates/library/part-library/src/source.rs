@@ -1,4 +1,5 @@
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
+use allsmith_kicad_format::{LeftOut, PartModel};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -13,6 +14,18 @@ pub trait PartSource: Send + Sync {
     fn footprint(&self, name: &LibraryRef) -> Result<Footprint, LibraryError>;
     /// The STEP file of a 3D shape, by the name that footprints give it.
     fn shape(&self, name: &str) -> Result<Vec<u8>, ShapeError>;
+    fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError>;
+    /// One that KiCad keeps among its symbols, so that projects can name it.
+    fn kicad_model_file(&self, name: &str) -> Result<Vec<u8>, LibraryError>;
+}
+
+/// What the library knows about how a symbol behaves (A322).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PartSimulation {
+    /// None when the symbol names none, or one that cannot be used.
+    pub model: Option<PartModel>,
+    /// What is missing or was refused.
+    pub left_out: Vec<LeftOut>,
 }
 
 /// A source with a part of it that belongs to the user (D51).
@@ -26,7 +39,11 @@ pub trait Library: PartSource {
 
 #[derive(Debug, Clone, Copy)]
 pub enum OwnPart<'p> {
-    Symbol(&'p Symbol),
+    Symbol {
+        symbol: &'p Symbol,
+        /// How it behaves in a simulation (A328).
+        model: Option<&'p PartModel>,
+    },
     Footprint(&'p Footprint),
 }
 
@@ -80,6 +97,8 @@ pub struct Entry {
 pub enum LibraryError {
     #[error("the library has no {kind} {name}")]
     NotFound { kind: &'static str, name: LibraryRef },
+    #[error("KiCad has no file {name} with models")]
+    NoModelFile { name: String },
     #[error("the library cannot be used: {reason}")]
     Unavailable { reason: String },
     #[error("{name} cannot be read: {reason}")]

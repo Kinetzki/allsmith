@@ -52,7 +52,7 @@ fn board(nets: &[&str]) -> Board {
 fn followed(nets: &[&str], before: &Netlist, after: &Netlist) -> Vec<String> {
     let board = board(nets);
     let edits = follow(&board, before, after);
-    let board = apply::edited_board(&board, None, Catalog { symbols: &[], footprints: &[] }, &edits).unwrap();
+    let board = apply::edited_board(&board, None, Catalog::default(), &edits).unwrap();
     let names =
         |found: Vec<Option<&NetName>>| found.into_iter().map(|net| net.unwrap().to_string()).collect::<Vec<_>>();
     let tracks = names(board.tracks.iter().map(|track| track.net.as_ref()).collect());

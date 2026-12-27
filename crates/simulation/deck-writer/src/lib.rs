@@ -3,34 +3,43 @@
 //! No text of anybody's gets there: nets and components have other names, and all numbers are written here.
 
 mod calculation;
+mod components;
 mod measured;
+mod models;
 mod nets;
 mod parts;
 mod pins;
 mod sources;
+mod switched_on;
 
 use std::fmt::Write;
 
 use allsmith_doc_checks::DocError;
-use allsmith_electronics_model::{Passive, TestSetup};
+use allsmith_electronics_model::{Calculation, Start, TestSetup};
 use allsmith_electronics_state::CircuitState;
-use allsmith_simulation_state::{Asked, Basis, Names, ZERO};
+use allsmith_simulation_state::{Asked, Basis, Changes, Names, ZERO};
 use thiserror::Error;
 
+pub use calculation::less_exact;
+pub use parts::{part_values, roles};
+pub use switched_on::SwitchedOn;
+
 use crate::{
-    measured::Probes,
     nets::{NetNumber, Nets},
-    parts::{Element, Parts},
+    parts::Parts,
+    switched_on::Pushed,
 };
 
-/// The simulator knows no resistor without resistance (A304).
-const LEAST_RESISTANCE: f64 = 1e-3;
-/// Between 0 V and nets that nothing else holds at a voltage (A306).
+/// Between 0 V and what nothing else holds at a voltage (A306).
 const HOLDING_RESISTANCE: f64 = 1e9;
+/// In °C (A315).
+const USUAL_TEMPERATURE: f64 = 27.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Deck {
     pub text: String,
+    /// None unless the calculation begins at the state at rest, and the simulator alone could be wrong about it (A353).
+    pub switched_on: Option<SwitchedOn>,
     pub names: Names,
     pub basis: Basis,
     /// The measurements of the test setup, in their order.
@@ -46,14 +55,27 @@ pub enum DeckError {
     /// With what would fit.
     #[error("this would take too many steps: {reason}")]
     TooLarge { reason: String },
+    #[error("the simulation model {model} cannot be used: {reason}")]
+    ModelRefused {
+        model: String,
+        /// Of its text. None when it is about the whole.
+        line: Option<usize>,
+        statement: String,
+        reason: String,
+    },
 }
 
 /// The same circuit and test setup always give the same text, wherever the symbols stand.
 pub fn write(state: &CircuitState, setup: &TestSetup) -> Result<Deck, DeckError> {
+    write_changed(state, setup, &Changes::default())
+}
+
+/// For one run of several. Only these numbers differ from the text without changes.
+pub fn write_changed(state: &CircuitState, setup: &TestSetup, changes: &Changes) -> Result<Deck, DeckError> {
     setup.check()?;
     let mut nets = Nets::new(state, setup)?;
-    let parts = Parts::new(state);
-    if parts.elements.is_empty() {
+    let parts = Parts::new(state, &changes.components)?;
+    if parts.simulated.is_empty() {
         return Err(DeckError::NothingToSimulate);
     }
     let (asked, probes) = measured::find(state, setup, &nets, &parts)?;
@@ -61,18 +83,29 @@ pub fn write(state: &CircuitState, setup: &TestSetup) -> Result<Deck, DeckError>
     let calculation = calculation::line(&setup.calculation, recorded, sources::shortest_period(setup))?;
 
     // The first line is only a title.
-    let mut text = String::from("* allsmith\n");
-    let mut components = Vec::new();
-    for element in &parts.elements {
-        if write_element(&mut text, element, components.len(), &mut nets, &probes) {
-            components.push(element.reference.clone());
-        }
-    }
-    sources::write(&mut text, setup, &mut nets)?;
+    let mut circuit = String::from("* allsmith\n");
+    parts.models.write(&mut circuit);
+    let components = components::Writer::new(&mut circuit, &mut nets, &probes).write(&parts);
+    let mut sources = String::new();
+    sources::write(&mut sources, setup, &changes.sources, &setup.calculation, &mut nets)?;
     let groups = nets.held();
+    let mut held = String::new();
     for (index, group) in groups.iter().enumerate() {
-        line(&mut text, format_args!("rheld{} {} {ZERO} {HOLDING_RESISTANCE:e}", index + 1, nets.name(group[0])));
+        line(&mut held, format_args!("rheld{} {} {ZERO} {HOLDING_RESISTANCE:e}", index + 1, nets.name(group[0])));
     }
+    let temperature = format!(".temp {:e}\n", changes.temperature.unwrap_or(USUAL_TEMPERATURE));
+    let amplifying = parts.amplifying();
+    // A single stage has only one state, whatever resistors and diodes are around it (F63).
+    let switched_on = if amplifying.iter().sum::<usize>() > 1 && begins_at_rest(&setup.calculation) {
+        let mut at_rest = String::new();
+        sources::write(&mut at_rest, setup, &changes.sources, &Calculation::AtRest, &mut nets)?;
+        let pushed = (amplifying.len() > 1).then(|| pushed(&parts, &nets));
+        let is_start = setup.calculation != Calculation::AtRest;
+        Some(SwitchedOn { circuit: [&*circuit, &at_rest, &held, &temperature].concat(), pushed, is_start })
+    } else {
+        None
+    };
+    let mut text = [circuit, sources, held, temperature].concat();
     for net in nets.all() {
         line(&mut text, format_args!(".save v({})", nets.name(net)));
     }
@@ -84,7 +117,8 @@ pub fn write(state: &CircuitState, setup: &TestSetup) -> Result<Deck, DeckError>
 
     let held = groups.iter().flatten().map(|net| nets.known_as(*net).clone()).collect();
     let zero = nets.known_as(NetNumber::ZERO).clone();
-    let basis = Basis { zero, left_out: parts.left_out, held, nothing_to_simulate: parts.nothing_to_simulate };
+    let Parts { left_out, nothing_to_simulate, models, .. } = parts;
+    let basis = Basis { zero, left_out, models: models.into_basis(), held, nothing_to_simulate };
     let names = Names {
         nets: nets.into_names(),
         components,
@@ -92,39 +126,22 @@ pub fn write(state: &CircuitState, setup: &TestSetup) -> Result<Deck, DeckError>
         loads: setup.loads.iter().map(|load| load.name.clone()).collect(),
         pins: probes.into_names(),
     };
-    Ok(Deck { text, names, basis, asked })
+    Ok(Deck { text, switched_on, names, basis, asked })
 }
 
-/// False when it is left away, because nothing can flow through it: a pin is open, or both are in the same net.
-fn write_element(text: &mut String, element: &Element, index: usize, nets: &mut Nets, probes: &Probes) -> bool {
-    let pins = element.pins().map(|(_, pin)| pin);
-    let [first, second] = pins.each_ref().map(|pin| probes.at(pin));
-    let ends = pins.each_ref().map(|pin| nets.net_of(pin));
-    let ([Some(from), Some(to)], true) = (ends, ends[0] != ends[1]) else {
-        for probe in [first, second].into_iter().flatten() {
-            // It records that no current flows.
-            line(text, format_args!("{} {} {ZERO} dc 0", Names::of_probe(probe), Names::of_pin(probe)));
-        }
-        return false;
-    };
-    let (letter, value) = match element.kind {
-        Passive::Resistor if element.value == 0.0 => ('r', LEAST_RESISTANCE),
-        Passive::Resistor => ('r', element.value),
-        Passive::Capacitor => ('c', element.value),
-        Passive::Inductor => ('l', element.value),
-    };
-    if element.kind != Passive::Capacitor {
-        nets.connect(from, to);
-    }
-    let [from, to] = [(from, first), (to, second)].map(|(net, probe)| {
-        let net = nets.name(net);
-        let Some(probe) = probe else { return net };
-        let pin = Names::of_pin(probe);
-        line(text, format_args!("{} {net} {pin} dc 0", Names::of_probe(probe)));
-        pin
+fn pushed(parts: &Parts, nets: &Nets) -> Pushed {
+    let gates = parts.bare_gates().into_iter().filter_map(|(ends, least)| {
+        let [Some(gate), Some(source)] = ends.map(|pin| nets.net_of(&pin)) else { return None };
+        (gate != source).then(|| ([gate, source].map(|net| nets.name(net)), least))
     });
-    line(text, format_args!("{} {from} {to} {value:e}", Names::of_component(letter, index)));
-    true
+    Pushed { nets: nets.all().map(|net| nets.name(net)).collect(), gates: gates.collect() }
+}
+
+fn begins_at_rest(calculation: &Calculation) -> bool {
+    match calculation {
+        Calculation::AtRest | Calculation::OverFrequency { .. } => true,
+        Calculation::OverTime { start, .. } => *start == Start::AtRest,
+    }
 }
 
 fn line(text: &mut String, words: std::fmt::Arguments) {

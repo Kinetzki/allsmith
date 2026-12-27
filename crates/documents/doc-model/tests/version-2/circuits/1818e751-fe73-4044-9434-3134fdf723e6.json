@@ -1,0 +1,113 @@
+{
+  "id": "1818e751-fe73-4044-9434-3134fdf723e6",
+  "name": "Main",
+  "pages": [
+    {
+      "id": "c2384d9d-4510-4850-b1b3-8980fa3e4d84",
+      "name": "Page 1",
+      "size": [
+        297.0,
+        210.0
+      ],
+      "wires": [],
+      "labels": [],
+      "supplies": [],
+      "texts": []
+    },
+    {
+      "id": "12812cd6-2d1d-4052-a6e8-2b33388077f5",
+      "name": "<b>\"'; DROP \\ 東京 ‮ ~{x}",
+      "size": [
+        297.0,
+        210.0
+      ],
+      "wires": [
+        {"id": "b97206fc-b50a-4355-9def-34e016a06801", "from": [0.0, 0.0], "to": [2.54, 0.0]}
+      ],
+      "labels": [
+        {"id": "ab9470b6-46b9-4381-ae27-c6ba0eefe790", "net": "SDA", "at": [0.0, 0.0], "turn": 180}
+      ],
+      "supplies": [
+        {"id": "2d156887-4f01-4cd8-a179-7202637fbe38", "symbol": "440339bd-8366-4fee-9515-8703e18ae2d2", "net": "GND", "at": [2.54, 0.0], "turn": 90, "mirrored": true}
+      ],
+      "texts": [
+        {"id": "dbb9f7b7-18d5-4640-b0f9-dd3f02a24afc", "text": "<b>\"'; DROP \\ 東京 ‮ ~{x}", "place": {"at": [-1e-6, 999.999999], "angle": 315.0, "style": {"size": [1.234567, 1.234567], "pen": 1e-6, "italic": true, "horizontal": "right", "vertical": "bottom"}, "hidden": true}}
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "5ae11818-9774-46ba-95f5-1272a5a6800c",
+      "reference": "R1",
+      "value": "",
+      "symbol": "f057fab4-91b4-4323-afab-0d029028e9b5",
+      "footprint": "ba64aa16-e3d4-4f1f-bfb9-ccf912b35994",
+      "units": [
+        {"unit": 1, "page": "c2384d9d-4510-4850-b1b3-8980fa3e4d84", "at": [25.4, 101.6], "turn": 0, "mirrored": false, "reference_text": null, "value_text": null}
+      ],
+      "pins": {
+        "1": {"type": "net", "net": "<b>\"'; DROP \\ 東京 ‮ ~{x}", "length": 2.54}
+      },
+      "fitted": true,
+      "presence": {
+        "on_board": true,
+        "in_bill": true,
+        "in_placement": true
+      },
+      "fields": {}
+    },
+    {
+      "id": "1106f65f-cf84-47e2-8c70-6d88bbf0ef51",
+      "reference": "r_2",
+      "value": "<b>\"'; DROP \\ 東京 ‮ ~{x}",
+      "symbol": "f057fab4-91b4-4323-afab-0d029028e9b5",
+      "footprint": null,
+      "units": [
+        {"unit": 1, "page": "c2384d9d-4510-4850-b1b3-8980fa3e4d84", "at": [50.8, 101.6], "turn": 270, "mirrored": true, "reference_text": null, "value_text": {"at": [-1e-6, 999.999999], "angle": 315.0, "style": {"size": [1.234567, 1.234567], "pen": 1e-6, "italic": true, "horizontal": "right", "vertical": "bottom"}, "hidden": true}}
+      ],
+      "pins": {
+        "2": {"type": "unused"}
+      },
+      "fitted": false,
+      "presence": {
+        "on_board": true,
+        "in_bill": false,
+        "in_placement": true
+      },
+      "fields": {
+        "Manufacturer": "<b>\"'; DROP \\ 東京 ‮ ~{x}"
+      }
+    },
+    {
+      "id": "f481c5fb-92c5-47a1-967c-acbc01d62d9e",
+      "reference": "U1",
+      "value": "",
+      "symbol": "61ccd622-9670-4ceb-87a1-4a28bb034374",
+      "footprint": "ba64aa16-e3d4-4f1f-bfb9-ccf912b35994",
+      "units": [
+        {"unit": 1, "page": "c2384d9d-4510-4850-b1b3-8980fa3e4d84", "at": [76.2, 101.6], "turn": 0, "mirrored": false, "reference_text": null, "value_text": null}
+      ],
+      "pins": {
+        "3": {"type": "net", "net": "<b>\"'; DROP \\ 東京 ‮ ~{x}", "length": 2.54}
+      },
+      "fitted": true,
+      "presence": {
+        "on_board": true,
+        "in_bill": true,
+        "in_placement": true
+      },
+      "fields": {}
+    }
+  ],
+  "accepted": [
+    {
+      "rule": "clearance",
+      "items": [
+        "pin:1:2",
+        "pin:1:A~{B}"
+      ],
+      "looks": "0123456789abcdef",
+      "note": "<b>\"'; DROP \\ 東京 ‮ ~{x}"
+    }
+  ]
+}

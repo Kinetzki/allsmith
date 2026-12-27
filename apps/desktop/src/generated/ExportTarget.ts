@@ -6,6 +6,6 @@ import type { ModelRef } from "./ModelRef";
 
 /**
  * STEP and STL take a model, PDF a drawing or a circuit, DXF a drawing, fabrication files a board. A project of KiCad
- * gets the circuit and its board, whichever of them is named.
+ * gets the circuit and its board, whichever of them is named. None of them has a table.
  */
 export type ExportTarget = { "type": "model", "id": ModelRef } | { "type": "drawing", "id": DrawingId } | { "type": "circuit", "id": CircuitId } | { "type": "board", "id": BoardId };

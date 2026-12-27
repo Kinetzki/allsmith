@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 
-import type { ProjectPart } from "../../../shared/contract";
 import { PicturePane } from "../../../shared/flat/PicturePane";
-import { usePartPicture } from "./usePartPicture";
+import { type DrawnPart, usePartPicture } from "./usePartPicture";
 
 interface PartPictureProps {
   id: string;
-  part: ProjectPart;
+  part: DrawnPart;
   name: string;
   /** From 1 on. */
   unit: number;

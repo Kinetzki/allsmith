@@ -1,27 +1,37 @@
 //! Measures curves, and makes them small enough to be shown.
 
+mod at_rest;
 mod over_frequency;
 mod over_time;
+mod several;
 mod spot;
 mod thinned;
 
 use std::borrow::Cow;
 
 use allsmith_electronics_model::{Measurement, NetName, Quantity, Reading};
-use allsmith_simulation_state::{Asked, Axis, Basis, Curves, Measured, NoValue, Outcome, PinAt, Subject, Unit, Values};
+use allsmith_simulation_state::{
+    Asked, Axis, Basis, Curves, Measured, NoValue, Outcome, PinAt, Subject, Unit, Values, rounded,
+};
 
+pub use at_rest::{Settling, at_rest, is_same_state, settling};
 pub use over_frequency::{angles, gains};
+pub use several::{Runs, lowest_and_highest, spread};
 pub use thinned::thin;
 
 /// What each measurement of the test setup finds in the curves, in their order.
 pub fn measure(curves: &Curves, basis: &Basis, asked: &[Asked]) -> Vec<Measured> {
     let measured = |asked: &Asked| {
         let Asked { measurement, subject } = asked;
-        let found = value(curves, basis, asked).map(shown);
+        let Measurement { at_least, at_most, .. } = *measurement;
+        let found = value(curves, basis, asked).map(rounded);
         Measured {
             name: measurement.name.clone(),
-            passed: judged(measurement, found.ok()),
-            outcome: found.map_or_else(Outcome::from, |value| Outcome::Value { value, unit: unit(asked) }),
+            unit: unit(asked),
+            at_least,
+            at_most,
+            passed: is_judged(at_least, at_most).then(|| found.is_ok_and(|value| is_within(value, at_least, at_most))),
+            outcome: found.map_or_else(Outcome::from, Outcome::Value),
             without: left_out_at(subject, basis),
         }
     };
@@ -39,21 +49,12 @@ fn value(curves: &Curves, basis: &Basis, asked: &Asked) -> Result<f64, NoValue> 
     }
 }
 
-/// With as many digits as the simulator is sure of. It is judged like this, too, so nobody sees a value at a limit that
-/// has not passed (A314).
-fn shown(value: f64) -> f64 {
-    format!("{value:.5e}").parse().expect("it was written as a number")
+fn is_judged(at_least: Option<Quantity>, at_most: Option<Quantity>) -> bool {
+    at_least.is_some() || at_most.is_some()
 }
 
-fn judged(measurement: &Measurement, value: Option<f64>) -> Option<bool> {
-    let Measurement { at_least, at_most, .. } = measurement;
-    if at_least.is_none() && at_most.is_none() {
-        return None;
-    }
-    let is_within = |value: f64| {
-        at_least.is_none_or(|least| value >= least.get()) && at_most.is_none_or(|most: Quantity| value <= most.get())
-    };
-    Some(value.is_some_and(is_within))
+fn is_within(value: f64, at_least: Option<Quantity>, at_most: Option<Quantity>) -> bool {
+    at_least.is_none_or(|least| value >= least.get()) && at_most.is_none_or(|most| value <= most.get())
 }
 
 fn unit(asked: &Asked) -> Unit {
@@ -86,7 +87,7 @@ fn left_out_at(subject: &Subject, basis: &Basis) -> Vec<String> {
     };
     let touches = |net: &NetName| *net != basis.zero && nets.contains(&net);
     let left_out = basis.left_out.iter().filter(|left_out| left_out.nets.iter().any(touches));
-    left_out.map(|left_out| left_out.reference.clone()).collect()
+    left_out.map(|left_out| left_out.part.reference.clone()).collect()
 }
 
 fn values<'a>(curves: &'a Curves, basis: &Basis, subject: &Subject) -> Result<Cow<'a, Values>, NoValue> {

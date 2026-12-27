@@ -4,12 +4,14 @@ use std::sync::Arc;
 
 use allsmith_routing_jobs::RoutingReport;
 use allsmith_session::SessionEvent;
+use allsmith_simulation_jobs::SimulationReport;
 use tauri::{AppHandle, Emitter, Runtime};
 
 use crate::agent_access::AgentQuestion;
 
 pub const SESSION: &str = "session";
 pub const ROUTING: &str = "routing";
+pub const SIMULATION: &str = "simulation";
 pub const AGENT_ASKS: &str = "agent-asks";
 pub const PROJECT_SWITCHED: &str = "project-switched";
 pub const CLOSE_REQUESTED: &str = "close-requested";
@@ -20,6 +22,8 @@ pub enum Event<'a> {
     Session(&'a SessionEvent),
     /// After each round of the router, and at the end of its job.
     Routing(&'a RoutingReport),
+    /// At every step of each simulation, whoever started it.
+    Simulation(&'a SimulationReport),
     /// The window answers with `agent_answer`.
     AgentAsks(&'a AgentQuestion),
     /// An agent has opened, reloaded or closed the project, or tried to.
@@ -34,6 +38,7 @@ pub fn to_web_view<R: Runtime>(app: AppHandle<R>) -> Events {
         let told = match event {
             Event::Session(event) => app.emit(SESSION, event),
             Event::Routing(report) => app.emit(ROUTING, report),
+            Event::Simulation(report) => app.emit(SIMULATION, report),
             Event::AgentAsks(question) => app.emit(AGENT_ASKS, question),
             Event::ProjectSwitched => app.emit(PROJECT_SWITCHED, ()),
         };

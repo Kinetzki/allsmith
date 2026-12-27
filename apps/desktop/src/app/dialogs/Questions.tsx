@@ -50,6 +50,15 @@ function Asked({ question }: { question: Question }) {
           onClose={closeQuestion}
         />
       );
+    case "models_left_out":
+      return (
+        <LeftOutReport
+          title="The part has come without its simulation model"
+          note="allsmith cannot use these. You can give the part another model in its details."
+          leftOut={question.left_out}
+          onClose={closeQuestion}
+        />
+      );
     case "kicad_folder_refused":
       return <KicadFolderDialog question={question} />;
     case "board_problems":

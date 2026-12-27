@@ -1,6 +1,7 @@
 //! The user's own library: a folder with files of KiCad, outside every project (D51, A148, A244).
 
 mod files;
+mod models;
 mod reading;
 mod writing;
 
@@ -12,6 +13,7 @@ use std::{
 };
 
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
+use allsmith_kicad_format::SymbolSimulation;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -46,7 +48,7 @@ pub struct OwnLibrary {
 
 #[derive(Default)]
 pub struct Contents {
-    pub symbols: Parts<Symbol>,
+    pub symbols: Parts<(Symbol, SymbolSimulation)>,
     pub footprints: Parts<Footprint>,
     pub skipped: Vec<SkippedFile>,
 }
@@ -89,6 +91,12 @@ impl OwnLibrary {
             *read = (found, contents);
         }
         Arc::clone(&read.1)
+    }
+
+    /// A file with models, by the path that one of the symbols gives it.
+    pub fn model_file(&self, path: &str) -> Result<Vec<u8>, String> {
+        let folder = self.folder.as_deref().ok_or_else(|| LibraryError::NoFolder.to_string())?;
+        models::read(folder, path)
     }
 
     /// Returns what the part is called there.

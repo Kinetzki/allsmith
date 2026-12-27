@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { Circuit, Project } from "../../shared/contract";
 import type { IconName } from "../../shared/icons/paths";
 import { useRoutedBoard } from "../../shared/state/routing";
+import { showSimulation, useIsSimulationOpen } from "../../shared/state/simulationPanel";
 import { ToolButton, useShortcuts } from "../../shared/ui";
 import { placeComponent } from "./choosing";
 import { chooseTool, type CircuitTool, SELECT, stepBack, useEditor } from "./editor";
@@ -40,6 +41,7 @@ export function CircuitToolbar({ project, circuit }: { project: Project; circuit
   const keys = useCircuitTool(useMemo(() => page && { project, circuit, page }, [project, circuit, page]))?.keys;
 
   const isLocked = useRoutedBoard({ type: "circuit", id: circuit.id }) !== undefined;
+  const isSimulating = useIsSimulationOpen(circuit.id);
 
   useShortcuts({
     a: () => (isLocked ? false : placeComponent()),
@@ -79,6 +81,13 @@ export function CircuitToolbar({ project, circuit }: { project: Project; circuit
       {ACTIONS.map(({ key, ...button }) => (
         <ToolButton key={key} {...button} disabled={!keys?.[key]} onClick={() => void keys?.[key]?.(undefined)} />
       ))}
+      <span className="ui-toolbar-divider" />
+      <ToolButton
+        icon="simulation"
+        label="Simulate"
+        active={isSimulating}
+        onClick={() => showSimulation(circuit.id, !isSimulating)}
+      />
     </div>
   );
 }

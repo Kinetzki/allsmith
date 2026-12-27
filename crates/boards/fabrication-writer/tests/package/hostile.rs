@@ -67,6 +67,7 @@ fn hostile(text: &str) -> Package {
         circuit: Arc::new(circuit),
         symbols: Default::default(),
         footprints,
+        simulation_models: Default::default(),
         netlist: Netlist::default(),
         problems: Vec::new(),
     };

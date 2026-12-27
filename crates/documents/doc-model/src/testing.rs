@@ -53,6 +53,9 @@ pub fn box_part(name: &str, size: [f64; 3]) -> BoxPart {
 pub fn electronics(sample: &Sample, board: Board) -> Vec<Command> {
     let symbols = sample.symbols.iter().map(|symbol| Command::AddSymbol { symbol: Arc::clone(symbol) });
     let footprints = sample.footprints.iter().map(|part| Command::AddFootprint { footprint: Arc::clone(part) });
+    let models = sample.simulation_models.iter().map(Arc::clone);
+    let models = models.map(|simulation_model| Command::AddSimulationModel { simulation_model });
     let circuit = Command::AddCircuit { circuit: Arc::new(sample.circuit.clone()) };
-    symbols.chain(footprints).chain([circuit, Command::AddBoard { board: Arc::new(board) }]).collect()
+    let board = Command::AddBoard { board: Arc::new(board) };
+    symbols.chain(footprints).chain(models).chain([circuit, board]).collect()
 }

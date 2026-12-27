@@ -33,4 +33,9 @@ pub const MAX_RULE: Length = Length::from_um(100_000);
 pub const MAX_SPOKES: u8 = 99;
 /// On a circuit or board.
 pub const MAX_ACCEPTED: usize = 10_000;
+pub const MAX_TEST_SETUPS: usize = 200;
+/// Of characters in the text of a simulation model. Files with models can have 2 MB (A319).
+pub const MAX_MODEL_TEXT: usize = 4_000_000;
+/// That a simulation model takes instead of its own.
+pub const MAX_MODEL_VALUES: usize = 1_000;
 pub const MAX_PROBLEM_ITEMS: usize = 100;

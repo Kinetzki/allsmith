@@ -3,8 +3,10 @@
 mod agents;
 mod boards_in_a_case;
 mod electronics;
+mod kicad_simulations;
 mod real_geometry;
 mod routing;
 mod shipped;
 mod simulation;
+mod simulation_models;
 mod support;

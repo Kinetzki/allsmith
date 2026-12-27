@@ -1,6 +1,8 @@
 //! Creating, renaming and deleting whole documents, and the project's settings.
 
-use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, Command, DisplayUnits, DrawingId, FeatureId, PartId, Sheet};
+use allsmith_doc_model::{
+    AssemblyId, BoardId, CircuitId, Command, DisplayUnits, DrawingId, FeatureId, PartId, Sheet, SimulationModelId,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -24,14 +26,15 @@ Adds an empty drawing sheet and returns its id as `drawing`. The default sheet i
 1 with first-angle projection. Add views and dimensions with edit_drawing.";
 
 const RENAME_ITEM: &str = "\
-Renames the project, a part, an assembly, a drawing, a circuit, a board, or one feature of a part.
+Renames the project, a part, an assembly, a drawing, a circuit, a board, a simulation model, or one feature of a part.
 
 Example: rename_item {base_revision, item: {type: \"part\", id: \"<uuid>\"}, name: \"Lid\"}";
 
 const DELETE_ITEM: &str = "\
 Deletes a whole part, assembly, drawing, circuit or board. Whatever used it stays: instances of a deleted part are \
-listed under `problems`, and get_drawing shows views that lost their model. A circuit takes its board along. undo \
-brings everything back. Use delete_feature for a single feature.";
+listed under `problems`, and get_drawing shows views that lost their model. A circuit takes its board along. A \
+simulation model can only go when no component has it. undo brings everything back. Use delete_feature for a single \
+feature.";
 
 const SET_UNITS: &str = "\
 Sets the units people see in the app and in drawings. Tools always take and return millimetres, whatever is set here.";
@@ -63,6 +66,7 @@ enum Named {
     Drawing { id: DrawingId },
     Circuit { id: CircuitId },
     Board { id: BoardId },
+    SimulationModel { id: SimulationModelId },
     Feature { part: PartId, id: FeatureId },
 }
 
@@ -83,6 +87,7 @@ enum Deletable {
     Drawing(DrawingId),
     Circuit(CircuitId),
     Board(BoardId),
+    SimulationModel(SimulationModelId),
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -139,6 +144,7 @@ fn rename_item(workspace: &mut dyn Workspace, arguments: RenameItem) -> Outcome 
         Named::Drawing { id } => Command::RenameDrawing { drawing: id, name },
         Named::Circuit { id } => Command::RenameCircuit { circuit: id, name },
         Named::Board { id } => Command::RenameBoard { board: id, name },
+        Named::SimulationModel { id } => Command::RenameSimulationModel { simulation_model: id, name },
         Named::Feature { part, id } => Command::RenameFeature { part, feature: id, name },
     };
     changes::apply(workspace, arguments.base_revision, vec![command], |_| Vec::new())
@@ -151,6 +157,7 @@ fn delete_item(workspace: &mut dyn Workspace, arguments: DeleteItem) -> Outcome 
         Deletable::Drawing(drawing) => Command::DeleteDrawing { drawing },
         Deletable::Circuit(circuit) => Command::DeleteCircuit { circuit },
         Deletable::Board(board) => Command::DeleteBoard { board },
+        Deletable::SimulationModel(simulation_model) => Command::DeleteSimulationModel { simulation_model },
     };
     changes::apply(workspace, arguments.base_revision, vec![command], |_| Vec::new())
 }

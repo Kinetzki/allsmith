@@ -3,13 +3,13 @@
 use std::collections::BTreeMap;
 
 use allsmith_doc_checks::DocError;
-use allsmith_electronics_model::{Measurand, TestSetup};
+use allsmith_electronics_model::{ComponentId, Measurand, TestSetup};
 use allsmith_electronics_state::{CircuitState, NetPin};
 use allsmith_simulation_state::{Asked, PinAt, Subject};
 
 use crate::{
     nets::Nets,
-    parts::{Element, Parts},
+    parts::{Parts, Simulated},
     pins,
 };
 
@@ -34,6 +34,11 @@ impl Probes {
         self.places.get(pin).copied()
     }
 
+    /// Those of a component, each with its place among all.
+    pub fn of(&self, component: ComponentId) -> impl Iterator<Item = (&NetPin, usize)> {
+        self.places.iter().filter(move |(pin, _)| pin.component == component).map(|(pin, place)| (pin, *place))
+    }
+
     fn add(&mut self, name: &str, pin: &NetPin) {
         if self.at(pin).is_none() {
             self.places.insert(pin.clone(), self.names.len());
@@ -50,8 +55,8 @@ pub fn find(
     parts: &Parts,
 ) -> Result<(Vec<Asked>, Probes), DocError> {
     let mut probes = Probes::default();
-    let elements: BTreeMap<_, &Element> = parts.elements.iter().map(|element| (element.component, element)).collect();
-    let is_simulated = |pin: &NetPin| elements.contains_key(&pin.component);
+    let simulated: BTreeMap<_, &Simulated> = parts.simulated.iter().map(|part| (part.component, part)).collect();
+    let is_simulated = |pin: &NetPin| simulated.contains_key(&pin.component);
     let mut probe = |name: String, pin: &NetPin| {
         probes.add(&name, pin);
         PinAt { pin: name, net: nets.net_of(pin).map(|net| nets.known_as(net).clone()) }
@@ -77,8 +82,10 @@ pub fn find(
             },
             Measurand::Power(of) => {
                 let component = pins::component(state, of, &field("power"))?;
-                match elements.get(&component.id) {
-                    Some(element) => Subject::Power(element.pins().map(|(name, pin)| probe(name, &pin)).into()),
+                match simulated.get(&component.id) {
+                    Some(part) => {
+                        Subject::Power(part.pins().into_iter().map(|(name, pin)| probe(name, &pin)).collect())
+                    }
                     None => Subject::NotSimulated,
                 }
             }

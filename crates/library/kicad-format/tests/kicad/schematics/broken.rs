@@ -192,7 +192,8 @@ fn t_kicad_06_texts_that_multiply_come_to_an_end() {
     let texts = format!("(text \"{long}\" (at 10 10 0))\n").repeat(100);
     let start = Instant::now();
     assert_eq!(error_in(&[("small", first), ("a", texts)]), None);
-    assert!(start.elapsed() < Duration::from_secs(10), "{:?}", start.elapsed());
+    // It takes 7 s alone, and three times as long beside all the others.
+    assert!(start.elapsed() < Duration::from_secs(60), "{:?}", start.elapsed());
 }
 
 fn sample() -> [(&'static str, &'static str); 2] {

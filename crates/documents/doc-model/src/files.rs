@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::{
     AssemblyId, BoardId, CircuitId, DisplayUnits, DocError, DrawingId, FootprintId, PartId, Project, SCHEMA_VERSION,
-    SymbolId,
+    SimulationModelId, SymbolId,
     lookup::Identified,
     validate::{project as check, values},
 };
@@ -29,6 +29,7 @@ const CIRCUITS: &str = "circuits";
 const BOARDS: &str = "boards";
 const SYMBOLS: &str = "symbols";
 const FOOTPRINTS: &str = "footprints";
+const SIMULATION_MODELS: &str = "simulation-models";
 
 /// Lists whose items must carry an id in a file. Commands may leave ids out, files may not,
 /// because a generated one would differ on every load. In circuits and boards ids are never optional.
@@ -48,6 +49,7 @@ struct Index {
     boards: Vec<BoardId>,
     symbols: Vec<SymbolId>,
     footprints: Vec<FootprintId>,
+    simulation_models: Vec<SimulationModelId>,
 }
 
 /// The output is stable: equal projects always give identical text.
@@ -63,6 +65,7 @@ pub fn to_files(project: &Project) -> ProjectFiles {
         boards: project.boards.iter().map(|board| board.id).collect(),
         symbols: project.symbols.iter().map(|symbol| symbol.id).collect(),
         footprints: project.footprints.iter().map(|footprint| footprint.id).collect(),
+        simulation_models: project.simulation_models.iter().map(|model| model.id).collect(),
     };
     let mut files = ProjectFiles::from([(PROJECT_FILE.to_owned(), pretty(&index))]);
     files.extend(project.parts.iter().map(|part| (path(PARTS, part.id), pretty(part))));
@@ -72,6 +75,7 @@ pub fn to_files(project: &Project) -> ProjectFiles {
     files.extend(written(BOARDS, &project.boards));
     files.extend(written(SYMBOLS, &project.symbols));
     files.extend(written(FOOTPRINTS, &project.footprints));
+    files.extend(written(SIMULATION_MODELS, &project.simulation_models));
     files
 }
 
@@ -95,6 +99,7 @@ pub fn from_mixed_files(files: &ProjectFiles) -> Result<Project, DocError> {
     relist(files, BOARDS, &mut index.boards, BoardId);
     relist(files, SYMBOLS, &mut index.symbols, SymbolId);
     relist(files, FOOTPRINTS, &mut index.footprints, FootprintId);
+    relist(files, SIMULATION_MODELS, &mut index.simulation_models, SimulationModelId);
     read(index, files)
 }
 
@@ -123,6 +128,7 @@ fn read(index: Index, files: &ProjectFiles) -> Result<Project, DocError> {
     project.boards = documents(files, BOARDS, &index.boards, shared)?;
     project.symbols = documents(files, SYMBOLS, &index.symbols, shared)?;
     project.footprints = documents(files, FOOTPRINTS, &index.footprints, shared)?;
+    project.simulation_models = documents(files, SIMULATION_MODELS, &index.simulation_models, shared)?;
 
     values::name("name", &project.name).map_err(|error| corrupt(PROJECT_FILE, error))?;
     for part in &project.parts {
@@ -164,15 +170,20 @@ fn read_index(files: &ProjectFiles) -> Result<Index, DocError> {
     }
     let mut index: Value = serde_json::from_str(text).map_err(|error| corrupt(PROJECT_FILE, error))?;
     if found < 2 {
-        upgrade_to_2(&mut index);
+        // It brought circuits and boards.
+        add_lists(&mut index, &["circuits", "boards", "symbols", "footprints"]);
+    }
+    if found < 3 {
+        // It brought simulations.
+        add_lists(&mut index, &["simulation_models"]);
     }
     serde_json::from_value(index).map_err(|error| corrupt(PROJECT_FILE, error))
 }
 
-/// Version 2 brought circuits and boards.
-fn upgrade_to_2(index: &mut Value) {
+/// An older index does not know them.
+fn add_lists(index: &mut Value, names: &[&str]) {
     let Some(fields) = index.as_object_mut() else { return };
-    fields.extend([CIRCUITS, BOARDS, SYMBOLS, FOOTPRINTS].map(|list| (list.to_owned(), Value::Array(Vec::new()))));
+    fields.extend(names.iter().map(|name| ((*name).to_owned(), Value::Array(Vec::new()))));
 }
 
 type Read<T> = fn(&str, &str) -> Result<T, DocError>;

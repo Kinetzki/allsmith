@@ -1,6 +1,8 @@
 use allsmith_curve_meter::measure;
 use allsmith_electronics_model::{ComponentId, Reading, TimeSpan};
-use allsmith_simulation_state::{Asked, Axis, Basis, LeftOut, NoValue, Outcome, Subject, Unit, Values, WhyLeftOut};
+use allsmith_simulation_state::{
+    Asked, Axis, Basis, LeftOut, NoValue, Outcome, PartInBasis, Subject, Unit, Values, WhyLeftOut,
+};
 
 use crate::{asked, at, basis, between, curves, divider, measured, pin, quantity, rc, value};
 
@@ -32,7 +34,8 @@ fn t_meter_05_a_measurement_passes_at_its_limits_and_between_them() {
 fn t_meter_05_a_value_is_judged_as_it_is_shown() {
     let curves = curves(Axis::AtRest, [("OUT", Values::Real(vec![2.500_000_000_4]))]);
     let measured = measured(&curves, within(asked(at("OUT"), Reading::AtRest), None, Some(2.5)));
-    assert_eq!((measured.outcome, measured.passed), (crate::volts(2.5), Some(true)));
+    assert_eq!((value(&measured, Unit::Volts), measured.passed), (2.5, Some(true)));
+    assert_eq!((measured.at_least, measured.at_most), (None, Some(quantity(2.5))));
 }
 
 #[test]
@@ -51,8 +54,7 @@ fn t_meter_05_without_a_value_nothing_passes() {
 #[test]
 fn t_meter_06_a_measurement_beside_a_part_left_out_is_judged_and_names_it() {
     let left_out = |reference: &str, nets: &[&str]| LeftOut {
-        component: ComponentId::new(),
-        reference: reference.into(),
+        part: PartInBasis { component: ComponentId::new(), reference: reference.into() },
         reason: WhyLeftOut::NoModel,
         nets: nets.iter().map(|net| (*net).into()).collect(),
     };
@@ -67,13 +69,13 @@ fn t_meter_06_a_measurement_beside_a_part_left_out_is_judged_and_names_it() {
         let [measured] = &measure(&divider(), &basis, &[asked])[..] else { panic!("one for each") };
         assert_eq!(measured.without, expected, "{subject:?}");
         assert_eq!(measured.passed, Some(true));
-        assert!(matches!(measured.outcome, Outcome::Value { .. }));
+        assert!(matches!(measured.outcome, Outcome::Value(_)));
     }
 }
 
 #[test]
 fn numbers_have_as_many_digits_as_the_simulator_is_sure_of() {
     let curves = curves(Axis::AtRest, [("OUT", Values::Real(vec![1.0 / 3.0]))]);
-    let outcome = measured(&curves, asked(at("OUT"), Reading::AtRest)).outcome;
-    assert_eq!(value(&outcome, Unit::Volts), 0.333333);
+    let measured = measured(&curves, asked(at("OUT"), Reading::AtRest));
+    assert_eq!(value(&measured, Unit::Volts), 0.333333);
 }

@@ -1,5 +1,8 @@
 import type {
+  AddedParts,
+  CircuitSymbol,
   Command,
+  Component,
   ImportedParts,
   LeftOut,
   LibraryItem,
@@ -85,15 +88,16 @@ export class FakeLibrary {
   }
 
   /** A symbol takes its footprint along when that is an own part that the library lacks. */
-  private add(part: ProjectPart, replace: boolean): LibraryRef[] {
-    const item = partOf(this.session.project, part);
-    const added = [this.write(item, replace)];
+  private add(part: ProjectPart, replace: boolean): AddedParts {
+    const { project } = this.session;
+    const item = partOf(project, part);
+    const names = [this.write(item, replace)];
     const proposed = item.type === "symbol" ? item.symbol.footprint : null;
-    if (!proposed || !isOwn(proposed) || this.own.some((known) => known.type === "footprint" && sourceOf(known) === proposed)) {
-      return added;
-    }
-    const footprint = this.session.project.footprints.find(({ source }) => source === proposed);
-    return footprint ? [...added, this.write({ type: "footprint", footprint }, false)] : added;
+    const isMissing = !this.own.some((known) => known.type === "footprint" && sourceOf(known) === proposed);
+    const footprint =
+      proposed && isOwn(proposed) && isMissing && project.footprints.find(({ source }) => source === proposed);
+    if (footprint) names.push(this.write({ type: "footprint", footprint }, false));
+    return { names, ...modelOf(project, part) };
   }
 
   private write(item: LibraryItem, replace: boolean): LibraryRef {
@@ -108,7 +112,32 @@ export class FakeLibrary {
   }
 }
 
-const partOf = ({ symbols, footprints }: Project, part: ProjectPart): LibraryItem =>
-  part.type === "symbol"
-    ? { type: "symbol", symbol: find(symbols, part.symbol) }
-    : { type: "footprint", footprint: find(footprints, part.footprint) };
+function partOf(project: Project, part: ProjectPart): LibraryItem {
+  const { type } = part;
+  if (type === "footprint") return { type, footprint: find(project.footprints, part.footprint) };
+  if (type === "symbol") return { type, symbol: find(project.symbols, part.symbol) };
+  return { type: "symbol", symbol: asPart(project, find(componentsOf(project), part.component)) };
+}
+
+const componentsOf = ({ circuits }: Project): Component[] => circuits.flatMap(({ components }) => components);
+
+/** A component as a part of its own, called like its value if that is another one than its symbol has. */
+function asPart({ symbols, footprints }: Project, component: Component): CircuitSymbol {
+  const symbol = find(symbols, component.symbol);
+  const footprint = footprints.find(({ id }) => id === component.footprint)?.source ?? symbol.footprint;
+  const value = component.value.trim();
+  return value && value !== symbol.value ? { ...symbol, name: value, value, footprint } : { ...symbol, footprint };
+}
+
+/** A symbol has the one that all its components have. */
+function modelOf(project: Project, part: ProjectPart): Pick<AddedParts, "simulation_model" | "models_differ"> {
+  const isMeant = ({ id, symbol }: Component) =>
+    part.type === "component" ? id === part.component : part.type === "symbol" && symbol === part.symbol;
+  const given = componentsOf(project)
+    .filter(isMeant)
+    .flatMap(({ simulation }) => (simulation?.type === "model" ? [simulation] : []));
+  const [first] = given;
+  const models_differ = given.some((other) => JSON.stringify(other) !== JSON.stringify(first));
+  const model = first && !models_differ ? find(project.simulation_models, first.model).name : null;
+  return { simulation_model: model, models_differ };
+}

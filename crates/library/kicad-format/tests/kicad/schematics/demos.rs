@@ -5,7 +5,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use allsmith_kicad_format::{KicadProject, read_project, testing::kicad};
+use allsmith_kicad_format::{
+    KicadProject, read_project,
+    testing::{kicad, no_models},
+};
 
 use super::{
     compare::{compare, differences},
@@ -40,7 +43,7 @@ fn copied(from: &Path, to: &Path) -> Vec<PathBuf> {
 fn read_ours(project: &Path) -> KicadProject {
     let folder = project.parent().unwrap();
     let read = |file: &str| Ok::<_, std::io::Error>(fs::read(folder.join(file)).ok());
-    let project = read_project(project.file_name().unwrap().to_str().unwrap(), &read).unwrap().item;
+    let project = read_project(project.file_name().unwrap().to_str().unwrap(), &read, &no_models).unwrap().item;
     check_model(&project);
     project
 }

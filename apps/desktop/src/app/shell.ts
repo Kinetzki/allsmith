@@ -16,6 +16,8 @@ export type Question =
   /** What a file with symbols or a footprint has that the project cannot have. */
   | { type: "left_out_of_parts"; left_out: LeftOut[] }
   | { type: "left_out_for_kicad"; path: string; left_out: LeftOut[] }
+  /** Simulation models of the library that cannot be used. */
+  | { type: "models_left_out"; left_out: LeftOut[] }
   /** `failure` names the folder and what is wrong with it. */
   | { type: "kicad_folder_refused"; target: ElectronicsRef; failure: Failure }
   /** Factory files were refused. `problems` are the first of all errors of the board and its circuit. */

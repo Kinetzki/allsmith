@@ -150,7 +150,7 @@ fn with_boards(
         let before = previous.boards.get(&board.id);
         let drawn = outline::from_sketch(project, &board.outline, solve);
         let current = before.filter(|before| {
-            is_same(&circuit, &circuit_in(&previous.circuits))
+            is_same_for_board(&circuit, &circuit_in(&previous.circuits))
                 && before.drawn() == drawn.as_ref()
                 && board::is_current(before.state(), project, board, circuit.as_deref())
         });
@@ -165,9 +165,12 @@ fn with_boards(
     ElectronicsState { circuits, boards }
 }
 
-fn is_same<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
+fn is_same_for_board(a: &Option<Arc<CircuitState>>, b: &Option<Arc<CircuitState>>) -> bool {
     match (a, b) {
-        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (Some(a), Some(b)) => {
+            let have_same_symbols = || a.symbols.values().map(Arc::as_ptr).eq(b.symbols.values().map(Arc::as_ptr));
+            Arc::ptr_eq(a, b) || (have_same_symbols() && a.circuit.is_drawn_like(&b.circuit))
+        }
         (a, b) => a.is_none() && b.is_none(),
     }
 }

@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
 use allsmith_doc_model::{
-    Command, DocError, FeatureId, Part, PartId, Project, SCHEMA_VERSION, apply,
+    Command, DocError, FeatureId, Part, PartId, Project, SCHEMA_VERSION, SimulationModelId, apply,
     files::{ProjectFiles, from_files, from_mixed_files, to_files},
 };
-use allsmith_electronics_model::check::{BrokenLink, LinkOwner, broken_board_links, broken_circuit_links};
+use allsmith_electronics_model::{
+    Behavior, ModelText, SimulationModel,
+    check::{BrokenLink, LinkOwner, broken_board_links, broken_circuit_links},
+};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -69,16 +72,18 @@ fn files_of_version_1(project: &Project) -> ProjectFiles {
     files
 }
 
-/// `version-1` was saved by the released 0.1.0.
-fn saved_by_0_1_0() -> ProjectFiles {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/version-1");
+/// `version-1` was saved by the released 0.1.0, `version-2` with the files of 0.2.0.
+fn saved(folder: &str) -> ProjectFiles {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(folder);
     let mut files = ProjectFiles::new();
-    for folder in ["", "parts", "drawings"] {
-        for entry in std::fs::read_dir(root.join(folder)).unwrap() {
+    let mut folders = vec![String::new()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(root.join(&folder)).unwrap() {
             let entry = entry.unwrap();
-            if entry.file_type().unwrap().is_file() {
-                let name = entry.file_name().into_string().unwrap();
-                let path = if folder.is_empty() { name } else { format!("{folder}/{name}") };
+            let path = folder.clone() + &entry.file_name().into_string().unwrap();
+            if entry.file_type().unwrap().is_dir() {
+                folders.push(path + "/");
+            } else {
                 files.insert(path, std::fs::read_to_string(entry.path()).unwrap().replace("\r\n", "\n"));
             }
         }
@@ -87,20 +92,100 @@ fn saved_by_0_1_0() -> ProjectFiles {
 }
 
 #[test]
-fn t_doc_09_projects_of_version_0_1_0_open_unchanged() {
-    let saved = saved_by_0_1_0();
+fn t_doc_09_t_doc_20_projects_of_version_0_1_0_open_unchanged() {
+    let saved = saved("version-1");
     assert!(saved["project.json"].contains(&version(1)));
     let cases = [saved, files_of_version_1(&full_project()), files_of_version_1(&Project::new("Empty"))];
     for files in cases {
         let project = from_files(&files).unwrap();
         assert!(project.circuits.is_empty() && project.boards.is_empty());
-        assert!(project.symbols.is_empty() && project.footprints.is_empty());
+        assert!(project.symbols.is_empty() && project.footprints.is_empty() && project.simulation_models.is_empty());
         let mut again = to_files(&project);
         assert_eq!(files_of_version_1(&project), files, "nothing but the list of documents gets another text");
         assert_eq!(from_files(&again).unwrap(), project);
         again.remove("project.json");
         assert!(again.iter().all(|(path, text)| files[path] == *text));
     }
+}
+
+#[test]
+fn t_doc_20_projects_of_version_0_2_0_open_without_models_and_test_setups() {
+    let saved = saved("version-2");
+    assert!(saved["project.json"].contains(&version(2)));
+    let project = from_files(&saved).unwrap();
+    let counts = [project.circuits.len(), project.boards.len(), project.symbols.len(), project.footprints.len()];
+    assert_eq!((counts, project.simulation_models.len()), ([1, 1, 5, 2], 0));
+    let circuit = &project.circuits[0];
+    assert!(circuit.test_setups.is_empty() && circuit.components.iter().all(|part| part.simulation.is_none()));
+
+    let again = to_files(&project);
+    assert_eq!(from_files(&again).unwrap(), project);
+    assert_eq!(again.keys().collect::<Vec<_>>(), saved.keys().collect::<Vec<_>>());
+    for (path, text) in &again {
+        let [new, old]: [Value; 2] = [text, &saved[path]].map(|text| serde_json::from_str(text).unwrap());
+        assert_eq!(without_news(path, new), old, "{path}");
+    }
+}
+
+/// What version 3 has brought into a file, as long as nobody has used it.
+fn without_news(path: &str, mut document: Value) -> Value {
+    let take = |document: &mut Value, field: &str, unused: Value| {
+        assert_eq!(document.as_object_mut().unwrap().remove(field), Some(unused), "{path}: {field}");
+    };
+    if path == "project.json" {
+        take(&mut document, "simulation_models", json!([]));
+        document["schema_version"] = json!(2);
+    } else if path.starts_with("circuits/") {
+        take(&mut document, "test_setups", json!([]));
+        for component in document["components"].as_array_mut().unwrap() {
+            take(component, "simulation", Value::Null);
+        }
+    }
+    document
+}
+
+#[test]
+fn t_doc_21_t_doc_23_simulation_models_and_test_setups_round_trip() {
+    let mut project = electronic_project();
+    let from_file = project.simulation_models.last().unwrap();
+    let Behavior::File(text) = &from_file.behavior else { panic!("{from_file:?}") };
+    let generic = SimulationModel {
+        id: SimulationModelId::new(),
+        name: "Generic".into(),
+        behavior: Behavior::Generic(ModelText {
+            file: None,
+            values: [("V_out".to_owned(), 3.3.try_into().unwrap())].into(),
+            ..text.clone()
+        }),
+    };
+    project.simulation_models.push(generic.into());
+    let files = to_files(&project);
+    let loaded = from_files(&files).unwrap();
+    assert_eq!(loaded, project);
+    assert_eq!(to_files(&loaded), files);
+    assert_eq!(from_mixed_files(&files).unwrap(), project);
+    let models: Vec<&String> = files.keys().filter(|path| path.starts_with("simulation-models/")).collect();
+    let mut expected: Vec<String> = ids(&project).map(|id| format!("simulation-models/{id}.json")).collect();
+    expected.sort();
+    assert_eq!(models, expected.iter().collect::<Vec<_>>(), "one file each");
+    assert_eq!(loaded.circuits[0].test_setups.len(), 6);
+    assert_eq!(ids(&loaded).collect::<Vec<_>>(), ids(&project).collect::<Vec<_>>(), "in their order");
+}
+
+fn ids(project: &Project) -> impl Iterator<Item = SimulationModelId> {
+    project.simulation_models.iter().map(|model| model.id)
+}
+
+#[test]
+fn t_doc_22_a_component_whose_model_is_gone_is_kept_and_listed() {
+    let mut project = electronic_project();
+    project.simulation_models.clear();
+    let read = from_files(&to_files(&project)).unwrap();
+    assert_eq!(read, project);
+    let broken = broken_circuit_links(&read.circuits[0], read.catalog());
+    let [BrokenLink { of, reason }] = &broken[..] else { panic!("{broken:?}") };
+    assert_eq!(*of, LinkOwner::Component(read.circuits[0].components[0].id));
+    assert!(matches!(reason, DocError::NotFound { what: "simulation model", .. }), "{reason}");
 }
 
 #[test]
@@ -166,9 +251,9 @@ fn t_doc_03_damaged_files_are_named() {
 }
 
 #[test]
-fn t_doc_11_damaged_circuits_boards_and_parts_are_named() {
+fn t_doc_11_t_doc_22_damaged_circuits_boards_parts_and_models_are_named() {
     type Damage = fn(&mut Value);
-    let cases: [(&str, &str, Damage); 13] = [
+    let cases: [(&str, &str, Damage); 18] = [
         ("no pages", "circuits/", |circuit| circuit["pages"] = json!([])),
         ("pin without a number", "circuits/", |circuit| {
             circuit["components"][0]["pins"][""] = json!({ "type": "unused" })
@@ -189,6 +274,15 @@ fn t_doc_11_damaged_circuits_boards_and_parts_are_named() {
         }),
         ("negative pad", "footprints/", |footprint| {
             footprint["pads"][0]["shape"] = json!({ "type": "circle", "diameter": -1 })
+        }),
+        ("unknown origin", "simulation-models/", |model| model["behavior"]["origin"] = json!("guess")),
+        ("nothing that it does", "simulation-models/", |model| model["behavior"] = json!({ "origin": "file" })),
+        ("no name", "simulation-models/", |model| model["name"] = json!("")),
+        ("pin of a model without a number", "circuits/", |circuit| {
+            circuit["components"][0]["simulation"]["copies"][0]["1"] = json!("")
+        }),
+        ("measurement without a name", "circuits/", |circuit| {
+            circuit["test_setups"][0]["setup"]["measurements"][0]["name"] = json!(" ")
         }),
     ];
     let whole = to_files(&electronic_project());

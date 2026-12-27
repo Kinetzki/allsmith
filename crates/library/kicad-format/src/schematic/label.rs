@@ -45,6 +45,8 @@ pub(super) struct Text {
     pub place: TextPlace,
     /// Of a text in a box, which breaks its lines and says where it stands.
     pub room: Option<Room>,
+    /// Whether commands in it are given to the simulator.
+    pub is_simulated: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -111,11 +113,13 @@ pub(super) fn read_text(list: &mut List<'_, '_>, origin: Origin, left_out: &mut 
     let text = list.text()?.into_owned();
     let (mut at, mut angle) = (Point::ORIGIN, Angle::ZERO);
     let mut effects = Effects::default();
+    let mut is_simulated = true;
     while let Some(mut item) = list.next_list()? {
         match item.name() {
             "at" => (at, angle) = (item.spot()?, item.angle()?),
             "effects" => effects = Effects::read(&mut item, Editor::Symbols, left_out)?,
-            "exclude_from_sim" | "fields_autoplaced" | "uuid" => {}
+            "exclude_from_sim" => is_simulated = !item.yes()?,
+            "fields_autoplaced" | "uuid" => {}
             _ => left_out.add_unknown(&item),
         }
     }
@@ -123,7 +127,7 @@ pub(super) fn read_text(list: &mut List<'_, '_>, origin: Origin, left_out: &mut 
         Some(turn) => upright(turn),
         None => angle,
     };
-    Ok(Text { origin, text, place: placed(effects, at, angle), room: None })
+    Ok(Text { origin, text, place: placed(effects, at, angle), room: None, is_simulated })
 }
 
 /// KiCad never writes a text of its own on its head, and lets it stand on the same side of its place.
@@ -149,7 +153,7 @@ pub(super) fn read_text_box(
     let (mut from, mut angle) = (Point::ORIGIN, Angle::ZERO);
     let (mut size, mut end, mut margins) = (None, None, None);
     let mut effects = Effects::default();
-    let (mut has_line, mut is_filled) = (true, false);
+    let (mut has_line, mut is_filled, mut is_simulated) = (true, false, true);
     while let Some(mut item) = list.next_list()? {
         match item.name() {
             "at" => (from, angle) = (item.spot()?, item.angle()?),
@@ -163,7 +167,8 @@ pub(super) fn read_text_box(
             }
             "fill" => is_filled = read_is_filled(&mut item)?,
             "effects" => effects = Effects::read(&mut item, Editor::Symbols, left_out)?,
-            "exclude_from_sim" | "uuid" => {}
+            "exclude_from_sim" => is_simulated = !item.yes()?,
+            "uuid" => {}
             _ => left_out.add_unknown(&item),
         }
     }
@@ -178,7 +183,7 @@ pub(super) fn read_text_box(
         (margins, _) => margins.unwrap_or(Margins::all(usual)),
     };
     let room = Some(Room { corners: [from, to], margins });
-    Ok(Text { origin, text, place: placed(effects, from, angle), room })
+    Ok(Text { origin, text, place: placed(effects, from, angle), room, is_simulated })
 }
 
 fn read_is_filled(list: &mut List<'_, '_>) -> Result<bool, KicadError> {

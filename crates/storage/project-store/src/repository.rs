@@ -33,6 +33,8 @@ pub struct StoredImport {
 pub trait SourceFolder: Send + Sync {
     /// `None` when there is no such file, or when the path leads out of the folder.
     fn read(&self, path: &str) -> Result<Option<Vec<u8>>, StoreError>;
+    /// For a file that others can do without. So it says why it cannot be read, also when it has more bytes than this.
+    fn read_at_most(&self, path: &str, bytes: u64) -> Result<Vec<u8>, StoreError>;
 }
 
 /// One open project folder. Holds the write lock until dropped.

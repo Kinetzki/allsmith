@@ -6,13 +6,18 @@ import { lendRenderer } from "../../test/support/flat";
 import { press, submit } from "../../test/support/form";
 import { key } from "../../test/support/mouse";
 import { settle } from "../../test/support/open";
+import { GREEN, isModel, RED, withModels } from "../../test/support/simulationModels";
 import { libraryItem } from "../dev/library";
+import type { Project } from "../shared/contract";
 
 const heading = () => within(dialog()).getByRole("heading", { level: 2 }).textContent;
 
 /** Opens the symbol of the resistors from the tree. */
-async function openResistor() {
-  const { fake } = await startWithFlatView(onlyElectronics());
+async function openResistor(prepare: (project: Project) => void = () => undefined) {
+  const { fake } = await startWithFlatView((project) => {
+    onlyElectronics()(project);
+    prepare(project);
+  });
   press("Show symbols");
   lendRenderer();
   await submit("Resistor");
@@ -36,6 +41,19 @@ describe("own symbols and footprints in the window", () => {
     fake.refuse("library_add", { code: "SAVE_FAILED", message: "the folder cannot be written" });
     await submit("Add to own library");
     expect(text("alert")).toContain("The folder cannot be written.");
+  });
+
+  it.each([
+    [[RED, RED], "status", "Own:Resistor is in your library now, with the simulation model Red LED."],
+    [[RED, GREEN], "alert", "but without a simulation model, because its components have different ones."],
+  ] as const)("T-LIBRARYUI-03 say which simulation model a symbol took along: %s", async (models, role, sentence) => {
+    await openResistor((project) => {
+      withModels(project);
+      const resistors = project.circuits[0]?.components ?? [];
+      models.forEach((model, index) => Object.assign(resistors[index] ?? {}, { simulation: isModel(model) }));
+    });
+    await submit("Add to own library");
+    expect(text(role)).toContain(sentence);
   });
 
   it("show what an imported file had that the project cannot have", async () => {

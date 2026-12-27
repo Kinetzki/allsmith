@@ -229,5 +229,5 @@ pub fn strange_symbol() -> Symbol {
 /// A circuit with nothing in it.
 pub fn empty() -> Circuit {
     let pages = vec![Arc::new(Page::new(PageId::new(), "Only page"))];
-    Circuit { id: CircuitId::new(), name: "Empty".into(), pages, components: Vec::new(), accepted: Vec::new() }
+    Circuit::new(CircuitId::new(), "Empty", pages)
 }

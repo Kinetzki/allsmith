@@ -62,6 +62,7 @@ pub fn build(
     disk: &TempDir,
     connect: Connect,
     router: FakeRouter,
+    simulator: FakeSimulator,
     ask: Ask<MockRuntime>,
 ) -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
     let file = settings_file(disk);
@@ -72,12 +73,11 @@ pub fn build(
     let builder = mock_builder().manage(StandIn::new(ask)).manage(Arc::clone(&log));
     let app = app::build(builder, context, |app, events| {
         let library = Arc::new(MemoryLibrary::default());
-        let simulator = Arc::new(FakeSimulator::at_rest(&[]));
         let agents_window = AppWindow::new(Arc::clone(&events), Box::new(|_| Ok(PICTURE.to_owned())), PATIENCE);
         let agents_window = Arc::new(agents_window);
         app.manage(Arc::clone(&agents_window));
         let (tools, settings) = (production::for_agents(Some(log), agents_window), SettingsFile::load(file));
-        Ok(Desktop::new(connect, library, Arc::new(router), simulator, tools, settings, events))
+        Ok(Desktop::new(connect, library, Arc::new(router), Arc::new(simulator), tools, settings, events))
     })
     .unwrap();
     let page = WebviewWindowBuilder::new(&app, MAIN, Default::default()).data_directory(disk.path().join("web"));
@@ -113,16 +113,25 @@ impl Window {
         connect: impl FnOnce(&Path) -> (Connect, Vec<PathBuf>),
         agent_access: bool,
     ) -> Self {
+        Self::with_programs(router, FakeSimulator::endless(), connect, agent_access)
+    }
+
+    pub fn with_programs(
+        router: FakeRouter,
+        simulator: FakeSimulator,
+        connect: impl FnOnce(&Path) -> (Connect, Vec<PathBuf>),
+        agent_access: bool,
+    ) -> Self {
         let disk = TempDir::new().unwrap();
         let (connect, recent) = connect(disk.path());
         let recent = recent.iter().map(|folder| folder.display().to_string()).collect();
         let settings = Settings { agent_access, recent, ..Settings::default() };
         std::fs::write(settings_file(&disk), serde_json::to_vec(&settings).unwrap()).unwrap();
-        Self::on(disk, connect, router)
+        Self::on(disk, connect, router, simulator)
     }
 
-    pub fn on(disk: TempDir, connect: Connect, router: FakeRouter) -> Self {
-        let (app, page) = build(&disk, connect, router, Box::new(|_, _| Answer::Cancel));
+    pub fn on(disk: TempDir, connect: Connect, router: FakeRouter, simulator: FakeSimulator) -> Self {
+        let (app, page) = build(&disk, connect, router, simulator, Box::new(|_, _| Answer::Cancel));
         Self { app, page, disk }
     }
 

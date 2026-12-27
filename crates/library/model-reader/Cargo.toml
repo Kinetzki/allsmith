@@ -1,0 +1,16 @@
+[package]
+name = "allsmith-model-reader"
+description = "Lets only harmless statements of a file with simulation models through."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+allsmith-simulator-client.workspace = true

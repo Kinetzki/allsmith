@@ -9,19 +9,27 @@ pub const MAX_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// `label` names the file in errors.
 pub fn read_limited(path: &Path, label: &str) -> Result<Vec<u8>, StoreError> {
+    read_at_most(path, label, MAX_FILE_BYTES)
+}
+
+pub fn read_at_most(path: &Path, label: &str, limit: u64) -> Result<Vec<u8>, StoreError> {
     let io_error = |source| StoreError::Io { path: label.to_owned(), source };
     let file = File::open(path).map_err(io_error)?;
     let length = file.metadata().map_err(io_error)?.len();
-    check_size(length, label)?;
+    check_limit(length, label, limit)?;
     let mut bytes = Vec::with_capacity(usize::try_from(length).unwrap_or_default());
     // The file can grow after its size was checked.
-    file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(io_error)?;
-    check_size(bytes.len() as u64, label)?;
+    file.take(limit + 1).read_to_end(&mut bytes).map_err(io_error)?;
+    check_limit(bytes.len() as u64, label, limit)?;
     Ok(bytes)
 }
 
 pub fn check_size(length: u64, label: &str) -> Result<(), StoreError> {
-    if length > MAX_FILE_BYTES { Err(StoreError::TooLarge { path: label.to_owned() }) } else { Ok(()) }
+    check_limit(length, label, MAX_FILE_BYTES)
+}
+
+fn check_limit(length: u64, label: &str, limit: u64) -> Result<(), StoreError> {
+    if length > limit { Err(StoreError::TooLarge { path: label.to_owned() }) } else { Ok(()) }
 }
 
 /// Checks every document and all of them together.

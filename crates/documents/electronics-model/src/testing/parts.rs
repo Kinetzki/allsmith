@@ -4,7 +4,7 @@ fn on_page(at: Point) -> TextPlace {
     TextPlace { at, angle: Angle::ZERO, style: TextStyle::PAGE, hidden: false }
 }
 
-fn pin(number: &str, name: &str, kind: PinKind, at: Point, turn: Turn) -> Pin {
+pub(super) fn pin(number: &str, name: &str, kind: PinKind, at: Point, turn: Turn) -> Pin {
     Pin {
         number: number.into(),
         name: name.into(),
@@ -21,7 +21,7 @@ fn body(from: Point, to: Point) -> SymbolDrawing {
     SymbolDrawing { shape: Shape::Rectangle { from, to }, width: Length::from_um(254), fill: SymbolFill::Body }
 }
 
-fn symbol(name: &str, prefix: &str, unit: SymbolUnit) -> Symbol {
+pub(super) fn symbol(name: &str, prefix: &str, unit: SymbolUnit) -> Symbol {
     Symbol {
         id: SymbolId::new(),
         name: name.into(),

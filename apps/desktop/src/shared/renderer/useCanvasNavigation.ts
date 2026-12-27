@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef } from "react";
 
-const CLICK_TOLERANCE = 4;
+/** In pixels. A press that moves no further is a click. */
+export const CLICK_TOLERANCE = 4;
 const WHEEL_ZOOM = 0.0015;
 const KEY_ZOOM = 1.2;
 const KEY_STEP = 24;

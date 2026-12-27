@@ -1,0 +1,25 @@
+{
+  "schema_version": 2,
+  "name": "Saved by 0.2.0",
+  "units": "millimeters",
+  "parts": [],
+  "assemblies": [],
+  "drawings": [],
+  "circuits": [
+    "1818e751-fe73-4044-9434-3134fdf723e6"
+  ],
+  "boards": [
+    "4d50bdf3-f9d3-4cb5-ad2c-d7013d05d2f8"
+  ],
+  "symbols": [
+    "f057fab4-91b4-4323-afab-0d029028e9b5",
+    "a10ad857-de24-4598-a40b-3491490c12d6",
+    "61ccd622-9670-4ceb-87a1-4a28bb034374",
+    "440339bd-8366-4fee-9515-8703e18ae2d2",
+    "d093138a-8a73-40c8-8570-c2cdc40b9f8b"
+  ],
+  "footprints": [
+    "ba64aa16-e3d4-4f1f-bfb9-ccf912b35994",
+    "9b98bf9a-62de-462b-b263-220d64a147ef"
+  ]
+}

@@ -19,6 +19,7 @@ const REGULATOR = { type: "symbol", id: id(591) } as const;
 const HOUSING = { type: "footprint", id: id(592) } as const;
 
 const TEXTS = { prefix: "R", value: "Resistor", description: "", datasheet: "" };
+const WITHOUT_MODEL = { simulation_model: null, models_differ: false };
 
 /** A symbol that the user imported, with the footprint that it proposes. Nothing uses them yet. */
 const withOwnParts = (project: Project) => {
@@ -113,7 +114,7 @@ describe("T-LIBRARYUI-03 own parts", () => {
     const { fake, onAdded } = await openPart(RESISTOR);
     await submit("Add to own library");
     expect(added(fake)).toEqual([{ part: { type: "symbol", symbol: ITEMS.resistorSymbol }, replace: false }]);
-    expect(onAdded.mock.calls).toEqual([[["Own:Resistor"]]]);
+    expect(onAdded.mock.calls).toEqual([[{ names: ["Own:Resistor"], ...WITHOUT_MODEL }]]);
     expect(fake.library.own.map(sourceOf)).toEqual(["Own:Resistor"]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -121,7 +122,7 @@ describe("T-LIBRARYUI-03 own parts", () => {
   it("T-LIBRARYUI-03 take their own footprint along, and both are named", async () => {
     const { fake, onAdded } = await openPart(REGULATOR, withOwnParts);
     await submit("Add to own library");
-    expect(onAdded.mock.calls).toEqual([[["Own:MCP1700", "Own:SOT-23"]]]);
+    expect(onAdded.mock.calls).toEqual([[{ names: ["Own:MCP1700", "Own:SOT-23"], ...WITHOUT_MODEL }]]);
     expect(fake.library.own.map(sourceOf)).toEqual(["Own:MCP1700", "Own:SOT-23"]);
   });
 

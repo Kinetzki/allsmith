@@ -28,8 +28,11 @@ pub enum LinkOwner {
 pub fn broken_circuit_links(circuit: &Circuit, catalog: Catalog) -> Vec<BrokenLink> {
     let components = circuit.components.iter().flat_map(|component| {
         let of = LinkOwner::Component(component.id);
-        let parts =
-            [no_symbol(catalog, component.symbol), component.footprint.and_then(|id| no_footprint(catalog, id))];
+        let parts = [
+            no_symbol(catalog, component.symbol),
+            component.footprint.and_then(|id| no_footprint(catalog, id)),
+            component.simulation_model().and_then(|id| catalog.simulation_model(id).err()),
+        ];
         parts.into_iter().flatten().map(move |reason| BrokenLink { of, reason })
     });
     let supplies = circuit.pages.iter().flat_map(|page| &page.supplies).filter_map(|supply| {

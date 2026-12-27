@@ -5,9 +5,16 @@
 mod curves;
 mod job;
 mod jobs;
+mod kept;
 mod line;
 mod report;
+mod runs;
+mod simulate;
+mod table;
 
-pub use curves::{Curve, CurvesRequest, Recorded, Shown, ShownCurves};
-pub use jobs::{SimulationJobs, SimulationRequest};
-pub use report::{JobState, SimulationReport, WhyStopped};
+pub use allsmith_deck_writer::roles;
+pub use allsmith_simulation_state::{Role, SimulatedPart};
+pub use curves::{Curve, CurvesRequest, MissingCurve, Recorded, Shown, ShownCurves};
+pub use jobs::{Setup, SimulationJobs, SimulationRequest};
+pub use report::{FailedRun, JobState, Runs, SimulationReport, SimulationResults, WhyStopped};
+pub use table::TableRequest;

@@ -7,9 +7,10 @@ import type { DisplayUnits } from "./DisplayUnits";
 import type { Drawing } from "./Drawing";
 import type { Footprint } from "./Footprint";
 import type { Part } from "./Part";
+import type { SimulationModel } from "./simulation/SimulationModel";
 
 export type Project = { name: string, units: DisplayUnits, parts: Array<Part>, assemblies: Array<Assembly>, drawings: Array<Drawing>, circuits: Array<Circuit>, boards: Array<Board>, 
 /**
  * Copies that belong to the project (A147), like the footprints.
  */
-symbols: Array<CircuitSymbol>, footprints: Array<Footprint>, };
+symbols: Array<CircuitSymbol>, footprints: Array<Footprint>, simulation_models: Array<SimulationModel>, };

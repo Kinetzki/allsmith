@@ -20,6 +20,7 @@ mod listeners;
 mod live_kernel;
 mod model;
 mod moving;
+mod own_library;
 mod persistence;
 mod problems;
 mod project_view;
@@ -29,6 +30,7 @@ mod session;
 mod settler;
 mod shape_files;
 mod shape_loader;
+mod simulation_models;
 mod solids;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -55,4 +57,8 @@ pub use problems::{CheckedItem, Problem, ProblemCounts, Problems};
 pub use project_view::{Lifted, LooseLine, ProjectView, TrackEnd, TrackPreview};
 pub use reservation::{Laid, Reservation};
 pub use session::{Session, SessionDeps};
+pub use simulation_models::{
+    GivenModel, LeftOutStatement, ModelInFile, ModelRequest, ModelSource, ModelsInFile, NamedPin, RefusedModel,
+    StatedPins, UnmatchedPins,
+};
 pub use transaction::Transaction;

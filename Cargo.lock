@@ -66,7 +66,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "allsmith-agent-port"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "getrandom 0.4.4",
  "http-body-util",
@@ -81,7 +81,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-agent-tools"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-electronics-model",
@@ -113,14 +113,14 @@ dependencies = [
 
 [[package]]
 name = "allsmith-architecture-tests"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "allsmith-assembly-solver"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
@@ -131,7 +131,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-attach-channel"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-agent-tools",
  "serde",
@@ -146,7 +146,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-board-checker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-copper-geometry",
  "allsmith-electronics-model",
@@ -157,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-board-solid"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-electronics-model",
@@ -180,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-board-sync"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-copper-geometry",
  "allsmith-electronics-model",
@@ -190,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-circuit-checker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-electronics-model",
  "allsmith-electronics-state",
@@ -199,7 +199,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-circuit-drafter"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-electronics-model",
@@ -215,7 +215,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-copper-filler"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-copper-geometry",
  "allsmith-electronics-model",
@@ -225,7 +225,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-copper-geometry"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-copper-geometry",
  "allsmith-electronics-model",
@@ -235,8 +235,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-csv-table"
+version = "0.3.0"
+
+[[package]]
 name = "allsmith-curve-meter"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-electronics-model",
  "allsmith-simulation-state",
@@ -244,7 +248,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-curve-reader"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-electronics-model",
  "allsmith-simulation-state",
@@ -253,19 +257,22 @@ dependencies = [
 
 [[package]]
 name = "allsmith-deck-writer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-checks",
  "allsmith-electronics-model",
  "allsmith-electronics-state",
+ "allsmith-model-maker",
+ "allsmith-model-reader",
  "allsmith-netlister",
  "allsmith-simulation-state",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "allsmith-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-agent-port",
  "allsmith-agent-tools",
@@ -301,14 +308,14 @@ dependencies = [
 
 [[package]]
 name = "allsmith-doc-checks"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "allsmith-doc-model"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-checks",
  "allsmith-electronics-model",
@@ -323,7 +330,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-drawing-engine"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
@@ -336,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-drawing-exporter"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-flat-scene",
@@ -353,7 +360,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-e2e-tests"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-agent-tools",
  "allsmith-attach-channel",
@@ -378,7 +385,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-electronics-builder"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-board-checker",
  "allsmith-board-sync",
@@ -398,7 +405,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-electronics-model"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-checks",
  "allsmith-electronics-model",
@@ -413,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-electronics-state"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-electronics-model",
  "serde",
@@ -423,8 +430,9 @@ dependencies = [
 
 [[package]]
 name = "allsmith-fabrication-writer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
+ "allsmith-csv-table",
  "allsmith-electronics-model",
  "allsmith-electronics-state",
  "crc32fast",
@@ -437,7 +445,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-flat-scene"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rmp-serde",
  "serde",
@@ -447,7 +455,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-flat-view"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-copper-filler",
  "allsmith-copper-geometry",
@@ -466,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-helper-process"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tempfile",
  "tracing",
@@ -475,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-ids"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -485,7 +493,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-kernel-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-kernel-proto",
  "thiserror 2.0.21",
@@ -495,7 +503,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-kernel-proto"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-mesh-data",
@@ -510,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-kicad-format"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-board-checker",
  "allsmith-copper-geometry",
@@ -520,6 +528,8 @@ dependencies = [
  "allsmith-electronics-state",
  "allsmith-fabrication-writer",
  "allsmith-kicad-format",
+ "allsmith-model-maker",
+ "allsmith-model-reader",
  "allsmith-netlister",
  "regex",
  "schemars 1.2.3",
@@ -533,7 +543,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-mcp-handler"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-agent-tools",
  "rmcp",
@@ -544,22 +554,42 @@ dependencies = [
 
 [[package]]
 name = "allsmith-mcp-test-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "allsmith-mesh-data"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
 ]
 
 [[package]]
+name = "allsmith-model-maker"
+version = "0.3.0"
+dependencies = [
+ "allsmith-curve-reader",
+ "allsmith-electronics-model",
+ "allsmith-model-reader",
+ "allsmith-simulation-state",
+ "allsmith-simulator-client",
+ "serde_json",
+]
+
+[[package]]
+name = "allsmith-model-reader"
+version = "0.3.0"
+dependencies = [
+ "allsmith-simulator-client",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "allsmith-netlister"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-electronics-model",
  "allsmith-electronics-state",
@@ -567,7 +597,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-occt-bridge"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cxx",
  "cxx-build",
@@ -576,10 +606,11 @@ dependencies = [
 
 [[package]]
 name = "allsmith-part-library"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-electronics-model",
  "allsmith-kicad-format",
+ "allsmith-model-reader",
  "dirs",
  "flate2",
  "rmp-serde",
@@ -594,7 +625,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-part-maker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-copper-geometry",
  "allsmith-doc-checks",
@@ -607,7 +638,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-placer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-board-checker",
  "allsmith-copper-geometry",
@@ -620,7 +651,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-project-store"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -633,7 +664,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-rebuilder"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
@@ -648,7 +679,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-renderer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-flat-scene",
  "allsmith-mesh-data",
@@ -663,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-renderer-web"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-flat-scene",
  "allsmith-mesh-data",
@@ -678,7 +709,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-router-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-board-checker",
  "allsmith-doc-model",
@@ -698,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-routing-jobs"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-board-checker",
  "allsmith-copper-geometry",
@@ -717,8 +748,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-run-planner"
+version = "0.3.0"
+dependencies = [
+ "allsmith-doc-checks",
+ "allsmith-electronics-model",
+ "allsmith-simulation-state",
+ "serde_json",
+]
+
+[[package]]
 name = "allsmith-script-sandbox"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rquickjs",
  "serde_json",
@@ -727,7 +768,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-session"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-assembly-solver",
  "allsmith-board-solid",
@@ -744,6 +785,7 @@ dependencies = [
  "allsmith-kernel-proto",
  "allsmith-kicad-format",
  "allsmith-mesh-data",
+ "allsmith-model-reader",
  "allsmith-part-library",
  "allsmith-placer",
  "allsmith-project-store",
@@ -763,7 +805,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-shape-refs"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
@@ -772,7 +814,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-sheet-model"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "serde",
@@ -781,35 +823,40 @@ dependencies = [
 
 [[package]]
 name = "allsmith-simulation-jobs"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
+ "allsmith-csv-table",
  "allsmith-curve-meter",
  "allsmith-curve-reader",
  "allsmith-deck-writer",
  "allsmith-doc-checks",
  "allsmith-doc-model",
  "allsmith-electronics-model",
+ "allsmith-electronics-state",
  "allsmith-ids",
  "allsmith-part-library",
+ "allsmith-run-planner",
  "allsmith-session",
  "allsmith-simulation-state",
  "allsmith-simulator-client",
  "serde",
  "serde_json",
  "tracing",
+ "ts-rs",
 ]
 
 [[package]]
 name = "allsmith-simulation-state"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-electronics-model",
  "serde",
+ "ts-rs",
 ]
 
 [[package]]
 name = "allsmith-simulator-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-helper-process",
  "tempfile",
@@ -820,7 +867,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-sketch-outline"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-electronics-model",
@@ -829,7 +876,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-sketch-solver"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "kcl-ezpz",
@@ -840,7 +887,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-specctra"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-copper-geometry",
  "allsmith-electronics-model",
@@ -851,7 +898,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-stroke-font"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -861,7 +908,7 @@ dependencies = [
 
 [[package]]
 name = "allsmith-track-tool"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-board-checker",
  "allsmith-copper-geometry",
@@ -1103,7 +1150,7 @@ dependencies = [
 
 [[package]]
 name = "cad-mcp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-agent-port",
  "allsmith-agent-tools",
@@ -3236,7 +3283,7 @@ dependencies = [
 
 [[package]]
 name = "kernel-worker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-client",

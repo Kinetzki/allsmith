@@ -142,6 +142,7 @@ fn t_fab_01_every_kind_of_item_can_be_packed() {
         circuit: Arc::new(sample.circuit.clone()),
         symbols: Default::default(),
         footprints: None,
+        simulation_models: Default::default(),
         netlist: Netlist::default(),
         problems: Vec::new(),
     };

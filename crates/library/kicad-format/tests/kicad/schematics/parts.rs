@@ -17,7 +17,10 @@ pub fn differences(circuit: &Circuit, footprint: &dyn Fn(&Component) -> String, 
         match ours.remove(theirs.reference.as_str()) {
             Some(component) => {
                 let ours = as_in_kicad(component, footprint(component));
-                if ours != *theirs {
+                // What KiCad keeps for its simulator has become a model or a source, or says nothing new (A410, A442).
+                let mut theirs = theirs.clone();
+                theirs.fields.retain(|name, _| !name.starts_with("Sim.") || ours.fields.contains_key(name));
+                if ours != theirs {
                     differences.push(format!("KiCad has {theirs:?} and we have {ours:?}"));
                 }
             }

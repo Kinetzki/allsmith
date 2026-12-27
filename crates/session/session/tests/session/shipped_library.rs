@@ -19,8 +19,7 @@ fn t_seam_31_library_parts_are_copied_placed_and_connected_in_one_change() {
         SessionDeps { kernel: Arc::new(FakeKernel::new()), repository: Arc::new(MemoryRepository::new()), library };
     let session = Session::open(deps, HostMode::App).unwrap();
     let (id, page) = (CircuitId::new(), Page::new(PageId::new(), "Page 1"));
-    let (pages, components, accepted) = (vec![Arc::new(page)], Vec::new(), Vec::new());
-    let circuit = Circuit { id, name: "Divider".into(), pages, components, accepted };
+    let circuit = Circuit::new(id, "Divider", vec![Arc::new(page)]);
     let commands = vec![Command::AddCircuit { circuit: Arc::new(circuit) }];
     session.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None }).unwrap();
 

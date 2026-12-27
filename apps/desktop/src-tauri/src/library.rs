@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol, Turn};
 use allsmith_part_library::{OwnState, PartKind, Query, SearchPage};
-use allsmith_session::{Actor, PartPicture, PartSource, ProjectPart, SessionError};
+use allsmith_session::{Actor, AddedParts, PartPicture, PartSource, ProjectPart, SessionError};
 use serde::Serialize;
 use tauri::{State, ipc::Response};
 use ts_rs::TS;
@@ -79,14 +79,13 @@ pub async fn library_part_scene(
         .await
 }
 
-/// Copies a part of the project into the user's own library, a symbol together with its own footprint. Returns the
-/// names that they have there.
+/// Copies a part of the project into the user's own library, together with what belongs to it.
 #[tauri::command]
 pub async fn library_add(
     desktop: State<'_, Arc<Desktop>>,
     part: ProjectPart,
     replace: bool,
-) -> Result<Vec<LibraryRef>, SessionError> {
+) -> Result<AddedParts, SessionError> {
     let session = desktop.projects.session()?;
     background::run(move || session.add_to_library(Actor::User, part, replace)).await
 }

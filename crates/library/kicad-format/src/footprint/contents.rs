@@ -13,7 +13,7 @@ use super::{
     text::{ON_ITS_HEAD, Standing, TextBox, read_words},
 };
 use crate::{
-    KicadError, LibraryPart, Reading,
+    KicadError, LibraryPart, Reading, SymbolSimulation,
     escapes::{has_variables, unguarded},
     geometry::Places,
     left_out::{LeftOuts, PRIVATE},
@@ -87,7 +87,8 @@ impl<'v> Contents<'v> {
     pub fn complete(self, root: &List<'_, '_>) -> Result<Reading<LibraryPart<Footprint>>, KicadError> {
         let Self { footprint: part, keywords, left_out, .. } = self.finish();
         check::footprint(&part).map_err(|error| root.error(error.to_string()))?;
-        Ok(Reading { item: LibraryPart { part, keywords }, left_out: left_out.into_list() })
+        let item = LibraryPart { part, keywords, simulation: SymbolSimulation::default() };
+        Ok(Reading { item, left_out: left_out.into_list() })
     }
 
     /// To be called once everything is read, because what holds for all pads may stand behind them.

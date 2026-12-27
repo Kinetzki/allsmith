@@ -1,5 +1,5 @@
 import type { CircuitEdit, CircuitId, CircuitStep } from "../../shared/contract";
-import { fieldReason, toFailure } from "../../shared/ipc/failure";
+import { type Failure, fieldReason, toFailure } from "../../shared/ipc/failure";
 import { itemSelection } from "../../shared/state/itemSelection";
 import { apply, changeDraft } from "../../shared/state/session";
 import { editor } from "./editor";
@@ -33,11 +33,32 @@ async function tried<S extends CircuitStep | CircuitEdit>(
       const again = await withOneName(circuit, steps, names);
       return again && tried(circuit, again, send);
     }
-    if (selectedItems() === selected) return fieldReason(failure);
-    // The field is gone, because something else was selected right after.
-    tellOverPage(circuit, failure);
-    return undefined;
+    return reasonFor(circuit, failure, selected);
   }
+}
+
+/** Runs what is more than edits, such as a question to the app. `asks` takes a failure that the user can help with. */
+export async function attempt(
+  circuit: CircuitId,
+  work: () => Promise<unknown>,
+  asks: (failure: Failure) => boolean = () => false,
+): Correction {
+  const selected = selectedItems();
+  editor.set({ note: undefined });
+  try {
+    await work();
+    return undefined;
+  } catch (cause) {
+    const failure = toFailure(cause);
+    return selectedItems() === selected && asks(failure) ? undefined : reasonFor(circuit, failure, selected);
+  }
+}
+
+function reasonFor(circuit: CircuitId, failure: Failure, selected: string): string | undefined {
+  if (selectedItems() === selected) return fieldReason(failure);
+  // The field is gone, because something else was selected right after.
+  tellOverPage(circuit, failure);
+  return undefined;
 }
 
 const selectedItems = () => itemSelection.get().selected.join(" ");

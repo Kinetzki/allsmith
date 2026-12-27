@@ -14,5 +14,6 @@ mod nets;
 mod pages;
 pub mod parts;
 mod pins;
+mod simulation;
 mod support;
 mod texts;

@@ -25,6 +25,8 @@ export class FlatController {
   private hasPicture = false;
   /** Until the first picture is there, a frame would only be a white flash. */
   private isBlank = true;
+  /** Nobody has moved the camera, so everything stays in view when the pane gets another size. */
+  private isWhole = true;
 
   /** `onLost` is told why when the picture can no longer be drawn, which is not tried again. */
   constructor(renderer: FlatRenderer, onLost: (reason: unknown) => void) {
@@ -78,6 +80,7 @@ export class FlatController {
   lookAt(place: Place | "everything"): void {
     if (place === "everything") return this.fit();
     this.renderer?.show(...place.at, place.radius, place.isClose ?? false);
+    this.isWhole = false;
     this.cameraChanged();
   }
 
@@ -91,21 +94,25 @@ export class FlatController {
     if (width < 1 || height < 1) return;
     this.size = { width, height };
     this.renderer?.resize(width, height, pixelRatio);
+    if (this.isWhole && this.hasPicture) this.renderer?.fit();
     this.cameraChanged();
   }
 
   pan(dx: number, dy: number): void {
     this.renderer?.pan(dx, dy);
+    this.isWhole = false;
     this.cameraChanged();
   }
 
   zoom(factor: number, x = this.size.width / 2, y = this.size.height / 2): void {
     this.renderer?.zoom(factor, x, y);
+    this.isWhole = false;
     this.cameraChanged();
   }
 
   fit(): void {
     this.renderer?.fit();
+    this.isWhole = true;
     this.cameraChanged();
   }
 
@@ -160,6 +167,7 @@ export class FlatController {
   private clear(): void {
     this.renderer?.clear();
     this.hasPicture = false;
+    this.isWhole = true;
     this.overlay.forget();
     this.cameraChanged();
   }

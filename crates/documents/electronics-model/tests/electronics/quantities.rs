@@ -21,6 +21,8 @@ fn t_elec_26_the_usual_ways_to_write_a_value_are_read() {
         (Resistor, "10\u{2126}", 10.0),
         (Resistor, "1M", 1e6),
         (Resistor, "2Meg", 2e6),
+        (Resistor, "1G", 1e9),
+        (Resistor, "1g", 1e9),
         (Resistor, "1m", 1e-3),
         (Resistor, "0", 0.0),
         (Resistor, "10k 1%", 1e4),

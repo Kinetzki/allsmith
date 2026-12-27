@@ -18,6 +18,11 @@ pub(crate) fn written_field(text: &str) -> String {
     with_named_ends(&written(text, &[])).into_owned()
 }
 
+/// The same for a field that tells KiCad something. Variables stay what they are there, such as the name of a folder.
+pub(crate) fn written_setting(text: &str) -> String {
+    with_named_ends(&protected(text)).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

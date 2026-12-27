@@ -1,13 +1,13 @@
 //! The simulator, as an agent uses it.
 
-use std::{
-    thread,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use allsmith_ids::JobId;
 use allsmith_simulation_jobs::JobState;
-use allsmith_simulator_client::{SimulatorError, SimulatorProgram, testing::FakeSimulator};
+use allsmith_simulator_client::{
+    Run, SimulatorProgram,
+    testing::{FakeSimulator, switched_on as through_time},
+};
 use serde_json::{Value, json};
 
 use crate::support::Bench;
@@ -63,11 +63,12 @@ fn t_tools_20_a_circuit_is_simulated_in_one_call() {
     setup["measurements"].as_array_mut().unwrap().push(lost);
     let done = bench.call("simulate_circuit", json!({ "circuit": circuit, "test_setup": setup })).unwrap();
     assert_eq!((&done["state"], &done["circuit"]), (&json!("done"), &circuit));
+    assert_eq!(done.get("less_exact"), None);
     assert_eq!(
         done["measurements"],
         json!([
-            { "name": "output", "value": 4.5, "unit": "V", "passed": true, "without": ["U1"] },
-            { "name": "lost", "no_value": "net_is_held", "passed": false },
+            { "name": "output", "value": 4.5, "unit": "V", "at_least": 4.5, "passed": true, "without": ["U1"] },
+            { "name": "lost", "no_value": "net_is_held", "unit": "V", "at_least": 4.5, "passed": false },
         ])
     );
     let rests_on = &done["rests_on"];
@@ -83,13 +84,23 @@ fn t_tools_20_a_circuit_is_simulated_in_one_call() {
 }
 
 #[test]
-fn t_tools_21_a_long_simulation_is_followed_and_stopped_by_its_name() {
-    let bench = Bench::simulated_by(FakeSimulator::new(|_, stop| {
-        while !stop.is_set() {
-            thread::sleep(Duration::from_millis(5));
+fn t_simjob_18_an_agent_is_told_that_a_result_is_less_exact() {
+    let bench = Bench::simulated_by(FakeSimulator::new(|circuit, _| {
+        if circuit.contains("chgtol") {
+            let volts = [0.0, 0.0, 3.0, 5.0].map(|volts| [volts, volts]);
+            return Ok(Run { result: Some(through_time(&volts)), log: String::new() });
         }
-        Err(SimulatorError::Stopped)
+        let log = "doAnalyses: TRAN:  Timestep too small; time = 1e-3, timestep = 1.25e-19: trouble with node \"n3\"\n";
+        Ok(Run { result: None, log: log.into() })
     }));
+    let arguments = json!({ "circuit": filter(&bench), "test_setup": switched_on() });
+    let done = bench.call("simulate_circuit", arguments).unwrap();
+    assert_eq!((&done["measurements"][0]["value"], &done["less_exact"]), (&json!(3.0), &json!(1)));
+}
+
+#[test]
+fn t_tools_21_a_long_simulation_is_followed_and_stopped_by_its_name() {
+    let bench = Bench::simulated_by(FakeSimulator::endless());
     let circuit = filter(&bench);
     let simulate = |arguments: Value| bench.call("simulate_circuit", arguments);
     let started = simulate(json!({ "circuit": circuit, "test_setup": at_rest(), "wait_seconds": 0 })).unwrap();
@@ -144,7 +155,7 @@ fn t_seam_64_an_agent_reads_the_numbers_of_the_real_simulator() {
     let job = bench.call("simulate_circuit", arguments).unwrap()["job"].clone();
     let read = bench.call("simulate_circuit", json!({ "job": job })).unwrap();
     let id: JobId = serde_json::from_value(job).unwrap();
-    let JobState::Done { measurements } = bench.simulations.wait(id, Duration::ZERO).unwrap().state else {
+    let JobState::Done { measurements, .. } = bench.simulations.wait(id, Duration::ZERO).unwrap().state else {
         panic!("{read}")
     };
     assert_eq!(read["measurements"], json!(measurements));
@@ -232,6 +243,59 @@ fn t_tools_22_values_at_rest_and_currents() {
     assert_eq!(value(4), &json!({ "current": "R1.1", "unit": "A", "value": 0.001 }));
     let refused = bench.call("get_simulation", json!({ "job": job, "from": 1 })).unwrap_err();
     assert!(refused.message.contains("at rest"), "{refused}");
+}
+
+#[test]
+fn t_tools_25_the_numbers_of_a_simulation_become_a_table_in_the_project() {
+    let bench = Bench::simulated_by(FakeSimulator::over_time(2, 5));
+    let circuit = bench.change("add_circuit", json!({ "name": "Divider" }))["circuit"].clone();
+    let parts = ["R1", "R2"].map(|name| json!({ "symbol": "Device:R", "reference": name, "value": "1k" }));
+    let connect = |net: &str, pins: Value| json!({ "type": "connect", "net": net, "pins": pins });
+    let edits = json!([
+        { "type": "add_components", "components": parts },
+        connect("+5V", json!(["R1.1"])),
+        connect("=cmd()", json!(["R1.2", "R2.1"])),
+        connect("GND", json!(["R2.2"])),
+    ]);
+    bench.change("edit_circuit", json!({ "circuit": circuit, "edits": edits }));
+    let mut setup = over_a_second(&[]);
+    setup["sources"][0]["plus"] = json!({ "net": "+5V" });
+    let simulate = |setup: &Value| {
+        let arguments = json!({ "circuit": circuit, "test_setup": setup });
+        bench.call("simulate_circuit", arguments).unwrap()["job"].clone()
+    };
+    let job = simulate(&setup);
+    let export = |path: &str, more: Value| {
+        let item = json!({ "type": "simulation", "id": job });
+        let mut arguments = json!({ "item": item, "format": "csv", "path": path });
+        more.as_object().unwrap().iter().for_each(|(name, value)| arguments[name] = value.clone());
+        bench.call("export_file", arguments)
+    };
+    let written = |path: &str| String::from_utf8(bench.repository.export(path).unwrap()).unwrap();
+    let revision = bench.revision();
+
+    assert_eq!(export("out/all.csv", json!({})).unwrap(), json!({ "path": "out/all.csv" }));
+    let all = written("out/all.csv");
+    let lines: Vec<&str> = all.lines().collect();
+    assert_eq!((lines[0], lines[1], lines.len()), (r#""time [s]","V(+5V) [V]","V(=cmd()) [V]""#, "0,0,0", 6));
+    export("out/one.csv", json!({ "curves": { "nets": ["=cmd()"], "from": 0.3, "to": 0.6 } })).unwrap();
+    assert_eq!(written("out/one.csv"), format!("\"time [s]\",\"V(=cmd()) [V]\"\r\n0.5,{}\r\n", 7f64.sin()));
+
+    for (path, more, code, words) in [
+        ("out/all.csv", json!({}), "FILE_EXISTS", "out/all.csv"),
+        ("../all.csv", json!({}), "PATH_OUTSIDE_PROJECT", "project folder"),
+        ("all.bat", json!({}), "INVALID_ARGS", ".csv"),
+        ("all.pdf", json!({ "format": "pdf" }), "INVALID_ARGS", "as csv"),
+        ("b.csv", json!({ "curves": { "nets": ["SDA"] } }), "NOT_FOUND", "no net SDA"),
+        ("b.csv", json!({ "curves": { "from": 2 } }), "INVALID_ARGS", "go from 0 to 1"),
+        ("b.csv", json!({ "item": { "type": "simulation", "id": JobId::new() } }), "NOT_FOUND", "no simulation"),
+        ("b.csv", json!({ "item": { "type": "circuit", "id": circuit } }), "INVALID_ARGS", "simulations as csv"),
+    ] {
+        let error = export(path, more).unwrap_err();
+        assert!(error.code == code && error.message.contains(words), "{path}: {error}");
+    }
+    assert_eq!(bench.repository.export("b.csv"), None);
+    assert_eq!(bench.revision(), revision, "exporting changes nothing");
 }
 
 #[test]

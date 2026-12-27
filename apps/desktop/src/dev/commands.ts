@@ -85,7 +85,13 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
     case "edit_footprint":
     case "delete_footprint":
     case "edit_footprint":
+    case "add_simulation_model":
+    case "rename_simulation_model":
+    case "delete_simulation_model":
       return changeElectronics(project, command);
+    default:
+      // Nothing is missing now, but the app can get a new command before the stand-in does.
+      throw new Error(`The stand-in cannot do ${(command as Command).type} yet.`);
   }
 }
 

@@ -9,7 +9,8 @@ pub const ZERO: &str = "0";
 pub struct Names {
     /// Without the 0 V net. The first is `n1`.
     pub nets: Vec<NetName>,
-    /// References of the components. The first is `r1`, `c1` or `l1`, depending on what it is.
+    /// References of the components. The first is `r1`, `c1` or `l1`, depending on what it is, and `x1` with a model. A
+    /// component with several copies of its model is there as often.
     pub components: Vec<String>,
     /// Those of the test setup. The first is `v1` or `i1`, with its inner resistance `rinner1` behind the net `inner1`.
     pub sources: Vec<String>,
@@ -52,6 +53,10 @@ impl Names {
         format!("{letter}load{}", index + 1)
     }
 
+    pub fn of_model(index: usize) -> String {
+        format!("m{}", index + 1)
+    }
+
     /// Of the source that measures the current into a pin.
     pub fn of_probe(index: usize) -> String {
         format!("vp{}", index + 1)
@@ -63,11 +68,15 @@ impl Names {
     }
 
     pub fn find(&self, name: &str) -> Option<Named<'_>> {
+        // What is inside a model stands behind its component, such as the net `x5.x1.out` or the resistor `r.x5.x1.r1`.
+        if name.contains('.') {
+            return self.find(name.split('.').find(|part| part.starts_with('x'))?);
+        }
         let (kind, number) = name.split_at(name.find(|letter: char| letter.is_ascii_digit())?);
         let index = number.parse::<usize>().ok()?.checked_sub(1)?;
         match kind {
             "n" => self.nets.get(index).map(Named::Net),
-            "r" | "c" | "l" => self.components.get(index).map(|reference| Named::Component(reference)),
+            "r" | "c" | "l" | "x" => self.components.get(index).map(|reference| Named::Component(reference)),
             "v" | "i" | "inner" | "rinner" => self.sources.get(index).map(|name| Named::Source(name)),
             "rload" | "iload" => self.loads.get(index).map(|name| Named::Load(name)),
             "vp" | "p" => self.pins.get(index).map(|pin| Named::Pin(pin)),

@@ -29,6 +29,8 @@ pub(in crate::schematic) struct Chosen {
     pub name: NetName,
     /// As it stands in the schematic. It differs when several nets are called the same.
     pub written: Rc<str>,
+    /// What KiCad calls it, with the sheets on the way to it, such as `/Amplifier/out`.
+    pub path: String,
 }
 
 /// The best name of a net.
@@ -48,6 +50,11 @@ impl NetNames {
             let key = |best: &Best| (Reverse(best.name.strength), place[best.name.sheet]);
             a.name.text.cmp(&b.name.text).then_with(|| key(a).cmp(&key(b))).then_with(|| a.net.cmp(&b.net))
         });
+        let path = |name: &Name| {
+            let sheets = if name.strength.holds_everywhere() { None } else { Some(&tree.sheets[name.sheet].names) };
+            let sheets = sheets.map(|names| names.iter().map(|name| format!("/{name}")).collect::<String>() + "/");
+            sheets.unwrap_or_default() + &name.text
+        };
         let mut names_of_nets = Self { by_net: HashMap::new(), taken: HashSet::new(), numbers: HashMap::new() };
         // A hidden supply pin always names its net, so no other net can be called like it.
         let hidden = names.iter().filter(|name| name.strength == Strength::HiddenPin);
@@ -68,7 +75,7 @@ impl NetNames {
             let keeper = same.iter().find(keeps).map(|best| best.net);
             for best in same {
                 if keeper == Some(best.net) {
-                    names_of_nets.add(best, &best.name.text, owner.is_none());
+                    names_of_nets.add(best, &best.name.text, owner.is_none(), path(&best.name));
                 } else {
                     others.push(best);
                 }
@@ -77,15 +84,15 @@ impl NetNames {
         for best in others {
             let (page, text) = (&pages[best.name.sheet], &best.name.text);
             let longer = if is_from_top(&best.name) { text.to_string() } else { format!("{page}/{text}") };
-            names_of_nets.add(best, &longer, true);
+            names_of_nets.add(best, &longer, true, path(&best.name));
         }
         names_of_nets
     }
 
-    fn add(&mut self, best: &Best, text: &str, is_new: bool) {
+    fn add(&mut self, best: &Best, text: &str, is_new: bool, path: String) {
         let name = if is_new { self.free(allowed(text)) } else { allowed(text) };
         let written = Rc::clone(&best.name.text);
-        self.by_net.insert(best.net, Chosen { name: NetName::new(&name), written });
+        self.by_net.insert(best.net, Chosen { name: NetName::new(&name), written, path });
     }
 
     fn free(&mut self, name: String) -> String {
@@ -111,7 +118,7 @@ impl NetNames {
     pub fn call_after_pin(&mut self, net: usize, reference: &str, number: &str) {
         let written = format!("Net-({reference}-Pad{number})");
         let name = NetName::new(&self.free(allowed(&written)));
-        self.by_net.insert(net, Chosen { name, written: written.into() });
+        self.by_net.insert(net, Chosen { name, path: written.clone(), written: written.into() });
     }
 }
 

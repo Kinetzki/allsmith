@@ -1,12 +1,14 @@
 import "./app.css";
 
-import type { MouseEvent } from "react";
+import { type MouseEvent, useEffect } from "react";
 
 import { LibraryWindow } from "../features/library";
-import { useSession } from "../shared/state/session";
+import { onAddedToLibrary } from "../shared/state/ownLibrary";
+import { onModelsLeftOut, useSession } from "../shared/state/session";
 import { isTyping } from "../shared/ui";
 import { Questions } from "./dialogs/Questions";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { informAdded, warnWithoutModel } from "./exchange";
 import { MenuBar } from "./MenuBar";
 import { NoticeBar } from "./NoticeBar";
 import { ask, useShell } from "./shell";
@@ -27,6 +29,8 @@ export function App() {
   const snapshot = useSession((state) => state.snapshot);
   useBackendEvents();
   useTheme(settings?.theme);
+  useEffect(() => onModelsLeftOut(warnWithoutModel), []);
+  useEffect(() => onAddedToLibrary(informAdded), []);
   return (
     <div className="ap-window" onContextMenu={hideBrowserMenu}>
       <ErrorBoundary area="The menu bar">

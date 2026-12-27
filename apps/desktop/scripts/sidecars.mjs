@@ -38,8 +38,10 @@ if (!existsSync(join(router, "freerouting.jar"))) {
   throw new Error(`There is no automatic router in ${router}. Run scripts/fetch-router.ps1 to get it.`);
 }
 
-if (!existsSync(join(simulator, "bin/ngspice.exe"))) {
-  throw new Error(`There is no simulator in ${simulator}. Run scripts/fetch-simulator.ps1 to build it.`);
+// The licenses are collected only after a build that takes minutes.
+const missing = ["bin/ngspice.exe", "licenses/ngspice.txt", "README.txt"].filter((file) => !existsSync(join(simulator, file)));
+if (missing.length) {
+  throw new Error(`${simulator} has no ${missing.join(" and no ")}. Run scripts/fetch-simulator.ps1 to build the simulator.`);
 }
 
 const flags = PROFILE === "release" ? ["--release"] : [];

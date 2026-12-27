@@ -9,11 +9,11 @@ use allsmith_ids::{ComponentId, PageId};
 use super::{
     accepted::{accept, take_back},
     items::none_left,
-    nets, page,
+    nets, page, simulation,
 };
 use crate::{
-    Catalog, Circuit, CircuitEdit, Component, Details, Label, Page, PageText, PinUse, Size, Supply, Symbol, SymbolKind,
-    UnitPlace, Wire, check,
+    Catalog, Circuit, CircuitEdit, Component, ComponentSimulation, Details, Label, Page, PageText, PinUse, Size,
+    Supply, Symbol, SymbolKind, UnitPlace, Wire, check,
     limits::{MAX_COMPONENTS, MAX_PAGES, MAX_PINS},
 };
 
@@ -91,6 +91,13 @@ impl CircuitEditor {
             CircuitEdit::RenameNet { from, to, joins } => {
                 nets::rename_net(&mut self.circuit, catalog, from, to, *joins)
             }
+            CircuitEdit::SetSimulation { components, simulation } => {
+                self.set_simulation(catalog, components, simulation.as_ref()).within("simulation")
+            }
+            CircuitEdit::SetTestSetup { test_setup } => simulation::set_test_setup(&mut self.circuit, test_setup),
+            CircuitEdit::DeleteTestSetup { test_setup } => {
+                simulation::delete_test_setup(&mut self.circuit, *test_setup)
+            }
             CircuitEdit::AcceptProblem { problem } => accept(&mut self.circuit.accepted, problem),
             CircuitEdit::TakeBackAccepted { rule, items } => take_back(&mut self.circuit.accepted, rule, items),
         }
@@ -123,6 +130,7 @@ impl CircuitEditor {
         check::component(&component, |page| self.circuit.page(page).is_some())?;
         has_units(symbol, &component.units)?;
         component.pins.keys().try_for_each(|number| has_pin(symbol, number))?;
+        component.simulation.as_ref().map_or(Ok(()), |new| can_have(catalog, symbol, new)).within("simulation")?;
         let place = self.circuit.components.len();
         self.by_id.insert(component.id, place);
         self.by_reference.insert(component.reference.to_lowercase(), place);
@@ -160,9 +168,11 @@ impl CircuitEditor {
         let reference = self.reference(&reference, prefix, Some(place))?;
         component = Component { reference, value, footprint, fitted, presence, fields, ..component };
         check::component(&component, |_| true)?;
-        self.by_reference.remove(&self.circuit.components[place].reference.to_lowercase());
+        let before = self.circuit.components[place].reference.clone();
+        self.by_reference.remove(&before.to_lowercase());
         self.by_reference.insert(component.reference.to_lowercase(), place);
         self.next_numbers.clear();
+        simulation::follow_component(&mut self.circuit, &before, &component.reference);
         self.circuit.components[place] = Arc::new(component);
         Ok(())
     }
@@ -194,6 +204,17 @@ impl CircuitEditor {
             }
         }
         check::at_most("pins of a component", component.pins.len(), MAX_PINS)
+    }
+
+    fn set_simulation(&mut self, catalog: Catalog, ids: &[ComponentId], new: Option<&ComponentSimulation>) -> Check {
+        for id in ids {
+            let place = self.place_of(*id)?;
+            let component = Component { simulation: new.cloned(), ..Component::clone(&self.circuit.components[place]) };
+            check::component(&component, |_| true)?;
+            new.map_or(Ok(()), |new| can_have(catalog, catalog.symbol(component.symbol)?, new))?;
+            self.circuit.components[place] = Arc::new(component);
+        }
+        Ok(())
     }
 
     fn delete_components(&mut self, ids: &[ComponentId]) -> Check {
@@ -245,6 +266,18 @@ fn has_units(symbol: &Symbol, places: &[UnitPlace]) -> Check {
         Some(place) => Err(invalid("units", format!("the symbol has no unit {}", place.unit))),
         None => Ok(()),
     }
+}
+
+/// Whether the project has the model, and both sides the pins that are to belong together.
+fn can_have(catalog: Catalog, symbol: &Symbol, simulation: &ComponentSimulation) -> Check {
+    let ComponentSimulation::Model { model, copies } = simulation else { return Ok(()) };
+    let model = catalog.simulation_model(*model)?;
+    let known = model.pins();
+    for (pin, number) in copies.iter().flatten() {
+        ensure(known.contains(&&**pin), "copies", &format!("the simulation model {} has no pin {pin}", model.name))?;
+        has_pin(symbol, number)?;
+    }
+    Ok(())
 }
 
 fn has_pin(symbol: &Symbol, number: &str) -> Check {

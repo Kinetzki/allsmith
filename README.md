@@ -1,12 +1,14 @@
 # Allsmith
 
-Allsmith is a CAD program for Windows in which you and an AI agent design mechanics and electronics in the same project. You build 3D parts and assemblies, draw schematics, lay out circuit boards, and see the finished board inside its case. An agent such as Claude Code or Codex does the same through [MCP](https://modelcontextprotocol.io). You see each of its changes as it happens and can undo it.
+Allsmith is a CAD program for Windows in which you and an AI agent design mechanics and electronics in the same project. You build 3D parts and assemblies, draw and simulate circuits, lay out their boards, and see the finished board inside its case. An agent such as Claude Code or Codex does the same through [MCP](https://modelcontextprotocol.io). You see each of its changes as it happens and can undo it.
 
 ![A drill press vise in Allsmith, assembled from eight different parts](docs/images/assembly.png)
 
 ![A schematic and its board side by side](docs/images/board.png)
 
-**State:** version 0.2.0 is complete but there is no download yet, so you [build it yourself](#build-it).
+![A simulated power supply: its voltages over time, and a regulator that gives off more heat than allowed](docs/images/simulation.png)
+
+**State:** version 0.3.0 is complete but there is no download yet, so you [build it yourself](#build-it).
 
 ## What it can do
 
@@ -14,13 +16,14 @@ Allsmith is a CAD program for Windows in which you and an AI agent design mechan
 - **Assemblies:** rigid, revolute, slider, cylindrical and planar joints, an interference check and a bill of materials.
 - **Drawings:** base, projected and section views with dimensions that follow the model, exported as PDF or DXF.
 - **Schematics:** symbols from KiCad's library, wires, net names and several pages, with a check for mistakes such as pins that lead nowhere.
+- **Simulation:** voltages, currents and power in a circuit at rest, over time and over frequency, calculated by [ngspice](https://ngspice.sourceforge.io). Set limits, and each run says whether the circuit keeps them, also across a range of values, temperatures or tolerances. Resistors, capacitors and inductors need only their value. Most ordinary diodes and single bipolar transistors from the library begin with a generic model. Other parts, such as LEDs, Zener diodes, MOSFETs and ICs, need a few numbers from their data sheet or the manufacturer's SPICE model. Parts without a model are left out and listed, and models of switching converters often do not work.
 - **Boards:** components, tracks, vias and copper areas on 2 or 4 copper layers. A rule check runs along with every change. Allsmith can suggest places for the components and draws the remaining tracks with [Freerouting](https://github.com/freerouting/freerouting).
 - **Boards in the case:** a board takes its outline from a sketch, stands in an assembly with all its components, and the interference check covers both.
 - **Making a board:** Gerber and drill files, placement list and bill of materials in one step. Mistakes on the board stop the export until you accept them.
-- **KiCad:** Allsmith opens projects of KiCad 8 to 10 with up to 32 copper layers and saves projects for KiCad 10. What the other side has no place for is listed, never dropped in silence.
-- **Your own parts:** import a KiCad symbol or footprint, or have an agent describe one from its data sheet, and keep it in your library.
-- **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP, STL, PDF and DXF.
-- **Agents:** 54 MCP tools and sandboxed JavaScript, over stdio or HTTP. An agent can also look at the window, show you something in it, read the log and save. Agent access is off until you switch it on, and no other computer can connect.
+- **KiCad:** Allsmith opens projects of KiCad 8 to 10 with up to 32 copper layers and saves projects for KiCad 10, both with their simulation models. What the other side has no place for is listed, never dropped in silence.
+- **Your own parts:** import a KiCad symbol or footprint, or have an agent describe one from its data sheet, and keep it in your library together with its simulation model.
+- **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP, STL, PDF, DXF and the curves of a simulation as CSV.
+- **Agents:** 55 MCP tools and sandboxed JavaScript, over stdio or HTTP. An agent can also look at the window, show you something in it, read the log and save. Agent access is off until you switch it on, and no other computer can connect.
 
 ## Build it
 
@@ -82,7 +85,7 @@ This works as long as Allsmith runs, on whichever project is open in it. An agen
 | project folder | `cargo quick` | Runs the Rust tests that need next to no time, with the real geometry library |
 | project folder | `cargo full` | Runs all Rust tests. Some of them need KiCad 10, Microsoft Edge, the result of `npm run portable` or NSIS, which `npm run bundle` downloads |
 | `apps/desktop` | `npm test` | Runs the interface tests |
-| `apps/desktop` | `npm run test:window` | Moves a component in the window of the built app, without showing it. Needs the result of `npm run portable` |
+| `apps/desktop` | `npm run test:window` | Uses the window of the built app without showing it: moves a component, runs a simulation, lets an agent in. Needs the result of `npm run portable` |
 | `apps/desktop` | `npm run tauri dev` | Starts the app and reloads the interface when you change it |
 | `apps/desktop` | `npm run dev` | Serves the interface with a sample project to a browser, without the app |
 
@@ -90,7 +93,7 @@ Before the last two, run `npm run renderer` in `apps/desktop` and `cargo build -
 
 | Folder | Contents |
 |---|---|
-| `crates` | Documents, modeling, circuits, boards, part library, routing, drawings, geometry, storage, rendering, session and agent access, one crate per component |
+| `crates` | Documents, modeling, circuits, simulation, boards, part library, routing, drawings, geometry, storage, rendering, session and agent access, one crate per component |
 | `apps/desktop` | The Tauri app: the Rust side in `src-tauri`, the React interface in `src` |
 | `tests` | Tests that span several components |
 | `docs/design` | The design of [mechanics](docs/design/cad-foundation.md), [electronics](docs/design/pcb-foundation.md) and [circuit simulation](docs/design/circuit-simulation.md) with all requirements and decisions, each component in detail, and the cases that must pass |

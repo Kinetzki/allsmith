@@ -57,6 +57,31 @@ fn t_store_03_a_file_held_by_another_program_fails_the_save_and_keeps_the_old_fi
 }
 
 #[test]
+fn t_store_20_simulation_models_are_saved_with_everything_else_or_not_at_all() {
+    const MODEL: &str = "simulation-models/55555555-5555-4555-8555-555555555555.json";
+    let with_model = |part: &str, model: &str| {
+        let mut files = sample_project();
+        files.extend([(PART.to_owned(), part.to_owned()), (MODEL.to_owned(), model.to_owned())]);
+        files
+    };
+    let workspace = Workspace::new();
+    let repository = workspace.open_with_project();
+    let (old, new) = (with_model("{}", "{\"name\":\"REG\"}"), with_model("{\"part\":2}", "{\"name\":\"LDO\"}"));
+    repository.save(&old).expect("saves");
+    assert_eq!(repository.load().expect("loads"), Some(old.clone()));
+
+    set_read_only(&workspace.file(MODEL), true);
+    let error = repository.save(&new).expect_err("read-only");
+    assert_eq!(error.to_string(), format!("could not access {MODEL}"));
+    assert_eq!(files_below(&workspace.project), as_bytes(&old));
+    set_read_only(&workspace.file(MODEL), false);
+    repository.save(&new).expect("saves once it is writable");
+    assert_eq!(files_below(&workspace.project), as_bytes(&new));
+    repository.save(&sample_project()).expect("saves");
+    assert_eq!(files_below(&workspace.project), as_bytes(&sample_project()), "a deleted model is gone");
+}
+
+#[test]
 fn a_damaged_save_marker_is_reported() {
     let workspace = Workspace::new();
     drop(workspace.open_with_project());

@@ -51,5 +51,6 @@ fn fresh(symbol: &Symbol) -> Component {
         fitted: true,
         presence: symbol.presence,
         fields: BTreeMap::new(),
+        simulation: None,
     }
 }

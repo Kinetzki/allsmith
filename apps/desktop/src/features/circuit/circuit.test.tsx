@@ -93,18 +93,27 @@ describe("the pages of a circuit", () => {
 describe("the details of what is selected on a page", () => {
   const everywhere = [["Fitted", true], ["On the board", true], ["In the bill of materials", true], ["In the placement list", true]];
   const SHOWN = [["Show reference", true], ["Show value", true]];
+  const SIMULATED = ["Simulation", "From its value"];
 
   it.each<[string, string, unknown[][], string[][]]>([
     [
       `unit:${ITEMS.r1}:1`,
       "Component",
-      [["Reference", "R1"], ["Value", "10k"], ["Footprint", "Library:R_0603"], ...everywhere, ...SHOWN],
+      [["Reference", "R1"], ["Value", "10k"], ["Footprint", "Library:R_0603"], SIMULATED, ...everywhere, ...SHOWN],
       [["Symbol", "Resistor"]],
     ],
     [
       `unit:${ITEMS.r2}:1`,
       "Component",
-      [["Reference", "R2"], ["Value", "330"], ["Footprint", ""], ["Fitted", false], ...everywhere.slice(1), ...SHOWN],
+      [
+        ["Reference", "R2"],
+        ["Value", "330"],
+        ["Footprint", ""],
+        SIMULATED,
+        ["Fitted", false],
+        ...everywhere.slice(1),
+        ...SHOWN,
+      ],
       [["Symbol", "Resistor"]],
     ],
     [

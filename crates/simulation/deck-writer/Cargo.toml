@@ -13,9 +13,12 @@ workspace = true
 allsmith-doc-checks.workspace = true
 allsmith-electronics-model.workspace = true
 allsmith-electronics-state.workspace = true
+allsmith-model-maker.workspace = true
+allsmith-model-reader.workspace = true
 allsmith-simulation-state.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
 allsmith-electronics-model = { workspace = true, features = ["testing"] }
 allsmith-netlister.workspace = true
+serde_json.workspace = true

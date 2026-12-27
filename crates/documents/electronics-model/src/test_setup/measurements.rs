@@ -3,12 +3,14 @@
 use allsmith_doc_checks::{Check, Within, ensure, invalid, name};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::{Calculation, Place, ends, pin};
 use crate::Quantity;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
+#[ts(export, export_to = "simulation/")]
 pub struct Measurement {
     /// Unique among the measurements.
     pub name: String,
@@ -24,8 +26,9 @@ pub struct Measurement {
     pub at_most: Option<Quantity>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export, export_to = "simulation/")]
 pub enum Measurand {
     /// Between two places.
     Voltage {
@@ -41,8 +44,9 @@ pub enum Measurand {
 }
 
 /// In seconds from the start of the simulation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
+#[ts(export, export_to = "simulation/")]
 pub struct TimeSpan {
     #[serde(default)]
     pub from: Quantity,
@@ -51,8 +55,9 @@ pub struct TimeSpan {
     pub to: Option<Quantity>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export, export_to = "simulation/")]
 pub enum Reading {
     /// Of a calculation at rest.
     AtRest,
@@ -90,8 +95,9 @@ pub enum Reading {
 }
 
 /// Where the gain is looked at, beginning where it is highest.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "simulation/")]
 pub enum Towards {
     #[default]
     HigherFrequencies,

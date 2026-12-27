@@ -1,0 +1,70 @@
+{
+  "id": "a10ad857-de24-4598-a40b-3491490c12d6",
+  "name": "C",
+  "source": "Device:C",
+  "kind": "part",
+  "prefix": "C",
+  "value": "C",
+  "description": "",
+  "datasheet": "",
+  "footprint": null,
+  "presence": {
+    "on_board": true,
+    "in_bill": true,
+    "in_placement": true
+  },
+  "pin_labels": {
+    "numbers": true,
+    "names": true,
+    "name_offset": 0.508
+  },
+  "reference_text": {
+    "at": [
+      2.54,
+      1.27
+    ],
+    "angle": 0.0,
+    "style": {
+      "size": [
+        1.27,
+        1.27
+      ],
+      "pen": 0.1524,
+      "italic": false,
+      "horizontal": "center",
+      "vertical": "center"
+    },
+    "hidden": false
+  },
+  "value_text": {
+    "at": [
+      2.54,
+      -1.27
+    ],
+    "angle": 0.0,
+    "style": {
+      "size": [
+        1.27,
+        1.27
+      ],
+      "pen": 0.1524,
+      "italic": false,
+      "horizontal": "center",
+      "vertical": "center"
+    },
+    "hidden": false
+  },
+  "units": [
+    {
+      "name": "",
+      "pins": [
+        {"number": "1", "name": "", "kind": "passive", "shape": "line", "at": [0.0, 3.81], "turn": 270, "length": 1.27, "hidden": false},
+        {"number": "2", "name": "", "kind": "passive", "shape": "line", "at": [0.0, -3.81], "turn": 90, "length": 1.27, "hidden": false}
+      ],
+      "drawings": [
+        {"shape": {"type": "rectangle", "from": [-1.016, -2.54], "to": [1.016, 2.54]}, "width": 0.254, "fill": "body"}
+      ],
+      "texts": []
+    }
+  ]
+}

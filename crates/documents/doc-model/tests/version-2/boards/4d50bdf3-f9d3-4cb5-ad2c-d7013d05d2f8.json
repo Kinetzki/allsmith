@@ -1,0 +1,54 @@
+{
+  "id": "4d50bdf3-f9d3-4cb5-ad2c-d7013d05d2f8",
+  "name": "Main",
+  "circuit": "1818e751-fe73-4044-9434-3134fdf723e6",
+  "outline": {
+    "type": "own",
+    "shapes": [{"type": "polygon", "points": [[0.0, 0.0], [60.0, 0.0], [60.0, 60.0], [0.0, 60.0]]}, {"type": "circle", "center": [5.0, 5.0], "radius": 1.6}, {"type": "lines", "points": [[10.0, 10.0], [20.0, 10.0]]}, {"type": "arc", "start": [20.0, 10.0], "middle": [21.0, 11.0], "end": [20.0, 12.0]}, {"type": "curve", "points": [[20.0, 12.0], [15.0, 14.0], [12.0, 14.0], [10.0, 10.0]]}]
+  },
+  "thickness": 1.6,
+  "copper_layers": 4,
+  "rules": {
+    "minimum": {"clearance": 0.0, "track_width": 0.1, "via_diameter": 0.5, "hole": 0.3, "ring": 0.1, "copper_to_edge": 0.5, "copper_to_hole": 0.25, "hole_to_hole": 0.25, "spokes": 2},
+    "default": {"clearance": 0.2, "track_width": 0.2, "via_diameter": 0.6, "via_hole": 0.3},
+    "classes": [{"name": "Supply", "class": {"clearance": 0.2, "track_width": 0.2, "via_diameter": 0.6, "via_hole": 0.3}, "nets": ["<b>\"'; DROP \\ 東京 ‮ ~{x}", "SDA"]}]
+  },
+  "openings": {
+    "mask_margin": 0.0,
+    "paste_margin": 0.0,
+    "paste_ratio": -0.05,
+    "covers_vias": [true, true]
+  },
+  "placements": [
+    {"component": "5ae11818-9774-46ba-95f5-1272a5a6800c", "at": [10.0, 15.0], "angle": 0.0, "side": "front", "locked": false, "reference_text": null, "value_text": null},
+    {"component": "1106f65f-cf84-47e2-8c70-6d88bbf0ef51", "at": [20.0, 15.0], "angle": 33.333333, "side": "back", "locked": true, "reference_text": {"at": [-1e-6, 999.999999], "angle": 315.0, "style": {"size": [1.234567, 1.234567], "pen": 1e-6, "italic": true, "horizontal": "right", "vertical": "bottom"}, "hidden": true}, "value_text": null}
+  ],
+  "loose": [
+    {"id": "f26524bc-d3db-4236-a094-7b0ee193fc27", "reference": "", "value": "<b>\"'; DROP \\ 東京 ‮ ~{x}", "footprint": "9b98bf9a-62de-462b-b263-220d64a147ef", "at": [30.0, 30.0], "angle": 90.0, "side": "back", "locked": true, "fitted": false, "presence": {"on_board": true, "in_bill": false, "in_placement": false}, "pads": {"1": "SDA"}, "reference_text": null, "value_text": {"at": [-1e-6, 999.999999], "angle": 315.0, "style": {"size": [1.234567, 1.234567], "pen": 1e-6, "italic": true, "horizontal": "right", "vertical": "bottom"}, "hidden": true}}
+  ],
+  "tracks": [
+    {"id": "ae0fc81e-2bf4-4cbc-bfed-81ad182dc38e", "net": "<b>\"'; DROP \\ 東京 ‮ ~{x}", "layer": "B.Cu", "width": 0.2, "from": [1.0, 1.0], "to": [2.0, 1.0]},
+    {"id": "3fb8c9f0-62ca-4084-aa80-a83aab275b58", "net": "<b>\"'; DROP \\ 東京 ‮ ~{x}", "layer": "B.Cu", "width": 0.2, "from": [2.0, 1.0], "to": [3.0, 2.0]}
+  ],
+  "vias": [
+    {"id": "13a22293-d253-4547-b5b1-97184520c719", "net": "SDA", "at": [3.0, 2.0], "diameter": 0.6, "hole": 0.3, "from": "F.Cu", "to": "B.Cu", "rings": "all"}
+  ],
+  "areas": [
+    {"id": "ed5ee49b-920f-46a4-8773-5897c4025ad2", "name": "<b>\"'; DROP \\ 東京 ‮ ~{x}", "layers": ["F.Cu", "B.Cu"], "outline": [[30.0, 30.0], [50.0, 30.0], [50.0, 50.0], [30.0, 50.0]], "cutouts": [[[35.0, 35.0], [36.0, 35.0], [36.0, 36.0], [35.0, 36.0]], [[40.0, 40.0], [41.0, 40.0], [41.0, 41.0], [40.0, 41.0]]], "kind": {"type": "copper", "net": "SDA", "priority": 3, "fill": {"clearance": 0.5, "min_width": 0.25, "pads": "spokes", "spoke_gap": 0.5, "spoke_width": 0.5, "islands": "remove"}}},
+    {"id": "12913334-0655-4d40-83c7-4cbdc9bc3f02", "name": "<b>\"'; DROP \\ 東京 ‮ ~{x}", "layers": ["*.Cu"], "outline": [[30.0, 30.0], [50.0, 30.0], [50.0, 50.0], [30.0, 50.0]], "cutouts": [[[35.0, 35.0], [36.0, 35.0], [36.0, 36.0], [35.0, 36.0]], [[40.0, 40.0], [41.0, 40.0], [41.0, 41.0], [40.0, 41.0]]], "kind": {"type": "keepout", "forbids": {"tracks": true, "vias": false, "pads": false, "areas": false, "components": true}}}
+  ],
+  "texts": [
+    {"id": "e75cdb6c-3174-4f77-8a04-a2299f07ecf5", "text": {"layer": "F.Cu", "text": "<b>\"'; DROP \\ 東京 ‮ ~{x}", "place": {"at": [-1e-6, 999.999999], "angle": 315.0, "style": {"size": [1.234567, 1.234567], "pen": 1e-6, "italic": true, "horizontal": "right", "vertical": "bottom"}, "hidden": true}}}
+  ],
+  "drawings": [
+    {"id": "25f9ad29-709e-43ae-8c20-965d221646a0", "drawing": {"layer": "User.45", "shape": {"type": "polygon", "points": [[0.0, 0.0], [60.0, 0.0], [60.0, 60.0], [0.0, 60.0]]}, "width": 1e-6, "filled": true}, "net": "SDA"},
+    {"id": "e1b7a748-d01f-419e-8217-edf7c707d5ab", "drawing": {"layer": "User.45", "shape": {"type": "circle", "center": [5.0, 5.0], "radius": 1.6}, "width": 1e-6, "filled": true}, "net": "SDA"},
+    {"id": "24220167-32a0-49c3-8cbe-34a88cd9b727", "drawing": {"layer": "User.45", "shape": {"type": "lines", "points": [[10.0, 10.0], [20.0, 10.0]]}, "width": 1e-6, "filled": true}, "net": "SDA"},
+    {"id": "e4d6245f-1b81-4ae4-9a32-14d8cc6aa6df", "drawing": {"layer": "User.45", "shape": {"type": "arc", "start": [20.0, 10.0], "middle": [21.0, 11.0], "end": [20.0, 12.0]}, "width": 1e-6, "filled": true}, "net": "SDA"},
+    {"id": "ecd8db47-1852-4064-8917-cfbac35f7bae", "drawing": {"layer": "User.45", "shape": {"type": "curve", "points": [[20.0, 12.0], [15.0, 14.0], [12.0, 14.0], [10.0, 10.0]]}, "width": 1e-6, "filled": true}, "net": "SDA"}
+  ],
+  "accepted": [
+    {"rule": "clearance", "items": ["track:1", "via:2"], "looks": "0123456789abcdef", "note": "<b>\"'; DROP \\ 東京 ‮ ~{x}"},
+    {"rule": "clearance", "items": [], "looks": "0123456789abcdef", "note": "<b>\"'; DROP \\ 東京 ‮ ~{x}"}
+  ]
+}

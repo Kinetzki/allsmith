@@ -2,7 +2,7 @@
 
 Desktop CAD for Windows that AI agents drive over MCP: parametric parts, assemblies and 2D drawings (release 1), and KiCad-style PCB design on the same core (release 2). License: GPL-3.
 
-**State:** releases 1 and 2 are built, and release 3, circuit simulation, is being built. The current version is 0.2.0, not published yet.
+**State:** releases 1 to 3 are built, the third one with circuit simulation. The current version is 0.3.0, not published yet.
 
 ## Read before changing anything
 

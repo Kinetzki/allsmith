@@ -60,6 +60,18 @@ pub fn pick_kicad_part<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>
     picked.map(local_path).transpose()
 }
 
+pub fn pick_simulation_models<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
+    let picked = over_main_window(app)
+        .set_title("Open a file with simulation models")
+        .add_filter(
+            "SPICE models",
+            &["lib", "mod", "model", "sub", "subckt", "cir", "ckt", "sp", "spi", "spice", "txt"],
+        )
+        .add_filter("All files", &["*"])
+        .blocking_pick_file();
+    picked.map(local_path).transpose()
+}
+
 /// Asks for the place and name of the folder that becomes a project of KiCad.
 pub fn pick_new_kicad_folder<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<Option<PathBuf>, SessionError> {
     let picked = over_main_window(app)
@@ -82,6 +94,7 @@ pub fn pick_export_file<R: Runtime>(
         ExportFormat::Dxf => ("DXF", "dxf"),
         ExportFormat::Fabrication => ("factory files", "zip"),
         ExportFormat::Kicad => ("KiCad", "kicad_pro"),
+        ExportFormat::Csv => ("CSV", "csv"),
     };
     let picked = over_main_window(app)
         .set_title(format!("Export {label}"))

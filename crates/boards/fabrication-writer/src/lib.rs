@@ -4,7 +4,6 @@ mod aperture;
 mod attributes;
 mod bill;
 mod contours;
-mod csv;
 mod cuts;
 mod gerber;
 mod holes;

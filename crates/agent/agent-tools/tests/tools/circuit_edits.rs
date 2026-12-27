@@ -1,5 +1,8 @@
 //! Every kind of edit of a schematic, in the words of agents.
 
+use allsmith_electronics_model::LibraryRef;
+use allsmith_kicad_format::LeftOut;
+use allsmith_part_library::PartSimulation;
 use serde_json::{Value, json};
 
 use crate::support::Bench;
@@ -68,6 +71,20 @@ fn t_tools_08_components_are_changed_and_deleted() {
     schematic.edit(json!([{ "type": "delete_components", "components": ["R7"] }]));
     assert!(schematic.component("R7").is_null());
     assert_eq!(schematic.component("R2")["reference"], "R2");
+}
+
+#[test]
+fn t_session_44_an_agent_reads_which_model_of_the_library_could_not_be_used() {
+    let schematic = Schematic::new();
+    let reason = LeftOut { file: "diodes.lib".into(), what: "a model for noise".into(), count: 1, line: 7 };
+    let refused = PartSimulation { model: None, left_out: vec![reason.clone()] };
+    schematic.bench.library.add_simulation(LibraryRef::new("Device", "D"), refused);
+    let add =
+        |symbol: &str| schematic.edit(json!([{ "type": "add_components", "components": [{ "symbol": symbol }] }]));
+    let added = add("Device:D");
+    assert_eq!(added["components"][0]["reference"], "D1");
+    assert_eq!(added["left_out"], json!({ "total": 1, "first": [reason] }));
+    assert!(add("Device:R").get("left_out").is_none());
 }
 
 #[test]

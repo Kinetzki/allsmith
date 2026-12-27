@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
+use allsmith_doc_model::{CircuitId, Project};
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
 use allsmith_part_library::{PartKind, PartSource, Query};
-use allsmith_session::{Actor, ErrorCode, ProjectPart, ProjectView, SessionError};
+use allsmith_session::{Actor, AddedParts, ErrorCode, ProjectPart, ProjectView, SessionError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -36,18 +37,34 @@ edit_electronic_part has corrected, and takes the name of a second copy, too.
 Example: get_library_item {kind: \"symbol\", name: \"Device:R\"}";
 
 const ADD_TO_LIBRARY: &str = "\
-Copies a symbol or footprint of the project into the user's own library, so that every project finds it as `Own:` and its \
-name. A symbol takes its own footprint along. Do this when the user wants to keep the part, because it stays there for \
-all projects.
+Copies a part of the project into the user's own library, so that every project finds it as `Own:` and its name. Do \
+this when the user wants to keep the part, because it stays there for all projects. The kinds are:
+- component: a component with its value, footprint and simulation model. `name` is its reference. The part is called \
+like its value, such as `Own:BAT54`.
+- symbol, footprint: a copy that the project uses. `name` as get_circuit and get_board show it. A symbol takes a \
+simulation model along when all of its components have the same. With `models_differ` it took none, and you can add \
+the components themselves to keep theirs.
 
-`name` as get_circuit and get_board show it. A part that is in that library already is never replaced (FILE_EXISTS), even \
-if yours is newer: only the user can do that, in the app.";
+`added` names the part, and the footprint that came along because no library has it. A part that is in the user's \
+library already is never replaced (FILE_EXISTS), even if yours is newer: only the user can do that, in the app.
+
+Example: add_to_library {kind: \"component\", name: \"D1\"}";
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct AddToLibrary {
-    kind: PartKind,
+    kind: KindInProject,
     name: String,
+    /// Of a component. Only needed when several circuits have one with this reference.
+    circuit: Option<CircuitId>,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum KindInProject {
+    Component,
+    Symbol,
+    Footprint,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -91,22 +108,39 @@ fn get_library_item(view: &ProjectView<'_>, arguments: GetLibraryItem) -> Outcom
     })
 }
 
-fn add_to_library(tools: &AgentTools, AddToLibrary { kind, name }: AddToLibrary) -> Outcome<ToolOutput> {
+fn add_to_library(tools: &AgentTools, AddToLibrary { kind, name, circuit }: AddToLibrary) -> Outcome<ToolOutput> {
     let session = tools.session();
     let part = match kind {
-        PartKind::Symbol => ProjectPart::Symbol { symbol: symbol(&session.view(), &name, Origin::Project)?.id },
-        PartKind::Footprint => {
+        KindInProject::Component => component(&session.snapshot().project, circuit, &name)?,
+        KindInProject::Symbol => ProjectPart::Symbol { symbol: symbol(&session.view(), &name, Origin::Project)?.id },
+        KindInProject::Footprint => {
             ProjectPart::Footprint { footprint: footprint(&session.view(), &name, Origin::Project)?.id }
         }
     };
-    let added = session.add_to_library(Actor::Agent, part, false).map_err(|refused| match refused.code {
+    let added = session.add_to_library(Actor::Agent, part, false);
+    let AddedParts { names, simulation_model, models_differ } = added.map_err(|refused| match refused.code {
         ErrorCode::FileExists => {
             let message = "The user's own library has a part with this name already, and only the user can replace it.";
             errors::error("FILE_EXISTS", message)
         }
         _ => refused.into(),
     })?;
-    Ok(ToolOutput::Json { value: json!({ "added": added }) })
+    let value = json!({ "added": names, "simulation_model": simulation_model, "models_differ": models_differ });
+    Ok(ToolOutput::Json { value })
+}
+
+fn component(project: &Project, circuit: Option<CircuitId>, reference: &str) -> Outcome<ProjectPart> {
+    let circuits = project.circuits.iter().filter(|known| circuit.is_none_or(|id| known.id == id));
+    let found: Vec<_> = circuits.filter_map(|known| Some((known, known.by_reference(reference)?.id))).collect();
+    match found[..] {
+        [(circuit, component)] => Ok(ProjectPart::Component { circuit: circuit.id, component }),
+        [] => Err(errors::error("NOT_FOUND", format!("no circuit has a component {reference}"))),
+        _ => {
+            let circuits = found.iter().map(|(circuit, _)| format!("{} ({})", circuit.name, circuit.id));
+            let circuits = circuits.collect::<Vec<_>>().join(", ");
+            Err(errors::invalid(format!("several circuits have a component {reference}. Name one of them: {circuits}")))
+        }
+    }
 }
 
 pub fn symbol(view: &ProjectView<'_>, name: &str, from: Origin) -> Outcome<Arc<Symbol>> {

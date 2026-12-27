@@ -5,7 +5,9 @@
 use std::{collections::BTreeMap, convert::Infallible, fmt::Write, sync::Arc};
 
 use allsmith_electronics_model::{Catalog, Circuit, check};
-use allsmith_kicad_format::{KicadError, KicadProject, LeftOut, ProjectError, Reading, read_project};
+use allsmith_kicad_format::{
+    KicadError, KicadProject, LeftOut, ModelFiles, ProjectError, Reading, read_project, testing::no_models,
+};
 
 pub type Spot = (i32, i32);
 pub type Files = BTreeMap<String, String>;
@@ -15,7 +17,7 @@ pub const PROJECT: &str = "small";
 
 /// The symbols that small schematics can use, and how their pins lie around their origin:
 ///
-/// - `R`: pin 1 two steps to the left, pin 2 two steps to the right.
+/// - `R` and `C`: pin 1 two steps to the left, pin 2 two steps to the right.
 /// - `Angle`: pin 1 two steps to the left, pin 2 two steps up.
 /// - `Dual`: the same twice, as unit A with the pins 1 and 2 and unit B with the pins 3 and 4.
 /// - `Chip`: pin 1 `IO` two steps to the left, the hidden supply pins 2 `VCC` two steps up and 3 `GND` two steps down.
@@ -46,8 +48,12 @@ pub fn files(sheets: impl IntoIterator<Item = Sheet>) -> Files {
 }
 
 pub fn read(files: &Files) -> Result<Reading<KicadProject>, KicadError> {
+    read_with(files, &no_models)
+}
+
+pub fn read_with(files: &Files, models: ModelFiles<'_>) -> Result<Reading<KicadProject>, KicadError> {
     let read = |path: &str| Ok::<_, Infallible>(files.get(path).map(|text| text.clone().into_bytes()));
-    let reading = read_project(PROJECT, &read).map_err(|error| match error {
+    let reading = read_project(PROJECT, &read, models).map_err(|error| match error {
         ProjectError::Kicad(error) => error,
         other => panic!("{other}"),
     })?;
@@ -60,8 +66,11 @@ pub fn check_model(project: &KicadProject) {
     let circuit = project.circuit.as_ref().unwrap();
     let symbols: Vec<_> = project.symbols.iter().cloned().map(Arc::new).collect();
     symbols.iter().for_each(|symbol| check::symbol(symbol).unwrap());
+    let models: Vec<_> = project.models.iter().cloned().map(Arc::new).collect();
+    models.iter().for_each(|model| check::simulation_model(model).unwrap());
     check::circuit(circuit).unwrap();
-    check::circuit_links(circuit, Catalog { symbols: &symbols, footprints: &[] }).unwrap();
+    let catalog = Catalog { symbols: &symbols, simulation_models: &models, ..Catalog::default() };
+    check::circuit_links(circuit, catalog).unwrap();
 }
 
 /// A first sheet with this in it, which begins in the second line.

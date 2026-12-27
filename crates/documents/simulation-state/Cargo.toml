@@ -12,3 +12,4 @@ workspace = true
 [dependencies]
 allsmith-electronics-model.workspace = true
 serde.workspace = true
+ts-rs.workspace = true

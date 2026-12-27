@@ -7,8 +7,11 @@ mod copper;
 mod items;
 mod nets;
 mod page;
+mod pins;
+mod simulation;
 
 pub use board::{BoardEditor, edited_board};
 pub use circuit::{CircuitEditor, edited_circuit};
+pub use pins::renumbered_circuit;
 
 pub use crate::corrections::{Renumbered, corrected_footprint, corrected_symbol};

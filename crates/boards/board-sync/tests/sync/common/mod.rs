@@ -119,7 +119,7 @@ pub fn small_pad() -> Pad {
 }
 
 pub fn edited(board: &Board, edits: &[BoardEdit]) -> Board {
-    apply::edited_board(board, None, Catalog { symbols: &[], footprints: &[] }, edits).unwrap()
+    apply::edited_board(board, None, Catalog::default(), edits).unwrap()
 }
 
 pub fn net_of(board: &Board, item: BoardItem) -> String {

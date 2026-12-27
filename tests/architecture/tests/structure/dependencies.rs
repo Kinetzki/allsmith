@@ -7,7 +7,8 @@ use serde_json::Value;
 
 const PREFIX: &str = "allsmith-";
 
-/// The folders under `crates` from the bottom up. A crate may use its own folder and those below it, but none beside it.
+/// The folders under `crates` from the bottom up. A crate may use its own folder and those below it, but none beside it:
+/// `routing` and `simulation` do not know each other (D56).
 const FOLDERS: &[&[&str]] = &[
     &["processes", "shared", "storage"],
     &["documents"],
@@ -23,6 +24,7 @@ const FOLDERS: &[&[&str]] = &[
 const ALLOWED: &[(&str, &[&str])] = &[
     ("mesh-data", &[]),
     ("ids", &[]),
+    ("csv-table", &[]),
     ("doc-checks", &[]),
     ("stroke-font", &[]),
     ("flat-scene", &[]),
@@ -39,7 +41,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("track-tool", &["board-checker", "copper-geometry", "electronics-model", "electronics-state"]),
     ("board-sync", &["copper-geometry", "electronics-model", "electronics-state"]),
     ("placer", &["electronics-model", "electronics-state"]),
-    ("fabrication-writer", &["electronics-model", "electronics-state"]),
+    ("fabrication-writer", &["csv-table", "electronics-model", "electronics-state"]),
     (
         "board-solid",
         &[
@@ -52,8 +54,10 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "sketch-outline",
         ],
     ),
-    ("kicad-format", &["electronics-model", "electronics-state"]),
+    ("kicad-format", &["electronics-model", "electronics-state", "model-maker", "model-reader"]),
     ("part-library", &["electronics-model", "kicad-format"]),
+    ("model-reader", &[]),
+    ("model-maker", &["electronics-model"]),
     ("part-maker", &["copper-geometry", "doc-checks", "electronics-model"]),
     ("flat-view", &["electronics-model", "electronics-state", "flat-scene"]),
     (
@@ -93,6 +97,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "kernel-proto",
             "kicad-format",
             "mesh-data",
+            "model-reader",
             "part-library",
             "placer",
             "project-store",
@@ -103,17 +108,24 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ),
     ("curve-meter", &["electronics-model", "simulation-state"]),
     ("curve-reader", &["electronics-model", "simulation-state"]),
-    ("deck-writer", &["doc-checks", "electronics-model", "electronics-state", "simulation-state"]),
+    (
+        "deck-writer",
+        &["doc-checks", "electronics-model", "electronics-state", "model-maker", "model-reader", "simulation-state"],
+    ),
+    ("run-planner", &["doc-checks", "electronics-model", "simulation-state"]),
     ("simulator-client", &["helper-process"]),
     (
         "simulation-jobs",
         &[
+            "csv-table",
             "curve-meter",
             "curve-reader",
             "deck-writer",
             "doc-checks",
             "electronics-model",
+            "electronics-state",
             "ids",
+            "run-planner",
             "session",
             "simulation-state",
             "simulator-client",
@@ -271,7 +283,7 @@ fn t_arch_01_crates_depend_only_on_what_the_design_allows() {
 }
 
 #[test]
-fn t_arch_02_folders_build_only_on_those_below_them() {
+fn t_arch_02_t_arch_10_folders_build_only_on_those_below_them() {
     let members = members();
     let level = |folder: &str| FOLDERS.iter().position(|level| level.contains(&folder));
     let mut violations = Vec::new();

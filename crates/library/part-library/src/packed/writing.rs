@@ -3,7 +3,7 @@ use std::io;
 use thiserror::Error;
 
 use super::{
-    FORMAT, Index, Item, Library, MARK,
+    FORMAT, Index, Item, Library, MARK, ModelFile,
     compressed::pack,
     index::{Block, Place},
 };
@@ -26,6 +26,12 @@ pub struct NewItem {
     pub text: String,
 }
 
+/// A file with simulation models. Its name goes with the ending.
+pub struct NewModelFile {
+    pub name: String,
+    pub text: String,
+}
+
 #[derive(Debug, Error)]
 pub enum WriteError {
     #[error("there are two libraries called `{0}`")]
@@ -42,13 +48,21 @@ pub enum WriteError {
     Index(#[from] rmp_serde::encode::Error),
 }
 
-/// The bytes of the file. The order in which the libraries and items come makes no difference.
-pub fn write(symbols: Vec<NewLibrary>, footprints: Vec<NewLibrary>) -> Result<Vec<u8>, WriteError> {
+/// The bytes of the file. The order in which the libraries, items and files come makes no difference.
+pub fn write(
+    symbols: Vec<NewLibrary>,
+    footprints: Vec<NewLibrary>,
+    mut model_files: Vec<NewModelFile>,
+) -> Result<Vec<u8>, WriteError> {
     let mut blocks = Blocks::default();
     let symbols = shelved(symbols, &mut blocks)?;
     let footprints = shelved(footprints, &mut blocks)?;
+    model_files.sort_by(|a, b| a.name.cmp(&b.name));
+    let model_files =
+        model_files.into_iter().map(|file| Ok(ModelFile { place: blocks.add(&file.text)?, name: file.name }));
+    let model_files = model_files.collect::<Result<_, WriteError>>()?;
     blocks.close()?;
-    let index = rmp_serde::to_vec(&Index { symbols, footprints, blocks: blocks.sizes })?;
+    let index = rmp_serde::to_vec(&Index { symbols, footprints, model_files, blocks: blocks.sizes })?;
     let packed = pack(&index)?;
     let mut file = MARK.to_vec();
     for number in [FORMAT, u32::try_from(packed.len())?, u32::try_from(index.len())?] {

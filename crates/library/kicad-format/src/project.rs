@@ -10,13 +10,13 @@ pub use join::PadNets;
 
 use std::collections::BTreeMap;
 
-use allsmith_electronics_model::{Board, Circuit, ComponentId, Footprint, LibraryRef, Symbol};
+use allsmith_electronics_model::{Board, Circuit, ComponentId, Footprint, LibraryRef, SimulationModel, Symbol};
 use thiserror::Error;
 
 use crate::{
-    KicadError, Reading, board,
+    KicadError, ModelFiles, Reading, board,
     project::load::{Loader, Read},
-    schematic, settings,
+    schematic, settings, simulation,
 };
 
 /// The documents of a project, which refer to each other. The copper on the board still has KiCad's names for the
@@ -28,6 +28,8 @@ pub struct KicadProject {
     pub board: Option<Board>,
     pub symbols: Vec<Symbol>,
     pub footprints: Vec<Footprint>,
+    /// Those that components have, and those that could not be given to one.
+    pub models: Vec<SimulationModel>,
     pub pads: PadNets,
     /// The footprints that components name and that are not on the board.
     pub wanted: BTreeMap<ComponentId, LibraryRef>,
@@ -47,13 +49,28 @@ pub enum ProjectError<E> {
 
 /// `name` is that of the project's files without their ending. `read` gets paths that start at the folder of the
 /// project, as KiCad writes them, and answers `None` for a file that does not exist or must not be read.
-pub fn read_project<E>(name: &str, read: Read<'_, E>) -> Result<Reading<KicadProject>, ProjectError<E>> {
+pub fn read_project<E>(
+    name: &str,
+    read: Read<'_, E>,
+    models: ModelFiles<'_>,
+) -> Result<Reading<KicadProject>, ProjectError<E>> {
     let mut loader = Loader::new(read);
     let settings = loader.file(&format!("{name}.kicad_pro"), settings::read)?.unwrap_or_default();
     loader.file(&format!("{name}.kicad_dru"), settings::own_rules)?;
     let (tops, files) = loader.top_sheets(name, &settings.sheets)?;
-    let schematic =
-        if files.is_empty() { None } else { Some(loader.keep(schematic::assemble(name, &tops, &files, &settings)?)) };
+    let schematic = if files.is_empty() {
+        None
+    } else {
+        let mut workbook = None;
+        if let Some((path, missing)) = &settings.workbook {
+            let path = schematic::beside("", path);
+            workbook = loader.extra(&path, "the tabs of the simulator", simulation::read_workbook)?;
+            if workbook.is_none() && !loader.left_out.iter().any(|left_out| left_out.file == path) {
+                loader.left_out.push(missing.clone());
+            }
+        }
+        Some(loader.keep(schematic::assemble(name, &tops, &files, &settings, workbook.as_ref(), models)?))
+    };
     let board = loader.file(&format!("{name}.kicad_pcb"), |source| board::read(source, &settings))?;
     if schematic.is_none() && board.is_none() {
         return Err(ProjectError::Empty(name.to_owned()));

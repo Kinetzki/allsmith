@@ -57,6 +57,10 @@ pub enum ErrorCode {
     RouterBadResult,
     /// A test setup that cannot be right, or not for this circuit.
     SetupInvalid,
+    /// A simulation model has something in it that allsmith does not let through, or cannot work with.
+    ModelRefused,
+    /// Nobody can tell which pin of a simulation model is which pin of the component.
+    PinsUnmatched,
     NothingToSimulate,
     /// The simulation would take too many steps.
     TooManySteps,

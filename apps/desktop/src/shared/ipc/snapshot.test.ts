@@ -3,14 +3,15 @@ import { describe, expect, it } from "vitest";
 import { FakeBackend } from "../../dev/fakeBackend";
 import { sampleProject } from "../../dev/sample";
 import { completeUpdate } from "../../dev/snapshotUpdate";
-import type { SnapshotUpdate } from "../contract";
+import type { Snapshot, SnapshotUpdate } from "../contract";
 import { toSnapshot } from "./snapshot";
 
 const snapshot = () => new FakeBackend(sampleProject()).snapshot();
+const KINDS = Object.keys(completeUpdate(snapshot()).documents) as (keyof SnapshotUpdate["documents"])[];
 
 /** An answer that names every document but holds none. */
 function empty(of = snapshot()): SnapshotUpdate {
-  const nothing = { parts: [], assemblies: [], drawings: [], circuits: [], boards: [], symbols: [], footprints: [] };
+  const nothing = Object.fromEntries(KINDS.map((kind) => [kind, []]));
   const { snapshot: whole, documents } = completeUpdate(of);
   return { snapshot: { ...whole, project: { ...whole.project, ...nothing }, parts: {}, assemblies: {} }, documents };
 }
@@ -33,6 +34,17 @@ describe("a snapshot from the app", () => {
     expect(now.project.parts[1]).toBe(known.project.parts[1]);
     expect(now.project.drawings[0]).toBe(known.project.drawings[0]);
     expect(now.parts[renamed.id]).toBe(known.parts[renamed.id]);
+  });
+
+  it.each(KINDS)("T-SHELL-06 keeps the %s that an answer does not repeat", (kind) => {
+    const { project, parts, assemblies, ...rest } = snapshot();
+    const known = {
+      ...rest,
+      project: { ...project, [kind]: [{ id: "kept" }] },
+      parts: { ...parts, kept: {} },
+      assemblies: { ...assemblies, kept: {} },
+    } as unknown as Snapshot;
+    expect(toSnapshot(empty(known), known).project[kind]).toEqual([{ id: "kept" }]);
   });
 
   it("T-SHELL-06 drops what is no longer listed and follows the order of the list", () => {

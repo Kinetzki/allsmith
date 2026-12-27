@@ -79,6 +79,9 @@ fn scene() -> (Bench, Value) {
     let supply = json!({ "name": "supply", "plus": { "net": "VIN" }, "gives": { "voltage": { "type": "constant", "value": 5 } } });
     let setup = json!({ "sources": [supply], "calculation": { "type": "over_time", "duration": 1 } });
     let simulated = bench.call("simulate_circuit", json!({ "circuit": divider, "test_setup": setup })).unwrap();
+    let circuit = bench.change("add_circuit", json!({ "name": "Diode" }))["circuit"].clone();
+    let diode = json!([{ "type": "add_components", "components": [{ "symbol": "Device:D", "reference": "D1" }] }]);
+    bench.change("edit_circuit", json!({ "circuit": circuit, "edits": diode }));
     let mut names = json!({
         "simulation": simulated["job"],
         "part": part,
@@ -88,7 +91,7 @@ fn scene() -> (Bench, Value) {
         "face": bench.face(&part, [0, 0, 1]),
         "assembly": assembly,
         "drawing": bench.change("add_drawing", json!({ "name": "Sheet" }))["drawing"],
-        "circuit": bench.change("add_circuit", json!({ "name": "Empty" }))["circuit"],
+        "circuit": circuit,
         "divider": divider,
         "board": board,
         "job": bench.change("route_board", json!({ "board": board }))["job"],
@@ -141,7 +144,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 49, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 51, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

@@ -36,7 +36,7 @@ export function MenuList({ accessibleName, entries, className = "", onClose }: M
           <hr key={index} />
         ) : (
           <button
-            key={entry.label}
+            key={index}
             type="button"
             role={entry.checked === undefined ? "menuitem" : "menuitemcheckbox"}
             aria-checked={entry.checked}

@@ -24,7 +24,7 @@ fn read_library(Found { name, path }: Found) -> Result<NewLibrary, Problems> {
 
 fn item(file: &TextFile) -> Result<NewItem, Problems> {
     let source = file.source();
-    let LibraryPart { part, keywords } = read_footprint(source)?.item;
+    let LibraryPart { part, keywords, .. } = read_footprint(source)?.item;
     let text = shorten_footprint(source)?;
     let shortened = read_footprint(Source { text: &text, ..source })?.item;
     // The id is new with every reading.

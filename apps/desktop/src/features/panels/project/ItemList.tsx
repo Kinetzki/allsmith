@@ -12,10 +12,12 @@ interface ItemListProps {
   change(command: Command): void;
   /** Always in sight at the end of a row. */
   mark?(item: ProjectItem, name: string): ReactNode;
+  /** Below the name. */
+  note?(item: ProjectItem): ReactNode;
 }
 
-/** All of one kind. A click opens. */
-export function ItemList({ project, type, change, mark }: ItemListProps) {
+/** All of one kind. A click opens, but a simulation model has no view of its own. */
+export function ItemList({ project, type, change, mark, note }: ItemListProps) {
   const current = useDocument();
   const { icon, rename, remove } = KINDS[type];
   const items = itemsOf(project, type);
@@ -28,10 +30,11 @@ export function ItemList({ project, type, change, mark }: ItemListProps) {
           icon={icon}
           name={name}
           isCurrent={current?.id === id}
-          onSelect={() => openDocument({ type, id })}
+          onSelect={type === "simulation_model" ? undefined : () => openDocument({ type, id })}
           onRename={rename && ((next) => change(rename(id, next)))}
           onDelete={() => change(remove(id))}
           mark={mark?.({ type, id }, name)}
+          note={note?.({ type, id })}
         />
       ))}
     </ul>

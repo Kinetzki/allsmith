@@ -7,7 +7,10 @@ use allsmith_doc_model::{Feature, FeatureId, FeatureKind, Point3, Transform};
 use allsmith_electronics_model::{ComponentModel, LooseFootprint};
 use allsmith_electronics_state::{FootprintOwner, PlacedFootprint};
 use allsmith_kernel_proto::{BodyTopology, Kernel, KernelRequest, PlacedState, StateId, SurfaceKind};
-use allsmith_kicad_format::{KicadProject, read_project, testing::kicad};
+use allsmith_kicad_format::{
+    KicadProject, read_project,
+    testing::{kicad, no_models},
+};
 use allsmith_sketch_outline::Region;
 
 use crate::{
@@ -108,7 +111,7 @@ fn exported_by_kicad(board: &str) -> Vec<u8> {
 
 fn read(board: &str) -> KicadProject {
     let file = |path: &str| Ok::<_, Infallible>((path == "board.kicad_pcb").then(|| board.as_bytes().to_vec()));
-    let read = read_project("board", &file).unwrap();
+    let read = read_project("board", &file, &no_models).unwrap();
     assert_eq!(read.left_out, []);
     read.item
 }

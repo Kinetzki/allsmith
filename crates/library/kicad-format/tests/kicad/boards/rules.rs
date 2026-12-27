@@ -3,7 +3,7 @@
 use std::{collections::BTreeSet, convert::Infallible};
 
 use allsmith_electronics_model::{CopperLayer, Layer, Length, NetClass, NetName, Openings, Ratio, Side};
-use allsmith_kicad_format::read_project;
+use allsmith_kicad_format::{read_project, testing::no_models};
 
 use super::support::{board_file, length, read, read_file, read_with_settings};
 
@@ -134,7 +134,7 @@ fn openings_over_drawn_copper_have_the_margin_of_the_board() {
 fn a_board_is_called_like_its_file() {
     let name = |project: &str| {
         let file = |path: &str| Ok::<_, Infallible>(path.ends_with(".kicad_pcb").then(|| board_file("").into_bytes()));
-        read_project(project, &file).unwrap().item.board.unwrap().name
+        read_project(project, &file, &no_models).unwrap().item.board.unwrap().name
     };
     assert_eq!(name("Lamp 2.1"), "Lamp 2.1");
     // As long as Windows allows it, but longer than names can be.

@@ -51,12 +51,31 @@ fn t_shell_01_refusals_carry_their_code_and_change_nothing() {
 }
 
 #[test]
+fn t_shell_01_a_change_made_from_an_older_state_is_refused() {
+    let rig = Rig::new();
+    let seen = rig.snapshot()["revision"].clone();
+    let renaming_from = |name: &str, revision: &Value| {
+        let mut arguments = rig.rename(name);
+        arguments["baseRevision"] = revision.clone();
+        arguments
+    };
+    let outcome = rig.window.call("change_apply", renaming_from("Lid", &seen));
+    let after = rig.snapshot();
+    let error = rig.window.refusal("change_apply", renaming_from("Cover", &seen));
+    assert_eq!(error["code"], "STALE_REVISION", "{error}");
+    assert_eq!(rig.snapshot(), after);
+    rig.window.call("change_apply", renaming_from("Cover", &outcome["revision"]));
+    assert_eq!(rig.snapshot()["project"]["parts"][0]["name"], "Cover");
+}
+
+#[test]
 fn t_shell_01_malformed_arguments_never_reach_the_session() {
     let rig = Rig::new();
     let before = rig.snapshot();
     let cases = [
         ("change_apply", json!({ "commands": [{ "type": "erase_disk" }], "label": null })),
         ("change_apply", json!({ "commands": "rename", "label": null })),
+        ("change_apply", json!({ "commands": [], "label": null, "baseRevision": "latest" })),
         ("query_topology", json!({ "of": { "part": "../../secret" } })),
         ("query_topology", json!({ "of": { "circuit": allsmith_doc_model::PartId::new() } })),
         ("project_recover", json!({})),

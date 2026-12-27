@@ -53,7 +53,7 @@ fn main() -> Outcome<()> {
     let session = Arc::new(Session::open(deps, HostMode::App)?);
     let router = FakeRouter::new(|_, _| Err(RouterError::Stopped));
     let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), Arc::new(router), |_| {}));
-    let simulations = SimulationJobs::new(Arc::clone(&session), Arc::new(FakeSimulator::at_rest(&[])));
+    let simulations = SimulationJobs::new(Arc::clone(&session), Arc::new(FakeSimulator::at_rest(&[])), |_| {});
     let renderer = Arc::new(LazyRenderer::default());
     let tools = AgentTools::new(Arc::clone(&session), jobs, Arc::new(simulations), renderer);
     let agent = Agent { tools, session };

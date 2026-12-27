@@ -4,9 +4,10 @@ use std::{collections::BTreeSet, sync::Arc};
 
 use allsmith_doc_model::{Command, Project};
 use allsmith_electronics_model::{Footprint, LibraryRef, Shelf, Symbol};
-use allsmith_part_library::{Entry, LibraryError, OwnPart, PartKind, PartSource, Query, SearchPage, ShapeError};
+use allsmith_kicad_format::{LeftOut, PartModel};
+use allsmith_part_library::{Entry, LibraryError, PartKind, PartSimulation, PartSource, Query, SearchPage, ShapeError};
 
-use crate::{Actor, ErrorCode, ProjectPart, Session, SessionError, model::not_found};
+use crate::{ErrorCode, SessionError};
 
 /// The library as one project sees it. A part that was described or taken from a file may be nowhere but in the
 /// project, and there it can have been corrected, so the project's copy of it counts (A245).
@@ -82,46 +83,36 @@ impl PartSource for ElectronicParts<'_> {
     fn shape(&self, name: &str) -> Result<Vec<u8>, ShapeError> {
         self.library.shape(name)
     }
+
+    /// What the library knows counts for the project's copy as well, as long as that still has the pins for it.
+    fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError> {
+        let found = self.library.simulation(symbol);
+        let Some(copy) = self.project.symbols.iter().find(|known| is_own(&known.source, symbol)) else { return found };
+        let mut found = match found {
+            Err(LibraryError::NotFound { .. }) => PartSimulation::default(),
+            found => found?,
+        };
+        if let Some((model, pin)) = found.model.as_ref().and_then(|model| Some((model, missing_pin(copy, model)?))) {
+            let what = format!("pin {pin} for the simulation model {}", model.model.name);
+            found.left_out.push(LeftOut { file: symbol.to_string(), what, count: 1, line: 0 });
+            found.model = None;
+        }
+        Ok(found)
+    }
+
+    fn kicad_model_file(&self, name: &str) -> Result<Vec<u8>, LibraryError> {
+        self.library.kicad_model_file(name)
+    }
 }
 
 fn is_own(source: &Option<LibraryRef>, name: &LibraryRef) -> bool {
     name.library == LibraryRef::OWN && source.as_ref() == Some(name)
 }
 
-impl Session {
-    /// Copies a part of the project into the user's own library, where agents replace nothing (D62). A symbol takes
-    /// its footprint along when nobody else could find that. Returns what is in the library now.
-    pub fn add_to_library(
-        &self,
-        actor: Actor,
-        part: ProjectPart,
-        replace: bool,
-    ) -> Result<Vec<LibraryRef>, SessionError> {
-        self.admission().check(actor)?;
-        if replace && actor == Actor::Agent {
-            return Err(SessionError::new(ErrorCode::NotAllowed, "only the user replaces parts of their own library"));
-        }
-        let project = &self.snapshot().project;
-        match part {
-            ProjectPart::Footprint { footprint: id } => {
-                let footprint = project.footprints.iter().find(|footprint| footprint.id == id);
-                let footprint = footprint.ok_or_else(|| not_found("footprint", id))?;
-                Ok(vec![self.library.add(OwnPart::Footprint(footprint), replace)?])
-            }
-            ProjectPart::Symbol { symbol: id } => {
-                let symbol = project.symbols.iter().find(|symbol| symbol.id == id);
-                let symbol = symbol.ok_or_else(|| not_found("symbol", id))?;
-                let own = symbol.footprint.as_ref().filter(|name| self.library.footprint(name).is_err());
-                let footprint =
-                    own.and_then(|name| project.footprints.iter().find(|known| is_own(&known.source, name)));
-                let mut added = vec![self.library.add(OwnPart::Symbol(symbol), replace)?];
-                if let Some(footprint) = footprint {
-                    added.push(self.library.add(OwnPart::Footprint(footprint), false)?);
-                }
-                Ok(added)
-            }
-        }
-    }
+/// One that the model needs and the symbol does not have.
+fn missing_pin<'m>(symbol: &Symbol, model: &'m PartModel) -> Option<&'m String> {
+    let numbers: BTreeSet<&String> = symbol.pins().map(|pin| &pin.number).collect();
+    model.copies.iter().flat_map(|copy| copy.values()).find(|number| !numbers.contains(number))
 }
 
 /// What brings new parts into the project. Everything that names them does so by their source, so a second part with

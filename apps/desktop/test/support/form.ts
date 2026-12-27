@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 
 import type { FakeBackend } from "../../src/dev/fakeBackend";
-import type { Command, Member, PartId, ShapeKind, ShapeRef } from "../../src/shared/contract";
+import type { Member, PartId, ShapeKind, ShapeRef } from "../../src/shared/contract";
 import { backend } from "../../src/shared/ipc/backend";
 import { clickShape } from "../../src/shared/state/selection";
 import { settle } from "./open";
@@ -44,10 +44,7 @@ export function holdBack(fake: FakeBackend, command: string, answer: (args: Args
 }
 
 /** Holds back the answers to changes, which are then accepted like any other. */
-export const holdBackChanges = (fake: FakeBackend) =>
-  holdBack(fake, "change_apply", ({ commands, label }) =>
-    fake.change("user", commands as Command[], (label as string | null) ?? undefined),
-  );
+export const holdBackChanges = (fake: FakeBackend) => holdBack(fake, "change_apply", (args) => fake.applyAsUser(args));
 
 /** An open sketch lies in front of the model, so a click on the model has to get past it. */
 function clickThroughSketch(): void {

@@ -20,6 +20,20 @@ pub fn rc_filter(agent: &mut Agent) -> Value {
     circuit
 }
 
+/// 10 kΩ from `VIN` to `OUT`, and as much from there to `GND`.
+pub fn halved(agent: &mut Agent) -> Value {
+    let circuit = agent.change("add_circuit", json!({ "name": "Divider" }))["circuit"].clone();
+    let resistor = |reference: &str| json!({ "symbol": "Device:R", "reference": reference, "value": "10k" });
+    let edits = json!([
+        { "type": "add_components", "components": [resistor("R1"), resistor("R2")] },
+        { "type": "connect", "net": "VIN", "pins": ["R1.1"] },
+        { "type": "connect", "net": "OUT", "pins": ["R1.2", "R2.1"] },
+        { "type": "connect", "net": "GND", "pins": ["R2.2"] },
+    ]);
+    agent.change("edit_circuit", json!({ "circuit": circuit, "edits": edits }));
+    circuit
+}
+
 /// This many resistors in a row from `VIN` to `N1`, `N2` and so on, with a capacitor from each of these nets to `GND`.
 pub fn ladder(agent: &mut Agent, steps: usize) -> Value {
     let circuit = agent.change("add_circuit", json!({ "name": "Ladder" }))["circuit"].clone();
@@ -46,7 +60,8 @@ pub fn in_steps(count: u32) -> Value {
     json!({ "sources": [supply()], "calculation": calculation })
 }
 
-fn supply() -> Value {
+/// 5 V at `VIN`.
+pub fn supply() -> Value {
     json!({ "name": "supply", "plus": { "net": "VIN" }, "gives": { "voltage": { "type": "constant", "value": 5 } } })
 }
 

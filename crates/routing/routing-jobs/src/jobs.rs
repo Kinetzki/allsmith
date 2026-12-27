@@ -41,7 +41,8 @@ pub struct RouteRequest {
 }
 
 impl RoutingJobs {
-    /// The listener hears of each round and of the end. It runs on the thread of the job and must return quickly.
+    /// The listener hears of each round and of the end, before anybody else does. It runs on the thread of the job, must
+    /// return quickly, and must not ask anything here.
     pub fn new(
         session: Arc<Session>,
         router: Arc<dyn Router>,

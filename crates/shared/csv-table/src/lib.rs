@@ -11,3 +11,24 @@ pub fn text(content: &str) -> String {
     let is_formula = matches!(first, Some('=' | '+' | '-' | '@' | '\u{FF1D}' | '\u{FF0B}' | '\u{FF0D}' | '\u{FF20}'));
     format!("\"{}{}\"", if is_formula { "'" } else { "" }, content.replace('"', "\"\""))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{row, text};
+
+    #[test]
+    fn a_text_stays_a_text_in_a_spreadsheet() {
+        for (content, cell) in [
+            ("OUT", "\"OUT\""),
+            ("", "\"\""),
+            ("a \"b\", c", "\"a \"\"b\"\", c\""),
+            ("=1+1", "\"'=1+1\""),
+            (" \t@SUM(A1)", "\"' \t@SUM(A1)\""),
+            ("\u{FF1D}1", "\"'\u{FF1D}1\""),
+            ("V(=1)", "\"V(=1)\""),
+        ] {
+            assert_eq!(text(content), cell);
+        }
+        assert_eq!(row(&[text("R1"), "4.7".into()]), "\"R1\",4.7\r\n");
+    }
+}

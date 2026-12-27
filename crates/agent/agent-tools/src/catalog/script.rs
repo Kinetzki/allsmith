@@ -159,7 +159,7 @@ mod tests {
         let router = FakeRouter::new(|_, _| Err(RouterError::Stopped));
         let jobs = Arc::new(RoutingJobs::new(Arc::clone(&session), Arc::new(router), |_| {}));
         let simulator = Arc::new(FakeSimulator::at_rest(&[]));
-        let simulations = Arc::new(SimulationJobs::new(Arc::clone(&session), simulator));
+        let simulations = Arc::new(SimulationJobs::new(Arc::clone(&session), simulator, |_| {}));
         AgentTools::new(session, jobs, simulations, Arc::new(LazyRenderer::default()))
     }
 

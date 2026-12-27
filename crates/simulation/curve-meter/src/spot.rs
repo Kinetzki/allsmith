@@ -44,10 +44,8 @@ impl Spot {
     }
 }
 
-/// The points from one place to another, beginning and ending exactly there. A curve that begins later begins with its
-/// first point, because the simulator does not record the moment of switching on. None when it ends earlier.
+/// The points from one place to another, beginning and ending exactly there. None when the curve does not reach that far.
 pub fn cut(places: &[f64], values: &[f64], [from, to]: [f64; 2], scale: Scale) -> Option<Vec<[f64; 2]>> {
-    let from = from.max(*places.first()?);
     let [start, end] = [from, to].map(|place| Spot::find(places, place, scale));
     let (start, end) = (start?.value(values), end?.value(values));
     let inner = places.partition_point(|place| *place <= from)..places.partition_point(|place| *place < to);

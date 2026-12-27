@@ -183,6 +183,9 @@ impl Fields {
             CircuitEdit::AddPage { .. }
             | CircuitEdit::SetPage { .. }
             | CircuitEdit::SetDetails { .. }
+            | CircuitEdit::SetSimulation { .. }
+            | CircuitEdit::SetTestSetup { .. }
+            | CircuitEdit::DeleteTestSetup { .. }
             | CircuitEdit::AcceptProblem { .. }
             | CircuitEdit::TakeBackAccepted { .. } => {}
         }

@@ -32,6 +32,7 @@ fn the_current_into_a_pin_goes_through_a_source_without_a_voltage() {
         "vp2 0 p2 dc 0",
         "c2 n1 p2 1e-6",
         "v1 n2 0 dc 5e0",
+        ".temp 2.7e1",
         ".save v(n1)",
         ".save v(n2)",
         ".save i(vp1)",

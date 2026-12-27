@@ -37,6 +37,9 @@ impl<T> Within for Result<T, DocError> {
 fn nested(outer: &str, error: DocError) -> DocError {
     match error {
         DocError::InvalidArgs { field, reason } => invalid(format!("{outer}.{field}"), reason),
+        DocError::SetupInvalid { field, reason } => {
+            DocError::SetupInvalid { field: format!("{outer}.{field}"), reason }
+        }
         other => other,
     }
 }

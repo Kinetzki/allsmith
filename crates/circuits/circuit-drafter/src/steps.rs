@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use allsmith_electronics_model::{Caption, Length, LibraryRef, NetName, PageId, Point, Size, Turn};
+use allsmith_electronics_model::{
+    Caption, Length, LibraryRef, NetName, PageId, Point, Size, TestSetup, TestSetupId, Turn,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -146,6 +148,35 @@ pub enum CircuitStep {
     Delete {
         items: Vec<ItemName>,
     },
+    /// Saves with the circuit how it is simulated.
+    SetTestSetup {
+        /// The one that it takes the place of. Without it, a new one is added.
+        #[serde(default)]
+        #[ts(optional)]
+        id: Option<TestSetupId>,
+        name: String,
+        setup: TestSetup,
+    },
+    DeleteTestSetup {
+        id: TestSetupId,
+    },
+    /// Takes the simulation model of the components away.
+    SetSimulation {
+        /// Each by its reference, such as `R1`, or its id.
+        components: Vec<String>,
+        simulation: WithoutModel,
+    },
+}
+
+/// How a component without a model is simulated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum WithoutModel {
+    /// Like a resistor, capacitor or inductor of this value.
+    ByValue,
+    /// Not at all, on purpose. Results do not count it as missing.
+    LeftOut,
 }
 
 /// What is left out comes from the symbol, or finds itself a free number and place.

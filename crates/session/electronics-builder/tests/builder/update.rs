@@ -5,8 +5,8 @@ use std::sync::Arc;
 use allsmith_doc_model::Project;
 use allsmith_electronics_builder::{ElectronicsState, SolveSketch, follow_and_update, update};
 use allsmith_electronics_model::{
-    Angle, Board, BoardOutline, Bounds, Component, CopperLayer, Layer, LayerDrawing, Length, LooseFootprint, LooseId,
-    Point, Presence, Shape, Side,
+    Angle, Board, BoardOutline, Bounds, Component, ComponentSimulation, CopperLayer, Layer, LayerDrawing, Length,
+    LooseFootprint, LooseId, Point, Presence, Shape, Side,
     testing::{Sample, track},
 };
 use allsmith_electronics_state::{BoardState, FootprintOwner, Outline, PlacedFootprint};
@@ -70,6 +70,12 @@ fn t_elbuild_01_only_what_a_change_touches_is_worked_out_again() {
     let mut project = untouched.clone();
     Arc::make_mut(&mut project.boards[1]).name = "Renamed".into();
     assert_eq!(kept(&update(&project, &before, NO_SKETCHES)), ([true; 3], [true, false]));
+
+    let mut project = untouched.clone();
+    let resistor = &mut Arc::make_mut(&mut project.circuits[0]).components[0];
+    Arc::make_mut(resistor).simulation = Some(ComponentSimulation::LeftOut);
+    let expected = ([false, true, true], [true; 2]);
+    assert_eq!(kept(&update(&project, &before, NO_SKETCHES)), expected, "a board has nothing to do with simulations");
 
     let mut project = untouched;
     let used = samples[1].footprint("R_0603").id;

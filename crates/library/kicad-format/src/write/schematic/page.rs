@@ -57,7 +57,7 @@ fn write_copies(lists: &mut Lists, standing: &[&Standing], names: &Names) {
             let keywords = words(lists, symbol.source.as_ref(), "");
             let name = names.symbol_in_library(symbol.id);
             lists.within(Grid::SYMBOL, |lists| {
-                SymbolBody { symbol, name, keywords: &keywords }.write(lists, &called);
+                SymbolBody { symbol, name, keywords: &keywords, simulation: &[] }.write(lists, &called);
             });
         }
     });

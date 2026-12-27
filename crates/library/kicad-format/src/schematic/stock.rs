@@ -23,7 +23,7 @@ pub(super) struct Stock<'a> {
 
 impl<'a> Stock<'a> {
     pub fn new() -> Self {
-        Self { shelf: Shelf::new(Catalog { symbols: &[], footprints: &[] }), known: BTreeMap::new() }
+        Self { shelf: Shelf::new(Catalog::default()), known: BTreeMap::new() }
     }
 
     pub fn symbol(&mut self, file: &'a SheetFile, placed: &'a PlacedSymbol) -> Result<Found<'a>, KicadError> {

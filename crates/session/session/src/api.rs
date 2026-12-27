@@ -9,9 +9,9 @@ use std::{
 use allsmith_circuit_drafter::CircuitStep;
 use allsmith_doc_model::{
     AssemblyId, BoardId, BodyId, CircuitId, Command, ComponentId, DrawingId, EntityId, FeatureId, FootprintId,
-    InstanceId, JointId, Member, ModelRef, PageId, PartId, Point2, Project, SymbolId, Transform,
+    InstanceId, JointId, Member, ModelRef, PageId, PartId, Point2, Project, SimulationModelId, SymbolId, Transform,
 };
-use allsmith_electronics_model::{Motion, Turn};
+use allsmith_electronics_model::{LibraryRef, Motion, Turn};
 use allsmith_flat_view::BoardView;
 use allsmith_kernel_proto::SketchPlane;
 use allsmith_kicad_format::LeftOut;
@@ -104,8 +104,29 @@ pub enum PartPicture {
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 #[ts(export)]
 pub enum ProjectPart {
-    Symbol { symbol: SymbolId },
-    Footprint { footprint: FootprintId },
+    Symbol {
+        symbol: SymbolId,
+    },
+    Footprint {
+        footprint: FootprintId,
+    },
+    /// Its symbol with its value, its footprint and its simulation model.
+    Component {
+        circuit: CircuitId,
+        component: ComponentId,
+    },
+}
+
+/// What has gone into the user's own library.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct AddedParts {
+    /// The part, and after it the footprint that it took along.
+    pub names: Vec<LibraryRef>,
+    /// The name of the simulation model that it took along (D78).
+    pub simulation_model: Option<String>,
+    /// It took none along, because the components with this symbol have different ones.
+    pub models_differ: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -118,6 +139,10 @@ pub struct ChangeOutcome {
     pub failures: Vec<FeatureFailure>,
     pub skipped: Vec<FeatureId>,
     pub warnings: Vec<Warning>,
+    /// Simulation models of a library that cannot be used. Their parts have come without one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<LeftOut>>")]
+    pub left_out: Vec<LeftOut>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
@@ -134,6 +159,7 @@ pub enum ChangedItem {
     Board(BoardId),
     Symbol(SymbolId),
     Footprint(FootprintId),
+    SimulationModel(SimulationModelId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -284,10 +310,12 @@ pub enum ExportFormat {
     Fabrication,
     /// A new folder with a project of KiCad 10.
     Kicad,
+    /// The numbers of a simulation. Those who have simulated know them, so they write it with `write_table`.
+    Csv,
 }
 
 /// STEP and STL take a model, PDF a drawing or a circuit, DXF a drawing, fabrication files a board. A project of KiCad
-/// gets the circuit and its board, whichever of them is named.
+/// gets the circuit and its board, whichever of them is named. None of them has a table.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", content = "id", rename_all = "snake_case")]
 #[ts(export)]

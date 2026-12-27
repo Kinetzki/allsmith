@@ -1,8 +1,13 @@
-use std::{sync::Arc, thread, time::Duration};
+use std::{
+    sync::{Arc, Mutex},
+    thread,
+    time::Duration,
+};
 
+use allsmith_doc_model::Command;
 use allsmith_electronics_model::{
-    Calculation, Measurand, Measurement, NetName, Place, Quantity, Reading, Signal, Source, Start, Supplied, TestSetup,
-    testing::Sample,
+    Calculation, CircuitEdit, Measurand, Measurement, NetName, Place, Quantity, Reading, Signal, Source, Start,
+    Supplied, TestSetup, testing::Sample,
 };
 use allsmith_ids::{CircuitId, JobId};
 use allsmith_part_library::testing::MemoryLibrary;
@@ -10,29 +15,27 @@ use allsmith_session::{
     Actor, ChangeRequest, HostMode, Session, SessionDeps, SessionError,
     testing::{FakeKernel, MemoryRepository, samples::electronics},
 };
-use allsmith_simulation_jobs::{JobState, SimulationJobs, SimulationReport, SimulationRequest};
-use allsmith_simulator_client::{Simulator, SimulatorError, testing::FakeSimulator};
+use allsmith_simulation_jobs::{JobState, Setup, SimulationJobs, SimulationReport, SimulationRequest};
+use allsmith_simulator_client::{Run, Simulator, SimulatorError, Stop};
 
 /// Long enough for everything that a test waits for.
 pub const SOON: Duration = Duration::from_secs(20);
 
-/// A project with 1 kΩ from `VIN` to `OUT`, 1 µF from there to `GND`, and a controller at `OUT`.
+/// A project with one circuit.
 pub struct Bench {
     pub session: Arc<Session>,
     pub circuit: CircuitId,
     pub jobs: SimulationJobs,
+    /// What the listener was told, in its order.
+    pub heard: Arc<Mutex<Vec<SimulationReport>>>,
 }
 
 impl Bench {
     pub fn new(simulator: Arc<dyn Simulator>) -> Self {
-        let sample = Sample::new().with("R", &["R1"]).with("C", &["C1"]).with("MCU", &["U1"]);
-        let mut sample = sample
-            .connect("VIN", &[("R1", "1")])
-            .connect("OUT", &[("R1", "2"), ("C1", "1"), ("U1", "3")])
-            .connect("GND", &[("C1", "2"), ("U1", "2")]);
-        for (component, value) in sample.circuit.components.iter_mut().zip(["1k", "1u", ""]) {
-            Arc::make_mut(component).value = value.into();
-        }
+        Self::with(sample(), simulator)
+    }
+
+    pub fn with(sample: Sample, simulator: Arc<dyn Simulator>) -> Self {
         let circuit = sample.circuit.id;
         let symbols = sample.symbols.iter().map(|symbol| (**symbol).clone());
         let library = MemoryLibrary::new(symbols, sample.footprints.iter().map(|footprint| (**footprint).clone()));
@@ -44,8 +47,11 @@ impl Bench {
         let session = Arc::new(Session::open(deps, HostMode::App).unwrap());
         let commands = electronics(&sample, sample.board());
         session.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None }).unwrap();
-        let jobs = SimulationJobs::new(Arc::clone(&session), simulator);
-        Self { session, circuit, jobs }
+        let heard = Arc::new(Mutex::default());
+        let news: Arc<Mutex<Vec<SimulationReport>>> = Arc::clone(&heard);
+        let listener = move |report: &SimulationReport| news.lock().unwrap().push(report.clone());
+        let jobs = SimulationJobs::new(Arc::clone(&session), simulator, listener);
+        Self { session, circuit, jobs, heard }
     }
 
     pub fn start(&self, setup: TestSetup) -> Result<SimulationReport, SessionError> {
@@ -53,7 +59,16 @@ impl Bench {
     }
 
     pub fn start_by(&self, actor: Actor, setup: TestSetup) -> Result<SimulationReport, SessionError> {
+        self.start_with(actor, Setup::Sent(setup.into()))
+    }
+
+    pub fn start_with(&self, actor: Actor, setup: Setup) -> Result<SimulationReport, SessionError> {
         self.jobs.start(SimulationRequest { actor, circuit: self.circuit, setup })
+    }
+
+    pub fn change(&self, edits: Vec<CircuitEdit>) {
+        let commands = vec![Command::EditCircuit { circuit: self.circuit, edits }];
+        self.session.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None }).unwrap();
     }
 
     pub fn wait(&self, job: JobId) -> SimulationReport {
@@ -72,14 +87,44 @@ impl Bench {
     }
 }
 
-/// Simulates until it is stopped.
-pub fn waiting() -> Arc<FakeSimulator> {
-    Arc::new(FakeSimulator::new(|_, stop| {
-        while !stop.is_set() {
-            thread::sleep(Duration::from_millis(5));
-        }
-        Err(SimulatorError::Stopped)
-    }))
+/// A simulator that takes its time, and writes down how long it might have taken at most.
+pub struct Slow {
+    answer: fn(&str) -> Run,
+    given: Mutex<Vec<Duration>>,
+}
+
+impl Slow {
+    /// For each run.
+    pub const NEEDS: Duration = Duration::from_millis(30);
+
+    pub fn new(answer: fn(&str) -> Run) -> Self {
+        Self { answer, given: Mutex::default() }
+    }
+
+    pub fn given(&self) -> Vec<Duration> {
+        self.given.lock().unwrap().clone()
+    }
+}
+
+impl Simulator for Slow {
+    fn run(&self, circuit: &str, longest: Duration, _: &Stop) -> Result<Run, SimulatorError> {
+        self.given.lock().unwrap().push(longest);
+        thread::sleep(Self::NEEDS);
+        Ok((self.answer)(circuit))
+    }
+}
+
+/// 1 kΩ from `VIN` to `OUT`, 1 µF from there to `GND`, and a controller at `OUT`.
+pub fn sample() -> Sample {
+    let sample = Sample::new().with("R", &["R1"]).with("C", &["C1"]).with("MCU", &["U1"]);
+    let mut sample = sample
+        .connect("VIN", &[("R1", "1")])
+        .connect("OUT", &[("R1", "2"), ("C1", "1"), ("U1", "3")])
+        .connect("GND", &[("C1", "2"), ("U1", "2")]);
+    for (component, value) in sample.circuit.components.iter_mut().zip(["1k", "1u", ""]) {
+        Arc::make_mut(component).value = value.into();
+    }
+    sample
 }
 
 pub fn quantity(value: f64) -> Quantity {
@@ -108,6 +153,7 @@ pub fn at_rest() -> TestSetup {
             at_least: None,
             at_most: None,
         }],
+        variation: None,
     }
 }
 

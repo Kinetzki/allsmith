@@ -34,6 +34,7 @@ pub(super) struct SheetSymbol {
     pub pins: Vec<SheetPin>,
     pub presence: Presence,
     pub is_fitted: bool,
+    pub is_simulated: bool,
     /// The numbers of its page, by the path of the sheet it stands on.
     pub numbers: Vec<(String, String)>,
 }
@@ -67,6 +68,7 @@ impl SheetSymbol {
             pins: Vec::new(),
             presence: Presence::default(),
             is_fitted: true,
+            is_simulated: true,
             numbers: Vec::new(),
         };
         let mut size = Point::ORIGIN;
@@ -78,11 +80,12 @@ impl SheetSymbol {
                 "in_bom" => sheet.presence.in_bill = item.yes()?,
                 "on_board" => sheet.presence.on_board = item.yes()?,
                 "dnp" => sheet.is_fitted = !item.yes()?,
+                "exclude_from_sim" => sheet.is_simulated = !item.yes()?,
                 "uuid" => sheet.id = item.id()?,
                 "property" => has_name |= sheet.read_property(&mut item, format, left_out)?,
                 "pin" => sheet.pins.push(SheetPin::read(&mut item, numbers, left_out)?),
                 "instances" => sheet.read_numbers(&mut item, left_out)?,
-                "exclude_from_sim" | "fields_autoplaced" | "stroke" | "fill" => {}
+                "fields_autoplaced" | "stroke" | "fill" => {}
                 _ => left_out.add_unknown(&item),
             }
         }

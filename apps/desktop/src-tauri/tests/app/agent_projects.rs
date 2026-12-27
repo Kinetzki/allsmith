@@ -26,6 +26,8 @@ use crate::{
     support::{Window, on_disk},
 };
 
+type Answers = Box<dyn FnOnce() -> bool + Send>;
+
 /// The app with a folder for projects of agents, two projects that were open before, and an agent on the port.
 struct Desk {
     window: Window,
@@ -36,7 +38,7 @@ struct Desk {
     /// What the user is in the middle of.
     busy_with: Arc<Mutex<Option<String>>>,
     /// Runs once before the window answers, and tells whether it answers at all.
-    before_answer: Arc<Mutex<Option<Box<dyn FnOnce() -> bool + Send>>>>,
+    before_answer: Arc<Mutex<Option<Answers>>>,
 }
 
 impl Desk {

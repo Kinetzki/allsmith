@@ -1,0 +1,73 @@
+{
+  "id": "61ccd622-9670-4ceb-87a1-4a28bb034374",
+  "name": "MCU",
+  "source": "Device:MCU",
+  "kind": "part",
+  "prefix": "U",
+  "value": "MCU",
+  "description": "",
+  "datasheet": "",
+  "footprint": null,
+  "presence": {
+    "on_board": true,
+    "in_bill": true,
+    "in_placement": true
+  },
+  "pin_labels": {
+    "numbers": true,
+    "names": true,
+    "name_offset": 0.508
+  },
+  "reference_text": {
+    "at": [
+      2.54,
+      1.27
+    ],
+    "angle": 0.0,
+    "style": {
+      "size": [
+        1.27,
+        1.27
+      ],
+      "pen": 0.1524,
+      "italic": false,
+      "horizontal": "center",
+      "vertical": "center"
+    },
+    "hidden": false
+  },
+  "value_text": {
+    "at": [
+      2.54,
+      -1.27
+    ],
+    "angle": 0.0,
+    "style": {
+      "size": [
+        1.27,
+        1.27
+      ],
+      "pen": 0.1524,
+      "italic": false,
+      "horizontal": "center",
+      "vertical": "center"
+    },
+    "hidden": false
+  },
+  "units": [
+    {
+      "name": "",
+      "pins": [
+        {"number": "1", "name": "VDD", "kind": "power_input", "shape": "line", "at": [0.0, 7.62], "turn": 270, "length": 1.27, "hidden": false},
+        {"number": "2", "name": "GND", "kind": "power_input", "shape": "line", "at": [-2.54, -7.62], "turn": 90, "length": 1.27, "hidden": false},
+        {"number": "3", "name": "SDA", "kind": "bidirectional", "shape": "line", "at": [-7.62, 2.54], "turn": 0, "length": 1.27, "hidden": false},
+        {"number": "4", "name": "SCL", "kind": "input", "shape": "line", "at": [-7.62, 0.0], "turn": 0, "length": 1.27, "hidden": false},
+        {"number": "5", "name": "GND", "kind": "power_input", "shape": "line", "at": [2.54, -7.62], "turn": 90, "length": 1.27, "hidden": false}
+      ],
+      "drawings": [
+        {"shape": {"type": "rectangle", "from": [-6.35, -6.35], "to": [6.35, 6.35]}, "width": 0.254, "fill": "body"}
+      ],
+      "texts": []
+    }
+  ]
+}

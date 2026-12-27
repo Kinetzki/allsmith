@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use allsmith_electronics_model::{Board, Catalog, Circuit, Footprint, Symbol};
+use allsmith_electronics_model::{Board, Catalog, Circuit, Footprint, SimulationModel, Symbol};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{Assembly, AssemblyId, BoardId, CircuitId, Drawing, DrawingId, Member, Part, PartId, lookup::member_name};
 
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// How lengths are shown and typed. Storage is always millimetres.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema, TS)]
@@ -46,6 +46,7 @@ pub struct Project {
     /// Copies that belong to the project (A147), like the footprints.
     pub symbols: Vec<Arc<Symbol>>,
     pub footprints: Vec<Arc<Footprint>>,
+    pub simulation_models: Vec<Arc<SimulationModel>>,
 }
 
 impl Project {
@@ -60,6 +61,7 @@ impl Project {
             boards: Vec::new(),
             symbols: Vec::new(),
             footprints: Vec::new(),
+            simulation_models: Vec::new(),
         }
     }
 
@@ -97,6 +99,6 @@ impl Project {
     }
 
     pub fn catalog(&self) -> Catalog<'_> {
-        Catalog { symbols: &self.symbols, footprints: &self.footprints }
+        Catalog { symbols: &self.symbols, footprints: &self.footprints, simulation_models: &self.simulation_models }
     }
 }

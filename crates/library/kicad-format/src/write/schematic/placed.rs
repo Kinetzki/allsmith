@@ -8,7 +8,8 @@ use super::{
     standing::{About, Standing},
 };
 use crate::{
-    escapes::{protected, written_field},
+    escapes::{protected, written_field, written_setting},
+    simulation::Fields,
     write::{
         ids::derived,
         list::Lists,
@@ -19,14 +20,14 @@ use crate::{
 
 impl Standing<'_> {
     pub fn write(&self, lists: &mut Lists, sheet: &Sheet, names: &Names) {
-        let About { presence, is_fitted, .. } = &*self.about;
+        let About { presence, is_fitted, is_out_of_simulation, .. } = &*self.about;
         let Presence { in_bill, on_board, in_placement } = *presence;
         lists.list("symbol", |lists| {
             lists.named("lib_id", &names.symbol(self.symbol.id));
             self.write_place(lists);
             lists.list("unit", |lists| lists.count(self.place.unit.into()));
             lists.list("body_style", |lists| lists.count(1));
-            lists.flag("exclude_from_sim", false);
+            lists.flag("exclude_from_sim", *is_out_of_simulation);
             lists.flag("in_bom", in_bill);
             lists.flag("on_board", on_board);
             lists.flag("in_pos_files", in_placement);
@@ -71,7 +72,8 @@ impl Standing<'_> {
         lists.page_field("Value", &written_field(&about.value), &value);
         lists.page_field("Footprint", &written_field(&about.footprint), &hidden);
         for (name, text) in &about.fields {
-            lists.page_field(&protected(name), &written_field(text), &hidden);
+            let text = if Fields::is_one(name) { written_setting(text) } else { written_field(text) };
+            lists.page_field(&protected(name), &text, &hidden);
         }
     }
 

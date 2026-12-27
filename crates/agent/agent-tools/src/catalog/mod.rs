@@ -21,6 +21,7 @@ pub mod routing;
 pub mod saving;
 pub mod script;
 pub mod simulation;
+pub mod simulation_models;
 pub mod sketches;
 pub mod topology;
 pub mod window;

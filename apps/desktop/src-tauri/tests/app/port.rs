@@ -18,6 +18,7 @@ use allsmith_desktop_lib::{
     settings::{PortChoice, SettingsFile},
 };
 use allsmith_mcp_test_client::PortClient;
+use allsmith_simulator_client::testing::FakeSimulator;
 use serde_json::{Value, json};
 use tauri::Manager;
 use tempfile::TempDir;
@@ -126,7 +127,7 @@ impl Desk {
             std::fs::copy(file(&self.window.disk), file(&disk)).unwrap();
         }
         self.window.call("agent_set_enabled", json!({ "enabled": false }));
-        Window::on(disk, on_disk(), no_router())
+        Window::on(disk, on_disk(), no_router(), FakeSimulator::endless())
     }
 }
 

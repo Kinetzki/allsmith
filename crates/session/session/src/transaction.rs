@@ -12,7 +12,7 @@ use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId};
 use crate::{
     Actor, Arranged, ChangeOutcome, ErrorCode, Session, SessionError, Snapshot,
     arranging::{Suggested, suggested},
-    drafting::drafted,
+    drafting::{Drafted, drafted},
     model::Model,
     problems::check_may_decide,
     published::{Position, Published, snapshot},
@@ -89,8 +89,8 @@ impl<'a> Transaction<'a> {
     /// Like `Session::draft`, as part of this transaction.
     pub fn draft(&mut self, circuit: CircuitId, steps: &[CircuitStep]) -> Result<ChangeOutcome, SessionError> {
         self.check_may_go_on()?;
-        let commands = drafted(&*self.session.library, self.model(), circuit, steps)?;
-        self.apply_any(commands)
+        let Drafted { commands, left_out } = drafted(&*self.session.library, self.model(), circuit, steps)?;
+        Ok(ChangeOutcome { left_out, ..self.apply_any(commands)? })
     }
 
     /// Like `Session::arrange`, as part of this transaction.

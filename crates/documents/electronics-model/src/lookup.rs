@@ -16,6 +16,8 @@ identified! {
     Symbol, SymbolId, "symbol";
     Board, BoardId, "board";
     Footprint, FootprintId, "footprint";
+    SimulationModel, SimulationModelId, "simulation model";
+    SavedSetup, TestSetupId, "test setup";
     LooseFootprint, LooseId, "footprint without a component";
     Track, TrackId, "track";
     Via, ViaId, "via";
@@ -24,11 +26,12 @@ identified! {
     BoardDrawing, MarkId, "drawing";
 }
 
-/// The project's symbols and footprints, which circuits and boards refer to.
-#[derive(Debug, Clone, Copy)]
+/// What circuits and boards refer to in their project.
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Catalog<'a> {
     pub symbols: &'a [Arc<Symbol>],
     pub footprints: &'a [Arc<Footprint>],
+    pub simulation_models: &'a [Arc<SimulationModel>],
 }
 
 impl<'a> Catalog<'a> {
@@ -38,5 +41,9 @@ impl<'a> Catalog<'a> {
 
     pub fn footprint(&self, id: FootprintId) -> Result<&'a Arc<Footprint>, DocError> {
         find(self.footprints, id)
+    }
+
+    pub fn simulation_model(&self, id: SimulationModelId) -> Result<&'a Arc<SimulationModel>, DocError> {
+        find(self.simulation_models, id)
     }
 }

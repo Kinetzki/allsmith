@@ -10,18 +10,22 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+allsmith-csv-table.workspace = true
 allsmith-curve-meter.workspace = true
 allsmith-curve-reader.workspace = true
 allsmith-deck-writer.workspace = true
 allsmith-doc-checks.workspace = true
 allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
 allsmith-ids.workspace = true
+allsmith-run-planner.workspace = true
 allsmith-session.workspace = true
 allsmith-simulation-state.workspace = true
 allsmith-simulator-client.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+ts-rs.workspace = true
 
 [dev-dependencies]
 allsmith-doc-model.workspace = true

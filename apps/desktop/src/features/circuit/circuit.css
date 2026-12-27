@@ -102,3 +102,70 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.ci-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ci-asking {
+  display: grid;
+  gap: var(--gap-2);
+}
+
+/* The names of what a data sheet says are longer than those of most fields. */
+.ci-asking :is(.ui-field, .ui-facts) {
+  grid-template-columns: 136px minmax(0, 1fr);
+}
+
+.ci-asking .ui-facts {
+  padding: 0;
+}
+
+.ci-asking h4 {
+  padding-top: var(--gap-1);
+  color: var(--text-muted);
+}
+
+.ci-long-list {
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+.ci-long-list thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-panel);
+}
+
+/* The dialog belongs to the details, whose tables have no room to spare. */
+.ci-asking .ci-long-list .ui-table :is(th, td) {
+  padding: 3px var(--gap-2);
+}
+
+.ci-pin-pairs {
+  table-layout: fixed;
+}
+
+.ci-another-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-2);
+  color: var(--text-faint);
+}
+
+.ci-notes {
+  max-height: 180px;
+  margin: 0;
+  padding: 6px var(--gap-2);
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font: 12px / 1.4 Consolas, monospace;
+  user-select: text;
+}

@@ -39,7 +39,7 @@ macro_rules! ids {
 
 ids!(PartId, FeatureId, EntityId, ConstraintId, AssemblyId, InstanceId, JointId, DrawingId, ViewId, DimensionId);
 
-ids!(CircuitId, PageId, ComponentId, WireId, LabelId, SupplyId, SymbolId);
+ids!(CircuitId, PageId, ComponentId, WireId, LabelId, SupplyId, SymbolId, SimulationModelId, TestSetupId);
 
 // `MarkId` belongs to a text or a drawn shape on a page or board.
 ids!(BoardId, FootprintId, LooseId, TrackId, ViaId, AreaId, MarkId);

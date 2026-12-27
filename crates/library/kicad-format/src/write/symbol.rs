@@ -27,6 +27,8 @@ pub(super) struct SymbolBody<'a> {
     /// In its library.
     pub name: &'a str,
     pub keywords: &'a str,
+    /// Names and texts of what KiCad's simulator gets to know.
+    pub simulation: &'a [(String, String)],
 }
 
 /// How many pins, drawings and texts at the beginning are the same in every unit. KiCad keeps those once for all.
@@ -71,6 +73,9 @@ impl SymbolBody<'_> {
             (DESCRIPTION, &symbol.description, &HIDDEN),
         ] {
             lists.symbol_field(name, &escapes::written_field(text), place);
+        }
+        for (name, text) in self.simulation {
+            lists.symbol_field(name, &escapes::written_setting(text), &HIDDEN);
         }
         if !self.keywords.is_empty() {
             lists.symbol_field("ki_keywords", &escapes::protected(self.keywords), &HIDDEN);

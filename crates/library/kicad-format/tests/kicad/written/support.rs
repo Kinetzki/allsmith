@@ -6,7 +6,9 @@ use allsmith_doc_model::Project;
 use allsmith_electronics_builder::{ElectronicsState, SolveSketch, adopt, update};
 use allsmith_electronics_model::{Board, Circuit, Footprint, Symbol, testing::Sample};
 use allsmith_electronics_state::{BoardState, CircuitState};
-use allsmith_kicad_format::{KicadProject, Reading, SavedProject, read_project, write_project};
+use allsmith_kicad_format::{
+    KicadProject, ModelPlace, Reading, SavedProject, read_project, testing::kicad, write_project,
+};
 
 /// Of parts that have none.
 const NO_SKETCHES: SolveSketch<'static> = &|_, _| Err("there is none".to_owned());
@@ -28,8 +30,11 @@ pub fn settled_with(sample: &Sample, footprints: Vec<Arc<Footprint>>, board: Boa
 }
 
 pub fn file<'a>(saved: &'a SavedProject, path: &str) -> Option<&'a str> {
-    let file = saved.files.iter().find(|file| file.path == path)?;
-    Some(std::str::from_utf8(&file.bytes).unwrap())
+    Some(std::str::from_utf8(bytes(saved, path)?).unwrap())
+}
+
+fn bytes<'a>(saved: &'a SavedProject, path: &str) -> Option<&'a [u8]> {
+    Some(&saved.files.iter().find(|file| file.path == path)?.bytes)
 }
 
 /// That of the files, which the name of the project became.
@@ -39,8 +44,14 @@ pub fn name(saved: &SavedProject) -> &str {
 }
 
 pub fn read_again(saved: &SavedProject) -> Reading<KicadProject> {
-    let read = |path: &str| Ok::<_, Infallible>(file(saved, path).map(|text| text.as_bytes().to_vec()));
-    read_project(name(saved), &read).unwrap()
+    let read = |path: &str| Ok::<_, Infallible>(bytes(saved, path).map(<[u8]>::to_vec));
+    let models = |place: ModelPlace<'_>| match place {
+        ModelPlace::Project(path) => {
+            bytes(saved, path).map(<[u8]>::to_vec).ok_or_else(|| "there is no such file".to_owned())
+        }
+        ModelPlace::KicadSymbols(_) => Err("a saved project has all of its models".to_owned()),
+    };
+    read_project(name(saved), &read, &models).unwrap()
 }
 
 /// What was left out, and how often.
@@ -70,19 +81,12 @@ pub struct Documents {
 }
 
 impl Documents {
-    fn new(
-        symbols: Vec<Arc<Symbol>>,
-        footprints: Vec<Arc<Footprint>>,
-        circuit: Arc<Circuit>,
-        board: Option<Arc<Board>>,
-    ) -> Self {
-        let mut project = Project::new("Sample");
-        project.symbols = symbols;
-        project.footprints.clone_from(&footprints);
-        project.circuits.push(Arc::clone(&circuit));
-        project.boards.extend(board.clone());
+    /// Of the parts and models of a project.
+    fn new(parts: Project, circuit: Arc<Circuit>, board: Option<Arc<Board>>) -> Self {
+        let circuits = vec![Arc::clone(&circuit)];
+        let project = Project { circuits, boards: board.iter().cloned().collect(), ..parts };
         let state = update(&project, &ElectronicsState::default(), NO_SKETCHES);
-        Self { footprints, circuit, state, board }
+        Self { footprints: project.footprints, circuit, state, board }
     }
 
     pub fn circuit(&self) -> Arc<CircuitState> {
@@ -103,23 +107,38 @@ impl Documents {
 /// With what the copper on the board is called in the circuit.
 impl From<KicadProject> for Documents {
     fn from(project: KicadProject) -> Self {
-        let KicadProject { circuit, board, symbols, footprints, pads, .. } = project;
+        let KicadProject { circuit, board, symbols, footprints, models, pads, .. } = project;
         let circuit = Arc::new(circuit.expect("the project has a schematic"));
         let symbols: Vec<Arc<Symbol>> = symbols.into_iter().map(Arc::new).collect();
         let by_id = symbols.iter().map(|symbol| (symbol.id, Arc::clone(symbol))).collect();
         let board = board.map(|board| Arc::new(adopt(&board, &pads, &circuit, &by_id).unwrap().0));
-        Self::new(symbols, footprints.into_iter().map(Arc::new).collect(), circuit, board)
+        let footprints = footprints.into_iter().map(Arc::new).collect();
+        let simulation_models = models.into_iter().map(Arc::new).collect();
+        Self::new(Project { symbols, footprints, simulation_models, ..Project::new("Sample") }, circuit, board)
     }
 }
 
 pub fn documents_of(sample: &Sample, board: Option<Board>) -> Documents {
-    let circuit = Arc::new(sample.circuit.clone());
-    Documents::new(sample.symbols.clone(), sample.footprints.clone(), circuit, board.map(Arc::new))
+    let Sample { symbols, footprints, simulation_models, circuit } = sample.clone();
+    let parts = Project { symbols, footprints, simulation_models, ..Project::new("Sample") };
+    Documents::new(parts, Arc::new(circuit), board.map(Arc::new))
 }
 
 /// The project that a file of KiCad belongs to.
 pub fn read_from(path: &Path) -> KicadProject {
+    read_some(path, |_| true)
+}
+
+/// The same with nothing but the files that are wanted.
+pub fn read_some(path: &Path, is_wanted: impl Fn(&str) -> bool) -> KicadProject {
     let folder = path.parent().unwrap();
-    let read = |file: &str| Ok::<_, Infallible>(fs::read(folder.join(file)).ok());
-    read_project(path.file_stem().unwrap().to_str().unwrap(), &read).unwrap().item
+    let read = |file: &str| Ok::<_, Infallible>(fs::read(folder.join(file)).ok().filter(|_| is_wanted(file)));
+    let models = |place: ModelPlace<'_>| {
+        let file = match place {
+            ModelPlace::Project(file) => folder.join(file),
+            ModelPlace::KicadSymbols(file) => kicad().join("share/kicad/symbols").join(file),
+        };
+        fs::read(file).map_err(|error| error.to_string())
+    };
+    read_project(path.file_stem().unwrap().to_str().unwrap(), &read, &models).unwrap().item
 }

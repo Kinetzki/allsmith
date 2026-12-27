@@ -4,7 +4,7 @@ mod reading;
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use allsmith_doc_model::{CircuitId, Command, ComponentId, PageId};
+use allsmith_doc_model::{CircuitId, Command, ComponentId, PageId, TestSetupId};
 use allsmith_electronics_model::{Circuit, Page};
 use allsmith_session::{CheckedItem, CircuitStep};
 use schemars::JsonSchema;
@@ -32,7 +32,7 @@ Changes a schematic by a list of `edits`, applied in order as one change or not 
 
 - `add_components` takes parts from the library, named as search_library shows them. What you leave out finds itself: \
 the reference gets the next free number, value and footprint come from the symbol, and there is a free place on a \
-page. The reply lists the new `components`.
+page. The reply lists the new `components`, and as `left_out` the simulation models of the library that cannot be used.
 - `connect` puts pins on a net by writing its name at each of them. No wires are needed, equal names are connected on \
 all pages. A pin is written as reference and number or name, such as R1.2 or U1.PB0. If several pins share the name, \
 as GND often does, use the numbers. `disconnect` takes the names away, `leave_open` marks pins that stay open on \
@@ -44,6 +44,8 @@ their nets. `place_text` moves or hides the reference or value of a component.
 - `add_page`, `change_page`, `delete_page`.
 - For people who read the pages: `add_wires`, `add_labels`, `add_supplies` with symbols such as power:GND, and \
 `add_texts`. `delete` takes away what get_circuit lists as `item`.
+- `set_test_setup` saves with the circuit what simulate_circuit takes, `delete_test_setup` deletes it. \
+`set_simulation` takes a simulation model away.
 
 Two resistors in series:
 edits: [{type: \"add_components\", components: [{symbol: \"Device:R\", reference: \"R1\", value: \"10k\", footprint: \
@@ -78,8 +80,7 @@ pub fn tools() -> Vec<Tool> {
 fn add_circuit(workspace: &mut dyn Workspace, arguments: AddCircuit) -> Outcome {
     let (id, page) = (CircuitId::new(), PageId::new());
     let pages = vec![Arc::new(Page::new(page, "Page 1"))];
-    let (components, accepted) = (Vec::new(), Vec::new());
-    let circuit = Arc::new(Circuit { id, name: arguments.name, pages, components, accepted });
+    let circuit = Arc::new(Circuit::new(id, arguments.name, pages));
     changes::apply(workspace, arguments.base_revision, vec![Command::AddCircuit { circuit }], |_| {
         vec![("circuit", json!(id)), ("page", json!(page))]
     })
@@ -90,6 +91,8 @@ fn edit_circuit(workspace: &mut dyn Workspace, arguments: EditCircuit) -> Outcom
     let before = workspace.view();
     let components = &before.circuit(circuit)?.circuit.components;
     let known: BTreeSet<ComponentId> = components.iter().map(|component| component.id).collect();
+    let setups: BTreeSet<TestSetupId> =
+        before.circuit(circuit)?.circuit.test_setups.iter().map(|setup| setup.id).collect();
     let earlier = Earlier::around(&before, CheckedItem::Circuit(circuit))?;
     let outcome = workspace.draft(base_revision, circuit, edits)?;
     let after = workspace.view();
@@ -99,6 +102,11 @@ fn edit_circuit(workspace: &mut dyn Workspace, arguments: EditCircuit) -> Outcom
     earlier.compare(&after, &outcome, &mut reply)?;
     let new = state.circuit.components.iter().filter(|component| !known.contains(&component.id));
     let new: Vec<Value> = new.map(|component| sheet.component(component)).collect();
+    let new_setups = state.circuit.test_setups.iter().filter(|setup| !setups.contains(&setup.id));
+    let new_setups: Vec<_> = new_setups.map(|setup| json!({ "id": setup.id, "name": setup.name })).collect();
+    if !new_setups.is_empty() {
+        reply["test_setups"] = json!(new_setups);
+    }
     if !new.is_empty() {
         pages::add(&mut reply, "components", new, 0);
     }

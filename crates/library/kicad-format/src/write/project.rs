@@ -51,7 +51,7 @@ pub(super) fn write(
         symbols.sort_by_key(|(name, _)| *name);
         add("sym-lib-table".to_owned(), (tables::symbols(project), LeftOuts::default()));
         let library = format!("{project}.kicad_sym");
-        let written = symbol_library(&library, &symbols, "");
+        let written = symbol_library(&library, &symbols, "", &[]);
         add(library, written);
     }
     if !footprints.is_empty() {

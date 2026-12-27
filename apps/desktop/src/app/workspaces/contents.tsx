@@ -38,5 +38,7 @@ export function contentsOf(snapshot: Snapshot, document: DocumentRef): Contents 
       const item = partCopyOf(project, document);
       return item && projectPartContents(project, item);
     }
+    case "simulation_model":
+      return undefined;
   }
 }

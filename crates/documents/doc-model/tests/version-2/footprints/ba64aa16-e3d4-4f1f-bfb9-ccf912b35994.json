@@ -1,0 +1,35 @@
+{
+  "id": "ba64aa16-e3d4-4f1f-bfb9-ccf912b35994",
+  "name": "R_0603",
+  "source": "Samples:R_0603",
+  "description": "",
+  "mount": "surface",
+  "presence": {
+    "on_board": true,
+    "in_bill": true,
+    "in_placement": true
+  },
+  "height": 0.45,
+  "models": [],
+  "reference_text": {
+    "layer": "F.SilkS",
+    "text": "${REFERENCE}",
+    "place": {"at": [0.0, 1.43], "angle": 0.0, "style": {"size": [1.0, 1.0], "pen": 0.15, "italic": false, "horizontal": "center", "vertical": "center"}, "hidden": false}
+  },
+  "value_text": {
+    "layer": "F.Fab",
+    "text": "${VALUE}",
+    "place": {"at": [0.0, -1.43], "angle": 0.0, "style": {"size": [1.0, 1.0], "pen": 0.15, "italic": false, "horizontal": "center", "vertical": "center"}, "hidden": false}
+  },
+  "pads": [
+    {"number": "1", "kind": "surface", "at": [-0.825, 0.0], "angle": 0.0, "shape": {"type": "rounded", "size": [0.8, 0.95], "radius": 0.2}, "offset": [0.0, 0.0], "hole": null, "layers": ["F.Cu", "F.Paste", "F.Mask"], "rules": {"clearance": null, "mask_margin": null, "paste_margin": null, "paste_ratio": null, "area": null, "spoke_width": null, "spoke_gap": null}},
+    {"number": "2", "kind": "surface", "at": [0.825, 0.0], "angle": 0.0, "shape": {"type": "rounded", "size": [0.8, 0.95], "radius": 0.2}, "offset": [0.0, 0.0], "hole": null, "layers": ["F.Cu", "F.Paste", "F.Mask"], "rules": {"clearance": null, "mask_margin": null, "paste_margin": null, "paste_ratio": null, "area": null, "spoke_width": null, "spoke_gap": null}}
+  ],
+  "drawings": [
+    {"layer": "F.CrtYd", "shape": {"type": "rectangle", "from": [-1.48, -0.73], "to": [1.48, 0.73]}, "width": 0.05, "filled": false},
+    {"layer": "F.Fab", "shape": {"type": "rectangle", "from": [-0.8, -0.412], "to": [0.8, 0.412]}, "width": 0.05, "filled": false}
+  ],
+  "texts": [],
+  "keepouts": [],
+  "net_ties": []
+}

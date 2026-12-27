@@ -1,6 +1,9 @@
 use allsmith_circuit_drafter::{DraftError, NewComponent};
 use allsmith_doc_model::Command;
-use allsmith_electronics_model::{testing::Sample, *};
+use allsmith_electronics_model::{
+    testing::{Sample, simulating::model_from_file},
+    *,
+};
 
 use crate::common::*;
 
@@ -10,13 +13,14 @@ fn with_footprint(symbol: &str, footprint: &str) -> NewComponent {
     NewComponent { footprint: Some(footprint.parse().unwrap()), ..part(symbol) }
 }
 
-/// Names of the symbols and footprints that the commands add, then how many edits there are.
+/// Names of the symbols, footprints and models that the commands add, then how many edits there are.
 fn added(commands: &[Command]) -> (Vec<&str>, usize) {
     let mut names = Vec::new();
     for command in commands {
         match command {
             Command::AddSymbol { symbol } => names.push(symbol.name.as_str()),
             Command::AddFootprint { footprint } => names.push(footprint.name.as_str()),
+            Command::AddSimulationModel { simulation_model } => names.push(simulation_model.name.as_str()),
             Command::EditCircuit { edits, .. } => return (names, edits.len()),
             other => panic!("{other:?} does not belong here"),
         }
@@ -56,6 +60,28 @@ fn another_content_under_the_same_name_becomes_a_second_copy() {
     bench.library.symbols[0].source = Some(LibraryRef::new("Other", "R"));
     let commands = bench.change(&[add([part("Other:R")])]);
     assert_eq!(added(&commands), (vec!["R_3"], 1), "the same content from somewhere else is not the same part");
+}
+
+#[test]
+fn t_session_44_a_new_component_gets_the_model_of_its_symbol_and_the_others_stay_as_they_are() {
+    let mut bench = Bench::empty();
+    bench.change(&[add([part("Device:R")])]);
+    let model = model_from_file("Real resistor", &["1", "2"], &["R1 1 2 1k"]);
+    let copies = vec![ModelCopy::from(["1", "2"].map(|pin| (pin.into(), pin.into())))];
+    bench.library.simulations.push(("Device:R".parse().unwrap(), model.clone(), copies.clone()));
+
+    let commands = bench.change(&[add([part("Device:R"), part("Device:C"), part("Device:R")])]);
+    assert_eq!(added(&commands), (vec!["C", "Real resistor"], 3));
+    let [used] = &bench.project.simulation_models[..] else { panic!("one model") };
+    assert_eq!((&used.name, &used.behavior), (&model.name, &model.behavior));
+    assert_ne!(used.id, model.id, "a copy is something of its own");
+    let given = Some(ComponentSimulation::Model { model: used.id, copies });
+    let simulations = ["R1", "R2", "C1", "R3"].map(|reference| bench.component(reference).simulation.clone());
+    assert_eq!(simulations, [None, given.clone(), None, given.clone()]);
+
+    let commands = bench.change(&[add([part("Device:R")])]);
+    assert_eq!(added(&commands), (vec![], 1), "what the project has is used again");
+    assert_eq!(bench.component("R4").simulation, given);
 }
 
 #[test]

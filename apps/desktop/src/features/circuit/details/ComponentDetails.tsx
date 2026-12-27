@@ -5,6 +5,7 @@ import { CheckProperty, Facts } from "../../../shared/ui";
 import { correct } from "../corrections";
 import { captionOf } from "../model/items";
 import type { OpenPage } from "../model/open";
+import { SimulationProperty } from "../simulation/SimulationProperty";
 import { CaptionProperty } from "./CaptionProperty";
 import { FieldList } from "./FieldList";
 import { FootprintProperty } from "./FootprintProperty";
@@ -34,6 +35,7 @@ export function ComponentDetails({ open, component, place }: ComponentDetailsPro
       <FootprintProperty open={open} components={[component]} />
       <Facts facts={[["Symbol", nameIn(open.project.symbols, symbol)]]} />
       <RestOfUnits open={open} component={component} />
+      <SimulationProperty open={open} component={component} />
       <div>
         <CheckProperty label="Fitted" value={fitted} send={(next) => set({ fitted: next })} />
         <CheckProperty label="On the board" value={presence.on_board} send={(next) => set({ on_board: next })} />

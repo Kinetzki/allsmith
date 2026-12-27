@@ -8,5 +8,6 @@ mod marks;
 mod models;
 mod pads;
 mod shortened;
+mod simulation;
 mod support;
 mod symbols;

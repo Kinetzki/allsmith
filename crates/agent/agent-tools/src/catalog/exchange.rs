@@ -2,20 +2,22 @@
 
 use std::{collections::BTreeSet, path::Path};
 
-use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, DrawingId, ModelRef, PartId};
+use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, DrawingId, JobId, ModelRef, PartId};
+use allsmith_electronics_model::{NetName, Quantity};
 use allsmith_session::{
     Actor, ExportFormat, ExportRequest, ExportTarget, ImportedParts, OpenedKicad, Snapshot, is_part_file,
 };
+use allsmith_simulation_jobs::TableRequest;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::assemblies::boxed;
+use super::{assemblies::boxed, simulation};
 use crate::{
     AgentTools, ToolOutput,
     changes::{self, to_json},
     checks::Earlier,
-    pages,
+    errors, pages,
     tool::{Outcome, Tool},
 };
 
@@ -47,8 +49,11 @@ Example: import_kicad {base_revision, path: \"vendor/blinker/blinker.kicad_pro\"
 const EXPORT_FILE: &str = "\
 Writes a file inside the project folder and returns its `path`. Formats: step and stl for a part or assembly, pdf for \
 a drawing or circuit, dxf for a drawing, fabrication for a board: one zip file with all that a manufacturer needs. The \
-file name has to end in .step or .stp, .stl, .pdf, .dxf or .zip to match. Relative paths start at the project folder. \
-An existing file is only replaced with `overwrite` true. This does not save the project.
+file name has to end in .step or .stp, .stl, .pdf, .dxf, .zip or .csv to match. Relative paths start at the project \
+folder. An existing file is only replaced with `overwrite` true. This does not save the project.
+
+Format csv writes the numbers of a simulation, whose `job` is the id of the item: a line for each point that was \
+calculated and a column for each curve. `curves` picks some of them, or a part.
 
 Format kicad writes a circuit and its board, whichever of them you name, as a project of KiCad 10. `path` names its new \
 folder, after which its files are called. The reply lists as `left_out` what KiCad has no place for. A folder with \
@@ -85,18 +90,22 @@ enum Exported {
     Drawing(DrawingId),
     Circuit(CircuitId),
     Board(BoardId),
+    Simulation(JobId),
 }
 
-impl From<Exported> for ExportTarget {
-    fn from(item: Exported) -> Self {
-        match item {
-            Exported::Part(id) => Self::Model(ModelRef::Part(id)),
-            Exported::Assembly(id) => Self::Model(ModelRef::Assembly(id)),
-            Exported::Drawing(id) => Self::Drawing(id),
-            Exported::Circuit(id) => Self::Circuit(id),
-            Exported::Board(id) => Self::Board(id),
-        }
-    }
+/// Everything that was recorded when both lists are empty.
+#[derive(Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ChosenCurves {
+    #[serde(default)]
+    nets: Vec<NetName>,
+    /// Pins such as `R1.1`.
+    #[serde(default)]
+    currents: Vec<String>,
+    /// Leaves out what comes before this time or frequency.
+    from: Option<Quantity>,
+    /// Leaves out what comes after this time or frequency.
+    to: Option<Quantity>,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -110,6 +119,9 @@ struct ExportFile {
     /// For fabrication.
     #[serde(default)]
     despite_problems: bool,
+    /// For csv.
+    #[serde(default)]
+    curves: ChosenCurves,
 }
 
 pub fn tools() -> Vec<Tool> {
@@ -171,15 +183,27 @@ fn features(snapshot: &Snapshot) -> impl Iterator<Item = (PartId, allsmith_doc_m
 }
 
 fn export_file(tools: &AgentTools, arguments: ExportFile) -> Outcome<ToolOutput> {
-    let ExportFile { item, format, path, overwrite, despite_problems } = arguments;
-    let written = tools.session().export(ExportRequest {
-        actor: Actor::Agent,
-        target: item.into(),
-        format,
-        path: path.into(),
-        overwrite,
-        despite_problems,
-    })?;
+    let ExportFile { item, format, path, overwrite, despite_problems, curves } = arguments;
+    let (session, actor) = (tools.session(), Actor::Agent);
+    let target = match item {
+        Exported::Part(id) => ExportTarget::Model(ModelRef::Part(id)),
+        Exported::Assembly(id) => ExportTarget::Model(ModelRef::Assembly(id)),
+        Exported::Drawing(id) => ExportTarget::Drawing(id),
+        Exported::Circuit(id) => ExportTarget::Circuit(id),
+        Exported::Board(id) => ExportTarget::Board(id),
+        Exported::Simulation(_) if format != ExportFormat::Csv => {
+            return Err(errors::invalid("a simulation is only exported as csv"));
+        }
+        Exported::Simulation(job) => {
+            let ChosenCurves { nets, currents, from, to } = curves;
+            let request = TableRequest { of: simulation::recorded(nets, currents), part: simulation::part(from, to) };
+            let table = tools.simulations().table(job, &request)?;
+            let path = session.write_table(actor, Path::new(&path), &table, overwrite)?;
+            return Ok(ToolOutput::Json { value: json!({ "path": path }) });
+        }
+    };
+    let path = path.into();
+    let written = session.export(ExportRequest { actor, target, format, path, overwrite, despite_problems })?;
     let mut value = json!({ "path": written.path });
     for (name, components) in [("unknown_heights", &written.unknown_heights), ("boxes", &written.boxes)] {
         if !components.is_empty() {

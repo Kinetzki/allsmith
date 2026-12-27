@@ -5,6 +5,7 @@ import type { CircuitId } from "./CircuitId";
 import type { DrawingId } from "./DrawingId";
 import type { FootprintId } from "./FootprintId";
 import type { PartId } from "./PartId";
+import type { SimulationModelId } from "./SimulationModelId";
 import type { SymbolId } from "./SymbolId";
 
-export type ChangedItem = { "type": "project" } | { "type": "part", "id": PartId } | { "type": "assembly", "id": AssemblyId } | { "type": "drawing", "id": DrawingId } | { "type": "circuit", "id": CircuitId } | { "type": "board", "id": BoardId } | { "type": "symbol", "id": SymbolId } | { "type": "footprint", "id": FootprintId };
+export type ChangedItem = { "type": "project" } | { "type": "part", "id": PartId } | { "type": "assembly", "id": AssemblyId } | { "type": "drawing", "id": DrawingId } | { "type": "circuit", "id": CircuitId } | { "type": "board", "id": BoardId } | { "type": "symbol", "id": SymbolId } | { "type": "footprint", "id": FootprintId } | { "type": "simulation_model", "id": SimulationModelId };

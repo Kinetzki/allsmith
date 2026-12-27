@@ -5,7 +5,7 @@ use allsmith_session::{AssemblyState, ChangeOutcome, SessionError, Snapshot};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::{ToolError, errors, labels::Labels, tool::Outcome, workspace::Workspace};
+use crate::{ToolError, errors, labels::Labels, pages, tool::Outcome, workspace::Workspace};
 
 /// Applies the commands and describes the result. `more` adds fields the tool knows about, and
 /// sees the project as it is afterwards.
@@ -72,6 +72,9 @@ pub fn describe(snapshot: &Snapshot, outcome: &ChangeOutcome, more: Vec<(&'stati
     reply.insert("problems".to_owned(), Value::Array(problems));
     if !outcome.warnings.is_empty() {
         reply.insert("warnings".to_owned(), to_json(&outcome.warnings)?);
+    }
+    if !outcome.left_out.is_empty() {
+        reply.insert("left_out".to_owned(), pages::first_of(&outcome.left_out)?);
     }
     Ok(Value::Object(reply))
 }

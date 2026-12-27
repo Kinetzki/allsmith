@@ -26,9 +26,11 @@ pub struct Packing {
 pub struct Problems(Vec<String>);
 
 /// The folder `symbols` holds each library as a file `.kicad_sym`, or as a folder `.kicad_symdir` with a file for each
-/// symbol. The folder `footprints` holds folders `.pretty`. Every single part is read, also in the form in which it lies
-/// in the packed library. The same input always makes the same file.
+/// symbol, and beside them files `.sp` with simulation models. The folder `footprints` holds folders `.pretty`. Every
+/// single part is read, also in the form in which it lies in the packed library. The same input always makes the same
+/// file.
 pub fn pack(symbols: &Path, footprints: &Path) -> Result<Packing, Problems> {
+    let model_files = symbols::model_files(symbols)?;
     let (symbols, footprints) = match (symbols::libraries(symbols), footprints::libraries(footprints)) {
         (Ok(symbols), Ok(footprints)) => (symbols, footprints),
         (Err(Problems(some)), Err(Problems(others))) => return Err(Problems([some, others].concat())),
@@ -39,7 +41,7 @@ pub fn pack(symbols: &Path, footprints: &Path) -> Result<Packing, Problems> {
         libraries: symbols.len() + footprints.len(),
         symbols: count(&symbols),
         footprints: count(&footprints),
-        file: write(symbols, footprints).map_err(Problems::one)?,
+        file: write(symbols, footprints, model_files).map_err(Problems::one)?,
     })
 }
 

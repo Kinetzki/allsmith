@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import { backend } from "../shared/ipc/backend";
 import { handleSessionEvent, session } from "../shared/state/session";
+import { hearOfSimulation } from "../shared/state/simulation";
 import { answerAgent } from "./agentQuestions";
 import { askBeforeClosing, followAgent, syncProject } from "./projects";
 import { takeRouterNews } from "./routerNews";
@@ -19,6 +20,7 @@ export function useBackendEvents(): void {
         }),
       ),
       backend.on.routing(takeRouterNews),
+      backend.on.simulation(hearOfSimulation),
       backend.on.agentAsks((asked) => void attempt(() => answerAgent(asked))),
       backend.on.projectSwitched(followAgent),
       backend.on.closeRequested(askBeforeClosing),

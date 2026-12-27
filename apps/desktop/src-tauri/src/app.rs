@@ -6,7 +6,7 @@ use tauri::{App, AppHandle, Builder, Context, Manager, RunEvent, Runtime, Window
 
 use crate::{
     agent_access, changes, dialogs, drawings, events, exchange, flat_scenes, library, meshes, project, queries,
-    routing, settings, snapshots,
+    routing, settings, simulation, snapshots,
     state::Desktop,
     window::{self, StandIn},
 };
@@ -74,6 +74,15 @@ pub fn build<R: Runtime>(
             settings::commands::settings_get,
             settings::commands::settings_set_theme,
             settings::commands::settings_usual_folder,
+            simulation::simulation_curves,
+            simulation::simulation_data_sheets,
+            simulation::simulation_export,
+            simulation::simulation_give_model,
+            simulation::simulation_open_models,
+            simulation::simulation_parts,
+            simulation::simulation_results,
+            simulation::simulation_start,
+            simulation::simulation_stop,
             snapshots::query_snapshot,
             window::window_close,
             window::window_is_asking,

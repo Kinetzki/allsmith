@@ -9,7 +9,7 @@ use allsmith_electronics_model::{
     PadKind, PadShape, Patch, Point, Shape, Side, check,
 };
 use allsmith_electronics_state::{BoardState, Outline, PlacedFootprint, PlacedPad};
-use allsmith_kicad_format::{KicadProject, Reading, read_project};
+use allsmith_kicad_format::{KicadProject, Reading, read_project, testing::no_models};
 
 use super::measured::{
     At, Count, Edges, MeasuredArea, MeasuredBoard, MeasuredFootprint, MeasuredPad, MeasuredVia, TrackLength, surface,
@@ -23,7 +23,7 @@ pub fn read(board: &Path) -> Reading<KicadProject> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     };
-    let read = read_project(name, &file).unwrap();
+    let read = read_project(name, &file, &no_models).unwrap();
     assert_fits_the_model(&read.item);
     read
 }

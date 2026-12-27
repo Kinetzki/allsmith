@@ -4,7 +4,10 @@ use allsmith_doc_model::{
     Command, DocError, Project, apply,
     files::{from_files, to_files},
 };
-use allsmith_electronics_model::{testing::Sample, *};
+use allsmith_electronics_model::{
+    testing::{Sample, simulating::models_from_values},
+    *,
+};
 
 use crate::common::electronic_project;
 
@@ -146,6 +149,45 @@ fn t_elec_08_a_symbol_or_footprint_in_use_names_its_users() {
     assert_eq!(by(Command::DeleteFootprint { footprint: project.footprints[0].id }), ["R1", "U1"]);
     let freed = apply(&project, &Command::DeleteSymbol { symbol: symbol("C") }).unwrap();
     assert_eq!(freed.symbols.len(), project.symbols.len() - 1);
+}
+
+#[test]
+fn t_elec_24_a_simulation_model_in_use_names_its_users() {
+    let project = electronic_project();
+    let (circuit, component) = (project.circuits[0].id, &project.circuits[0].components[0]);
+    let used = component.simulation_model().unwrap();
+    let delete = |project: &Project, simulation_model: SimulationModelId| {
+        apply(project, &Command::DeleteSimulationModel { simulation_model })
+    };
+    let expected = DocError::InUse { what: "simulation model", by: vec!["R1".into()] };
+    assert_eq!(delete(&project, used), Err(expected));
+    let free = vec![CircuitEdit::SetSimulation { components: vec![component.id], simulation: None }];
+    let freed = apply(&project, &Command::EditCircuit { circuit, edits: free }).unwrap();
+    let deleted = delete(&freed, used).unwrap();
+    assert_eq!(deleted.simulation_models.len(), project.simulation_models.len() - 1);
+    assert_eq!(delete(&deleted, used), Err(DocError::NotFound { what: "simulation model", id: used.to_string() }));
+}
+
+#[test]
+fn a_simulation_model_is_added_and_renamed_like_other_documents() {
+    let project = Project::new("Lamp");
+    let model = Arc::new(models_from_values().remove(0));
+    let add = Command::AddSimulationModel { simulation_model: model.clone() };
+    let added = apply(&project, &add).unwrap();
+    assert_eq!(added.simulation_models, std::slice::from_ref(&model));
+    assert!(matches!(apply(&added, &add), Err(DocError::InvalidArgs { field, .. }) if field == "simulation_model.id"));
+    let rename = |name: &str| Command::RenameSimulationModel { simulation_model: model.id, name: name.into() };
+    assert_eq!(apply(&added, &rename(" 1N4148 ")).unwrap().simulation_models[0].name, "1N4148");
+    assert!(apply(&added, &rename(" ")).is_err() && apply(&project, &rename("1N4148")).is_err());
+
+    let mut wrong = SimulationModel::clone(&model);
+    let Behavior::DataSheet(DataSheet::Diode { forward_current, .. }) = &mut wrong.behavior else {
+        panic!("{wrong:?}")
+    };
+    *forward_current = Quantity::try_from(0.0).unwrap();
+    let refused = apply(&project, &Command::AddSimulationModel { simulation_model: wrong.into() }).unwrap_err();
+    let DocError::InvalidArgs { field, .. } = &refused else { panic!("{refused}") };
+    assert_eq!(field, "simulation_model.behavior.forward_current");
 }
 
 #[test]

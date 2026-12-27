@@ -74,5 +74,6 @@ pub(crate) fn outcome(before: &Model, after: &Model, revision: u64, warnings: Ve
         failures: after.failures(),
         skipped: after.skipped(),
         warnings,
+        left_out: Vec::new(),
     }
 }

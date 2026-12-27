@@ -1,0 +1,10 @@
+[package]
+name = "allsmith-csv-table"
+description = "Writes tables for spreadsheets, with nothing in them that these would run."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

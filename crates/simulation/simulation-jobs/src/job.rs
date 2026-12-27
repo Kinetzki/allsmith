@@ -1,53 +1,45 @@
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-use allsmith_curve_meter::measure;
-use allsmith_curve_reader::{ReadError, no_solution, read};
-use allsmith_deck_writer::Deck;
 use allsmith_ids::JobId;
 use allsmith_session::{ErrorCode, SessionError};
-use allsmith_simulation_state::{Curves, Measured};
-use allsmith_simulator_client::{Simulator, SimulatorError, Stop};
-use serde_json::json;
+use allsmith_simulator_client::{Simulator, Stop};
 
-use crate::{JobState, SimulationReport, WhyStopped};
+use crate::{
+    JobState, SimulationReport, WhyStopped,
+    kept::Kept,
+    runs::{End, Work},
+};
 
-/// After this a simulation is given up. The time that it waits does not count (A323).
-const LONGEST: Duration = Duration::from_secs(600);
-/// Of the simulator's log, in an error.
-const LAST_LINES: usize = 8;
+/// Of the runs of a simulation. Many take only a few milliseconds.
+const NEWS_EVERY: Duration = Duration::from_millis(200);
+
+pub type Listener = Arc<dyn Fn(&SimulationReport) + Send + Sync>;
 
 pub struct Job {
     id: JobId,
     stop: Stop,
     report: Mutex<SimulationReport>,
     changed: Condvar,
+    listener: Listener,
     /// None until it is done, and again when newer ones need the room (A301).
-    curves: Mutex<Option<Arc<Curves>>>,
+    kept: Mutex<Option<Arc<Kept>>>,
 }
 
-/// What a job has to do.
-pub struct Work {
-    pub deck: Deck,
-    /// Called with the curves in place, before anybody hears of the end.
-    pub keep: Box<dyn Fn() + Send>,
-}
-
-type Result<T> = std::result::Result<T, NoResult>;
-
-enum NoResult {
-    Stopped(WhyStopped),
-    Failed(SessionError),
+pub struct Task {
+    pub work: Work,
+    /// Called when there is something to keep, before anybody hears of the end.
+    pub make_room: Box<dyn FnOnce() + Send>,
 }
 
 impl Job {
-    pub fn new(report: SimulationReport) -> Self {
+    pub fn new(report: SimulationReport, listener: Listener) -> Self {
         let id = report.job;
-        let (report, curves) = (Mutex::new(report), Mutex::default());
-        Self { id, stop: Stop::default(), report, changed: Condvar::new(), curves }
+        let (report, kept) = (Mutex::new(report), Mutex::default());
+        Self { id, stop: Stop::default(), report, changed: Condvar::new(), listener, kept }
     }
 
     pub fn id(&self) -> JobId {
@@ -58,8 +50,16 @@ impl Job {
         self.report.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub fn curves(&self) -> MutexGuard<'_, Option<Arc<Curves>>> {
-        self.curves.lock().unwrap_or_else(PoisonError::into_inner)
+    pub fn kept(&self) -> Option<Arc<Kept>> {
+        self.place_for_what_is_kept().clone()
+    }
+
+    pub fn forget(&self) {
+        *self.place_for_what_is_kept() = None;
+    }
+
+    fn place_for_what_is_kept(&self) -> MutexGuard<'_, Option<Arc<Kept>>> {
+        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn stop(&self) {
@@ -72,84 +72,56 @@ impl Job {
         waited.unwrap_or_else(PoisonError::into_inner).0.clone()
     }
 
-    pub fn begin(&self) {
-        self.report().state = JobState::Running;
+    pub fn enter(&self, state: JobState) {
+        self.change(|report| report.state = state);
     }
 
-    pub fn end_before_its_turn(&self) {
-        self.end(JobState::Stopped { why: WhyStopped::Asked });
-    }
-
-    fn end(&self, state: JobState) {
-        self.report().state = state;
+    /// The listener hears of it before anybody who waits.
+    fn change(&self, change: impl FnOnce(&mut SimulationReport)) {
+        let mut report = self.report();
+        change(&mut report);
+        (self.listener)(&report);
         self.changed.notify_all();
     }
 
-    pub fn run(&self, work: &Work, simulator: &dyn Simulator) {
-        self.begin();
+    pub fn end_before_its_turn(&self) {
+        self.enter(JobState::stopped(WhyStopped::Asked));
+    }
+
+    pub fn run(&self, task: Task, simulator: &dyn Simulator) {
+        if self.report().state == JobState::Waiting {
+            self.enter(JobState::Running);
+        }
+        let mut told = Instant::now();
+        let progress = |done, of| {
+            let mut report = self.report();
+            let Some(runs) = &mut report.runs else { return };
+            (runs.done, runs.of) = (done, of);
+            if told.elapsed() >= NEWS_EVERY {
+                told = Instant::now();
+                (self.listener)(&report);
+            }
+        };
         // Whoever waits for the end would wait forever otherwise.
-        let result = catch_unwind(AssertUnwindSafe(|| {
-            let (curves, measurements) = simulate(&work.deck, simulator, &self.stop)?;
-            *self.curves() = Some(Arc::new(curves));
-            (work.keep)();
-            Ok(measurements)
+        let end = catch_unwind(AssertUnwindSafe(|| {
+            let Task { work, make_room } = task;
+            let End { state, runs, kept } = work.carry_out(simulator, &self.stop, progress);
+            if let Some(kept) = kept {
+                *self.place_for_what_is_kept() = Some(Arc::new(kept));
+                make_room();
+            }
+            (state, runs)
         }));
-        self.end(match result {
-            Ok(Ok(measurements)) => JobState::Done { measurements },
-            Ok(Err(NoResult::Stopped(why))) => JobState::Stopped { why },
-            Ok(Err(NoResult::Failed(error))) => JobState::Failed { error },
-            Err(_) => {
-                tracing::error!("the simulation ended with a panic");
-                let error = SessionError::new(ErrorCode::Internal, "the simulation ended unexpectedly");
-                JobState::Failed { error }
+        let (state, runs) = end.unwrap_or_else(|_| {
+            tracing::error!("the simulation ended with a panic");
+            let error = SessionError::new(ErrorCode::Internal, "the simulation ended unexpectedly");
+            (JobState::Failed { error }, None)
+        });
+        self.change(|report| {
+            report.state = state;
+            if runs.is_some() {
+                report.runs = runs;
             }
         });
     }
-}
-
-fn simulate(deck: &Deck, simulator: &dyn Simulator, stop: &Stop) -> Result<(Curves, Vec<Measured>)> {
-    let Deck { text, names, basis, asked } = deck;
-    let run = simulator.run(text, LONGEST, stop).map_err(|error| {
-        let message = error.to_string();
-        match error {
-            SimulatorError::Stopped => NoResult::Stopped(WhyStopped::Asked),
-            SimulatorError::TooLate => NoResult::Stopped(WhyStopped::TookTooLong),
-            SimulatorError::Unavailable { .. } => {
-                NoResult::Failed(SessionError::new(ErrorCode::SimulatorUnavailable, message))
-            }
-            SimulatorError::Failed { log, .. } => NoResult::Failed(failed(message, &log)),
-        }
-    })?;
-    let gave_up = || {
-        tracing::error!(log = run.log, "the simulator gave up");
-        failed("the simulator gave up".to_owned(), &run.log)
-    };
-    let Some(result) = &run.result else {
-        return Err(NoResult::Failed(no_solution(&run.log, names).map_or_else(gave_up, unreadable)));
-    };
-    let curves = read(result, &run.log, names).map_err(|error| NoResult::Failed(unreadable(error)))?;
-    let measurements = measure(&curves, basis, asked);
-    Ok((curves, measurements))
-}
-
-fn unreadable(error: ReadError) -> SessionError {
-    let message = error.to_string();
-    match error {
-        ReadError::NoSolution { places, time } => {
-            let details = json!({ "places": places, "time": time });
-            SessionError::new(ErrorCode::NoSolution, message).with_details(details)
-        }
-        ReadError::Damaged { .. } => SessionError::new(ErrorCode::SimulatorFailed, message),
-    }
-}
-
-/// With the last lines that the simulator wrote.
-fn failed(message: String, log: &str) -> SessionError {
-    let error = SessionError::new(ErrorCode::SimulatorFailed, message);
-    let lines: Vec<&str> = log.lines().filter(|line| !line.trim().is_empty()).collect();
-    if lines.is_empty() {
-        return error;
-    }
-    let last = lines[lines.len().saturating_sub(LAST_LINES)..].join("\n");
-    error.with_details(json!({ "log": last }))
 }

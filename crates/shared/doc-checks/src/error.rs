@@ -5,6 +5,9 @@ pub enum DocError {
     /// `field` is a path such as `feature.kind.radius`.
     #[error("invalid value for {field}: {reason}")]
     InvalidArgs { field: String, reason: String },
+    /// The same, of something that stands around a circuit while it is simulated.
+    #[error("invalid value for {field}: {reason}")]
+    SetupInvalid { field: String, reason: String },
     #[error("{what} {id} does not exist")]
     NotFound { what: &'static str, id: String },
     #[error("the reference {reference} is already in use")]

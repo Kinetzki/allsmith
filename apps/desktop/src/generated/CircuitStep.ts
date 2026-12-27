@@ -11,7 +11,10 @@ import type { PageId } from "./PageId";
 import type { PinName } from "./PinName";
 import type { Point } from "./Point";
 import type { Size } from "./Size";
+import type { TestSetupId } from "./TestSetupId";
 import type { Turn } from "./Turn";
+import type { WithoutModel } from "./WithoutModel";
+import type { TestSetup } from "./simulation/TestSetup";
 
 /**
  * One step of a change to a schematic, in the words of people. Those of one change apply together or not at all, and
@@ -73,4 +76,12 @@ size?: Size, } | { "type": "change_page", page: PageId, name?: string, size?: Si
 /**
  * Each runs from point to point. It connects with its ends and corners, and where something ends on it.
  */
-wires: Array<Array<Point>>, } | { "type": "add_labels", page: PageId, labels: Array<NewLabel>, } | { "type": "add_supplies", page: PageId, supplies: Array<NewSupply>, } | { "type": "add_texts", page: PageId, texts: Array<NewText>, } | { "type": "delete", items: Array<ItemName>, };
+wires: Array<Array<Point>>, } | { "type": "add_labels", page: PageId, labels: Array<NewLabel>, } | { "type": "add_supplies", page: PageId, supplies: Array<NewSupply>, } | { "type": "add_texts", page: PageId, texts: Array<NewText>, } | { "type": "delete", items: Array<ItemName>, } | { "type": "set_test_setup", 
+/**
+ * The one that it takes the place of. Without it, a new one is added.
+ */
+id?: TestSetupId, name: string, setup: TestSetup, } | { "type": "delete_test_setup", id: TestSetupId, } | { "type": "set_simulation", 
+/**
+ * Each by its reference, such as `R1`, or its id.
+ */
+components: Array<string>, simulation: WithoutModel, };

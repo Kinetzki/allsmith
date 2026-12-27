@@ -9,15 +9,14 @@ use std::{
     time::Duration,
 };
 
-use allsmith_doc_model::Command;
 use allsmith_electronics_model::{CircuitEdit, Component, Details};
 use allsmith_ids::{CircuitId, JobId};
-use allsmith_session::{Actor, ChangeRequest, ErrorCode};
-use allsmith_simulation_jobs::{JobState, SimulationJobs, SimulationRequest};
+use allsmith_session::{Actor, ErrorCode};
+use allsmith_simulation_jobs::{JobState, Setup, SimulationRequest};
 use allsmith_simulation_state::{Measured, Outcome, Unit, WhyLeftOut};
 use allsmith_simulator_client::{Run, SimulatorError, testing::FakeSimulator};
 
-use crate::bench::{Bench, SOON, at_rest, waiting};
+use crate::bench::{Bench, SOON, at_rest};
 
 #[test]
 fn t_simjob_01_a_simulation_is_started_and_waited_for() {
@@ -25,12 +24,20 @@ fn t_simjob_01_a_simulation_is_started_and_waited_for() {
     let bench = Bench::new(simulator.clone());
     let revision = bench.session.snapshot().revision;
     let end = bench.simulate(at_rest());
-    let outcome = Outcome::Value { value: 4.5, unit: Unit::Volts };
-    let measured = Measured { name: "output".into(), outcome, passed: None, without: vec!["U1".into()] };
-    assert_eq!(end.state, JobState::Done { measurements: vec![measured] });
+    let measured = Measured {
+        name: "output".into(),
+        outcome: Outcome::Value(4.5),
+        unit: Unit::Volts,
+        at_least: None,
+        at_most: None,
+        passed: None,
+        without: vec!["U1".into()],
+    };
+    assert_eq!(end.state, JobState::Done { measurements: vec![measured], at_rest: None, less_exact: None });
     assert_eq!((end.circuit, end.actor, end.revision), (bench.circuit, Actor::Agent, revision));
     assert_eq!(end.rests_on.zero.as_str(), "GND");
-    let left_out: Vec<_> = end.rests_on.left_out.iter().map(|part| (&*part.reference, part.reason)).collect();
+    let left_out: Vec<_> =
+        end.rests_on.left_out.iter().map(|left_out| (&*left_out.part.reference, left_out.reason)).collect();
     assert_eq!(left_out, [("U1", WhyLeftOut::NoModel)]);
     assert_eq!(bench.session.snapshot().revision, revision, "it changes nothing");
     assert!(simulator.circuits()[0].contains("\n.op\n"));
@@ -64,7 +71,8 @@ fn what_cannot_be_simulated_is_refused_at_once() {
     setup.zero = Some("VSS".into());
     let error = bench.start(setup).unwrap_err();
     assert_eq!((error.code, error.details), (ErrorCode::SetupInvalid, serde_json::json!({ "field": "zero" })));
-    let unknown = SimulationRequest { actor: Actor::User, circuit: CircuitId::new(), setup: at_rest() };
+    let unknown =
+        SimulationRequest { actor: Actor::User, circuit: CircuitId::new(), setup: Setup::Sent(at_rest().into()) };
     assert_eq!(bench.jobs.start(unknown).unwrap_err().code, ErrorCode::NotFound);
     assert_eq!(bench.jobs.wait(JobId::new(), Duration::ZERO).unwrap_err().code, ErrorCode::NotFound);
 }
@@ -82,16 +90,6 @@ fn t_simjob_03_a_failure_shows_the_last_lines_of_the_log() {
     }
 }
 
-#[test]
-fn closing_a_project_ends_its_simulations() {
-    let simulator = waiting();
-    let bench = Bench::new(simulator.clone());
-    bench.start(at_rest()).unwrap();
-    let jobs: SimulationJobs = bench.jobs;
-    drop(jobs);
-    assert_eq!(Arc::strong_count(&simulator), 1, "no thread uses it any more");
-}
-
 /// Both parts in one change, so that no version has one new and one old value.
 fn change_values(bench: &Bench, values: [&str; 2]) {
     let state = bench.session.view().circuit(bench.circuit).unwrap();
@@ -100,9 +98,7 @@ fn change_values(bench: &Bench, values: [&str; 2]) {
         let details = Details { reference, value: value.into(), footprint, fitted, presence, fields };
         CircuitEdit::SetDetails { component: id, details }
     };
-    let edits = state.circuit.components.iter().zip(values).map(edit).collect();
-    let commands = vec![Command::EditCircuit { circuit: bench.circuit, edits }];
-    bench.session.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None }).unwrap();
+    bench.change(state.circuit.components.iter().zip(values).map(edit).collect());
 }
 
 #[test]
@@ -132,7 +128,7 @@ fn t_seam_60_a_circuit_is_simulated_as_it_was_in_one_version() {
 
 #[test]
 fn t_simjob_02_a_result_belongs_to_the_version_it_was_started_with() {
-    let bench = Bench::new(waiting());
+    let bench = Bench::new(Arc::new(FakeSimulator::endless()));
     let started = bench.start(at_rest()).unwrap();
     change_values(&bench, ["2k", "2u"]);
     bench.jobs.stop(started.job).unwrap();

@@ -82,6 +82,35 @@ fn t_tools_35_an_agent_adds_a_part_to_the_own_library_and_replaces_none_there() 
 }
 
 #[test]
+fn t_tools_35_a_component_goes_into_the_own_library_with_its_simulation_model() {
+    let bench = Bench::new();
+    let circuit = with_regulator(&bench);
+    let values = json!({
+        "kind": "linear_regulator", "output_voltage": 3.3, "dropout_voltage": 1.1, "output_current": 0.8, "supply_current": 0.005,
+    });
+    let model = json!({ "type": "data_sheet", "values": values });
+    bench.change("add_simulation_model", json!({ "circuit": circuit, "components": ["U1"], "model": model }));
+    let add = |reference: &str, circuit: &Value| {
+        bench.call("add_to_library", json!({ "kind": "component", "name": reference, "circuit": circuit }))
+    };
+    let added = |names: &[&str]| json!({ "added": names, "simulation_model": "LDO", "models_differ": false });
+    assert_eq!(add("u1", &Value::Null).unwrap(), added(&["Own:LDO", "Own:LDO"]), "with its own footprint");
+    assert_eq!(add("U1", &circuit).unwrap_err().code, "FILE_EXISTS");
+    assert_eq!(add("U7", &Value::Null).unwrap_err().code, "NOT_FOUND");
+
+    let other = bench.change("add_circuit", json!({ "name": "Charger" }))["circuit"].clone();
+    let part = json!({ "symbol": "Own:LDO", "reference": "U1", "value": "LDO-5" });
+    let edits = json!([{ "type": "add_components", "components": [part] }]);
+    bench.change("edit_circuit", json!({ "circuit": other, "edits": edits }));
+    let refused = add("U1", &Value::Null).unwrap_err();
+    assert_eq!(refused.code, "INVALID_ARGS");
+    for (name, id) in [("Supply", &circuit), ("Charger", &other)] {
+        assert!(refused.message.contains(&format!("{name} ({})", id.as_str().unwrap())), "{refused}");
+    }
+    assert_eq!(add("U1", &other).unwrap(), added(&["Own:LDO-5"]), "called like its value");
+}
+
+#[test]
 fn parts_of_the_project_are_found_like_those_of_the_library() {
     let bench = Bench::new();
     let search = |kind: &str| bench.call("search_library", json!({ "kind": kind, "text": "regulator ldo" })).unwrap();

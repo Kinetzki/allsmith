@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    Board, BoardEdit, Circuit, CircuitEdit, Footprint, FootprintEdit, Symbol, SymbolEdit,
+    Board, BoardEdit, Circuit, CircuitEdit, Footprint, FootprintEdit, SimulationModel, Symbol, SymbolEdit,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -9,8 +9,8 @@ use ts_rs::TS;
 
 use crate::{
     AssemblyId, BoardId, CircuitId, Dimension, DimensionId, DisplayUnits, DrawingId, DrawingView, Feature, FeatureId,
-    FeatureKind, FootprintId, Instance, InstanceId, Joint, JointId, PartId, Sheet, SketchEdit, SymbolId, TitleBlock,
-    Transform, ViewId,
+    FeatureKind, FootprintId, Instance, InstanceId, Joint, JointId, PartId, Sheet, SimulationModelId, SketchEdit,
+    SymbolId, TitleBlock, Transform, ViewId,
 };
 
 /// Every change to a project. Ids left out by the caller are generated while deserializing,
@@ -213,5 +213,16 @@ pub enum Command {
     },
     DeleteFootprint {
         footprint: FootprintId,
+    },
+
+    AddSimulationModel {
+        simulation_model: Arc<SimulationModel>,
+    },
+    RenameSimulationModel {
+        simulation_model: SimulationModelId,
+        name: String,
+    },
+    DeleteSimulationModel {
+        simulation_model: SimulationModelId,
     },
 }

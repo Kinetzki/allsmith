@@ -14,9 +14,12 @@ import type { PinUse } from "./PinUse";
 import type { Size } from "./Size";
 import type { Supply } from "./Supply";
 import type { SupplyId } from "./SupplyId";
+import type { TestSetupId } from "./TestSetupId";
 import type { UnitPlace } from "./UnitPlace";
 import type { Wire } from "./Wire";
 import type { WireId } from "./WireId";
+import type { ComponentSimulation } from "./simulation/ComponentSimulation";
+import type { SavedSetup } from "./simulation/SavedSetup";
 
 /**
  * One step in a schematic. Those of one change apply together or not at all.
@@ -25,4 +28,4 @@ export type CircuitEdit = { "type": "add_page", page: Page, } | { "type": "set_p
 /**
  * Whether another net may have the new name already. Both are one from then on (A118).
  */
-joins: boolean, } | { "type": "accept_problem", problem: AcceptedProblem, } | { "type": "take_back_accepted", rule: string, items: Array<string>, };
+joins: boolean, } | { "type": "set_simulation", components: Array<ComponentId>, simulation: ComponentSimulation | null, } | { "type": "set_test_setup", test_setup: SavedSetup, } | { "type": "delete_test_setup", test_setup: TestSetupId, } | { "type": "accept_problem", problem: AcceptedProblem, } | { "type": "take_back_accepted", rule: string, items: Array<string>, };

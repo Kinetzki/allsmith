@@ -1,8 +1,8 @@
-use allsmith_electronics_model::{Board, BoardOutline, Circuit, Footprint, Symbol, check};
+use allsmith_electronics_model::{Board, BoardOutline, Circuit, Component, Footprint, SimulationModel, Symbol, check};
 
 use super::values::{Check, Within, ensure, invalid, unused_id};
 use crate::{
-    DocError, FeatureKind, FootprintId, Project, SymbolId,
+    DocError, FeatureKind, FootprintId, Project, SimulationModelId, SymbolId,
     lookup::{find, not_found},
 };
 
@@ -43,27 +43,34 @@ pub(super) fn new_footprint(project: &Project, footprint: &Footprint) -> Check {
     check::footprint(footprint)
 }
 
+pub(super) fn new_simulation_model(project: &Project, model: &SimulationModel) -> Check {
+    unused_id("id", &project.simulation_models, model.id)?;
+    check::simulation_model(model)
+}
+
 pub(super) fn unused_symbol(project: &Project, id: SymbolId) -> Check {
     find(&project.symbols, id)?;
-    let components = project.circuits.iter().flat_map(|circuit| &circuit.components);
     let pages = project.circuits.iter().flat_map(|circuit| &circuit.pages);
     let supplies = pages.flat_map(|page| &page.supplies).filter(|supply| supply.symbol == id);
-    let by = components
-        .filter(|component| component.symbol == id)
-        .map(|component| component.reference.clone())
-        .chain(supplies.map(|supply| supply.net.to_string()));
-    not_in_use("symbol", by)
+    let by = components_with(project, |component| component.symbol == id);
+    not_in_use("symbol", by.chain(supplies.map(|supply| supply.net.to_string())))
 }
 
 pub(super) fn unused_footprint(project: &Project, id: FootprintId) -> Check {
     find(&project.footprints, id)?;
-    let components = project.circuits.iter().flat_map(|circuit| &circuit.components);
     let loose = project.boards.iter().flat_map(|board| &board.loose).filter(|loose| loose.footprint == id);
-    let by = components
-        .filter(|component| component.footprint == Some(id))
-        .map(|component| component.reference.clone())
-        .chain(loose.map(|loose| loose.reference.clone()));
-    not_in_use("footprint", by)
+    let by = components_with(project, |component| component.footprint == Some(id));
+    not_in_use("footprint", by.chain(loose.map(|loose| loose.reference.clone())))
+}
+
+pub(super) fn unused_simulation_model(project: &Project, id: SimulationModelId) -> Check {
+    find(&project.simulation_models, id)?;
+    not_in_use("simulation model", components_with(project, |component| component.simulation_model() == Some(id)))
+}
+
+fn components_with(project: &Project, uses: impl Fn(&Component) -> bool) -> impl Iterator<Item = String> {
+    let components = project.circuits.iter().flat_map(|circuit| &circuit.components);
+    components.filter(move |component| uses(component)).map(|component| component.reference.clone())
 }
 
 /// Enough to find them. A project can hold thousands.

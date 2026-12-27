@@ -1,21 +1,27 @@
 //! What stands around a circuit while it is simulated, and what is asked of it (D72).
 
 mod measurements;
+mod saved;
 mod sources;
+mod variation;
 
 use std::{collections::BTreeSet, fmt};
 
 use allsmith_doc_checks::{Check, Within, ensure, name};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 pub use measurements::{Measurand, Measurement, Reading, TimeSpan, Towards};
+pub use saved::{SavedSetup, ShownCurve};
 pub use sources::{Demand, Load, Signal, Source, Supplied};
+pub use variation::{Series, Swept, Tolerances, Variation, Way};
 
 use crate::{NetName, Quantity, check::net};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
+#[ts(export, export_to = "simulation/")]
 pub struct TestSetup {
     /// The net that counts as 0 V. When left out, it is `GND`, or the only net with a ground symbol.
     #[serde(default)]
@@ -31,11 +37,15 @@ pub struct TestSetup {
     pub currents: Vec<String>,
     #[serde(default)]
     pub measurements: Vec<Measurement>,
+    /// More than one calculation, each with something else in it.
+    #[serde(default)]
+    pub variation: Option<Variation>,
 }
 
 /// Where a source, a load or a measurement is connected.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "simulation/")]
 pub enum Place {
     /// Its name, such as `VIN`.
     Net(NetName),
@@ -43,8 +53,9 @@ pub enum Place {
     Pin(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export, export_to = "simulation/")]
 pub enum Calculation {
     /// The voltages once nothing changes any more.
     AtRest,
@@ -73,13 +84,14 @@ fn usual_points() -> u16 {
     20
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "simulation/")]
 pub enum Start {
     /// With everything as it is after a long time.
     #[default]
     AtRest,
-    /// With everything at 0 V, as when it is switched on.
+    /// With everything at 0 V, as when it is switched on. An oscillator may need this to begin.
     FromZero,
 }
 
@@ -105,7 +117,7 @@ impl TestSetup {
             let checked = unique(&mut names, &measurement.name).and_then(|()| measurement.check(&self.calculation));
             checked.within_item("measurements", index)?;
         }
-        Ok(())
+        self.variation.as_ref().map_or(Ok(()), |variation| variation.check(&self.sources)).within("variation")
     }
 }
 

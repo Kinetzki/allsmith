@@ -22,6 +22,9 @@ export type ElectronicsCommand = Of<
   | "add_footprint"
   | "edit_footprint"
   | "delete_footprint"
+  | "add_simulation_model"
+  | "rename_simulation_model"
+  | "delete_simulation_model"
 >;
 
 /** Changes circuits, boards and what they use. Returns everything that looks different afterwards. */
@@ -80,6 +83,15 @@ export function changeElectronics(project: Project, command: ElectronicsCommand)
     case "delete_footprint":
       project.footprints = without(project.footprints, command.footprint);
       return [{ type: "footprint", id: command.footprint }];
+    case "add_simulation_model":
+      project.simulation_models.push(command.simulation_model);
+      return [{ type: "simulation_model", id: command.simulation_model.id }];
+    case "rename_simulation_model":
+      find(project.simulation_models, command.simulation_model).name = command.name;
+      return [{ type: "simulation_model", id: command.simulation_model }];
+    case "delete_simulation_model":
+      project.simulation_models = without(project.simulation_models, command.simulation_model);
+      return [{ type: "simulation_model", id: command.simulation_model }];
   }
 }
 

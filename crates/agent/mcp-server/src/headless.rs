@@ -45,7 +45,7 @@ pub fn open(folder: &Path, log: Arc<RecentLog>) -> Result<AgentTools, ToolError>
     let deps = SessionDeps { kernel: Arc::new(kernel), repository: Arc::new(repository), library };
     let session = Arc::new(Session::open(deps, HostMode::Headless)?);
     let jobs = RoutingJobs::new(Arc::clone(&session), Arc::new(router), |_| {});
-    let simulations = SimulationJobs::new(Arc::clone(&session), Arc::new(simulator));
+    let simulations = SimulationJobs::new(Arc::clone(&session), Arc::new(simulator), |_| {});
     let renderer = Arc::new(LazyRenderer::default());
     let host = Server { folder: folder.to_owned(), log };
     Ok(AgentTools::new(session, Arc::new(jobs), Arc::new(simulations), renderer).with_host(Arc::new(host)))

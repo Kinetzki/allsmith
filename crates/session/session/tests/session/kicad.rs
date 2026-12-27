@@ -3,7 +3,7 @@
 use std::{path::Path, sync::Arc};
 
 use allsmith_doc_model::Command;
-use allsmith_electronics_model::{Circuit, Footprint, LibraryRef, testing::chip};
+use allsmith_electronics_model::{Circuit, ComponentSimulation, Footprint, LibraryRef, testing::chip};
 use allsmith_kicad_format::{Difference, testing};
 use allsmith_project_store::FolderRepository;
 use allsmith_session::{
@@ -193,4 +193,61 @@ fn t_seam_35_a_demo_project_arrives_as_one_change() {
     assert!(session.snapshot().project.circuits.is_empty() && session.snapshot().project.footprints.is_empty());
     drop(session);
     assert_eq!(open_folder().snapshot().project, snapshot.project);
+}
+
+/// The sample with a file of models, of which `fields` give one to each of its components.
+fn rig_with_models(fields: &[(&str, &str, &str)]) -> Rig {
+    let rig = rig();
+    rig.repository.add_external("vendor/blinker/parts.lib", PARTS);
+    let (_, sheet) = testing::BLINKER.into_iter().find(|(path, _)| *path == "blinker.kicad_sch").unwrap();
+    let sheet = fields.iter().fold(sheet.to_owned(), |sheet, (reference, model, pins)| {
+        let field = |name: &str, value: &str| format!("(property \"{name}\" \"{value}\" (at 0 0 0))\n\t\t");
+        let given = [("Sim.Library", "parts.lib"), ("Sim.Name", model), ("Sim.Pins", pins)];
+        let given: String = given.iter().map(|(name, value)| field(name, value)).collect();
+        let place = format!("(property \"Reference\" \"{reference}\"");
+        assert_eq!(sheet.matches(&place).count(), 1, "{reference}");
+        sheet.replace(&place, &format!("{given}{place}"))
+    });
+    rig.repository.add_external("vendor/blinker/blinker.kicad_sch", sheet);
+    rig
+}
+
+const PARTS: &str = "\
+.subckt GOOD A K
+D1 A K DG
+.model DG D
+.ends
+.subckt BAD A K
+D1 A K DB
+.model DB D
+U1 A K DB
+.ends
+";
+
+#[test]
+fn t_session_44_of_a_kicad_project_only_the_model_that_is_refused_is_missing() {
+    let plain = open(&rig()).unwrap();
+    for (model, pins, reason) in [
+        ("BAD", "1=K 2=A", "BAD cannot be used: line 8, `U1 A K DB`: digital parts are not supported"),
+        ("GOOD", "1=K 2=X", "GOOD: the model has no pin `X`"),
+    ] {
+        let rig = rig_with_models(&[("R1", "GOOD", "1=A 2=K"), ("D1", model, pins)]);
+        let opened = open(&rig).unwrap();
+        let project = rig.session.snapshot().project.clone();
+        let circuit = project.circuit(opened.circuit.unwrap()).unwrap();
+        assert_eq!(circuit.components.len(), 3);
+        assert!(opened.board.is_some());
+        assert_eq!(opened.differences.len(), plain.differences.len());
+
+        let simulation = |reference: &str| circuit.by_reference(reference).unwrap().simulation.clone();
+        let [copy] = &project.simulation_models[..] else { panic!("one model: {:?}", project.simulation_models) };
+        let Some(ComponentSimulation::Model { model: given, copies }) = simulation("R1") else { panic!("no model") };
+        assert_eq!((given, copy.name.as_str()), (copy.id, "GOOD"));
+        assert_eq!(copies, [[("A", "1"), ("K", "2")].map(|(pin, number)| (pin.to_owned(), number.to_owned())).into()]);
+        assert_eq!(simulation("D1"), None, "{model}");
+
+        let listed = opened.left_out.iter().filter(|item| item.what.contains("model"));
+        let listed: Vec<_> = listed.map(|item| (item.file.as_str(), item.what.clone(), item.count)).collect();
+        assert_eq!(listed, [("blinker.kicad_sch", format!("simulation models: parts.lib: {reason}"), 1)]);
+    }
 }

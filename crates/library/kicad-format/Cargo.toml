@@ -16,6 +16,8 @@ testing = []
 [dependencies]
 allsmith-electronics-model.workspace = true
 allsmith-electronics-state.workspace = true
+allsmith-model-maker.workspace = true
+allsmith-model-reader.workspace = true
 regex.workspace = true
 schemars.workspace = true
 serde.workspace = true

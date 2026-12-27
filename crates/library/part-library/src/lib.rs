@@ -16,4 +16,4 @@ pub use folders::Folders;
 pub use library::{PartLibrary, Places};
 pub use own::{OwnState, SkippedFile};
 pub use shapes::{KicadShapes, ShapeError};
-pub use source::{Entry, Library, LibraryError, OwnPart, PartKind, PartSource, Query, SearchPage};
+pub use source::{Entry, Library, LibraryError, OwnPart, PartKind, PartSimulation, PartSource, Query, SearchPage};

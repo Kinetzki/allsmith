@@ -9,7 +9,9 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, DrawingId, FootprintId, PartId, Project, SymbolId};
+use allsmith_doc_model::{
+    AssemblyId, BoardId, CircuitId, DrawingId, FootprintId, PartId, Project, SimulationModelId, SymbolId,
+};
 use allsmith_session::{SessionError, Snapshot};
 use serde::Serialize;
 use tauri::State;
@@ -36,6 +38,7 @@ pub struct DocumentIds {
     pub boards: Vec<BoardId>,
     pub symbols: Vec<SymbolId>,
     pub footprints: Vec<FootprintId>,
+    pub simulation_models: Vec<SimulationModelId>,
 }
 
 /// The version of one open project that the web view got last.
@@ -61,8 +64,20 @@ fn difference(now: &Snapshot, before: Option<&Snapshot>) -> SnapshotUpdate {
     let (board_ids, boards) = split(&new.boards, &old.boards, |board| board.id, Arc::ptr_eq);
     let (symbol_ids, symbols) = split(&new.symbols, &old.symbols, |symbol| symbol.id, Arc::ptr_eq);
     let (footprint_ids, footprints) = split(&new.footprints, &old.footprints, |footprint| footprint.id, Arc::ptr_eq);
-    let (name, units) = (new.name.clone(), new.units);
-    let project = Project { name, units, parts, assemblies, drawings, circuits, boards, symbols, footprints };
+    let (simulation_model_ids, simulation_models) =
+        split(&new.simulation_models, &old.simulation_models, |model| model.id, Arc::ptr_eq);
+    let project = Project {
+        name: new.name.clone(),
+        units: new.units,
+        parts,
+        assemblies,
+        drawings,
+        circuits,
+        boards,
+        symbols,
+        footprints,
+        simulation_models,
+    };
     SnapshotUpdate {
         snapshot: Snapshot {
             revision: now.revision,
@@ -82,6 +97,7 @@ fn difference(now: &Snapshot, before: Option<&Snapshot>) -> SnapshotUpdate {
             boards: board_ids,
             symbols: symbol_ids,
             footprints: footprint_ids,
+            simulation_models: simulation_model_ids,
         },
     }
 }

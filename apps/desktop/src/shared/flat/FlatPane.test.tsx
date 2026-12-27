@@ -30,6 +30,36 @@ describe("the camera", () => {
   });
 
   it.each([
+    ["the wheel", () => fireEvent.wheel(picture(), { deltaY: -200, clientX: 300, clientY: 150 })],
+    ["an arrow key", () => fireEvent.keyDown(picture(), { key: "ArrowLeft" })],
+    ["a look at a component", () => act(() => showItems(["wire:a"], { at: [10, 10], radius: 5 }))],
+  ])("T-SHELL-12 keeps all of a page in view in a pane of another size, until it is moved by %s", async (_, move) => {
+    let report = () => {};
+    class Observer {
+      observe() {}
+      disconnect() {}
+      constructor(callback: () => void) {
+        report = callback;
+      }
+    }
+    vi.stubGlobal("ResizeObserver", Observer);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(800);
+    const height = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(600);
+    const { renderer } = await show();
+    const afterResizing = (to: number) => {
+      const before = renderer.names().length;
+      height.mockReturnValue(to);
+      report();
+      return renderer.names().slice(before);
+    };
+    expect(afterResizing(300)).toEqual(["resize", "fit"]);
+    move();
+    expect(afterResizing(400)).toEqual(["resize"]);
+    fireEvent.keyDown(picture(), { key: "f" });
+    expect(afterResizing(500)).toEqual(["resize", "fit"]);
+  });
+
+  it.each([
     ["the right button", { button: 2 }],
     ["the middle button", { button: 1 }],
     ["Shift", { button: 0, shiftKey: true }],

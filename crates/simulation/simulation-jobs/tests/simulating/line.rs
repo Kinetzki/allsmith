@@ -14,9 +14,9 @@ use allsmith_simulator_client::{
     testing::{FakeSimulator, at_rest as volts_at_rest},
 };
 
-use crate::bench::{Bench, at_rest, supply, waiting};
+use crate::bench::{Bench, at_rest, supply};
 
-const STOPPED: JobState = JobState::Stopped { why: WhyStopped::Asked };
+const STOPPED: JobState = JobState::stopped(WhyStopped::Asked);
 const AT_ONCE: Duration = Duration::from_secs(1);
 
 /// The text for the simulator shows which one it is.
@@ -57,7 +57,7 @@ fn t_simjob_10_simulations_wait_and_run_in_their_order() {
 
 #[test]
 fn t_simjob_11_a_simulation_is_stopped_within_a_second_and_only_once() {
-    let bench = Bench::new(waiting());
+    let bench = Bench::new(Arc::new(FakeSimulator::endless()));
     for actor in [Actor::User, Actor::Agent] {
         let job = bench.start_by(actor, at_rest()).unwrap().job;
         thread::sleep(Duration::from_millis(20));
@@ -78,7 +78,7 @@ fn t_simjob_11_a_simulation_is_stopped_within_a_second_and_only_once() {
 
 #[test]
 fn t_simjob_11_only_simulations_of_agents_end_when_agents_are_locked_out() {
-    let bench = Bench::new(waiting());
+    let bench = Bench::new(Arc::new(FakeSimulator::endless()));
     let of = |actor| bench.start_by(actor, at_rest()).unwrap().job;
     let [first, of_user, last] = [of(Actor::Agent), of(Actor::User), of(Actor::Agent)];
     bench.jobs.stop_for_agents();
@@ -92,7 +92,7 @@ fn t_simjob_12_a_simulation_that_takes_longer_than_ten_minutes_is_stopped_with_t
         let simulator = FakeSimulator::at_rest(&[4.5, 5.0]).that_needs(Duration::from_secs(minutes * 60));
         let state = Bench::new(Arc::new(simulator)).simulate(at_rest()).state;
         match expected {
-            Some(why) => assert_eq!(state, JobState::Stopped { why }),
+            Some(why) => assert_eq!(state, JobState::stopped(why)),
             None => assert!(matches!(state, JobState::Done { .. }), "{state:?}"),
         }
     }

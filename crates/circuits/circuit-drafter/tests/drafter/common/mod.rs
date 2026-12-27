@@ -24,6 +24,8 @@ pub use steps::*;
 pub struct Library {
     pub symbols: Vec<Symbol>,
     pub footprints: Vec<Footprint>,
+    /// By the name of their symbol.
+    pub simulations: Vec<(LibraryRef, SimulationModel, Vec<ModelCopy>)>,
     pub asked: RefCell<Vec<String>>,
 }
 
@@ -41,6 +43,11 @@ impl Parts for Library {
         let found = self.footprints.iter().find(|footprint| footprint.source.as_ref() == Some(name));
         found.cloned().ok_or_else(|| format!("no footprint {name}"))
     }
+
+    fn simulation(&self, symbol: &LibraryRef) -> Option<(SimulationModel, Vec<ModelCopy>)> {
+        let (_, model, copies) = self.simulations.iter().find(|(known, ..)| known == symbol)?;
+        Some((model.clone(), copies.clone()))
+    }
 }
 
 #[derive(Clone)]
@@ -56,8 +63,7 @@ impl Bench {
         let symbols = sample.symbols.iter().map(|symbol| Symbol { id: SymbolId::new(), ..Symbol::clone(symbol) });
         let footprints = sample.footprints.iter();
         let footprints = footprints.map(|part| Footprint { id: FootprintId::new(), ..Footprint::clone(part) });
-        let library =
-            Library { symbols: symbols.collect(), footprints: footprints.collect(), asked: RefCell::default() };
+        let library = Library { symbols: symbols.collect(), footprints: footprints.collect(), ..Library::default() };
         (project.symbols, project.footprints) = (sample.symbols, sample.footprints);
         project.circuits = vec![Arc::new(sample.circuit)];
         Self { project, library }
@@ -141,7 +147,8 @@ impl Bench {
             self.project.symbols.iter().map(|symbol| (symbol.id, Arc::clone(symbol))).collect();
         let netlist = allsmith_netlister::nets(self.circuit(), &symbols);
         let circuit = Arc::clone(&self.project.circuits[0]);
-        CircuitState { circuit, symbols, footprints: None, netlist, problems: Vec::new() }
+        let simulation_models = BTreeMap::new();
+        CircuitState { circuit, symbols, footprints: None, simulation_models, netlist, problems: Vec::new() }
     }
 
     pub fn nets(&self) -> Netlist {

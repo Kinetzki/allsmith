@@ -16,6 +16,7 @@ mod problems;
 mod routing;
 mod scenes;
 mod schematic;
+mod simulation;
 mod snapshots;
 mod support;
 mod window;

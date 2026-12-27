@@ -60,6 +60,7 @@ fn the_catalog_is_complete() {
         ("route_board", false),
         ("simulate_circuit", true),
         ("get_simulation", true),
+        ("add_simulation_model", false),
         ("undo", false),
         ("redo", false),
         ("render_view", true),

@@ -67,8 +67,7 @@ fn t_lib_08_an_imported_part_is_used_like_one_of_the_library() {
     }
 
     let (circuit, page) = (CircuitId::new(), Page::new(PageId::new(), "Page 1"));
-    let (pages, components, accepted) = (vec![Arc::new(page)], Vec::new(), Vec::new());
-    let new = Circuit { id: circuit, name: "Main".into(), pages, components, accepted };
+    let new = Circuit::new(circuit, "Main", vec![Arc::new(page)]);
     rig.user(vec![Command::AddCircuit { circuit: Arc::new(new) }]).unwrap();
     let components = json!([{ "symbol": "Own:Clip", "footprint": "Own:Clip" }]);
     let step = json!({ "type": "add_components", "components": components });

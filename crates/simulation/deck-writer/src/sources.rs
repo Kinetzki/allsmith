@@ -14,14 +14,22 @@ use crate::{
 /// Of the pulse, the pause or a step of the simulation, whichever is shortest.
 const USUAL_EDGE: f64 = 1e-3;
 
-pub fn write(text: &mut String, setup: &TestSetup, nets: &mut Nets) -> Result<(), DocError> {
+/// `calculation` need not be the one of the test setup. Constant sources give what `changed` has at their place.
+pub fn write(
+    text: &mut String,
+    setup: &TestSetup,
+    changed: &BTreeMap<usize, f64>,
+    calculation: &Calculation,
+    nets: &mut Nets,
+) -> Result<(), DocError> {
     let mut fixed: BTreeMap<[NetNumber; 2], &str> = BTreeMap::new();
     for (index, source) in setup.sources.iter().enumerate() {
         let ends = nets.ends_at(&source.plus, source.minus.as_ref(), &format!("sources[{index}]"))?;
         let [plus, minus] = ends.map(|net| nets.name(net));
-        let is_input = matches!(&setup.calculation, Calculation::OverFrequency { input, .. } if *input == source.name);
+        let is_input = matches!(calculation, Calculation::OverFrequency { input, .. } if *input == source.name);
         let small_signal = if is_input { " ac 1" } else { "" };
-        let signal = format!("{}{small_signal}", words(source.gives.signal(), &setup.calculation));
+        let signal = words(source.gives.signal(), changed.get(&index).copied(), calculation);
+        let signal = format!("{signal}{small_signal}");
         match (&source.gives, source.inner_resistance) {
             // It flows through the source from the first net to the second.
             (Supplied::Current(_), _) => {
@@ -72,14 +80,14 @@ pub fn shortest_period(setup: &TestSetup) -> Option<f64> {
 }
 
 /// At rest and over frequency, a source has the value that it begins with.
-fn words(signal: &Signal, calculation: &Calculation) -> String {
+fn words(signal: &Signal, changed: Option<f64>, calculation: &Calculation) -> String {
     let first = match signal {
-        Signal::Constant { value } => *value,
-        Signal::Sine { offset, .. } => *offset,
-        Signal::Pulses { low, .. } => *low,
-        Signal::Points { points } => points[0][1],
+        Signal::Constant { value } => changed.unwrap_or(value.get()),
+        Signal::Sine { offset, .. } => offset.get(),
+        Signal::Pulses { low, .. } => low.get(),
+        Signal::Points { points } => points[0][1].get(),
     };
-    let at_first = format!("dc {:e}", first.get());
+    let at_first = format!("dc {first:e}");
     let Calculation::OverTime { duration, .. } = calculation else { return at_first };
     let over_time = match signal {
         Signal::Constant { .. } => return at_first,

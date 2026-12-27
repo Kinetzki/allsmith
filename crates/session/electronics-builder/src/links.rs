@@ -13,6 +13,8 @@ pub fn broken_in_circuit(project: &Project, circuit: &Circuit) -> Vec<CircuitPro
     let broken = broken_circuit_links(circuit, project.catalog());
     let problems = broken.into_iter().filter_map(|link| {
         let missing = missing(&link.reason);
+        // Without a model a component is still drawn, bought and soldered as before.
+        let severity = if missing == "simulation model" { Severity::Warning } else { Severity::Error };
         let (item, page, at, owner) = match link.of {
             LinkOwner::Component(id) => of_component(circuit, id)?,
             LinkOwner::Supply(id) => of_supply(circuit, id)?,
@@ -20,7 +22,7 @@ pub fn broken_in_circuit(project: &Project, circuit: &Circuit) -> Vec<CircuitPro
         };
         Some(CircuitProblem {
             rule: CircuitRule::BrokenLink,
-            severity: Severity::Error,
+            severity,
             items: vec![item],
             page,
             at,

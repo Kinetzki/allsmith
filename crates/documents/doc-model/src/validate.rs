@@ -25,6 +25,7 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
     let drawing = |id| find(&project.drawings, id);
     let circuit = |id| find(&project.circuits, id);
     let board = |id| find(&project.boards, id);
+    let simulation_model = |id| find(&project.simulation_models, id);
     match command {
         Command::RenameProject { name: new } => name("name", new),
         Command::SetUnits { units: _ } => Ok(()),
@@ -143,6 +144,15 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
         Command::AddFootprint { footprint } => electronics::new_footprint(project, footprint).within("footprint"),
         Command::EditFootprint { footprint, edits } => edited_footprint(project, *footprint, edits).map(drop),
         Command::DeleteFootprint { footprint } => electronics::unused_footprint(project, *footprint),
+
+        Command::AddSimulationModel { simulation_model: model } => {
+            electronics::new_simulation_model(project, model).within("simulation_model")
+        }
+        Command::RenameSimulationModel { simulation_model: id, name: new } => {
+            simulation_model(*id)?;
+            name("name", new)
+        }
+        Command::DeleteSimulationModel { simulation_model: id } => electronics::unused_simulation_model(project, *id),
     }
 }
 

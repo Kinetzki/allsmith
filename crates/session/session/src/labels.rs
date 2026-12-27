@@ -3,6 +3,7 @@
 
 use allsmith_doc_model::Command;
 
+pub(crate) const ADD_SIMULATION_MODEL: &str = "Add simulation model";
 pub(crate) const ARRANGE: &str = "Suggest placement";
 pub(crate) const EDIT_CIRCUIT: &str = "Edit circuit";
 pub(crate) const MOVE_ON_BOARD: &str = "Move on board";
@@ -61,6 +62,9 @@ fn describe(command: &Command) -> String {
         Command::AddFootprint { .. } => "Add footprint",
         Command::EditFootprint { .. } => "Edit footprint",
         Command::DeleteFootprint { .. } => "Delete footprint",
+        Command::AddSimulationModel { .. } => ADD_SIMULATION_MODEL,
+        Command::RenameSimulationModel { .. } => "Rename simulation model",
+        Command::DeleteSimulationModel { .. } => "Delete simulation model",
     };
     fixed.to_owned()
 }

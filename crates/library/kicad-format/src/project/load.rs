@@ -38,6 +38,22 @@ impl<'a, E> Loader<'a, E> {
         Ok(Some(self.keep(reading)))
     }
 
+    /// The same for a file without which the project can be opened as well. When it cannot be read, `what` is lost.
+    pub fn extra<T>(
+        &mut self,
+        path: &str,
+        what: &str,
+        parse: impl FnOnce(Source<'_>) -> Result<Reading<T>, KicadError>,
+    ) -> Result<Option<T>, ProjectError<E>> {
+        match self.file(path, parse) {
+            Err(ProjectError::Kicad(KicadError::Unreadable { file, line, reason })) => {
+                self.left_out.push(LeftOut { file, what: format!("{what}: {reason}"), count: 1, line });
+                Ok(None)
+            }
+            read => read,
+        }
+    }
+
     /// The top-level sheets of the project `name`, and the files of all its sheets. Where the settings name none that
     /// exist, as in a project that was made from another one, KiCad takes the file with the name of the project.
     pub fn top_sheets(

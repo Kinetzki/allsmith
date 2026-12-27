@@ -36,84 +36,96 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
   - Source or load{name, plus, minus, kind and values, inner resistance}. Its ends (A335), and all other places in a test setup, are a net by name or a pin by component and number (A308).
   - Calculation: at rest; over time{duration, start, largest step}; over frequency{from, to, points per decade, input}. Variation: none; sweep{what, values}; temperatures; tolerances{way, runs, starting number, by kind}.
   - Measurement{name, kind, of what, part of the time, lowest, highest}.
-  - SimulationModel{name, origin, either text with the entry to use and its pins, or a kind with data sheet values}. A document of the project, like a symbol.
+  - SimulationModel{name, origin, either text with the entry to use, its pins and the numbers given with it, or a kind with data sheet values}. A document of the project, like a symbol.
   - Component gets: a model with the pins that belong together, once or for each unit (A334); or "left out on purpose"; or nothing.
-- **New edits:** add, change and delete a test setup; set the model of components. Renaming a net also changes it in the test setups. A model in use cannot be deleted (IN_USE).
+- **New edits:** add, change and delete a test setup; say what components are to a simulation: a model with its pins, their value, or left out on purpose. Renaming a net also changes it in the test setups. A model in use cannot be deleted (IN_USE).
+- `pin_pairs(model, symbol)` → which pins clearly belong together, for each copy of the model, and whether that is all of them (A320, A334, A355).
+- Values of a data sheet that contradict each other are refused here, naming both (A318). `data_sheet_kinds()` says which values each kind takes, with units and usual numbers, for the window.
 - `quantity(text)` reads values such as `4k7` (A304). Whatever shows or uses a component's value as a number goes through it.
 - Pure: no I/O.
 
 ### DocModel (modified) · Pure
 - A project also lists simulation models, in the folder `simulation-models/`. Files get schema version 3, and versions 1 and 2 are upgraded when read (A329).
 
+## Circuits
+
+### CircuitDrafter (modified) · Pure
+- A part that is placed gets the model and the pins that Session has found for it (A322, A419). The project gets a copy of the model, but never a second one.
+- Pure: no I/O.
+
 ## Library
 
 ### ModelReader (new) · Pure
-- **Interface:** `read(text)` → the models in it, each with name, kind, pins and its text made of known statements only; what was left out, with its lines. MODEL_REFUSED(line, statement, reason), for one model or for the whole file.
+- **Interface:** `read(file)` → the models in it, each with name, kind, pins and its text made of known statements only; those that are refused, with line, statement and reason; what was left out, with its lines. An error only when the whole file is refused. `read_again(entry, lines)` → the same for a text of the project. `with_own_names(lines, mark)` → the text with names of its parts that occur nowhere else (A359).
 - It works with a list of what is allowed, not of what is forbidden: statements, kinds of elements, kinds of models, functions, and the words that may follow each of them (A319). Lines are taken apart and put together again, so nothing gets through that was not understood.
 - A model that names another one takes it along when it is in the same file, otherwise it is refused, naming the missing one.
-- Shorthand of PSpice and `exp` are written in a form that ngspice reads as meant (A351). Starting voltages inside a model stay (A350).
-- Each model lists the values that it needs from outside and those that it declares with a preset (A352).
+- Shorthand of PSpice, `exp`, and what else ngspice reads in another way are written in a form that it reads as meant (A351, A356, A357). Starting voltages inside a model stay (A350). A switch that is higher when it is on is written the other way round (A399).
+- Each model lists the values that it needs from outside and those that it declares with a preset (A352), and whether another one in the file uses it. The comments next to it come along, only to be shown (A400).
 - **Security:** called when a model is added and again before each run, because files of a project can be edited by hand.
 - Pure: no I/O.
 
 ### ModelMaker (new) · Pure
-- **Interface:** `lines(kind, values)` → the text of a model with its pins; `check(kind, values)` → INVALID_ARGS naming the values that contradict each other. `kinds()` says which values each kind takes, with units and usual numbers, for the window and the agents' tools.
+- **Interface:** `lines(values)` → the text of a model with its pins. The values are checked already, by ElectronicsModel, which also says which ones each kind takes.
 - Pure: no I/O.
 
 ### KicadFormat (modified) · Pure
-- Reads the fields `Sim.*` of symbols and components, older forms from before KiCad 7 only as far as "excluded from simulation"; model files that are handed in; and texts with `.tran`, `.ac`, `.op`, `.dc` (A327). Writes models back as `Sim.*` with a model file each. Test setups are listed as what KiCad has no place for.
-- Depends on: ModelMaker
+- Reads the fields `Sim.*` of symbols and components, older forms from before KiCad 7 only as far as "excluded from simulation"; model files that are handed in, through ModelReader; drawn sources, and commands from texts and from the workbook of KiCad's simulator, as a test setup (A327, A410, A413). Writes models back as `Sim.*` with a model file each, whose comments keep what KiCad has no place for (A444), and sources that belong to a component as KiCad's own. All other test setups are listed as what KiCad has no place for.
+- **Failure behavior:** a model file that is missing or refused costs only the model, and is listed with its reason and line.
+- Depends on: ModelReader, ModelMaker
 
 ### PartLibrary (modified) · Full
-- The shipped library keeps the generic models of its symbols, together with KiCad's file of built-in models. `add` also writes the model of an own part into `Own.models` (A328), and `item` gives it back. **Failure behavior:** a model file that is missing → the part is found without a model and listed. Session checks the text when the part is added.
+- The shipped library keeps the generic models of its symbols, together with KiCad's file of models for its simulation symbols (A414). `add` also writes the model of an own part into `Own.models` (A328, A451), and `item` gives it back. **Failure behavior:** a model file that is missing → the part is found without a model and listed. A model that cannot be written keeps its symbol out (A453). **Security:** symbols of the own library open only files inside its folder, and KiCad's own. Session checks the text when the part is added.
 
 ### Seams inside Library
 
 | ID | From → To | Mechanism | Contract | On failure | Test |
 |---|---|---|---|---|---|
 | S110 | KicadFormat → ModelMaker | call | text of a data sheet model, for saving as KiCad | none, checked input | T-SEAM-68 |
+| S118 | KicadFormat → ModelReader | call | read(text) of the files that symbols and components name | only the model is missing, with the reason | T-KICAD-21 |
 
 ## Storage
 
 ### ProjectStore (modified) · Full
-- The folder `simulation-models/`. When a KiCad project is read, also the model files that it names, inside its folder and in KiCad's own symbol folder; any other is listed as missing. Files of an export as CSV.
+- The folder `simulation-models/`. When a KiCad project is read, also the model files that it names, inside its folder and up to 2 MB each; any other is listed as missing. Files of an export as CSV.
 
 ## Session
 
 ### Session (modified) · Full
-- **New operations:** add a simulation model from text or from a file, with the values it needs (A352), or from values of a data sheet; set the model of components. Errors: MODEL_REFUSED, PINS_UNMATCHED(both lists), those of ElectronicsModel. All leave the state unchanged.
-- **Invariants:** no model text gets into a project that ModelReader has not let through. Adding a model and giving it to components is one undo step.
-- Opening a KiCad project and adding a part from a library bring their models along in the same change. A model that is refused costs only the model and is listed.
-- Agents cannot write the own library, with or without a model (D51).
+- **New operations:** `give_simulation_model(components, also all alike, source, pins)`, where the source is a model of the project, text or a file with the values it needs (A352), or values of a data sheet → the model, who has it now, and what was left out or refused of the file; `models_in_file(path)` → what somebody can choose from, without a change. Errors: MODEL_REFUSED, PINS_UNMATCHED(both lists, the pairs that are clear, and the file's comments), those of ElectronicsModel. All leave the state unchanged.
+- **Invariants:** no model text gets into a project that is not exactly what ModelReader writes. Adding a model and giving it to components is one undo step, together with removing a data sheet model that it replaces (A362).
+- `write_table(actor, path, table, overwrite)` writes the numbers of a simulation under the same rules as every export.
+- Opening a KiCad project and adding a part from a library bring their models along in the same change. The pins of a model are matched with the symbol that the project has. A model that is refused costs only the model and is listed, for a part from a library in the outcome of the change (A415).
+- A component, too, can be added to the own library, with its value, its footprint and its model (A418). An agent can add a new part like this, but replace none (D51, D62).
 - Depends on: ModelReader
 
 ## Simulation
 
 ### DeckWriter (new) · Pure
-- **Interface:** `write(circuit state, models, setup, changes of this run)` → deck{text, names, what it rests on}, or SETUP_INVALID(field, reason), NOTHING_TO_SIMULATE, TOO_MANY_STEPS(what would fit), MODEL_REFUSED.
+- **Interface:** `write_changed(circuit state, setup, changes of this run)` → deck{text, names, what it rests on}, or SETUP_INVALID(field, reason), NOTHING_TO_SIMULATE, TOO_MANY_STEPS(what would fit), MODEL_REFUSED; `write` is the same without changes. `part_values(circuit state)` → the resistors, capacitors and inductors that are simulated by their value, for RunPlanner. `roles(circuit state)` → what each component is to a simulation, for the window. `less_exact(text)` → the same text with coarser accuracies, only for calculations over time (A438).
 - **What it rests on:** components left out, with the nets they touch; generic models; held nets; how many parts there was nothing to simulate for.
 - Nets, components and models get neutral names, and the table leads back. Every number is written by us, without letters such as `k` or `M`. So no text of the user reaches the simulator except model text that ModelReader has put together.
-- With a model from a file, "at rest" gets a second text that switches everything on from zero, and "over frequency" takes the voltages found that way as its start (A353).
-- Each model with text is wrapped into a part of its own, so equal names in two files do not meet (F48). A pin whose current is asked for gets a source of 0 V in its way, because the simulator only knows currents through sources.
+- Over time, the text names the rule for the steps and how strictly errors are controlled (A398).
+- Where a circuit can have several states at rest, "at rest" gets more texts, which switch everything on from zero for longer and longer times, with a push where two parts could hold each other in the balance. "Over frequency" and "over time" take the voltages found that way as their start (A353, A411, A412).
+- Each model is wrapped into a part of its own, and the parts inside it get names of their own, so equal names in two files do not meet (F48, F56, A359). A pin whose current is asked for gets a source of 0 V in its way, because the simulator only knows currents through sources.
 - Finds held nets by following what conducts at rest from the 0 V net: resistors, inductors, sources, diodes, transistors, and every pin of a model with text. Capacitors do not count.
-- The same circuit and setup always give the same text, whatever the places of the symbols. SimulationJobs compares texts to find out whether a result is outdated (A302).
+- The same circuit, setup and changes always give the same text, whatever the places of the symbols. It names its temperature, too. SimulationJobs compares texts to find out whether a result is outdated (A302).
 - Pure: no I/O.
 - Depends on: ModelReader, ModelMaker
 
 ### RunPlanner (new) · Pure
-- **Interface:** `plan(setup, parts)` → the first runs, each a list of changed values; `next(measured so far)` → more runs, or none. SETUP_INVALID when there would be too many runs, or nothing to measure for "extremes".
-- "Extremes" takes two stages: one run as drawn and one for each part at its upper end; then two for each measurement, with every part at the end that lowers or raises it. A part that has no influence stays as drawn.
+- **Interface:** `plan(setup, parts)` → the plan, or SETUP_INVALID when there would be too many runs, nothing to measure for "extremes", or nothing with a tolerance. `next(measured so far)` → the changed values of one more run, or none. `varied(measured so far)` → the runs with their values, and what each part does to each measurement.
+- "Extremes" takes two stages: one run as drawn and one for each part at its upper end; then two for each measurement that has a value, with every part at the end that lowers or raises it. A part that has no influence stays as drawn (A373, A374).
 - "Random" values come from a small generator of our own, started with the number in the setup, so results can be repeated on every computer.
 - Also says how many parts have no tolerance (D81).
 - Pure: no I/O.
 
 ### CurveReader (new) · Pure
 - **Interface:** `read(result bytes, log, names)` → curves, or NO_SOLUTION(places, time), SIMULATOR_FAILED(reason). A place is a net, a component or a source.
-- Takes nothing on trust: numbers of variables and points are checked against the length, names against the table, values against infinity and "not a number".
+- Takes nothing on trust: numbers of variables and points are checked against the length, names against the table, values against infinity and "not a number". A warning that names a net without a solution counts as an error, except where a calculation began from zero and has a result (F62).
 - Pure: no I/O.
 
 ### CurveMeter (new) · Pure
-- **Interface:** `measure(curves, measurements)` → value or why there is none, passed or failed; `spread(runs)` → lowest and highest value with the run that gave it; `thin(curve, part, points)` → fewer points that keep every highest and lowest one; `at_rest(simulator, switched on)` → which state counts and why, or still changing (A353); `value_at(curve, place)`.
+- **Interface:** `measure(curves, measurements)` → value or why there is none, passed or failed; `spread(first run, runs)` → lowest and highest value with the run that gave it, and how many passed; `thin(curve, part, points)` → fewer points that keep every highest and lowest one; `settling(curves)` → at rest, still on its way, or swinging, with the nets that move; `at_rest(simulator, switched on)` → which state counts and why (A353, A412); `value_at(curve, place)`.
 - The steps of a simulation are uneven, so averages are weighted by time.
 - Pure: no I/O.
 
@@ -126,8 +138,8 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Depends on: HelperProcess, ngspice
 
 ### SimulationJobs (new) · Full
-- **Interface:** `start(circuit, saved or sent setup, actor)` → job; NOT_FOUND, SIMULATOR_BUSY, and what DeckWriter and RunPlanner refuse; `wait(job, seconds)`; `stop(job)`; `latest(setup)` → result, the one before, outdated or not; `curves(job, which, part, points)`; `export(job)` → CSV text; `stopForAgents()`; `finish()` when the program ends or the project is closed. A listener hears of progress and of the end. Eight operations, because it is the only entry to the subsystem; it decides nothing about circuits, curves or runs itself.
-- **Data:** results in memory, by test setup or by job (A301). A result holds curves, measurements, what it rests on, its deck text, revision, time and actor.
+- **Interface:** `start(circuit, saved or sent setup, actor)` → job; NOT_FOUND, SIMULATOR_BUSY, and what DeckWriter and RunPlanner refuse; `wait(job, seconds)`; `stop(job)`; `results(circuit, setup)` → the latest, the one before, outdated or not; `curves(job, which, runs, part, points)` → thinned curves, and those that are missing; `table(job, which, part)` → all of their points as CSV, or INVALID_ARGS when there are too many (A402, A403); `stop_for_agents()`; `finish()` when the program ends or the project is closed. A listener hears of every step of every simulation, of several runs at most five times a second. Eight operations, because it is the only entry to the subsystem; it decides nothing about circuits, curves or runs itself.
+- **Data:** results in memory, by test setup or by job (A301). A result holds curves, measurements, what it rests on, its runs, its deck text and plan, revision and actor (A368, A369, A379).
 - **State machine:**
 
 | State | Goes to | When |
@@ -140,7 +152,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 | running | failed | the only run fails, or every run of several |
 
 - **Invariants:** it never changes the project. A simulation belongs to the version of the circuit that it was started with, whatever happens meanwhile. A failed one does not replace an earlier result. An incomplete one never passes a limit.
-- **Failure behavior:** one of several runs fails → it is listed with its values, and the others count.
+- **Failure behavior:** one of several runs fails → it is listed with its values, and the others count. The steps of a run get too short → it runs again, up to twice, less exactly each time, and the result counts such runs (A438).
 - **Security:** a result of a sent setup is given only to whoever knows the name of its job. **Concurrency:** one simulation per project, others wait; `wait` and `stop` may come from anywhere. **Observability:** number of runs, duration, outcome.
 - Depends on: Session, DeckWriter, RunPlanner, SimulatorClient, CurveReader, CurveMeter
 
@@ -167,7 +179,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
   - `simulate_circuit`: starts with a saved test setup, or with one sent along; or waits for a job or stops it, like `route_board`. The reply has measurements, passed or failed, and what the result rests on.
   - `get_simulation`: the latest result of a test setup or that of a job; curves of chosen nets and pins, thinned, for a part of the time (A325). What did not fit is named, and curves of held nets are marked.
   - `add_simulation_model`: from a file inside the project, from text, or from data sheet values, and gives it to components.
-- **Extended:** `edit_circuit` adds, changes and deletes test setups and sets the models of components; `get_circuit` lists test setups and models, and which components have none; `export_file` writes the numbers of a result as CSV; `delete_item` and `rename_item` take simulation models.
+- **Extended:** `edit_circuit` adds, changes and deletes test setups and sets the models of components; `get_circuit` lists test setups and models, and which components have none; `export_file` writes the numbers of a result as CSV, all or those of chosen curves and a part; `delete_item` and `rename_item` take simulation models.
 - `simulate_circuit` and `get_simulation` cannot be used in scripts, like all long work (D15). A script that tries is told to call them by themselves (NOT_IN_SCRIPTS).
 - Depends on: SimulationJobs
 
@@ -178,7 +190,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ## Desktop
 
 ### AppShell (modified) · Compact
-- Commands to start, stop and read simulations and to export numbers; the event `simulation` carries progress and the end. **Failure behavior:** as in release 1. Closing the window or the project ends a simulation without asking, because no work is lost. Locking agents out stops theirs.
+- Commands to start, stop and read simulations, to see which models a file has and give one to components, and to export numbers; the event `simulation` carries progress and the end. The window never names a path itself: it can only use a model file that the user has picked in the dialog for this project. **Failure behavior:** as in release 1. Closing the window or the project ends a simulation without asking, because no work is lost. Locking agents out stops theirs.
 - Depends on: SimulationJobs
 
 ### SimulationUI (new) · Compact
@@ -200,7 +212,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 | ID | From → To | Mechanism | Contract | On failure | Test |
 |---|---|---|---|---|---|
 | S116 | SimulationUI → AppShell | Tauri IPC | start, stop, result, curves, change of a setup | error shown beside the setup | T-SEAM-66 |
-| S117 | CircuitUI → SimulationUI | call | the panel below the page, and the net or pin that was clicked | none | T-SEAM-67 |
+| S117 | CircuitUI → SimulationUI | shared state of the window | whether the panel is open, and the net or pin that was clicked | none | T-SEAM-67 |
 
 ## Key flows
 
@@ -300,7 +312,7 @@ Accepted by the owner on 2026-12-27.
 | A334 | A model for one op-amp can be used for each half of a double op-amp; the supply pins are shared |
 | A335 | A source and a measurement in a test setup name their two ends `plus` and `minus`. Without `minus` it is the 0 V net |
 | A336 | A ground symbol (A303) is a supply symbol whose name begins with `GND` or `Earth` |
-| A337 | Besides A304, `R47` is 0.47 Ω. Behind the size may stand ratings in V, W, A or %, and the kind of a ceramic capacitor such as `X7R`. A capacitor or inductor of 0 cannot be read |
+| A337 | Besides A304, `R47` is 0.47 Ω, and `1g` is the same as `1G`, as in one of KiCad's demos. Behind the size may stand ratings in V, W, A or %, and the kind of a ceramic capacitor such as `X7R`. A capacitor or inductor of 0 cannot be read |
 | A338 | Held nets that are connected with each other share one 1 GΩ to 0 V (A306) |
 | A339 | An agent asks for at most 100 measurements at once, so that all of them fit into a reply (A325) |
 | A340 | An edge of a pulse without a given length takes 1/1000 of the shortest of these: the pulse, the pause, 1/1000 of the time. A pulse without a period comes once, and without a width it stays up, which makes it a step. At rest and over frequency, a source has the value that it begins with |
@@ -314,7 +326,7 @@ Accepted by the owner on 2026-12-27.
 | A348 | The time that a simulation waits in line does not count towards its 10 minutes (A323). One that was stopped says whether somebody stopped it or the time was over |
 | A349 | `get_simulation` shows every recorded curve when none is named, and names those that did not fit into the reply. When the curves of an old simulation had to make room (A301), its measurements can still be read |
 | A350 | A319 is widened: `.ic` and `.nodeset` inside a model are passed on, too. They only give voltages to start with. Five of the seven converters of F53 are refused without them |
-| A351 | The reader writes shorthand of PSpice in full, because ngspice does not know it: `name value` becomes `name=value` in `.param` and after `PARAMS:`, and `0 .5` inside a formula becomes `0.5`. `exp(x)` is written so that it is exact up to x = 80 and goes on as a straight line only above that (F54) |
+| A351 | The reader writes shorthand of PSpice in full, because ngspice does not know it: `name value` becomes `name=value` in `.param` and after `PARAMS:`, and `0 .5` inside a formula becomes `0.5`. `exp(x)` is written so that it is exact up to x = 80 and goes on as a straight line only above that (F54). A455 adds the logarithm of it |
 | A352 | A value that a file uses but does not define, such as the output voltage `V_out`, has to be given with the model, otherwise the refusal names it. A value that the model declares with a preset can be changed. These numbers are kept with the model in the project |
 | A353 | When a model with a `.subckt` from a file takes part, the state at rest is found in two ways: by the simulator, and by switching everything on from zero for 20 ms, then for 0.2 s and 2 s if voltages still change by more than 0.1 %. When the two differ by more than 1 %, or the simulator finds none, the state after switching on counts, and the result says so. A circuit that never settles has no state at rest. Over frequency the simulator starts from the state after switching on. If it does not stay there, there is no result, with the reason. "At rest" takes about twice as long for it |
 | A354 | `LAPLACE` and a part that is missing in the file stay refusals that name the line. The guide for agents and the documentation say that models of switching converters often do not work, and that data sheet values or a source in place of the converter are the other way |

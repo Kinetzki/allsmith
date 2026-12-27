@@ -66,6 +66,27 @@ fn exports_need_a_matching_target_and_never_overwrite_unasked() {
     assert_eq!(code(run(solid, ExportFormat::Step, "c.step", false)), ErrorCode::SaveFailed);
 }
 
+#[test]
+fn a_table_is_written_by_the_rules_of_the_other_exports() {
+    let rig = Rig::app();
+    let write = |actor, path: &str, overwrite| rig.session.write_table(actor, Path::new(path), "1,2\r\n", overwrite);
+    assert_eq!(write(Actor::Agent, "out/a.csv", false).unwrap(), Path::new("out/a.csv"));
+    assert_eq!(rig.repository.export("out/a.csv").unwrap(), b"1,2\r\n");
+    for (path, expected) in [
+        ("out/a.csv", ErrorCode::FileExists),
+        ("../a.csv", ErrorCode::PathOutsideProject),
+        ("a.bat", ErrorCode::InvalidArgs),
+    ] {
+        assert_eq!(code(write(Actor::Agent, path, false)), expected, "{path}");
+    }
+    write(Actor::Agent, "out/a.csv", true).unwrap();
+    write(Actor::User, "../a", false).unwrap();
+    rig.repository.fail_saves(true);
+    assert_eq!(code(write(Actor::User, "b.csv", false)), ErrorCode::SaveFailed);
+    rig.session.admit_agents(false);
+    assert_eq!(code(write(Actor::Agent, "b.csv", false)), ErrorCode::Cancelled);
+}
+
 /// What KiCad makes of it is tested in kicad-format, and the folder on the disk in project-store.
 #[test]
 fn a_circuit_and_its_board_become_one_folder_for_kicad() {

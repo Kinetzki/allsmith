@@ -141,6 +141,7 @@ function newComponent(project: Project, circuit: Circuit, added: NewComponent): 
     fitted: true,
     presence: symbol.presence,
     fields: {},
+    simulation: null,
   };
 }
 

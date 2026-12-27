@@ -3,8 +3,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_electronics_model::{
-    Component, ComponentId, Footprint, FootprintId, Length, Page, PageId, Point, Size, Symbol, TextPlace, TextStyle,
-    UnitPlace,
+    Component, ComponentId, ComponentSimulation, Footprint, FootprintId, Length, Page, PageId, Point, Size, Symbol,
+    TextPlace, TextStyle, UnitPlace,
 };
 use allsmith_electronics_state::CircuitState;
 use serde_json::{Value, json};
@@ -85,7 +85,14 @@ fn component(component: &Component, state: &CircuitState, footprints: &[Arc<Foot
         "fitted": component.fitted,
         "presence": component.presence,
         "fields": component.fields,
+        "simulation": component.simulation.as_ref().map(|item| simulation(item, state)),
     })
+}
+
+fn simulation(simulation: &ComponentSimulation, state: &CircuitState) -> Value {
+    let ComponentSimulation::Model { model, copies } = simulation else { return json!("left out") };
+    let model = &state.simulation_models[model];
+    json!({ "model": model.name, "behavior": model.behavior, "copies": copies })
 }
 
 fn rounded(point: Point) -> Point {

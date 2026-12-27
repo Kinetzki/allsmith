@@ -2,10 +2,15 @@
 import type { ChangedItem } from "./ChangedItem";
 import type { FeatureFailure } from "./FeatureFailure";
 import type { FeatureId } from "./FeatureId";
+import type { LeftOut } from "./LeftOut";
 import type { Warning } from "./Warning";
 
 export type ChangeOutcome = { revision: number, changed: Array<ChangedItem>, 
 /**
  * Every feature that is broken after this change, including earlier breakage.
  */
-failures: Array<FeatureFailure>, skipped: Array<FeatureId>, warnings: Array<Warning>, };
+failures: Array<FeatureFailure>, skipped: Array<FeatureId>, warnings: Array<Warning>, 
+/**
+ * Simulation models of a library that cannot be used. Their parts have come without one.
+ */
+left_out?: Array<LeftOut>, };

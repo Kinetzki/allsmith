@@ -27,8 +27,7 @@ pub fn adopt(
 ) -> Result<(Board, Vec<OtherNet>), DocError> {
     let before = netlist(pads);
     let after = allsmith_netlister::nets(circuit, symbols);
-    let nothing = Catalog { symbols: &[], footprints: &[] };
-    let adopted = edited_board(board, Some(circuit), nothing, &follow(board, &before, &after))?;
+    let adopted = edited_board(board, Some(circuit), Catalog::default(), &follow(board, &before, &after))?;
 
     let successors = before.nets().iter().filter_map(|net| Some((&net.name, successor(net, &after)?)));
     let names: BTreeMap<&NetName, &NetName> = successors.collect();

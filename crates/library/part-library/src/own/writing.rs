@@ -3,20 +3,30 @@
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Write as _},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
-use allsmith_electronics_model::LibraryRef;
-use allsmith_kicad_format::{SavedPart, write_footprint, write_symbol};
+use allsmith_electronics_model::{LibraryRef, Symbol};
+use allsmith_kicad_format::{
+    PartModel, SavedPart, SavedSymbol, write_footprint, write_symbol, write_symbol_with_model,
+};
 
+use super::models;
 use crate::{LibraryError, OwnPart};
 
 /// An existing file is replaced only when asked (A148).
 pub fn write(folder: &Path, part: OwnPart<'_>, replace: bool) -> Result<LibraryRef, LibraryError> {
-    let (library, ending, SavedPart { name: file, text, left_out }, name) = match part {
-        OwnPart::Symbol(symbol) => ("Own.kicad_symdir", "kicad_sym", write_symbol(symbol, ""), Some(&symbol.name)),
-        OwnPart::Footprint(footprint) => ("Own.pretty", "kicad_mod", write_footprint(footprint, ""), None),
+    let (library, ending, SavedPart { name: file, text, left_out }, model, name) = match part {
+        OwnPart::Symbol { symbol, model: None } => {
+            ("Own.kicad_symdir", "kicad_sym", write_symbol(symbol, ""), None, Some(&symbol.name))
+        }
+        OwnPart::Symbol { symbol, model: Some(model) } => {
+            let SavedSymbol { symbol: saved, model } = with_model(folder, symbol, model)?;
+            ("Own.kicad_symdir", "kicad_sym", saved, Some(model), Some(&symbol.name))
+        }
+        OwnPart::Footprint(footprint) => ("Own.pretty", "kicad_mod", write_footprint(footprint, ""), None, None),
     };
+    let model = model.map(|text| (models::path(folder, &file), text));
     // KiCad knows a footprint by the name of its file.
     let name = LibraryRef::own(name.unwrap_or(&file));
     if !left_out.is_empty() {
@@ -25,8 +35,20 @@ pub fn write(folder: &Path, part: OwnPart<'_>, replace: bool) -> Result<LibraryR
     let folder = folder.join(library);
     let path = folder.join(format!("{file}.{ending}"));
     let put = || {
+        // As long as somebody else could have the name, the model stays beside its place.
+        let model = model.map(|(path, text)| Written::new(path, &text)).transpose()?;
         fs::create_dir_all(&folder)?;
-        if replace { put_in_place(&path, text.as_bytes()) } else { put_new(&path, text.as_bytes()) }
+        if replace {
+            Written::new(path.clone(), &text)?.into_place()?
+        } else {
+            put_new(&path, &text)?
+        }
+        let Some(model) = model else { return Ok(()) };
+        model.into_place().inspect_err(|_| {
+            if !replace {
+                forget(&path)
+            }
+        })
     };
     match put() {
         Ok(()) => Ok(name),
@@ -38,20 +60,48 @@ pub fn write(folder: &Path, part: OwnPart<'_>, replace: bool) -> Result<LibraryR
     }
 }
 
-fn put_new(path: &Path, text: &[u8]) -> io::Result<()> {
+fn with_model(folder: &Path, symbol: &Symbol, model: &PartModel) -> Result<SavedSymbol, LibraryError> {
+    let others = models::all(folder).map_err(|error| error.to_string());
+    let saved =
+        others.and_then(|others| write_symbol_with_model(symbol, "", model, &models::for_kicad(folder), &others));
+    saved.map_err(|reason| LibraryError::NotWritten { name: LibraryRef::own(&symbol.name), reason })
+}
+
+fn put_new(path: &Path, text: &str) -> io::Result<()> {
     let file = OpenOptions::new().write(true).create_new(true).open(path)?;
     fill(file, text).inspect_err(|_| forget(path))
 }
 
-/// Whoever reads the library meanwhile finds the old file or the new one, never half of it.
-fn put_in_place(path: &Path, text: &[u8]) -> io::Result<()> {
-    let temporary = path.with_extension("new");
-    let written = File::create(&temporary).and_then(|file| fill(file, text));
-    written.and_then(|()| fs::rename(&temporary, path)).inspect_err(|_| forget(&temporary))
+/// A file beside its place. Whoever reads the library meanwhile finds the old one or the new one there, never half of
+/// it.
+struct Written {
+    temporary: PathBuf,
+    path: PathBuf,
 }
 
-fn fill(mut file: File, text: &[u8]) -> io::Result<()> {
-    file.write_all(text)?;
+impl Written {
+    fn new(path: PathBuf, text: &str) -> io::Result<Self> {
+        fs::create_dir_all(path.parent().unwrap_or(&path))?;
+        let written = Self { temporary: path.with_extension("new"), path };
+        fill(File::create(&written.temporary)?, text)?;
+        Ok(written)
+    }
+
+    fn into_place(self) -> io::Result<()> {
+        fs::rename(&self.temporary, &self.path)
+    }
+}
+
+impl Drop for Written {
+    fn drop(&mut self) {
+        if self.temporary.exists() {
+            forget(&self.temporary);
+        }
+    }
+}
+
+fn fill(mut file: File, text: &str) -> io::Result<()> {
+    file.write_all(text.as_bytes())?;
     file.sync_all()
 }
 

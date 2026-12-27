@@ -15,6 +15,7 @@ pub fn state(sample: &Sample) -> CircuitState {
         circuit: Arc::new(sample.circuit.clone()),
         symbols: sample.symbols.iter().map(|symbol| (symbol.id, symbol.clone())).collect(),
         footprints: None,
+        simulation_models: Default::default(),
         netlist: Netlist::default(),
         problems: Vec::new(),
     }

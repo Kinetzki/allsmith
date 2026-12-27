@@ -1,13 +1,15 @@
 //! Takes over projects of KiCad, and gives ours to it (D37).
 
-use std::{collections::BTreeMap, path::Path, sync::Arc};
+use std::{collections::BTreeMap, io, path::Path, sync::Arc};
 
 use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId, FootprintId, Project, name_from};
 use allsmith_electronics_builder::adopt;
-use allsmith_electronics_model::{Board, Circuit, Footprint, LibraryRef, Shelf};
-use allsmith_kicad_format::{Difference, KicadProject, LeftOut, Reading, SavedProject, read_project, write_project};
+use allsmith_electronics_model::{Board, Circuit, ComponentSimulation, Footprint, LibraryRef, Shelf};
+use allsmith_kicad_format::{
+    Difference, KicadProject, LeftOut, ModelPlace, Reading, SavedProject, read_project, write_project,
+};
 use allsmith_part_library::{LibraryError, PartSource};
-use allsmith_project_store::ExportScope;
+use allsmith_project_store::{ExportScope, SourceFolder, StoreError};
 use serde::Serialize;
 use serde_json::json;
 use ts_rs::TS;
@@ -59,7 +61,8 @@ impl Session {
             let name = kicad_project_name(path)?;
             let mut writer = self.begin(actor, base_revision)?;
             let folder = self.repository.open_folder_of(path, scope).map_err(while_importing)?;
-            let Reading { item, left_out } = read_project(&name, &|file| folder.read(file))?;
+            let models = |place: ModelPlace<'_>| model_file(&*folder, &*self.library, place);
+            let Reading { item, left_out } = read_project(&name, &|file| folder.read(file), &models)?;
             let import = Import::new(&writer.model.project, item, &*self.library, &name)?;
             let commands = import.commands();
             let outcome = self.change(&mut writer, actor, &commands, Some("Import KiCad project".to_owned()))?;
@@ -99,6 +102,20 @@ impl Model {
     }
 }
 
+/// Fails with the reason, in words that go on behind the name of the file.
+fn model_file(folder: &dyn SourceFolder, library: &dyn PartSource, place: ModelPlace<'_>) -> Result<Vec<u8>, String> {
+    let path = match place {
+        ModelPlace::Project(path) => path,
+        ModelPlace::KicadSymbols(name) => return library.kicad_model_file(name).map_err(|error| error.to_string()),
+    };
+    folder.read_at_most(path, allsmith_model_reader::MAX_BYTES as u64).map_err(|error| match error {
+        StoreError::OutsideProject { .. } => "it lies outside the folder of the project".to_owned(),
+        StoreError::TooLarge { .. } => "it is larger than 2 MB".to_owned(),
+        StoreError::Io { source, .. } if source.kind() == io::ErrorKind::NotFound => "there is no such file".to_owned(),
+        other => other.to_string(),
+    })
+}
+
 /// KiCad calls all files of a project after the project.
 pub fn kicad_project_name(path: &Path) -> Result<String, SessionError> {
     let ending = path.extension().unwrap_or_default();
@@ -122,11 +139,13 @@ struct Import {
 
 impl Import {
     fn new(project: &Project, kicad: KicadProject, library: &dyn PartSource, name: &str) -> Result<Self, SessionError> {
-        let KicadProject { mut circuit, mut board, symbols, footprints, pads, wanted, mut differences } = kicad;
+        let KicadProject { mut circuit, mut board, symbols, footprints, models, pads, wanted, mut differences } = kicad;
         let mut shelf = Shelf::new(project.catalog());
         let symbols: BTreeMap<_, _> = symbols.into_iter().map(|item| (item.id, shelf.take_symbol(item))).collect();
         let footprints: BTreeMap<_, _> =
             footprints.into_iter().map(|item| (item.id, shelf.take_footprint(item).id)).collect();
+        let models: BTreeMap<_, _> =
+            models.into_iter().map(|item| (item.id, shelf.take_simulation_model(item).id)).collect();
         let copy_of = |footprint: &mut FootprintId| {
             if let Some(copy) = footprints.get(footprint) {
                 *footprint = *copy;
@@ -144,6 +163,9 @@ impl Import {
                 let component = Arc::make_mut(component);
                 component.symbol = symbols.get(&component.symbol).map_or(component.symbol, |copy| copy.id);
                 component.footprint.iter_mut().for_each(copy_of);
+                if let Some(ComponentSimulation::Model { model, .. }) = &mut component.simulation {
+                    *model = models.get(model).copied().unwrap_or(*model);
+                }
                 if let Some(footprint) = wanted.get(&component.id) {
                     component.footprint = from_library.footprint(footprint);
                     if component.footprint.is_none() {
@@ -179,9 +201,11 @@ impl Import {
         let symbols = self.shelf.new_symbols().iter().map(|symbol| Command::AddSymbol { symbol: Arc::clone(symbol) });
         let footprints = self.shelf.new_footprints().iter();
         let footprints = footprints.map(|footprint| Command::AddFootprint { footprint: Arc::clone(footprint) });
+        let models = self.shelf.new_simulation_models().iter();
+        let models = models.map(|model| Command::AddSimulationModel { simulation_model: Arc::clone(model) });
         let circuit = self.circuit.iter().map(|circuit| Command::AddCircuit { circuit: Arc::new(circuit.clone()) });
         let board = self.board.iter().map(|board| Command::AddBoard { board: Arc::new(board.clone()) });
-        symbols.chain(footprints).chain(circuit).chain(board).collect()
+        symbols.chain(footprints).chain(models).chain(circuit).chain(board).collect()
     }
 }
 

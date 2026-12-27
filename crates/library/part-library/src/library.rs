@@ -5,11 +5,13 @@ use std::{
 };
 
 use allsmith_electronics_model::{Footprint, FootprintId, LibraryRef, Symbol, SymbolId};
-use allsmith_kicad_format::{KicadError, Source, read_footprint, read_symbol_files};
+use allsmith_kicad_format::{
+    KicadError, LeftOut, LibraryPart, ModelPlace, Source, SymbolSimulation, read_footprint, read_symbol_files,
+};
 
 use crate::{
-    Folders, KicadShapes, Library, LibraryError, OwnPart, OwnState, PartKind, PartSource, Query, SearchPage,
-    ShapeError,
+    Folders, KicadShapes, Library, LibraryError, OwnPart, OwnState, PartKind, PartSimulation, PartSource, Query,
+    SearchPage, ShapeError,
     own::{Contents, OwnLibrary},
     packed::{Damage, Packed},
     search::{self, Catalog},
@@ -103,11 +105,27 @@ impl PartLibrary {
             return Err(LibraryError::NotFound { kind, name: name.clone() });
         };
         let items = library.ancestry(item).ok_or(Damage::Damaged);
-        let texts = items.and_then(|items| items.into_iter().map(|item| shipped.packed.text(item)).collect());
-        texts.map_err(|damage| {
-            *self.lock() = None;
-            self.unavailable(damage)
-        })
+        let texts = items.and_then(|items| items.into_iter().map(|item| shipped.packed.text(item.place)).collect());
+        texts.map_err(|damage| self.closed(damage))
+    }
+
+    fn find_symbol(&self, name: &LibraryRef) -> Result<(Symbol, SymbolSimulation), LibraryError> {
+        if !self.is_shipped(PartKind::Symbol, name)
+            && let Some((own, simulation)) = self.contents(&self.of_user().library).symbols.get(name)
+        {
+            return Ok((Symbol { id: SymbolId::new(), ..own.clone() }, simulation.clone()));
+        }
+        let texts = self.texts(PartKind::Symbol, name)?;
+        let found = read_symbol_files(&sources(&name.to_string(), &texts)).into_iter().next();
+        let read = found.ok_or_else(|| self.unavailable(Damage::Damaged))?;
+        let LibraryPart { part, simulation, .. } = read.map_err(|error| unreadable(name, error))?.item;
+        Ok((Symbol { source: Some(name.clone()), ..part }, simulation))
+    }
+
+    /// The next one who asks for something opens the file again.
+    fn closed(&self, damage: Damage) -> LibraryError {
+        *self.lock() = None;
+        self.unavailable(damage)
     }
 
     fn unavailable(&self, damage: Damage) -> LibraryError {
@@ -143,19 +161,7 @@ impl PartSource for PartLibrary {
     }
 
     fn symbol(&self, name: &LibraryRef) -> Result<Symbol, LibraryError> {
-        if !self.is_shipped(PartKind::Symbol, name)
-            && let Some(own) = self.contents(&self.of_user().library).symbols.get(name)
-        {
-            return Ok(Symbol { id: SymbolId::new(), ..own.clone() });
-        }
-        let texts = self.texts(PartKind::Symbol, name)?;
-        let file = name.to_string();
-        let sources: Vec<Source<'_>> = texts.iter().map(|text| Source { file: &file, text }).collect();
-        match read_symbol_files(&sources).into_iter().next() {
-            Some(Ok(reading)) => Ok(Symbol { source: Some(name.clone()), ..reading.item.part }),
-            Some(Err(error)) => Err(unreadable(name, error)),
-            None => Err(self.unavailable(Damage::Damaged)),
-        }
+        self.find_symbol(name).map(|(symbol, _)| symbol)
     }
 
     fn footprint(&self, name: &LibraryRef) -> Result<Footprint, LibraryError> {
@@ -173,6 +179,32 @@ impl PartSource for PartLibrary {
     fn shape(&self, name: &str) -> Result<Vec<u8>, ShapeError> {
         self.of_user().shapes.step(name)
     }
+
+    fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError> {
+        let (part, simulation) = self.find_symbol(symbol)?;
+        let files = |place: ModelPlace<'_>| match place {
+            ModelPlace::KicadSymbols(file) => self.kicad_model_file(file).map_err(|error| error.to_string()),
+            ModelPlace::Project(_) if self.is_shipped(PartKind::Symbol, symbol) => {
+                Err("it does not come with KiCad's symbols".to_owned())
+            }
+            ModelPlace::Project(path) => self.of_user().library.model_file(path),
+        };
+        Ok(match simulation.model(&part, &files) {
+            Ok(model) => PartSimulation { model, left_out: Vec::new() },
+            Err(what) => {
+                let lost = LeftOut { file: symbol.to_string(), what, count: 1, line: 0 };
+                PartSimulation { model: None, left_out: vec![lost] }
+            }
+        })
+    }
+
+    fn kicad_model_file(&self, name: &str) -> Result<Vec<u8>, LibraryError> {
+        let shipped = self.shipped()?;
+        let Some(file) = shipped.packed.index.model_file(name) else {
+            return Err(LibraryError::NoModelFile { name: name.to_owned() });
+        };
+        shipped.packed.text(file.place).map(String::into_bytes).map_err(|damage| self.closed(damage))
+    }
 }
 
 impl Library for PartLibrary {
@@ -189,6 +221,10 @@ impl Library for PartLibrary {
         let of_user = OfUser { library: OwnLibrary::new(folders.library()), shapes: folders.shapes() };
         *self.of_user.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(of_user);
     }
+}
+
+fn sources<'t>(file: &'t str, texts: &'t [String]) -> Vec<Source<'t>> {
+    texts.iter().map(|text| Source { file, text }).collect()
 }
 
 fn unreadable(name: &LibraryRef, error: KicadError) -> LibraryError {

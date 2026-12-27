@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 
 use allsmith_electronics_model::{Circuit, LibraryRef};
 use allsmith_kicad_format::{
-    Difference, KicadError, KicadProject, LeftOut, ProjectError, Property, Reading, read_project, testing::BLINKER,
+    Difference, KicadError, KicadProject, LeftOut, ProjectError, Property, Reading, read_project,
+    testing::{BLINKER, no_models},
 };
 
 struct Folder(BTreeMap<String, Vec<u8>>);
@@ -27,7 +28,7 @@ impl Folder {
     }
 
     fn open(&self, name: &str) -> Result<Reading<KicadProject>, ProjectError<String>> {
-        read_project(name, &|path| Ok(self.0.get(path).cloned()))
+        read_project(name, &|path| Ok(self.0.get(path).cloned()), &no_models)
     }
 }
 
@@ -173,10 +174,11 @@ fn trouble_with_a_file_stops_everything() {
     let half = &schematic[..schematic.len() / 2];
     assert_eq!(unreadable(Folder::blinker().with("blinker.kicad_sch", half)).0, "blinker.kicad_sch");
 
-    let failing = read_project::<&str>("blinker", &|path| match path {
+    let failing = |path: &str| match path {
         "blinker.kicad_pcb" => Err("the disk is gone"),
         _ => Ok(Folder::blinker().0.get(path).cloned()),
-    });
+    };
+    let failing = read_project("blinker", &failing, &no_models);
     assert_eq!(failing, Err(ProjectError::Files("the disk is gone")));
 }
 
@@ -191,11 +193,11 @@ fn a_sheet_that_is_used_twice_is_read_once() {
     let sheet = &text[start..text[start..end].find("\n\t)\n").unwrap() + start + 4];
     let second = sheet.replace("0000000000bb", "0000000000bc").replace("\"Supply\"", "\"Supply 2\"");
     let folder = folder.with("blinker.kicad_sch", text.replace("\t(sheet_instances", &(second + "\t(sheet_instances")));
-    let project = read_project::<String>("blinker", &|path| {
+    let read = |path: &str| {
         reads.lock().unwrap().push(path.to_owned());
-        Ok(folder.0.get(path).cloned())
-    });
-    let project = project.unwrap().item;
+        Ok::<_, String>(folder.0.get(path).cloned())
+    };
+    let project = read_project("blinker", &read, &no_models).unwrap().item;
     assert_eq!(pages(&project), 3);
     let reads = reads.into_inner().unwrap();
     assert_eq!(reads.iter().filter(|path| *path == "sheets/supply.kicad_sch").count(), 1);

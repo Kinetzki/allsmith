@@ -25,20 +25,23 @@ pub fn join(schematic: Option<Schematic>, board: Option<BoardFile>) -> KicadProj
     match (schematic, board) {
         (Some(schematic), Some(board)) => together(schematic, board),
         (schematic, board) => {
-            let (circuit, symbols, wanted) = match schematic {
-                Some(schematic) => (Some(schematic.circuit), schematic.symbols, schematic.footprints),
+            let (circuit, symbols, wanted, models) = match schematic {
+                Some(Schematic { circuit, symbols, paths: _, footprints, models }) => {
+                    (Some(circuit), symbols, footprints, models)
+                }
                 None => Default::default(),
             };
             let (board, footprints) = board.map(|file| (file.board, file.footprints)).unzip();
             let footprints = footprints.unwrap_or_default();
-            KicadProject { circuit, board, symbols, footprints, pads: PadNets::new(), wanted, differences: Vec::new() }
+            let (pads, differences) = (PadNets::new(), Vec::new());
+            KicadProject { circuit, board, symbols, footprints, models, pads, wanted, differences }
         }
     }
 }
 
 fn together(schematic: Schematic, file: BoardFile) -> KicadProject {
     let owners = owners(&schematic, &file);
-    let Schematic { mut circuit, symbols, paths: _, footprints: mut wanted } = schematic;
+    let Schematic { mut circuit, symbols, paths: _, footprints: mut wanted, models } = schematic;
     let BoardFile { mut board, footprints, links } = file;
     board.circuit = Some(circuit.id);
 
@@ -77,7 +80,8 @@ fn together(schematic: Schematic, file: BoardFile) -> KicadProject {
         component.presence.in_placement &= loose.presence.in_placement;
         board.placements.push(Arc::new(placement(component.id, &loose)));
     }
-    KicadProject { circuit: Some(circuit), board: Some(board), symbols, footprints, pads, wanted, differences }
+    let (circuit, board) = (Some(circuit), Some(board));
+    KicadProject { circuit, board, symbols, footprints, models, pads, wanted, differences }
 }
 
 type OwnerOf<'a> = &'a dyn Fn(&LooseFootprint) -> Option<ComponentId>;

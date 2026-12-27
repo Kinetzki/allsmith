@@ -166,6 +166,14 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
             *find_mut(&mut project.footprints, *footprint)? = Arc::new(corrected);
         }
         Command::DeleteFootprint { footprint } => drop(remove(&mut project.footprints, *footprint)?),
+
+        Command::AddSimulationModel { simulation_model } => project.simulation_models.push(simulation_model.clone()),
+        Command::RenameSimulationModel { simulation_model, name } => {
+            rename(&mut Arc::make_mut(find_mut(&mut project.simulation_models, *simulation_model)?).name, name);
+        }
+        Command::DeleteSimulationModel { simulation_model } => {
+            remove(&mut project.simulation_models, *simulation_model)?;
+        }
     }
     Ok(())
 }

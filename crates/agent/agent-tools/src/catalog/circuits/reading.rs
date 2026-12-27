@@ -4,10 +4,12 @@ use std::sync::Arc;
 
 use allsmith_doc_model::{CircuitId, Project};
 use allsmith_electronics_model::{
-    Caption, Component, LibraryRef, NetName, Page, Pin, PinUse, Presence, TextPlace, same_reference,
+    Behavior, Caption, Component, ComponentSimulation, LibraryRef, NetName, Page, Pin, PinUse, Presence, SavedSetup,
+    SimulationModel, TextPlace, same_reference,
 };
 use allsmith_electronics_state::{CircuitState, NetPin, PageItem};
 use allsmith_session::ProjectView;
+use allsmith_simulation_jobs::{Role, SimulatedPart, roles};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -24,6 +26,9 @@ there are some.
 - nets: the pins of each. `named` is false when nobody gave the net a name.
 - wires, labels, supplies, texts: what is drawn on the pages. `item` is the name that edits take. The texts with \
 `which` belong to components.
+- test_setups: what simulate_circuit can start with as `saved_setup`.
+- models: the simulation models of the project, with those `components` of the circuit that have them. `origin` is \
+`file`, `data_sheet`, or `generic` for one that is only typical. `left_out` lists components that need one.
 
 `of` narrows components and pins to one reference, nets, labels and supplies to one net, wires to one page, and texts \
 to a page or a reference. A long list goes on with `start` set to the `next_start` of the reply.
@@ -41,6 +46,8 @@ enum List {
     Labels,
     Supplies,
     Texts,
+    TestSetups,
+    Models,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -77,6 +84,11 @@ pub fn get_circuit(view: &ProjectView<'_>, arguments: GetCircuit) -> Outcome {
         List::Labels => ("labels", labels(&circuit.pages, of)),
         List::Supplies => ("supplies", sheet.supplies(of)),
         List::Texts => ("texts", sheet.texts(of)),
+        List::TestSetups => ("test_setups", circuit.test_setups.iter().map(|saved| test_setup(saved)).collect()),
+        List::Models => {
+            reply["left_out"] = pages::first_if_any(&without_model(&state))?;
+            ("models", sheet.models())
+        }
     };
     pages::add(&mut reply, name, items, arguments.start);
     Ok(reply)
@@ -144,6 +156,30 @@ impl Sheet<'_> {
         shown.collect()
     }
 
+    fn models(&self) -> Vec<Value> {
+        let has = |component: &Component, model: &SimulationModel| matches!(&component.simulation, Some(ComponentSimulation::Model { model: id, .. }) if *id == model.id);
+        let show = |model: &Arc<SimulationModel>| {
+            let components = self.state.circuit.components.iter().filter(|component| has(component, model));
+            let mut shown = json!({
+                "id": model.id,
+                "name": model.name,
+                "origin": model.behavior.origin(),
+                "pins": model.pins(),
+                "components": components.map(|component| &component.reference).collect::<Vec<_>>(),
+            });
+            match &model.behavior {
+                Behavior::DataSheet(values) => shown["values"] = json!(values),
+                Behavior::File(text) | Behavior::Generic(text) => {
+                    shown["entry"] = json!(text.entry);
+                    shown["file"] = json!(text.file);
+                    shown["values"] = json!(text.values);
+                }
+            }
+            shown
+        };
+        self.project.simulation_models.iter().map(show).collect()
+    }
+
     fn net_of(&self, component: &Component, number: &str) -> Option<&NetName> {
         self.state.netlist.net_at(component.id, number).map(|net| &net.name)
     }
@@ -196,6 +232,19 @@ impl Sheet<'_> {
         });
         shown.collect()
     }
+}
+
+fn test_setup(saved: &SavedSetup) -> Value {
+    json!({ "id": saved.id, "name": saved.name, "setup": saved.setup })
+}
+
+/// Whatever the test setup is.
+fn without_model(state: &CircuitState) -> Vec<Value> {
+    let show = |part: SimulatedPart| match part.role {
+        Role::LeftOut { reason } => Some(json!({ "reference": part.part.reference, "reason": reason })),
+        Role::Value { .. } | Role::Model | Role::NothingToSimulate => None,
+    };
+    roles(state).into_iter().filter_map(show).collect()
 }
 
 /// Only what is unusual, because this is the same for almost every component.

@@ -105,18 +105,32 @@ fn advice(code: ErrorCode) -> Option<&'static str> {
             "Nothing was changed. Starting it once more can help, otherwise lay the tracks with edit_board"
         }
         ErrorCode::RouterUnavailable => "Nothing was changed. Lay the tracks with edit_board",
-        ErrorCode::SetupInvalid => "Correct `test_setup` and call again. get_circuit lists the nets and pins",
+        ErrorCode::SetupInvalid => {
+            "Correct the test setup and call again. get_circuit lists the nets and pins, and edit_circuit changes a \
+             saved one with `set_test_setup`"
+        }
+        ErrorCode::ModelRefused => {
+            "Nothing was changed. The details show the statement. Another file of the manufacturer can work, or \
+             `data_sheet` with the values that matter"
+        }
+        ErrorCode::PinsUnmatched => {
+            "Nothing was changed. Call again with `pins`. The details list the pins of the model and of the component, \
+             and the pairs that are clear"
+        }
         ErrorCode::NothingToSimulate => {
-            "Give resistors, capacitors and inductors values such as 4k7 or 100n with edit_circuit"
+            "Give resistors, capacitors and inductors values such as 4k7 or 100n with edit_circuit, and other parts \
+             models with add_simulation_model"
         }
         ErrorCode::TooManySteps => "Ask for a shorter time, a longer step or fewer points",
         ErrorCode::NoSolution => {
             "The details name the places. Look there for sources that contradict each other, and for coils straight \
-             between the two ends of a source"
+             between the two ends of a source. If it came to a stop after a while, a capacitor of 10p at these nets can \
+             help, because models from files often lack the small capacitances of real parts"
         }
         ErrorCode::SimulatorBusy => "Wait for one of them with simulate_circuit, or stop it",
         ErrorCode::SimulatorFailed => {
-            "Starting it once more can help. If it was too large, ask for a shorter time or longer steps"
+            "If it was too large, ask for a shorter time, longer steps or fewer runs, because it would be again. \
+             Otherwise starting it once more can help"
         }
         ErrorCode::SimulatorUnavailable => "Ask the user to install allsmith again. All other tools still work",
         ErrorCode::RecoveryPending => {

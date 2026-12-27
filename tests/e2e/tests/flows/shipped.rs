@@ -48,7 +48,7 @@ fn copy(from: &Path, to: &Path) {
 
 #[test]
 #[ignore = "needs `npm run portable`; ALLSMITH_SHIPPED_FOLDER names another folder, such as an installed one"]
-fn t_e2e_14_what_ships_works_without_the_sources() {
+fn t_e2e_14_t_e2e_24_what_ships_works_without_the_sources() {
     let elsewhere = tempfile::tempdir().unwrap();
     // Java and the geometry libraries have to cope with names like these.
     let programs = elsewhere.path().join("Jürgen's programs");
@@ -62,6 +62,7 @@ fn t_e2e_14_what_ships_works_without_the_sources() {
         "router/licenses/freerouting.txt",
         "router/runtime/legal/java.base/LICENSE",
         "simulator/licenses/ngspice.txt",
+        "simulator/README.txt",
     ] {
         assert!(programs.join(file).is_file(), "{file} is missing");
     }

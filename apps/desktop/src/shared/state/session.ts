@@ -7,6 +7,8 @@ import type {
   CircuitStep,
   Command,
   ComponentId,
+  LeftOut,
+  ModelSource,
   Motion,
   PartId,
   Problem,
@@ -15,7 +17,7 @@ import type {
   SessionEvent,
   Snapshot,
 } from "../contract";
-import { backend } from "../ipc/backend";
+import { backend, type StatedPins } from "../ipc/backend";
 import { type Failure, toFailure } from "../ipc/failure";
 import type { ProjectItem } from "../model/projectItems";
 import { oneAtATime } from "./oneAtATime";
@@ -79,6 +81,16 @@ const refusedListeners = new Set<RefusedListener>();
 export function onRefused(listener: RefusedListener): () => void {
   refusedListeners.add(listener);
   return () => refusedListeners.delete(listener);
+}
+
+type LeftOutListener = (leftOut: LeftOut[]) => void;
+
+const leftOutListeners = new Set<LeftOutListener>();
+
+/** Tells which simulation models of the library cannot be used, so that a part of the user has come without one. */
+export function onModelsLeftOut(listener: LeftOutListener): () => void {
+  leftOutListeners.add(listener);
+  return () => leftOutListeners.delete(listener);
 }
 
 const shapesListeners = new Set<ShapesListener>();
@@ -152,6 +164,13 @@ export function inTurn<T>(change: () => Promise<T>): Promise<T> {
   return answer;
 }
 
+/** Asks something about the project as all changes before have left it. By then the window shows them as well. */
+export const askAboutLatest = <T>(ask: () => Promise<T>): Promise<T> =>
+  inTurn(async () => {
+    await refresh();
+    return ask();
+  });
+
 type Accepted = (outcome: ChangeOutcome) => void;
 
 /** `onAccepted` hears of the outcome at once, and the caller only when the window shows it. */
@@ -160,12 +179,40 @@ const change = (ask: () => Promise<ChangeOutcome>, onAccepted?: Accepted) =>
     inTurn(async () => {
       const outcome = await ask();
       onAccepted?.(outcome);
+      const { left_out = [] } = outcome;
+      if (left_out.length > 0) for (const listener of [...leftOutListeners]) listener(left_out);
       return outcome;
     }),
   );
 
 export const apply = (commands: Command[], label?: string, onAccepted?: Accepted) =>
   change(() => backend.change.apply(commands, label), onAccepted);
+
+/** So often in a row somebody else can be quicker before the user hears of it. */
+const MOST_ATTEMPTS = 10;
+
+/**
+ * Sends a command that is made from the project as all changes before have left it. If somebody else has changed it by
+ * the time the command arrives, such as an agent whose script had to end first, the command is made once more. What it
+ * replaces as a whole would otherwise take their work back. Without a command nothing is sent.
+ */
+export const applyToLatest = (make: () => Command | undefined, label: string): Promise<void> =>
+  userChange(() =>
+    inTurn(async () => {
+      for (let attempt = 1; ; attempt += 1) {
+        await refresh();
+        const madeFrom = session.get().snapshot?.revision;
+        const command = make();
+        if (!command) return;
+        try {
+          return void (await backend.change.apply([command], label, madeFrom));
+        } catch (cause) {
+          if (toFailure(cause).code !== "STALE_REVISION" || attempt === MOST_ATTEMPTS) throw cause;
+        }
+      }
+    }),
+  );
+
 export const changeDraft = (circuit: CircuitId, steps: CircuitStep[], label: string, onAccepted?: Accepted) =>
   change(() => backend.change.draft(circuit, steps, label), onAccepted);
 export const moveOnBoard = (board: BoardId, items: string[], motion: Motion, label: string, onAccepted?: Accepted) =>
@@ -173,6 +220,13 @@ export const moveOnBoard = (board: BoardId, items: string[], motion: Motion, lab
 /** Finds places for components, or for all that have none. */
 export const arrange = (board: BoardId, components: ComponentId[] | null) =>
   userChange(() => inTurn(() => backend.change.arrange(board, components)));
+/** Without `pins` their names have to say which of them belong together. */
+export const giveSimulationModel = (
+  circuit: CircuitId,
+  component: ComponentId,
+  source: ModelSource,
+  pins: StatedPins[] | null,
+) => userChange(() => inTurn(() => backend.simulation.giveModel(circuit, component, source, pins)));
 export const undo = () => change(backend.change.undo);
 export const redo = () => change(backend.change.redo);
 export const acceptProblem = (item: CheckedItem, { rule, items }: Problem, note: string) =>

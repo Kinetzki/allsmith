@@ -1,0 +1,69 @@
+{
+  "id": "440339bd-8366-4fee-9515-8703e18ae2d2",
+  "name": "GND",
+  "source": "Device:GND",
+  "kind": "supply",
+  "prefix": "#PWR",
+  "value": "GND",
+  "description": "",
+  "datasheet": "",
+  "footprint": null,
+  "presence": {
+    "on_board": true,
+    "in_bill": true,
+    "in_placement": true
+  },
+  "pin_labels": {
+    "numbers": true,
+    "names": true,
+    "name_offset": 0.508
+  },
+  "reference_text": {
+    "at": [
+      2.54,
+      1.27
+    ],
+    "angle": 0.0,
+    "style": {
+      "size": [
+        1.27,
+        1.27
+      ],
+      "pen": 0.1524,
+      "italic": false,
+      "horizontal": "center",
+      "vertical": "center"
+    },
+    "hidden": false
+  },
+  "value_text": {
+    "at": [
+      2.54,
+      -1.27
+    ],
+    "angle": 0.0,
+    "style": {
+      "size": [
+        1.27,
+        1.27
+      ],
+      "pen": 0.1524,
+      "italic": false,
+      "horizontal": "center",
+      "vertical": "center"
+    },
+    "hidden": false
+  },
+  "units": [
+    {
+      "name": "",
+      "pins": [
+        {"number": "1", "name": "GND", "kind": "power_input", "shape": "line", "at": [0.0, 0.0], "turn": 270, "length": 1.27, "hidden": false}
+      ],
+      "drawings": [
+        {"shape": {"type": "lines", "points": [[0.0, 0.0], [0.0, -1.27]]}, "width": 0.0, "fill": "none"}
+      ],
+      "texts": []
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import type { FootprintId } from "./FootprintId";
 import type { Presence } from "./Presence";
 
 /**
- * What a component says about itself, besides its symbol, its pins and its places.
+ * What a component says about itself, besides its symbol, its pins, its places and its simulation.
  */
 export type Details = { 
 /**

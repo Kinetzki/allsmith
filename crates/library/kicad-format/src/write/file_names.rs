@@ -18,6 +18,10 @@ pub(super) const NAMELESS_PART: &str = "unnamed";
 pub(super) struct Taken(BTreeSet<String>);
 
 impl Taken {
+    pub fn of<'n>(names: impl Iterator<Item = &'n str>) -> Self {
+        Self(names.map(str::to_lowercase).collect())
+    }
+
     /// The name, or if someone has it, the first free one with a number behind it.
     pub fn free(&mut self, name: String) -> String {
         if self.0.insert(name.to_lowercase()) {

@@ -16,6 +16,7 @@ use crate::{
     model::{Built, Model},
     shape_files::ProjectShapes,
     shape_loader::ShapeLoader,
+    simulation_models::check_new_model,
     solids::solids,
     view_cache::ViewCache,
 };
@@ -59,6 +60,7 @@ impl Workshop {
         let mut parts = before.built.parts.clone();
         for command in commands {
             may_go_on()?;
+            check_new_model(command)?;
             project = apply(&project, command)?;
             match effect(command) {
                 Effect::Rebuild(id, changed) => {
@@ -198,6 +200,9 @@ fn effect(command: &Command) -> Effect {
         | Command::DeleteSymbol { .. }
         | Command::AddFootprint { .. }
         | Command::EditFootprint { .. }
-        | Command::DeleteFootprint { .. } => Effect::None,
+        | Command::DeleteFootprint { .. }
+        | Command::AddSimulationModel { .. }
+        | Command::RenameSimulationModel { .. }
+        | Command::DeleteSimulationModel { .. } => Effect::None,
     }
 }

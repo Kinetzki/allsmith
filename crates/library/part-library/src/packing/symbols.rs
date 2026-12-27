@@ -7,7 +7,10 @@ use super::{
     Problems, all, count_numbers,
     folders::{Found, TextFile, list},
 };
-use crate::packed::{NewItem, NewLibrary};
+use crate::packed::{NewItem, NewLibrary, NewModelFile};
+
+/// The ending of files with simulation models.
+const MODELS: &str = "sp";
 
 pub fn libraries(folder: &Path) -> Result<Vec<NewLibrary>, Problems> {
     let files = list(folder, "kicad_sym")?.into_iter().map(|file| read_library(file.name.clone(), vec![file]));
@@ -18,6 +21,15 @@ pub fn libraries(folder: &Path) -> Result<Vec<NewLibrary>, Problems> {
         return Err(Problems::one(format!("{}: there are no symbols", folder.display())));
     }
     Ok(libraries)
+}
+
+/// KiCad keeps the models that its symbols name beside the libraries.
+pub fn model_files(folder: &Path) -> Result<Vec<NewModelFile>, Problems> {
+    let read = |found: Found| -> Result<NewModelFile, Problems> {
+        let TextFile { name, text, .. } = TextFile::read(found)?;
+        Ok(NewModelFile { name: format!("{name}.{MODELS}"), text })
+    };
+    all(list(folder, MODELS)?.into_iter().map(read))
 }
 
 fn read_library(name: String, files: Vec<Found>) -> Result<NewLibrary, Problems> {
@@ -38,12 +50,13 @@ fn parts(symbols: Symbols) -> Result<Vec<LibraryPart<Symbol>>, Problems> {
 
 fn item(
     library: &str,
-    LibraryPart { part, keywords }: LibraryPart<Symbol>,
+    LibraryPart { part, keywords, simulation }: LibraryPart<Symbol>,
     shortened: LibraryPart<Symbol>,
     file: SymbolFile,
 ) -> Result<NewItem, Problems> {
     // The id is new with every reading.
-    if part != (Symbol { id: part.id, ..shortened.part }) || keywords != shortened.keywords {
+    let is_same = part == Symbol { id: part.id, ..shortened.part };
+    if !is_same || (&keywords, &simulation) != (&shortened.keywords, &shortened.simulation) {
         return Err(Problems::one(format!("{library}:{}: the shortened text reads differently", part.name)));
     }
     Ok(NewItem {

@@ -33,7 +33,7 @@ pub struct TextFile {
     pub name: String,
     /// What errors call it.
     path: String,
-    text: String,
+    pub text: String,
 }
 
 impl TextFile {

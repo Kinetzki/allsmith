@@ -1,6 +1,6 @@
 //! The steps of a simulation are uneven, so every average is weighted by time.
 
-use allsmith_electronics_model::{Reading, TimeSpan};
+use allsmith_electronics_model::{Quantity, Reading, TimeSpan};
 use allsmith_simulation_state::NoValue;
 
 use crate::spot::{EVEN, Spot, cut};
@@ -13,12 +13,14 @@ const BUMP: f64 = 0.1;
 type Point = [f64; 2];
 
 pub fn value(times: &[f64], values: &[f64], reading: &Reading, during: Option<&TimeSpan>) -> Result<f64, NoValue> {
+    let [Some(first), Some(last)] = [times.first(), times.last()] else { return Err(NoValue::OutsideTheSimulation) };
+    // The simulator does not record the moment of switching on, so the first point stands for what is before it.
+    let recorded = |time: Quantity| time.get().max(*first);
     if let Reading::AtTime { time } = reading {
-        let spot = Spot::find(times, time.get(), EVEN).ok_or(NoValue::OutsideTheSimulation)?;
+        let spot = Spot::find(times, recorded(*time), EVEN).ok_or(NoValue::OutsideTheSimulation)?;
         return Ok(spot.value(values));
     }
-    let last = *times.last().ok_or(NoValue::OutsideTheSimulation)?;
-    let part = during.map_or([0.0, last], |part| [part.from.get(), part.to.map_or(last, |to| to.get())]);
+    let part = during.map_or([*first, *last], |part| [recorded(part.from), part.to.map_or(*last, recorded)]);
     let curve = cut(times, values, part, EVEN).ok_or(NoValue::OutsideTheSimulation)?;
     let [lowest, highest] = ends(&curve);
     match reading {
@@ -46,8 +48,11 @@ fn ends(curve: &[Point]) -> [f64; 2] {
 
 /// `of_step` gives the average between two points from their values.
 fn average(curve: &[Point], of_step: impl Fn(f64, f64) -> f64) -> f64 {
-    let steps = curve.windows(2).map(|step| (step[1][0] - step[0][0]) * of_step(step[0][1], step[1][1]));
     let whole = curve[curve.len() - 1][0] - curve[0][0];
+    if whole == 0.0 {
+        return of_step(curve[0][1], curve[0][1]);
+    }
+    let steps = curve.windows(2).map(|step| (step[1][0] - step[0][0]) * of_step(step[0][1], step[1][1]));
     steps.sum::<f64>() / whole
 }
 

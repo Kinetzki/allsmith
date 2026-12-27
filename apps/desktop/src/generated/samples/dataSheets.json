@@ -1,0 +1,489 @@
+[
+  {
+    "kind": "diode",
+    "pins": [
+      "A",
+      "K"
+    ],
+    "fields": [
+      {
+        "name": "forward_voltage",
+        "unit": "V",
+        "hint": null,
+        "is_optional": false,
+        "usual": 0.72,
+        "choices": []
+      },
+      {
+        "name": "forward_current",
+        "unit": "A",
+        "hint": "With which the forward voltage was measured",
+        "is_optional": false,
+        "usual": 0.01,
+        "choices": []
+      },
+      {
+        "name": "breakdown_voltage",
+        "unit": "V",
+        "hint": "From here on it conducts backwards. Without it, it never does",
+        "is_optional": true,
+        "usual": 100.0,
+        "choices": []
+      },
+      {
+        "name": "capacitance",
+        "unit": "F",
+        "hint": null,
+        "is_optional": true,
+        "usual": 4e-12,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "zener_diode",
+    "pins": [
+      "A",
+      "K"
+    ],
+    "fields": [
+      {
+        "name": "zener_voltage",
+        "unit": "V",
+        "hint": null,
+        "is_optional": false,
+        "usual": 5.1,
+        "choices": []
+      },
+      {
+        "name": "zener_current",
+        "unit": "A",
+        "hint": "With which the Zener voltage was measured",
+        "is_optional": false,
+        "usual": 0.005,
+        "choices": []
+      },
+      {
+        "name": "zener_resistance",
+        "unit": "Ω",
+        "hint": "How much the voltage rises with the current, there",
+        "is_optional": true,
+        "usual": 60.0,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "led",
+    "pins": [
+      "A",
+      "K"
+    ],
+    "fields": [
+      {
+        "name": "forward_voltage",
+        "unit": "V",
+        "hint": null,
+        "is_optional": false,
+        "usual": 2.0,
+        "choices": []
+      },
+      {
+        "name": "forward_current",
+        "unit": "A",
+        "hint": "With which the forward voltage was measured",
+        "is_optional": false,
+        "usual": 0.02,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "bipolar_transistor",
+    "pins": [
+      "C",
+      "B",
+      "E"
+    ],
+    "fields": [
+      {
+        "name": "polarity",
+        "unit": null,
+        "hint": null,
+        "is_optional": false,
+        "usual": "npn",
+        "choices": [
+          "npn",
+          "pnp"
+        ]
+      },
+      {
+        "name": "gain",
+        "unit": null,
+        "hint": "The current of the collector is this many times that of the base",
+        "is_optional": false,
+        "usual": 290.0,
+        "choices": []
+      },
+      {
+        "name": "collector_current",
+        "unit": "A",
+        "hint": "With which gain and voltage were measured",
+        "is_optional": false,
+        "usual": 0.002,
+        "choices": []
+      },
+      {
+        "name": "base_emitter_voltage",
+        "unit": "V",
+        "hint": "Without its sign for a PNP transistor",
+        "is_optional": false,
+        "usual": 0.66,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "mosfet",
+    "pins": [
+      "D",
+      "G",
+      "S"
+    ],
+    "fields": [
+      {
+        "name": "channel",
+        "unit": null,
+        "hint": null,
+        "is_optional": false,
+        "usual": "n",
+        "choices": [
+          "n",
+          "p"
+        ]
+      },
+      {
+        "name": "threshold_voltage",
+        "unit": "V",
+        "hint": "Without its sign for a P-channel transistor",
+        "is_optional": false,
+        "usual": 1.1,
+        "choices": []
+      },
+      {
+        "name": "on_resistance",
+        "unit": "Ω",
+        "hint": null,
+        "is_optional": false,
+        "usual": 0.03,
+        "choices": []
+      },
+      {
+        "name": "gate_voltage",
+        "unit": "V",
+        "hint": "Between gate and source, with which the resistance was measured",
+        "is_optional": false,
+        "usual": 4.5,
+        "choices": []
+      },
+      {
+        "name": "input_capacitance",
+        "unit": "F",
+        "hint": "Of the gate",
+        "is_optional": true,
+        "usual": 6.3e-10,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "op_amp",
+    "pins": [
+      "IN+",
+      "IN-",
+      "V+",
+      "V-",
+      "OUT"
+    ],
+    "fields": [
+      {
+        "name": "gain_bandwidth",
+        "unit": "Hz",
+        "hint": "The frequency at which it no longer amplifies",
+        "is_optional": false,
+        "usual": 1000000.0,
+        "choices": []
+      },
+      {
+        "name": "slew_rate",
+        "unit": "V/s",
+        "hint": "How fast the output can change. 1 V/µs is 1 MV/s",
+        "is_optional": false,
+        "usual": 600000.0,
+        "choices": []
+      },
+      {
+        "name": "supply_voltage",
+        "unit": "V",
+        "hint": "From V- to V+, with which the next two were measured",
+        "is_optional": false,
+        "usual": 5.0,
+        "choices": []
+      },
+      {
+        "name": "highest_output",
+        "unit": "V",
+        "hint": "The output reaches this at most, seen from V-",
+        "is_optional": false,
+        "usual": 3.5,
+        "choices": []
+      },
+      {
+        "name": "lowest_output",
+        "unit": "V",
+        "hint": "Seen from V-",
+        "is_optional": false,
+        "usual": 0.005,
+        "choices": []
+      },
+      {
+        "name": "output_current",
+        "unit": "A",
+        "hint": "That the output gives or takes up at most",
+        "is_optional": false,
+        "usual": 0.02,
+        "choices": []
+      },
+      {
+        "name": "supply_current",
+        "unit": "A",
+        "hint": "That it takes itself",
+        "is_optional": false,
+        "usual": 0.0005,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "comparator",
+    "pins": [
+      "IN+",
+      "IN-",
+      "V+",
+      "V-",
+      "OUT"
+    ],
+    "fields": [
+      {
+        "name": "output",
+        "unit": null,
+        "hint": "An open collector only pulls down, so it needs a resistor to a supply",
+        "is_optional": false,
+        "usual": "open_collector",
+        "choices": [
+          "open_collector",
+          "push_pull"
+        ]
+      },
+      {
+        "name": "delay",
+        "unit": "s",
+        "hint": "Until the output follows the inputs",
+        "is_optional": false,
+        "usual": 1.3e-6,
+        "choices": []
+      },
+      {
+        "name": "low_voltage",
+        "unit": "V",
+        "hint": "Of the output while it is low, seen from V-",
+        "is_optional": false,
+        "usual": 0.25,
+        "choices": []
+      },
+      {
+        "name": "low_current",
+        "unit": "A",
+        "hint": "That the output takes up then",
+        "is_optional": false,
+        "usual": 0.004,
+        "choices": []
+      },
+      {
+        "name": "supply_current",
+        "unit": "A",
+        "hint": "That it takes itself",
+        "is_optional": false,
+        "usual": 0.0004,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "linear_regulator",
+    "pins": [
+      "IN",
+      "GND",
+      "OUT"
+    ],
+    "fields": [
+      {
+        "name": "output_voltage",
+        "unit": "V",
+        "hint": null,
+        "is_optional": false,
+        "usual": 3.3,
+        "choices": []
+      },
+      {
+        "name": "dropout_voltage",
+        "unit": "V",
+        "hint": "By how much the input has to be higher than the output",
+        "is_optional": false,
+        "usual": 1.1,
+        "choices": []
+      },
+      {
+        "name": "output_current",
+        "unit": "A",
+        "hint": "The highest one, at which the dropout voltage was measured",
+        "is_optional": false,
+        "usual": 0.8,
+        "choices": []
+      },
+      {
+        "name": "supply_current",
+        "unit": "A",
+        "hint": "That it takes itself",
+        "is_optional": false,
+        "usual": 0.005,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "battery",
+    "pins": [
+      "+",
+      "-"
+    ],
+    "fields": [
+      {
+        "name": "voltage",
+        "unit": "V",
+        "hint": null,
+        "is_optional": false,
+        "usual": 3.0,
+        "choices": []
+      },
+      {
+        "name": "inner_resistance",
+        "unit": "Ω",
+        "hint": null,
+        "is_optional": false,
+        "usual": 15.0,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "capacitor",
+    "pins": [
+      "1",
+      "2"
+    ],
+    "fields": [
+      {
+        "name": "capacitance",
+        "unit": "F",
+        "hint": null,
+        "is_optional": false,
+        "usual": 0.0001,
+        "choices": []
+      },
+      {
+        "name": "series_resistance",
+        "unit": "Ω",
+        "hint": null,
+        "is_optional": false,
+        "usual": 0.2,
+        "choices": []
+      },
+      {
+        "name": "series_inductance",
+        "unit": "H",
+        "hint": null,
+        "is_optional": true,
+        "usual": 5e-9,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "inductor",
+    "pins": [
+      "1",
+      "2"
+    ],
+    "fields": [
+      {
+        "name": "inductance",
+        "unit": "H",
+        "hint": null,
+        "is_optional": false,
+        "usual": 0.00001,
+        "choices": []
+      },
+      {
+        "name": "series_resistance",
+        "unit": "Ω",
+        "hint": "Of the winding",
+        "is_optional": false,
+        "usual": 0.04,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "switch",
+    "pins": [
+      "1",
+      "2"
+    ],
+    "fields": [
+      {
+        "name": "is_closed",
+        "unit": null,
+        "hint": "It stays like this during a simulation",
+        "is_optional": false,
+        "usual": true,
+        "choices": []
+      },
+      {
+        "name": "resistance",
+        "unit": "Ω",
+        "hint": "While it is closed",
+        "is_optional": false,
+        "usual": 0.05,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "kind": "fuse",
+    "pins": [
+      "1",
+      "2"
+    ],
+    "fields": [
+      {
+        "name": "resistance",
+        "unit": "Ω",
+        "hint": "It does not blow",
+        "is_optional": false,
+        "usual": 0.1,
+        "choices": []
+      }
+    ]
+  }
+]

@@ -4,6 +4,7 @@
 pub mod agent;
 pub mod divider;
 pub mod filter;
+pub mod kicad_simulator;
 pub mod programs;
 
 use std::{
@@ -11,14 +12,16 @@ use std::{
     sync::Arc,
 };
 
-use allsmith_doc_model::{Command, Feature, FeatureId, FeatureKind, PartId, ShapeRef};
+use allsmith_doc_model::{CircuitId, Command, Feature, FeatureId, FeatureKind, PartId, ShapeRef};
 use allsmith_kernel_client::KernelClient;
 use allsmith_kernel_proto::{BodyTopology, EdgeInfo, Kernel};
 use allsmith_part_library::{KicadShapes, PartLibrary, Places};
 use allsmith_project_store::FolderRepository;
 use allsmith_session::{
-    Actor, ChangeOutcome, ChangeRequest, HostMode, Session, SessionDeps, SessionError, testing::samples::BoxPart,
+    Actor, ChangeOutcome, ChangeRequest, DraftRequest, HostMode, Session, SessionDeps, SessionError,
+    testing::samples::BoxPart,
 };
+use serde_json::Value;
 
 pub fn open(folder: &Path, host: HostMode) -> Session {
     open_with(folder, host, Arc::new(real_kernel()), KicadShapes::installed())
@@ -45,6 +48,11 @@ pub fn built(program: &str) -> PathBuf {
 
 pub fn user(session: &Session, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {
     session.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None })
+}
+
+pub fn draft(session: &Session, circuit: CircuitId, steps: Value) {
+    let steps = serde_json::from_value(steps).unwrap();
+    session.draft(DraftRequest { actor: Actor::User, base_revision: None, circuit, steps, label: None }).unwrap();
 }
 
 pub fn add(part: PartId, kind: FeatureKind) -> (FeatureId, Command) {

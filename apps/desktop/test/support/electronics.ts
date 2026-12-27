@@ -162,6 +162,7 @@ export const component = (id: string, reference: string, content: Partial<Compon
   fitted: true,
   presence: everywhere,
   fields: {},
+  simulation: null,
   ...content,
 });
 
@@ -171,6 +172,7 @@ export const circuit = (id: string, name: string, content: Partial<Circuit> = {}
   pages: [],
   components: [],
   accepted: [],
+  test_setups: [],
   ...content,
 });
 

@@ -6,7 +6,7 @@ use allsmith_doc_checks::{Check, DocError};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::ser::Formatter;
 
-use crate::{Board, Circuit, Footprint, Symbol, check};
+use crate::{Board, Circuit, Footprint, SimulationModel, Symbol, check};
 
 pub trait DocumentFile: Serialize + DeserializeOwned {
     /// How deep lines are broken. Below that, everything stays on the line of its item.
@@ -30,6 +30,7 @@ document_files! {
     Board, 2, check::board;
     Symbol, 4, check::symbol;
     Footprint, 2, check::footprint;
+    SimulationModel, 3, check::simulation_model;
 }
 
 pub fn write<T: DocumentFile>(document: &T) -> String {

@@ -6,7 +6,7 @@ use super::{Schematic, SheetFile, assemble, beside};
 use crate::{
     Source,
     settings::{Settings, TopSheet},
-    testing::BLINKER,
+    testing::{BLINKER, no_models},
 };
 
 const TWO_UNITS: &str = "(lib_symbols (symbol \"T:A\" (symbol \"A_1_1\") (symbol \"A_2_1\")))";
@@ -16,7 +16,7 @@ fn schematic(files: &[(&str, &str)]) -> Schematic {
     let read = |file, text| SheetFile::read(Source { file, text }).unwrap().item;
     let files = files.iter().map(|(file, text)| ((*file).to_owned(), read(file, text))).collect();
     let top = TopSheet { name: "test".to_owned(), file: "test.kicad_sch".to_owned() };
-    assemble("test", &[top], &files, &Settings::default()).unwrap().item
+    assemble("test", &[top], &files, &Settings::default(), None, &no_models).unwrap().item
 }
 
 fn blinker() -> Schematic {

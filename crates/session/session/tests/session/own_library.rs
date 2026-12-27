@@ -2,11 +2,20 @@
 
 use std::{path::Path, sync::Arc};
 
-use allsmith_electronics_model::{LibraryRef, Symbol};
-use allsmith_part_library::{PartKind, PartSource, Query, testing::MemoryLibrary};
+use allsmith_doc_model::{CircuitId, Command, SymbolId};
+use allsmith_electronics_model::{
+    Circuit, CircuitEdit, ComponentSimulation, Footprint, LibraryRef, ModelCopy, SimulationModel, Symbol,
+    testing::{
+        Sample, chip,
+        simulating::{diode, model_from_file},
+    },
+};
+use allsmith_kicad_format::LeftOut;
+use allsmith_part_library::{KicadShapes, Library, PartKind, PartLibrary, PartSimulation, PartSource, Places, Query};
 use allsmith_session::{
-    Actor, ErrorCode, HostMode, ProjectPart, Session, SessionDeps,
-    testing::{FakeKernel, MemoryRepository},
+    Actor, AddedParts, ChangeOutcome, ChangeRequest, CircuitStep, DraftRequest, ErrorCode, HostMode, NewComponent,
+    ProjectPart, Session, SessionDeps,
+    testing::{FakeKernel, MemoryRepository, samples::electronics},
 };
 
 use crate::common::{Rig, code};
@@ -28,9 +37,81 @@ fn with_clip() -> (Rig, ProjectPart) {
     (rig, ProjectPart::Symbol { symbol })
 }
 
-fn other_project(library: Arc<MemoryLibrary>) -> Session {
+fn other_project(library: Arc<dyn Library>) -> Session {
     let (kernel, repository) = (Arc::new(FakeKernel::new()), Arc::new(MemoryRepository::new()));
     Session::open(SessionDeps { kernel, repository, library }, HostMode::App).unwrap()
+}
+
+/// `D1` and `D2` have the same model, and `D3` has another one, which `R1` has as well. `D4` is left out on purpose, and
+/// about `D5` nobody has said anything. The footprint of `D3` and `D4` comes from a library that is not here.
+fn diodes() -> Sample {
+    let mut sample = Sample::new();
+    sample.symbols.push(Arc::new(diode()));
+    let foreign = Footprint { source: Some(LibraryRef::new("Elsewhere", "SOD-323")), ..chip("SOD-323") };
+    let foreign_footprint = foreign.id;
+    sample.footprints.push(Arc::new(foreign));
+    let mut sample = sample.with("D", &["D1", "D2", "D3", "D4", "D5"]).with("R", &["R1"]);
+    sample.simulation_models = ["BAT54", "1N4148"].map(|name| Arc::new(model(name))).to_vec();
+    let [schottky, usual] = [0, 1].map(|index| Some(given(&sample.simulation_models[index], ["2", "1"])));
+    let known = [
+        ("BAT54", schottky.clone()),
+        ("BAT54", schottky),
+        ("1N4148", usual.clone()),
+        ("BAS16", Some(ComponentSimulation::LeftOut)),
+        ("", None),
+        ("1k", usual),
+    ];
+    for (component, (value, simulation)) in sample.circuit.components.iter_mut().zip(known) {
+        let component = Arc::make_mut(component);
+        (component.value, component.simulation) = (value.into(), simulation);
+        if ["1N4148", "BAS16"].contains(&value) {
+            component.footprint = Some(foreign_footprint);
+        }
+    }
+    sample
+}
+
+fn with_diodes() -> (Rig, Sample) {
+    let (rig, sample) = (Rig::app(), diodes());
+    rig.user(electronics(&sample, sample.board())).unwrap();
+    (rig, sample)
+}
+
+fn model(name: &str) -> SimulationModel {
+    let (first, last) = (format!(".subckt {name} A K"), format!(".ends {name}"));
+    model_from_file(name, &["A", "K"], &[&first, "D1 A K DM", ".model DM D", &last])
+}
+
+/// `pins` are those of the component that are the anode and the cathode.
+fn given(model: &SimulationModel, pins: [&str; 2]) -> ComponentSimulation {
+    let copy = ["A", "K"].into_iter().zip(pins).map(|(pin, number)| (pin.to_owned(), number.to_owned()));
+    ComponentSimulation::Model { model: model.id, copies: vec![ModelCopy::from_iter(copy)] }
+}
+
+fn simulate(rig: &Rig, sample: &Sample, reference: &str, simulation: Option<ComponentSimulation>) {
+    let edit = CircuitEdit::SetSimulation { components: vec![sample.id_of(reference)], simulation };
+    rig.user(vec![Command::EditCircuit { circuit: sample.circuit.id, edits: vec![edit] }]).unwrap();
+}
+
+fn component(sample: &Sample, reference: &str) -> ProjectPart {
+    ProjectPart::Component { circuit: sample.circuit.id, component: sample.id_of(reference) }
+}
+
+/// Places a part as somebody does who has found it in the library.
+fn place(session: &Session, circuit: CircuitId, symbol: &LibraryRef) -> ChangeOutcome {
+    let new = NewComponent {
+        symbol: symbol.clone(),
+        reference: None,
+        value: None,
+        footprint: None,
+        unit: 1,
+        page: None,
+        at: None,
+        turn: Default::default(),
+        mirrored: false,
+    };
+    let steps = vec![CircuitStep::AddComponents { components: vec![new] }];
+    session.draft(DraftRequest { actor: Actor::User, base_revision: None, circuit, steps, label: None }).unwrap()
 }
 
 #[test]
@@ -42,7 +123,7 @@ fn t_lib_03_another_project_finds_a_part_that_was_added() {
 
     let before = rig.session.snapshot();
     let added = rig.session.add_to_library(Actor::User, clip, false).unwrap();
-    assert_eq!(added, [name.clone(), name.clone()], "the symbol and the footprint that it proposes");
+    assert_eq!(added.names, [name.clone(), name.clone()], "the symbol and the footprint that it proposes");
     assert_eq!(other.view().electronic_parts().symbol(&name).unwrap().footprint, Some(name.clone()));
     assert_eq!(other.view().electronic_parts().footprint(&name).unwrap().pads.len(), 1);
     assert_eq!(rig.session.snapshot().revision, before.revision, "the project stays as it is");
@@ -71,7 +152,7 @@ fn t_lib_07_an_agent_reads_the_own_library_and_adds_to_it_but_replaces_nothing()
     assert_eq!(code(rig.session.add_to_library(Actor::Agent, clip, false)), ErrorCode::Cancelled);
     assert!(rig.library.symbol(&name).is_err());
     rig.session.admit_agents(true);
-    assert_eq!(rig.session.add_to_library(Actor::Agent, clip, false).unwrap(), [name.clone(), name.clone()]);
+    assert_eq!(rig.session.add_to_library(Actor::Agent, clip, false).unwrap().names, [name.clone(), name.clone()]);
     let older = Symbol { description: "older".into(), ..rig.library.symbol(&name).unwrap() };
     rig.library.replace_symbol(older);
     for (replace, refused) in [(false, ErrorCode::FileExists), (true, ErrorCode::NotAllowed)] {
@@ -81,4 +162,155 @@ fn t_lib_07_an_agent_reads_the_own_library_and_adds_to_it_but_replaces_nothing()
     let other = other_project(rig.library.clone());
     let query = Query { kind: PartKind::Symbol, text: "clip".into(), page: 0 };
     assert_eq!(other.view().electronic_parts().search(&query).unwrap().entries[0].name, LibraryRef::own("Clip"));
+}
+
+#[test]
+fn t_session_43_a_component_is_the_same_part_in_another_project_however_often_it_is_used_there() {
+    let (rig, sample) = with_diodes();
+    let before = rig.session.snapshot();
+    let name = LibraryRef::own("BAT54");
+    let added = rig.session.add_to_library(Actor::User, component(&sample, "D1"), false).unwrap();
+    let expected =
+        AddedParts { names: vec![name.clone()], simulation_model: Some("BAT54".into()), models_differ: false };
+    assert_eq!(added, expected);
+    assert_eq!(rig.session.snapshot().revision, before.revision, "the project stays as it is");
+
+    let other = other_project(rig.library.clone());
+    let circuit = Circuit::new(CircuitId::new(), "Main", sample.circuit.pages.clone());
+    let id = circuit.id;
+    let commands = vec![Command::AddCircuit { circuit: Arc::new(circuit) }];
+    other.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None }).unwrap();
+    // The second time, the project has its own copy of the symbol.
+    for _ in 0..2 {
+        assert_eq!(place(&other, id, &name).left_out, []);
+    }
+    let project = &other.snapshot().project;
+    let [model] = &project.simulation_models[..] else { panic!("one model for both") };
+    assert_eq!(model.behavior, sample.simulation_models[0].behavior);
+    assert_eq!(project.circuits[0].components.len(), 2);
+    for component in &project.circuits[0].components {
+        let footprint = project.catalog().footprint(component.footprint.unwrap()).unwrap();
+        assert_eq!((&*component.value, &footprint.name), ("BAT54", &sample.footprint("R_0603").name));
+        assert_eq!(component.simulation, Some(given(model, ["2", "1"])));
+    }
+}
+
+#[test]
+fn t_session_43_a_component_brings_a_model_only_if_it_has_one() {
+    let (rig, sample) = with_diodes();
+    let add = |reference| rig.session.add_to_library(Actor::User, component(&sample, reference), false).unwrap();
+    assert_eq!(add("D3").simulation_model.as_deref(), Some("1N4148"));
+    // Without a value of its own, a component is the symbol.
+    for (reference, name) in [("D4", "BAS16"), ("D5", "D")] {
+        let name = LibraryRef::own(name);
+        assert_eq!(add(reference), AddedParts { names: vec![name.clone()], ..AddedParts::default() });
+        let (symbol, simulation) = (rig.library.symbol(&name).unwrap(), rig.library.simulation(&name).unwrap());
+        assert_eq!((&symbol.value, simulation), (&name.name, PartSimulation::default()), "{reference}");
+    }
+    let gone = ProjectPart::Component { circuit: CircuitId::new(), component: sample.id_of("D1") };
+    assert_eq!(code(rig.session.add_to_library(Actor::User, gone, false)), ErrorCode::NotFound);
+
+    let (rig, _) = with_clip();
+    let only_here = rig.session.view().electronic_parts().simulation(&LibraryRef::own("Clip"));
+    assert_eq!(only_here, Ok(PartSimulation::default()), "a part that no library has");
+}
+
+#[test]
+fn t_session_43_a_footprint_that_no_library_has_goes_along_and_replaces_none() {
+    let (rig, sample) = with_diodes();
+    let add = |reference, replace| {
+        let added = rig.session.add_to_library(Actor::User, component(&sample, reference), replace).unwrap();
+        let footprint = rig.library.symbol(&added.names[0]).unwrap().footprint.unwrap();
+        (added.names[1..].to_vec(), footprint)
+    };
+    let (first, second) = (LibraryRef::own("SOD-323"), LibraryRef::own("SOD-323_2"));
+    assert_eq!(add("D3", false), (vec![first.clone()], first.clone()));
+    // Files of KiCad have no place for heights.
+    rig.library.replace_footprint(Footprint { height: None, ..rig.library.footprint(&first).unwrap() });
+    assert_eq!(add("D4", false), (vec![], first.clone()), "it is there already");
+
+    let other = Footprint { pads: vec![], ..rig.library.footprint(&first).unwrap() };
+    rig.library.replace_footprint(other.clone());
+    assert_eq!(add("D3", true), (vec![second.clone()], second.clone()));
+    assert_eq!(add("D4", true), (vec![], second));
+    assert_eq!(rig.library.footprint(&first), Ok(other), "another one with this name");
+}
+
+#[test]
+fn t_session_43_components_with_the_same_footprint_share_one_file_in_the_users_folder() {
+    let folder = tempfile::tempdir().unwrap();
+    let (shipped, own) = (folder.path().join("missing"), Some(folder.path().to_owned()));
+    let library = Arc::new(PartLibrary::new(Places { shipped, own, shapes: KicadShapes::installed_in(vec![]) }));
+    let (session, sample) = (other_project(library.clone()), diodes());
+    let commands = electronics(&sample, sample.board());
+    session.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None }).unwrap();
+    for (reference, names) in
+        [("D1", &["BAT54", "R_0603"][..]), ("D3", &["1N4148", "SOD-323"]), ("D4", &["BAS16"]), ("D5", &["D"])]
+    {
+        let added = session.add_to_library(Actor::User, component(&sample, reference), false).unwrap().names;
+        assert_eq!(added, names.iter().map(|name| LibraryRef::own(*name)).collect::<Vec<_>>());
+    }
+    let proposed = |name| library.symbol(&LibraryRef::own(name)).unwrap().footprint;
+    assert_eq!(proposed("BAS16"), Some(LibraryRef::own("SOD-323")));
+}
+
+#[test]
+fn t_session_43_a_symbol_takes_the_model_along_that_all_its_components_have() {
+    let (rig, sample) = with_diodes();
+    let (symbol, name) = (ProjectPart::Symbol { symbol: sample.symbol("D").id }, LibraryRef::own("D"));
+    let add = || rig.session.add_to_library(Actor::User, symbol, true).unwrap();
+    let kept = || rig.library.simulation(&name).unwrap().model;
+    let differ = AddedParts { names: vec![name.clone()], simulation_model: None, models_differ: true };
+    assert_eq!((add(), kept()), (differ.clone(), None));
+
+    simulate(&rig, &sample, "D3", None);
+    let model = &sample.simulation_models[0];
+    let clear = AddedParts { simulation_model: Some(model.name.clone()), models_differ: false, ..differ.clone() };
+    assert_eq!(add(), clear);
+    let ComponentSimulation::Model { copies, .. } = given(model, ["2", "1"]) else { unreachable!() };
+    assert_eq!(kept().map(|kept| (kept.model.behavior, kept.copies)), Some((model.behavior.clone(), copies)));
+
+    simulate(&rig, &sample, "D2", Some(given(model, ["1", "2"])));
+    assert_eq!((add(), kept()), (differ, None), "the same model at other pins");
+
+    let view = rig.session.view();
+    let [shown, of_its_symbol] =
+        [component(&sample, "D1"), symbol].map(|part| view.project_part_scene(part, 1).unwrap());
+    assert_eq!(shown, of_its_symbol);
+}
+
+#[test]
+fn t_session_43_an_agent_replaces_no_model_and_a_user_only_when_asked() {
+    let (rig, sample) = with_diodes();
+    let diode = component(&sample, "D1");
+    let kept = || rig.library.simulation(&LibraryRef::own("BAT54")).unwrap().model.unwrap().model.name;
+    rig.session.admit_agents(true);
+    rig.session.add_to_library(Actor::Agent, diode, false).unwrap();
+    assert_eq!(kept(), "BAT54");
+    simulate(&rig, &sample, "D1", Some(given(&sample.simulation_models[1], ["2", "1"])));
+    for (actor, replace, refused) in [
+        (Actor::Agent, false, ErrorCode::FileExists),
+        (Actor::Agent, true, ErrorCode::NotAllowed),
+        (Actor::User, false, ErrorCode::FileExists),
+    ] {
+        assert_eq!(code(rig.session.add_to_library(actor, diode, replace)), refused);
+        assert_eq!(kept(), "BAT54");
+    }
+    rig.session.add_to_library(Actor::User, diode, true).unwrap();
+    assert_eq!(kept(), "1N4148");
+}
+
+#[test]
+fn t_session_43_a_model_of_the_library_needs_the_pins_that_it_was_made_for() {
+    let (rig, sample) = with_diodes();
+    let name = LibraryRef::own("BAT54");
+    rig.session.add_to_library(Actor::User, component(&sample, "D1"), false).unwrap();
+    let mut corrected = Symbol { id: SymbolId::new(), name: "BAT54".into(), source: Some(name.clone()), ..diode() };
+    corrected.units[0].pins[0].number = "3".into();
+    rig.user(vec![Command::AddSymbol { symbol: Arc::new(corrected) }]).unwrap();
+    let missing =
+        LeftOut { file: "Own:BAT54".into(), what: "pin 1 for the simulation model BAT54".into(), count: 1, line: 0 };
+    assert_eq!(place(&rig.session, sample.circuit.id, &name).left_out, [missing]);
+    let project = &rig.session.snapshot().project;
+    assert_eq!(project.circuits[0].by_reference("D6").unwrap().simulation, None);
 }

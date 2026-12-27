@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use allsmith_doc_checks::{Check, DocError, Within, ensure, invalid, name, text, unique_ids};
 
 use super::accepted::accepted_problems;
+use super::simulation::{component_simulation, test_setups};
 use super::values::{at_most, length, net, page_place, page_size, page_text_place};
 use crate::{
     Circuit, Component, Label, Page, PageId, PageText, PinUse, Size, Supply, TextPlace, UnitPlace, Wire,
@@ -27,7 +28,8 @@ pub fn circuit(circuit: &Circuit) -> Check {
             return Err(DocError::ReferenceTaken { reference: item.reference.clone() });
         }
     }
-    accepted_problems(&circuit.accepted)
+    accepted_problems(&circuit.accepted)?;
+    test_setups(&circuit.test_setups)
 }
 
 pub(crate) fn page_title(title: &str, size: Size) -> Check {
@@ -105,7 +107,7 @@ pub(crate) fn component(component: &Component, has_page: impl Fn(PageId) -> bool
         name("fields", key)?;
         text(&format!("fields.{key}"), value)?;
     }
-    Ok(())
+    component.simulation.as_ref().map_or(Ok(()), component_simulation).within("simulation")
 }
 
 pub(crate) fn pin_use(usage: &PinUse) -> Check {

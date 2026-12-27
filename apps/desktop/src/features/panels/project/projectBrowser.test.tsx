@@ -6,7 +6,7 @@ import { press, submit, turnTo } from "../../../../test/support/form";
 import { changeAs, openSample, settle } from "../../../../test/support/open";
 import type { FakeBackend } from "../../../dev/fakeBackend";
 import { id, IDS } from "../../../dev/sample";
-import type { Command, Project } from "../../../shared/contract";
+import type { Command, Project, SimulationModel } from "../../../shared/contract";
 import { openDocument, workspace } from "../../../shared/state/workspace";
 import { ModeTabs } from "./ModeTabs";
 import { ProjectBrowser } from "./ProjectBrowser";
@@ -36,6 +36,24 @@ async function openList(title: string): Promise<FakeBackend> {
     press("Show footprints");
   } else await turnTo(title as Title);
   return fake;
+}
+
+const ledModel = (number: number, name: string): SimulationModel => ({
+  id: id(number),
+  name,
+  behavior: { origin: "data_sheet", kind: "led", forward_voltage: 2.1, forward_current: 0.02 },
+});
+const GREEN = ledModel(820, "Green LED");
+const SPARE = ledModel(821, "Spare LED");
+
+/** Two components have the first model, and nothing has the second. */
+function withModels(project: Project): void {
+  Object.assign(project, electronics(), { simulation_models: [GREEN, SPARE] });
+  for (const component of project.circuits[0]?.components ?? []) {
+    if (["R2", "R10"].includes(component.reference)) {
+      component.simulation = { type: "model", model: GREEN.id, copies: [{ A: "1", K: "2" }] };
+    }
+  }
 }
 
 const headings = () => screen.getAllByRole("heading", { level: 2 }).map(({ textContent }) => textContent);
@@ -134,6 +152,7 @@ describe("T-PANEL-05 the kinds of things in a project", () => {
       pages: [{ id, name: "Page 1", size: [297, 210], ...nothing }],
       components: [],
       accepted: [],
+      test_setups: [],
     };
     expect(fake.applied.map(({ commands }) => commands)).toEqual([[{ type: "add_circuit", circuit }]]);
     expect(rows("Circuits")).toEqual(["Blinker", "Circuit 1"]);
@@ -190,5 +209,70 @@ describe("T-PANEL-05 the kinds of things in a project", () => {
     expect(workspace.get().document).toEqual({ type: "part", id: IDS.bracket });
     await turnTo("Boards");
     expect(rows("Boards")).toEqual([]);
+  });
+});
+
+describe("T-PANEL-20 the simulation models of a project", () => {
+  const MODELS = "Simulation models";
+  const lines = () => [...group(MODELS).querySelectorAll(".pn-item")].map(({ textContent }) => textContent);
+
+  async function openModels(): Promise<FakeBackend> {
+    const fake = await open(withModels);
+    await turnTo("Circuits");
+    press("Show simulation models");
+    return fake;
+  }
+
+  it("T-PANEL-20 stand beside the symbols under the circuits, folded at first, and say who uses them", async () => {
+    await open(withModels);
+    expect(headings()).not.toContain(MODELS);
+    await turnTo("Circuits");
+    expect([headings().slice(1), rows(MODELS)]).toEqual([["Circuits", "Symbols", MODELS], []]);
+    press("Show simulation models");
+    expect(lines()).toEqual(["Green LEDUsed by R2 and R10", "Spare LEDunused"]);
+    press("Hide simulation models");
+    expect(rows(MODELS)).toEqual([]);
+  });
+
+  it("T-PANEL-20 have no heading as long as there are none", async () => {
+    await open();
+    await turnTo("Circuits");
+    expect(headings().slice(1)).toEqual(["Circuits", "Symbols"]);
+  });
+
+  it("T-PANEL-20 can be renamed", async () => {
+    const fake = await openModels();
+    press("Rename Green LED");
+    const field = screen.getByRole("textbox", { name: "New name for Green LED" });
+    fireEvent.change(field, { target: { value: "LTST-C150" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await settle();
+    const command = { type: "rename_simulation_model", simulation_model: GREEN.id, name: "LTST-C150" };
+    expect(fake.applied.map(({ commands }) => commands)).toEqual([[command]]);
+    expect(rows(MODELS)).toEqual(["LTST-C150", "Spare LED"]);
+  });
+
+  it("T-PANEL-20 can be deleted when nothing uses them", async () => {
+    const fake = await openModels();
+    fireEvent.keyDown(rowOf(MODELS, "Spare LED"), { key: "Delete" });
+    await settle();
+    const command = { type: "delete_simulation_model", simulation_model: SPARE.id };
+    expect(fake.applied.map(({ commands }) => commands)).toEqual([[command]]);
+    expect(rows(MODELS)).toEqual(["Green LED"]);
+  });
+
+  it("T-PANEL-20 stay when they are in use, and it is said by which components", async () => {
+    const fake = await openModels();
+    fake.refuse("change_apply", { code: "IN_USE", message: "the simulation model is still used by R2 and R10" });
+    await submit("Delete Green LED");
+    expect(screen.getByRole("alert").textContent).toBe("The simulation model is still used by R2 and R10.");
+    expect(rows(MODELS)).toEqual(["Green LED", "Spare LED"]);
+  });
+
+  it("T-PANEL-20 leave the open circuit alone when they are clicked", async () => {
+    await openModels();
+    act(() => openDocument({ type: "circuit", id: ITEMS.circuit }));
+    fireEvent.click(rowOf(MODELS, "Green LED"));
+    expect(workspace.get().document).toEqual({ type: "circuit", id: ITEMS.circuit });
   });
 });

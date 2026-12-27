@@ -6,7 +6,10 @@ use allsmith_doc_model::Project;
 use allsmith_electronics_builder::{ElectronicsState, SolveSketch, adopt, update};
 use allsmith_electronics_model::{Angle, Board, Circuit, Placement, Point};
 use allsmith_electronics_state::{BoardState, FootprintOwner, PlacedFootprint};
-use allsmith_kicad_format::{read_project, testing::kicad};
+use allsmith_kicad_format::{
+    read_project,
+    testing::{kicad, no_models},
+};
 use allsmith_placer::{Suggestion, suggest};
 
 use crate::bench::{applied, open_length, problems, room};
@@ -17,7 +20,7 @@ const NO_SKETCHES: SolveSketch<'static> = &|_, _| Err("there is none".to_owned()
 fn demo(folder: &str, name: &str) -> (Arc<Circuit>, BoardState) {
     let folder_of_all = kicad().join("share/kicad/demos").join(folder);
     let read = |path: &str| Ok::<_, Infallible>(fs::read(folder_of_all.join(path)).ok());
-    let read = read_project(name, &read).expect("KiCad's own boards can be read").item;
+    let read = read_project(name, &read, &no_models).expect("KiCad's own boards can be read").item;
     let mut project = Project::new("Demo");
     project.symbols = read.symbols.into_iter().map(Arc::new).collect();
     project.footprints = read.footprints.into_iter().map(Arc::new).collect();

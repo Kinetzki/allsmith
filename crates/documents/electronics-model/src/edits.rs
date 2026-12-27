@@ -1,13 +1,16 @@
 use std::collections::BTreeMap;
 
-use allsmith_ids::{AreaId, ComponentId, LabelId, LooseId, MarkId, PageId, SupplyId, TrackId, ViaId, WireId};
+use allsmith_ids::{
+    AreaId, ComponentId, LabelId, LooseId, MarkId, PageId, SupplyId, TestSetupId, TrackId, ViaId, WireId,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    AcceptedProblem, Area, BoardDrawing, BoardOutline, BoardText, Component, Details, Label, Length, LooseFootprint,
-    NetName, Openings, Page, PageText, PinUse, Placement, Rules, Size, Supply, Track, UnitPlace, Via, Wire,
+    AcceptedProblem, Area, BoardDrawing, BoardOutline, BoardText, Component, ComponentSimulation, Details, Label,
+    Length, LooseFootprint, NetName, Openings, Page, PageText, PinUse, Placement, Rules, SavedSetup, Size, Supply,
+    Track, UnitPlace, Via, Wire,
 };
 
 /// One step in a schematic. Those of one change apply together or not at all.
@@ -77,6 +80,18 @@ pub enum CircuitEdit {
         /// Whether another net may have the new name already. Both are one from then on (A118).
         #[serde(default)]
         joins: bool,
+    },
+    /// What the components are to a simulation. `null` when their value is to say it.
+    SetSimulation {
+        components: Vec<ComponentId>,
+        simulation: Option<ComponentSimulation>,
+    },
+    /// Adds a test setup, or takes the place of the one with its id.
+    SetTestSetup {
+        test_setup: SavedSetup,
+    },
+    DeleteTestSetup {
+        test_setup: TestSetupId,
     },
     /// Only for the user (D53). Takes the place of what was accepted about the same problem.
     AcceptProblem {

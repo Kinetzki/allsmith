@@ -5,9 +5,10 @@ import type { CircuitId } from "../CircuitId";
 import type { DrawingId } from "../DrawingId";
 import type { FootprintId } from "../FootprintId";
 import type { PartId } from "../PartId";
+import type { SimulationModelId } from "../SimulationModelId";
 import type { SymbolId } from "../SymbolId";
 
 /**
  * Every document of the project in its order. Anything else that the web view still holds is gone.
  */
-export type DocumentIds = { parts: Array<PartId>, assemblies: Array<AssemblyId>, drawings: Array<DrawingId>, circuits: Array<CircuitId>, boards: Array<BoardId>, symbols: Array<SymbolId>, footprints: Array<FootprintId>, };
+export type DocumentIds = { parts: Array<PartId>, assemblies: Array<AssemblyId>, drawings: Array<DrawingId>, circuits: Array<CircuitId>, boards: Array<BoardId>, symbols: Array<SymbolId>, footprints: Array<FootprintId>, simulation_models: Array<SimulationModelId>, };

@@ -3,8 +3,13 @@ import type { AcceptedProblem } from "./AcceptedProblem";
 import type { CircuitId } from "./CircuitId";
 import type { Component } from "./Component";
 import type { Page } from "./Page";
+import type { SavedSetup } from "./simulation/SavedSetup";
 
 /**
  * A schematic on one or more pages. What it holds is shared between undo steps (A160).
  */
-export type Circuit = { id: CircuitId, name: string, pages: Array<Page>, components: Array<Component>, accepted: Array<AcceptedProblem>, };
+export type Circuit = { id: CircuitId, name: string, pages: Array<Page>, components: Array<Component>, accepted: Array<AcceptedProblem>, 
+/**
+ * How it can be simulated (D72).
+ */
+test_setups: Array<SavedSetup>, };

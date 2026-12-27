@@ -7,7 +7,7 @@ use std::{
 
 use thiserror::Error;
 
-use super::{FORMAT, Index, Item, MARK, compressed::unpack};
+use super::{FORMAT, Index, MARK, Place, compressed::unpack};
 
 /// Of the index or of one block. A damaged file must not make us ask for more memory than there is.
 const MAX_BYTES: u32 = 100_000_000;
@@ -77,11 +77,11 @@ impl Packed {
         Ok(Self { index, starts, blocks: Mutex::new(Blocks { file, last: None }) })
     }
 
-    /// What KiCad says about the item.
-    pub fn text(&self, item: &Item) -> Result<String, Damage> {
-        let block = self.block(item.place.block)?;
-        let start = item.place.start as usize;
-        let text = block.get(start..start.saturating_add(item.place.length as usize)).ok_or(Damage::Damaged)?;
+    /// What KiCad says there.
+    pub fn text(&self, place: Place) -> Result<String, Damage> {
+        let block = self.block(place.block)?;
+        let start = place.start as usize;
+        let text = block.get(start..start.saturating_add(place.length as usize)).ok_or(Damage::Damaged)?;
         String::from_utf8(text.to_vec()).map_err(|_| Damage::Damaged)
     }
 

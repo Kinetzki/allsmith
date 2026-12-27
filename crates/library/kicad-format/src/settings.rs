@@ -24,6 +24,8 @@ pub(crate) struct Settings {
     classes: Classes,
     /// What is lost without a board, which is where the classes of the nets are kept here.
     pub named_classes: Option<LeftOut>,
+    /// The file with the tabs of the simulator, seen from the folder of the project, and what is lost without it.
+    pub workbook: Option<(String, LeftOut)>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -87,7 +89,16 @@ struct SchematicPart {
     #[serde(deserialize_with = "or_default")]
     bus_aliases: BTreeMap<String, Vec<String>>,
     #[serde(deserialize_with = "or_default")]
+    ngspice: SimulatorPart,
+    #[serde(deserialize_with = "or_default")]
     top_level_sheets: Vec<TopSheet>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct SimulatorPart {
+    #[serde(deserialize_with = "or_default")]
+    workbook_filename: String,
 }
 
 #[derive(Default, Deserialize)]
@@ -131,7 +142,7 @@ fn trimmed((name, members): (String, Vec<String>)) -> (String, Vec<String>) {
     (name.trim().to_owned(), members.map(str::to_owned).collect())
 }
 
-fn or_default<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(value: D) -> Result<T, D::Error> {
+pub(crate) fn or_default<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(value: D) -> Result<T, D::Error> {
     Option::deserialize(value).map(Option::unwrap_or_default)
 }
 
@@ -159,7 +170,10 @@ pub(crate) fn read(source: Source<'_>) -> Result<Reading<Settings>, KicadError> 
         leave_out(refusal, 1, "\"net_settings\"");
     }
     let minimums = contents.board.design_settings.rules.minimums();
-    let SchematicPart { top_level_sheets: sheets, bus_aliases } = contents.schematic;
+    let SchematicPart { top_level_sheets: sheets, bus_aliases, ngspice } = contents.schematic;
+    let tabs = ngspice.workbook_filename;
+    let without_tabs =
+        entry(format!("the tabs of the simulator, whose file {tabs} is missing"), 1, "\"workbook_filename\"");
     let shown = |sheet: TopSheet| TopSheet { name: escapes::plain(&sheet.name).into_owned(), ..sheet };
     let settings = Settings {
         sheets: sheets.into_iter().map(shown).collect(),
@@ -167,6 +181,7 @@ pub(crate) fn read(source: Source<'_>) -> Result<Reading<Settings>, KicadError> 
         bus_aliases: bus_aliases.into_iter().map(trimmed).filter(|(name, _)| !name.is_empty()).collect(),
         minimums,
         named_classes: entry("net classes, because there is no board".to_owned(), classes.named(), "\"net_settings\""),
+        workbook: Some(tabs).filter(|tabs| !tabs.is_empty()).zip(without_tabs),
         classes,
     };
     Ok(Reading { item: settings, left_out })
@@ -181,7 +196,8 @@ pub(crate) fn own_rules(source: Source<'_>) -> Result<Reading<()>, KicadError> {
     Ok(Reading { item: (), left_out: Some(rules).filter(|rules| rules.count > 0).into_iter().collect() })
 }
 
-fn line_of(text: &str, words: &str) -> u32 {
+/// Where the words stand first.
+pub(crate) fn line_of(text: &str, words: &str) -> u32 {
     let before = text.find(words).map_or("", |at| &text[..at]);
     1 + before.bytes().filter(|byte| *byte == b'\n').count() as u32
 }

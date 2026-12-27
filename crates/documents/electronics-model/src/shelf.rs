@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use crate::{Catalog, Footprint, Symbol};
+use crate::{Catalog, Footprint, SimulationModel, Symbol};
 
-/// The symbols and footprints of a project while others are copied into it (A147).
+/// The symbols, footprints and simulation models of a project while others are copied into it (A147).
 ///
 /// What the project has already is not copied again. Another content under the same name becomes a second copy with a
 /// number, and nothing that was there changes (A174).
@@ -10,6 +10,7 @@ use crate::{Catalog, Footprint, Symbol};
 pub struct Shelf {
     symbols: Items<Symbol>,
     footprints: Items<Footprint>,
+    simulation_models: Items<SimulationModel>,
 }
 
 #[derive(Debug, Clone)]
@@ -60,11 +61,19 @@ impl Copied for Footprint {
 
 impl Shelf {
     pub fn new(project: Catalog<'_>) -> Self {
-        Self { symbols: Items::new(project.symbols), footprints: Items::new(project.footprints) }
+        Self {
+            symbols: Items::new(project.symbols),
+            footprints: Items::new(project.footprints),
+            simulation_models: Items::new(project.simulation_models),
+        }
     }
 
     pub fn catalog(&self) -> Catalog<'_> {
-        Catalog { symbols: &self.symbols.all, footprints: &self.footprints.all }
+        Catalog {
+            symbols: &self.symbols.all,
+            footprints: &self.footprints.all,
+            simulation_models: &self.simulation_models.all,
+        }
     }
 
     /// The copy that the project has now. Its id is the given one only if it is new.
@@ -76,20 +85,41 @@ impl Shelf {
         self.footprints.take(footprint)
     }
 
+    /// The project's own when it has one that behaves the same, whatever that is called (A362).
+    pub fn take_simulation_model(&mut self, model: SimulationModel) -> Arc<SimulationModel> {
+        let known = self.simulation_models.all.iter().find(|known| known.behavior == model.behavior);
+        if let Some(known) = known {
+            return Arc::clone(known);
+        }
+        let model = Arc::new(model);
+        self.simulation_models.all.push(Arc::clone(&model));
+        model
+    }
+
     pub fn new_symbols(&self) -> &[Arc<Symbol>] {
-        &self.symbols.all[self.symbols.old..]
+        self.symbols.new_ones()
     }
 
     pub fn new_footprints(&self) -> &[Arc<Footprint>] {
-        &self.footprints.all[self.footprints.old..]
+        self.footprints.new_ones()
+    }
+
+    pub fn new_simulation_models(&self) -> &[Arc<SimulationModel>] {
+        self.simulation_models.new_ones()
     }
 }
 
-impl<T: Copied> Items<T> {
+impl<T> Items<T> {
     fn new(items: &[Arc<T>]) -> Self {
         Self { all: items.to_vec(), old: items.len() }
     }
 
+    fn new_ones(&self) -> &[Arc<T>] {
+        &self.all[self.old..]
+    }
+}
+
+impl<T: Copied> Items<T> {
     fn take(&mut self, item: T) -> Arc<T> {
         let is_same = |known: &&Arc<T>| {
             is_copy_name(known.name(), item.name())

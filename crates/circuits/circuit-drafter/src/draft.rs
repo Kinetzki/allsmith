@@ -7,6 +7,7 @@ mod deleting;
 mod drawing;
 mod moves;
 mod picked;
+mod simulating;
 
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -112,6 +113,11 @@ impl<'a, P: Parts> Draft<'a, P> {
             CircuitStep::AddSupplies { page, supplies } => self.add_supplies(path, *page, supplies)?,
             CircuitStep::AddTexts { page, texts } => self.add_texts(path, *page, texts)?,
             CircuitStep::Delete { items } => self.delete_items(path, items)?,
+            CircuitStep::SetTestSetup { id, name, setup } => self.set_test_setup(path, *id, name, setup)?,
+            CircuitStep::DeleteTestSetup { id } => self.edit(CircuitEdit::DeleteTestSetup { test_setup: *id })?,
+            CircuitStep::SetSimulation { components, simulation } => {
+                self.set_simulation(path, components, *simulation)?;
+            }
         }
         Ok(())
     }
@@ -187,7 +193,7 @@ impl<'a, P: Parts> Draft<'a, P> {
         if circuit == *self.before {
             return Ok(Vec::new());
         }
-        let edits = self.log.edits(&circuit);
+        let edits = self.log.edits(self.before, &circuit);
         let mut commands = self.copies.commands(&edits);
         commands.push(Command::EditCircuit { circuit: self.before.id, edits });
         Ok(commands)

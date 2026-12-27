@@ -21,6 +21,7 @@ pub mod project;
 pub mod queries;
 pub mod routing;
 pub mod settings;
+pub mod simulation;
 pub mod snapshots;
 pub mod state;
 pub mod window;

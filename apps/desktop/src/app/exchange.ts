@@ -1,14 +1,17 @@
 import type {
+  AddedParts,
   AssemblyId,
   BoardId,
   CircuitId,
   ErrorCode,
   Exported,
   ExportFormat,
-  LibraryRef,
+  JobId,
+  LeftOut,
   ModelRef,
   PartId,
   Problem,
+  Recorded,
 } from "../shared/contract";
 import { backend } from "../shared/ipc/backend";
 import { toFailure } from "../shared/ipc/failure";
@@ -29,6 +32,7 @@ export function modelOf(document: DocumentRef): ModelRef | null {
     case "board":
     case "symbol":
     case "footprint":
+    case "simulation_model":
       return null;
   }
 }
@@ -69,6 +73,13 @@ export const exportSchematic = (circuit: CircuitId) =>
   attempt(async () => {
     const exported = await backend.exchange.exportTo({ type: "circuit", id: circuit }, "pdf");
     if (exported) informExported(exported.path);
+  });
+
+/** The numbers behind the curves of a simulation, for a spreadsheet. */
+export const exportCurves = (job: JobId, of: Recorded[], part: [from: number, to: number] | null) =>
+  attempt(async () => {
+    const path = await backend.simulation.exportCurves(job, of, part);
+    if (path !== null) informExported(path);
   });
 
 /** What another folder or another name for it can put right. */
@@ -115,9 +126,23 @@ const areErrors = (details: unknown): details is { total: number; problems: Prob
 
 export const informExported = (path: string) => inform(`Exported to ${path}`);
 
-/** A symbol can have taken its footprint along. */
-export const informAdded = ([part, footprint]: LibraryRef[]) =>
-  inform(footprint ? `${part} and its footprint ${footprint} are in your library now.` : `${part} is in your library now.`);
+/** Says as well what a part has taken along. */
+export function informAdded({ names, simulation_model, models_differ }: AddedParts): void {
+  const added = `${names.join(" and its footprint ")} ${names.length > 1 ? "are" : "is"} in your library now`;
+  if (models_differ) {
+    const why = "without a simulation model, because its components have different ones";
+    warn(`${added}, but ${why}. To keep a model, add its component instead.`);
+  } else {
+    inform(simulation_model ? `${added}, with the simulation model ${simulation_model}.` : `${added}.`);
+  }
+}
+
+/** Does not come in between, because the user may be about to place the next part. */
+export const warnWithoutModel = (left_out: LeftOut[]) =>
+  warn("The part has come without its simulation model, because that cannot be used.", {
+    label: "Show why",
+    run: () => ask({ type: "models_left_out", left_out }),
+  });
 
 /** Shows what `bring` brought, unless the user has gone on to something else meanwhile. */
 async function showNew(bring: () => Promise<DocumentRef | null>): Promise<void> {

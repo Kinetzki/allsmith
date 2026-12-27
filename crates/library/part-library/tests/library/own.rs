@@ -7,7 +7,7 @@ use allsmith_part_library::{Folders, Library, LibraryError, OwnPart, PartKind, P
 
 use crate::support::{Kicad, find, footprint, names, symbol, symbols_file};
 
-fn kicad() -> Kicad {
+pub fn kicad() -> Kicad {
     let kicad = Kicad::new();
     kicad.write("symbols/Device.kicad_sym", &symbols_file(&symbol("R", "Resistor", "", &["1", "2"])));
     kicad.write("footprints/Parts.pretty/R_0603.kicad_mod", &footprint("R_0603", "Resistor", &["1", "2"]));
@@ -139,7 +139,7 @@ fn t_lib_03_a_part_that_is_added_is_a_file_of_kicad_and_is_found_from_then_on() 
     let library = kicad.library_and_own();
     let resistor = library.symbol(&"Device:R".parse().unwrap()).unwrap();
     let mine = Symbol { name: "Shunt 1/2 W".into(), description: "Mine".into(), ..resistor };
-    let name = library.add(OwnPart::Symbol(&mine), false).unwrap();
+    let name = library.add(OwnPart::Symbol { symbol: &mine, model: None }, false).unwrap();
     assert_eq!(name, LibraryRef::own("Shunt 1/2 W"));
     let read = library.symbol(&name).unwrap();
     assert_eq!((read.description.as_str(), read.pins().count()), ("Mine", 2));
@@ -164,7 +164,9 @@ fn t_lib_03_a_file_with_this_name_is_replaced_only_when_asked() {
         description: description.into(),
         ..library.symbol(&"Device:R".parse().unwrap()).unwrap()
     };
-    let add = |description: &str, replace: bool| library.add(OwnPart::Symbol(&symbol(description)), replace);
+    let add = |description: &str, replace: bool| {
+        library.add(OwnPart::Symbol { symbol: &symbol(description), model: None }, replace)
+    };
     let read = || library.symbol(&LibraryRef::own("Shunt")).unwrap().description;
     add("First", false).unwrap();
     assert_eq!(add("Second", false), Err(LibraryError::Exists { name: LibraryRef::own("Shunt") }));
@@ -179,8 +181,9 @@ fn a_part_that_cannot_be_written_is_refused_with_the_reason() {
     kicad.write("own/Own.kicad_symdir", "a file where the folder has to be");
     let library = kicad.library_and_own();
     let resistor = library.symbol(&"Device:R".parse().unwrap()).unwrap();
-    let refused = library.add(OwnPart::Symbol(&resistor), true).unwrap_err();
+    let part = OwnPart::Symbol { symbol: &resistor, model: None };
+    let refused = library.add(part, true).unwrap_err();
     assert!(matches!(&refused, LibraryError::NotWritten { reason, .. } if !reason.is_empty()), "{refused}");
     let nowhere = PartLibrary::new(Places { own: None, ..crate::support::places(&kicad.packed()) });
-    assert_eq!(nowhere.add(OwnPart::Symbol(&resistor), false), Err(LibraryError::NoFolder));
+    assert_eq!(nowhere.add(part, false), Err(LibraryError::NoFolder));
 }

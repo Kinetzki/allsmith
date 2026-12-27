@@ -9,6 +9,7 @@ mod board;
 mod circuit;
 mod links;
 mod parts;
+mod simulation;
 mod tangle;
 mod values;
 
@@ -19,4 +20,5 @@ pub use circuit::{circuit, label, page_text, supply, wire};
 pub(crate) use circuit::{component, counts_of_page, page, page_title, pin_use};
 pub use links::{BrokenLink, LinkOwner, board_links, broken_board_links, broken_circuit_links, circuit_links};
 pub use parts::{footprint, symbol};
+pub use simulation::simulation_model;
 pub(crate) use values::{at_most, net};

@@ -11,18 +11,31 @@ use super::{
     placed::{PlacedSymbol, REFERENCE, VALUE},
     places::on_page,
     tree::{Tree, UNKNOWN_VARIABLES},
+    variables::Expanded,
 };
 use crate::text_box::lay_out;
 
 /// Longer texts are not laid out, because our model refuses them anyway.
 const MAX_BYTES: usize = 10_000;
 
-/// All texts of a sheet that our model allows.
-pub(super) fn page_texts<'a>(tree: &Tree<'a>, sheet: usize, losses: &mut Losses<'a>) -> Vec<Arc<PageText>> {
+/// What each text on each sheet says, with its variables replaced.
+pub(super) fn words(tree: &Tree) -> Vec<Vec<Expanded>> {
+    let sheets = tree.sheets.iter().enumerate();
+    sheets
+        .map(|(index, sheet)| sheet.file.texts.iter().map(|text| tree.expanded(index, &text.text)).collect())
+        .collect()
+}
+
+/// All texts of a sheet that our model allows. `words` is what they say.
+pub(super) fn page_texts<'a>(
+    tree: &Tree<'a>,
+    sheet: usize,
+    words: Vec<Expanded>,
+    losses: &mut Losses<'a>,
+) -> Vec<Arc<PageText>> {
     let file = tree.sheets[sheet].file;
     let mut texts = Vec::with_capacity(file.texts.len());
-    for text in &file.texts {
-        let words = tree.expanded(sheet, &text.text);
+    for (text, words) in file.texts.iter().zip(words) {
         if words.is_open {
             losses.add(&file.name, UNKNOWN_VARIABLES, text.origin);
         }

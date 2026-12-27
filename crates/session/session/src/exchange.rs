@@ -1,6 +1,6 @@
 //! Files in and out: STEP import, model and drawing export.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use allsmith_doc_model::{
     AssemblyId, Command, Feature, FeatureId, FeatureKind, ModelRef, PartId, Transform, name_from,
@@ -71,8 +71,8 @@ impl Session {
             (ExportTarget::Circuit(circuit), ExportFormat::Kicad) => view.model().circuit_for_kicad(circuit, &path)?,
             (ExportTarget::Board(board), ExportFormat::Kicad) => view.model().board_for_kicad(board, &path)?,
             (_, _) => {
-                let message = "models export as step or stl, drawings as pdf or dxf, circuits as pdf or kicad, and \
-                               boards as fabrication files or kicad";
+                let message = "models export as step or stl, drawings as pdf or dxf, circuits as pdf or kicad, \
+                               boards as fabrication files or kicad, and simulations as csv";
                 return Err(SessionError::new(ErrorCode::InvalidArgs, message));
             }
         };
@@ -83,6 +83,21 @@ impl Session {
             Data::Folder(files) => self.repository.write_export_folder(&path, &files, overwrite, scope(actor)),
         };
         Ok(Exported { path: path.map_err(while_writing)?, unknown_heights, boxes, left_out })
+    }
+
+    /// Numbers that a circuit has led to, as CSV.
+    pub fn write_table(
+        &self,
+        actor: Actor,
+        path: &Path,
+        table: &str,
+        overwrite: bool,
+    ) -> Result<PathBuf, SessionError> {
+        if actor == Actor::Agent {
+            check_ending(path, ExportFormat::Csv)?;
+        }
+        self.admission().check(actor)?;
+        self.repository.write_export(path, table.as_bytes(), overwrite, scope(actor)).map_err(while_writing)
     }
 
     /// Adds the file's geometry as a fixed feature of `part`, or of a new part when left out.
@@ -137,6 +152,7 @@ fn check_ending(path: &Path, format: ExportFormat) -> Result<(), SessionError> {
         ExportFormat::Pdf => &["pdf"],
         ExportFormat::Dxf => &["dxf"],
         ExportFormat::Fabrication => &["zip"],
+        ExportFormat::Csv => &["csv"],
         // A folder, whose files have the names that KiCad expects.
         ExportFormat::Kicad => return Ok(()),
     };

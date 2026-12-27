@@ -25,10 +25,13 @@ pub(crate) fn read_library(source: Source<'_>) -> Result<Symbols, KicadError> {
     Ok(Library::new(&each_symbol(source, RawSymbol::read)?).complete())
 }
 
-pub(crate) fn read_files<'a>(sources: &[Source<'a>]) -> Symbols {
+pub(crate) fn read_files(sources: &[Source<'_>]) -> Symbols {
+    Library::new(&of_files(sources)).complete()
+}
+
+fn of_files<'a>(sources: &[Source<'a>]) -> Vec<Result<RawSymbol<'a>, KicadError>> {
     let of_file = |source: &Source<'a>| each_symbol(*source, RawSymbol::read).unwrap_or_else(|error| vec![Err(error)]);
-    let symbols: Vec<_> = sources.iter().flat_map(of_file).collect();
-    Library::new(&symbols).complete()
+    sources.iter().flat_map(of_file).collect()
 }
 
 pub(crate) fn split(source: Source<'_>) -> Result<Vec<SymbolFile>, KicadError> {

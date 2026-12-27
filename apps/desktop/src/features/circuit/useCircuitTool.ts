@@ -1,13 +1,15 @@
 import { useMemo } from "react";
 
 import type { CircuitStep } from "../../shared/contract";
-import { IDLE, selectingTool } from "../../shared/flat/selecting";
+import { IDLE, type Selecting, selectingTool } from "../../shared/flat/selecting";
 import type { FlatTool } from "../../shared/flat/tool";
 import { useItemSelection } from "../../shared/state/itemSelection";
 import { useRoutedBoard } from "../../shared/state/routing";
+import { usePlaceRequester } from "../../shared/state/simulationPanel";
 import { change } from "./changes";
 import { type CircuitTool, editor, useEditor } from "./editor";
 import type { OpenPage } from "./model/open";
+import { alsoPointing } from "./pointing";
 import { onlyToSelect, subjectsOf } from "./subjects";
 import { componentTool, nextUnit } from "./tools/component";
 import type { SymbolInHand, SymbolPicture } from "./tools/inHand";
@@ -22,16 +24,18 @@ export function useCircuitTool(open: OpenPage | undefined, picture?: SymbolPictu
   const tool = useEditor((state) => state.tool);
   const selected = useItemSelection((state) => state.selected);
   const isLocked = useRoutedBoard(open && { type: "circuit", id: open.circuit.id }) !== undefined;
+  const isPlaceRequested = usePlaceRequester() !== undefined;
   return useMemo(() => {
     if (!open) return undefined;
-    return isLocked ? lookingTool(tool, open) : toolOf(tool, open, picture);
-  }, [tool, open, picture, selected, isLocked]);
+    return isLocked || isPlaceRequested ? lookingTool(tool, open) : toolOf(tool, open, picture);
+  }, [tool, open, picture, selected, isLocked, isPlaceRequested]);
 }
 
 /** Selects, and changes nothing. What was in the user's hands is put back. */
 function lookingTool(tool: CircuitTool, open: OpenPage): FlatTool {
   const doing = tool.type === "select" && tool.doing.type === "framing" ? tool.doing : IDLE;
-  return selectingTool(doing, (next) => editor.set({ tool: { type: "select", doing: next } }), onlyToSelect(subjectsOf(open)));
+  const become = (next: Selecting) => editor.set({ tool: { type: "select", doing: next } });
+  return alsoPointing(selectingTool(doing, become, onlyToSelect(subjectsOf(open))), open);
 }
 
 /** The symbol of the library that the open tool is about to place. */
@@ -50,7 +54,10 @@ function toolOf(tool: CircuitTool, open: OpenPage, picture: SymbolPicture | unde
   const send = (steps: CircuitStep[], label: string) => change(open.circuit.id, steps, label);
   switch (tool.type) {
     case "select":
-      return selectingTool(tool.doing, (doing) => become({ type: "select", doing }), subjectsOf(open));
+      return alsoPointing(
+        selectingTool(tool.doing, (doing) => become({ type: "select", doing }), subjectsOf(open)),
+        open,
+      );
     case "place":
       return componentTool(tool.doing, { open, send, become: (doing) => become({ type: "place", doing }) }, picture);
     case "wire":

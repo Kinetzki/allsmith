@@ -4,7 +4,9 @@ use std::{convert::Infallible, sync::Arc};
 
 use allsmith_electronics_model::{Board, Footprint, Length, LooseFootprint, NetName, Point};
 use allsmith_electronics_state::BoardState;
-use allsmith_kicad_format::{KicadError, KicadProject, LeftOut, ProjectError, Reading, read_project};
+use allsmith_kicad_format::{
+    KicadError, KicadProject, LeftOut, ProjectError, Reading, read_project, testing::no_models,
+};
 
 use super::ours;
 
@@ -36,6 +38,7 @@ impl Read {
             circuit: None,
             board: Some(self.board),
             symbols: Vec::new(),
+            models: Vec::new(),
             footprints: self.footprints,
             pads: Default::default(),
             wanted: Default::default(),
@@ -67,7 +70,7 @@ pub fn read_with_settings(board: &str, settings: Option<&str>) -> Result<Read, K
         };
         Ok::<_, Infallible>(contents.map(|contents| contents.as_bytes().to_vec()))
     };
-    match read_project("board", &file) {
+    match read_project("board", &file, &no_models) {
         Ok(Reading { item, left_out }) => {
             ours::assert_fits_the_model(&item);
             Ok(Read { board: item.board.unwrap(), footprints: item.footprints, left_out })

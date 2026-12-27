@@ -249,7 +249,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 |---|---|---|---|---|---|---|
 | T-LIBRARYUI-01 | the library window | the user searches, looks, places | results with a preview; the chosen part follows the pointer on the page | name with markup, shown as text | unit | R24 |
 | T-LIBRARYUI-02 | the table of pins and pads | a number is corrected | matching command; a refusal is shown at its field | | unit | D46 |
-| T-LIBRARYUI-03 | a part of the project | "Add to own library" | it is listed there; an existing file is replaced only after a question | | unit | D51, A148 |
+| T-LIBRARYUI-03 | a part of the project | "Add to own library" | it is listed there; an existing file is replaced only after a question | a symbol; a footprint; a component, from its details | unit | D51, A148 |
 
 ## Session
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -337,7 +337,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-TOOLS-32 | a track, via, area, keep-out, text or drawing on a board | `edit_board` changes it | only what is given changes and the item keeps its name; what breaks a rule is refused | net; layer; width; outline; words; an item of another kind; unknown item; several at once | unit | R27, D61, A272 |
 | T-TOOLS-33 | the app and a server without a window | the tools for the window are called | they reach the window with what was asked and hand back its answer or its refusal; without a window NOT_IN_APP | document; item; feature; place; user busy; silent | unit | R32, R33, A273, A275 |
 | T-TOOLS-34 | projects of an app that is played | the tools for projects are called | those that lead to another project ask the app once with what was given, and give NOT_IN_APP inside one project; saving and restoring go to the session, and without a window saving says that all is saved; a script reaches none | save; create; open; reload; close; restore | unit | R34, D62, A277 |
-| T-TOOLS-35 | a part of the project | an agent adds it to the own library | it is there, a symbol with its own footprint; one with that name is never replaced | the same content; other content; unknown part | unit | R34, D62 |
+| T-TOOLS-35 | a part of the project | an agent adds it to the own library | it is there, a symbol with its own footprint; one with that name is never replaced | the same content; other content; unknown part; a component by its reference, also one that several circuits have | unit | R34, D62 |
 
 ## McpServer
 | ID | Given | When | Then | Probes | Level | Covers |

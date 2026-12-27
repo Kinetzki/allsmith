@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import type {
+  AddedParts,
   AgentQuestion,
   AgentStatus,
   Arranged,
@@ -15,19 +16,23 @@ import type {
   CircuitStep,
   Command,
   ComponentId,
+  DataSheetKind,
   DrawingId,
   DrawingSheet,
   Exported,
   ExportFormat,
   ExportTarget,
   FolderKind,
+  GivenModel,
   ImportedParts,
   InterferenceReport,
+  JobId,
   LibraryItem,
   LibraryRef,
   Lifted,
   Member,
   ModelRef,
+  ModelSource,
   Motion,
   NetName,
   OpenedKicad,
@@ -35,20 +40,27 @@ import type {
   PartId,
   PartKind,
   PartState,
+  PickedModels,
   ProblemCounts,
   Problems,
   ProjectInfo,
   ProjectPart,
   Query,
+  Recorded,
   RecoveryAnswer,
   RoutingReport,
   SceneRequest,
   SearchPage,
   SessionEvent,
   Settings,
+  ShownCurves,
   ShownTopology,
+  SimulatedPart,
+  SimulationReport,
+  SimulationResults,
   Snapshot,
   SnapshotUpdate,
+  TestSetupId,
   Theme,
   TrackPreview,
   TrackRequest,
@@ -59,6 +71,9 @@ import type {
 import { toFailure } from "./failure";
 import { decodeSceneChanges } from "./scene";
 import { toSnapshot } from "./snapshot";
+
+/** Each pin of a simulation model with the number of the component's pin that it is, or `null` if it stays open. */
+export type StatedPins = Record<string, string | null>;
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
@@ -90,8 +105,9 @@ export const backend = {
     recover: (answer: RecoveryAnswer) => call<Warning[]>("project_recover", { answer }),
   },
   change: {
-    apply: (commands: Command[], label?: string) =>
-      call<ChangeOutcome>("change_apply", { commands, label: label ?? null }),
+    /** Commands that say which revision they were made from are refused when the project has changed since. */
+    apply: (commands: Command[], label?: string, madeFrom?: number) =>
+      call<ChangeOutcome>("change_apply", { commands, label: label ?? null, baseRevision: madeFrom ?? null }),
     /** Changes a schematic by what is meant. The app works out the details, such as wires that follow. */
     draft: (circuit: CircuitId, steps: CircuitStep[], label: string) =>
       call<ChangeOutcome>("change_draft", { circuit, steps, label }),
@@ -151,6 +167,32 @@ export const backend = {
     /** The latest job, also when it is over. */
     report: () => call<RoutingReport | null>("routing_report"),
   },
+  /** One runs at a time, others wait. `on.simulation` tells how far each has come, also those that agents start. */
+  simulation: {
+    start: (circuit: CircuitId, testSetup: TestSetupId) =>
+      call<SimulationReport>("simulation_start", { circuit, testSetup }),
+    stop: (job: JobId) => call<null>("simulation_stop", { job }),
+    results: (circuit: CircuitId, testSetup: TestSetupId) =>
+      call<SimulationResults>("simulation_results", { circuit, testSetup }),
+    /** Everything that was recorded, if `of` is empty. At most so many points for each curve. */
+    curves: (job: JobId, of: Recorded[], part: [from: number, to: number] | null, points: number) =>
+      call<ShownCurves>("simulation_curves", { job, of, runs: [], part, points }),
+    /**
+     * Asks for a file and writes every point of these curves into it, or of all when `of` is empty. Resolves to where
+     * it is, or to `null` when the user cancels.
+     */
+    exportCurves: (job: JobId, of: Recorded[], part: [from: number, to: number] | null) =>
+      call<string | null>("simulation_export", { job, of, part }),
+    /** How each component of the circuit is simulated as it is now. */
+    parts: (circuit: CircuitId) => call<SimulatedPart[]>("simulation_parts", { circuit }),
+    /** What to ask somebody who describes a part by its data sheet. */
+    dataSheets: () => call<DataSheetKind[]>("simulation_data_sheets"),
+    /** Asks for a file with simulation models. `null` when the user cancels. */
+    openModels: () => call<PickedModels | null>("simulation_open_models"),
+    /** Without `pins` their names have to say which of them belong together. */
+    giveModel: (circuit: CircuitId, component: ComponentId, source: ModelSource, pins: StatedPins[] | null) =>
+      call<GivenModel>("simulation_give_model", { circuit, components: [component], andAlike: false, source, pins }),
+  },
   library: {
     search: (query: Query) => call<SearchPage>("library_search", { query }),
     item: (kind: PartKind, name: LibraryRef) => call<LibraryItem>("library_item", { kind, name }),
@@ -160,8 +202,8 @@ export const backend = {
     /** The same for a part as the project has it. */
     partScene: async (part: ProjectPart, unit: number) =>
       new Uint8Array(await call<ArrayBuffer>("library_part_scene", { part, unit })),
-    /** Copies a part of the project into the user's own library. Answers what everything that was added is called there. */
-    add: (part: ProjectPart, replace: boolean) => call<LibraryRef[]>("library_add", { part, replace }),
+    /** Copies a part of the project into the user's own library, together with what belongs to it. */
+    add: (part: ProjectPart, replace: boolean) => call<AddedParts>("library_add", { part, replace }),
     own: () => call<OwnLibrary>("library_own"),
   },
   exchange: {
@@ -199,6 +241,8 @@ export const backend = {
       listen<SessionEvent>("session", ({ payload }) => handle(payload)),
     routing: (handle: (report: RoutingReport) => void) =>
       listen<RoutingReport>("routing", ({ payload }) => handle(payload)),
+    simulation: (handle: (report: SimulationReport) => void) =>
+      listen<SimulationReport>("simulation", ({ payload }) => handle(payload)),
     /** An agent wants to know what is shown here, or to show something. It does not wait for long. */
     agentAsks: (handle: (asked: AgentQuestion) => void) =>
       listen<AgentQuestion>("agent-asks", ({ payload }) => handle(payload)),

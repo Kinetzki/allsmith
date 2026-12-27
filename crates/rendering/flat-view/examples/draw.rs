@@ -73,6 +73,7 @@ fn circuit_state(symbols: Vec<Arc<Symbol>>, circuit: Circuit, dots: BTreeMap<Pag
         circuit: Arc::new(circuit),
         symbols: symbols.into_iter().map(|symbol| (symbol.id, symbol)).collect(),
         footprints: None,
+        simulation_models: BTreeMap::new(),
         netlist: Netlist::new(Vec::new(), Vec::new(), dots),
         problems: Vec::new(),
     }

@@ -11,7 +11,7 @@ use std::{
 use allsmith_doc_model::{Command, PartId};
 use allsmith_project_store::{FolderRepository, ProjectRepository};
 use allsmith_session::{Actor, HostMode, Recovery, RecoveryAnswer};
-use allsmith_simulation_jobs::{SimulationJobs, SimulationRequest};
+use allsmith_simulation_jobs::{Setup, SimulationJobs, SimulationRequest};
 use allsmith_simulator_client::SimulatorProgram;
 use serde_json::{Value, json};
 
@@ -90,9 +90,9 @@ fn app_with_a_running_simulation() {
     let session = Arc::new(open(&folder, HostMode::App));
     let circuit = session.snapshot().project.circuits[0].id;
     user(&session, vec![Command::AddPart { id: PartId::new(), name: "Unsaved".into() }]).unwrap();
-    let jobs = SimulationJobs::new(session, Arc::new(SimulatorProgram::beside(&built("cad-mcp"))));
+    let jobs = SimulationJobs::new(session, Arc::new(SimulatorProgram::beside(&built("cad-mcp"))), |_| {});
     let setup = serde_json::from_value(in_steps(MOST_STEPS)).unwrap();
-    jobs.start(SimulationRequest { actor: Actor::User, circuit, setup }).unwrap();
+    jobs.start(SimulationRequest { actor: Actor::User, circuit, setup: Setup::Sent(Box::new(setup)) }).unwrap();
     while simulators_of(process::id()) == 0 {}
     work_until_killed();
 }

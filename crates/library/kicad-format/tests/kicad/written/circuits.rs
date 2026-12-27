@@ -35,7 +35,7 @@ const TIME: Duration = Duration::from_millis(if cfg!(debug_assertions) { 5_000 }
 
 /// Saves the documents, reads them again and compares.
 #[track_caller]
-fn assert_comes_back(what: &str, documents: &Documents) -> SavedProject {
+pub fn assert_comes_back(what: &str, documents: &Documents) -> SavedProject {
     let saved = documents.save();
     let again = read_again(&saved);
     assert_eq!(again.left_out, [], "{what}");

@@ -16,6 +16,7 @@ mod placed;
 mod places;
 mod references;
 mod sheet;
+mod simulation;
 mod stock;
 mod texts;
 mod tree;
@@ -25,13 +26,16 @@ mod wiring;
 #[cfg(test)]
 mod tests;
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, mem::take, sync::Arc};
 
-use allsmith_electronics_model::{Circuit, CircuitId, ComponentId, LibraryRef, Page, PageId, Symbol, TextPlace};
+use allsmith_electronics_model::{
+    Circuit, CircuitId, ComponentId, LibraryRef, Page, PageId, SimulationModel, Symbol, TextPlace,
+};
 
 use crate::{
-    KicadError, Reading,
+    KicadError, ModelFiles, Reading,
     settings::{Settings, TopSheet},
+    simulation::Workbook,
 };
 use components::Gatherer;
 pub(crate) use file::SheetFile;
@@ -39,6 +43,7 @@ use losses::Losses;
 pub(crate) use paper::{MIN_SIDE, name_of as paper_of};
 pub(crate) use placed::is_free_name;
 pub(crate) use places::{GRID, upper_edge};
+use simulation::Simulation;
 use tree::Tree;
 use wiring::Use;
 
@@ -50,6 +55,7 @@ pub(crate) struct Schematic {
     pub paths: BTreeMap<String, ComponentId>,
     /// The footprint that each component names.
     pub footprints: BTreeMap<ComponentId, LibraryRef>,
+    pub models: Vec<SimulationModel>,
 }
 
 /// Where the reference and the value of a unit stand, as seen from its symbol.
@@ -83,11 +89,13 @@ pub(crate) fn beside(file: &str, named: &str) -> String {
 
 /// `project` is the name under which the files keep the references of its components. `files` go by their paths from
 /// the folder of the project. One that is missing there is passed over. `tops` counts, not what the settings name.
-pub(crate) fn assemble(
+pub(crate) fn assemble<'a>(
     project: &str,
-    tops: &[TopSheet],
-    files: &BTreeMap<String, SheetFile>,
-    settings: &Settings,
+    tops: &'a [TopSheet],
+    files: &'a BTreeMap<String, SheetFile>,
+    settings: &'a Settings,
+    workbook: Option<&'a Workbook>,
+    models: ModelFiles<'a>,
 ) -> Result<Reading<Schematic>, KicadError> {
     let tree = Tree::new(tops, files, settings)?;
     let order = pages::order(&tree.sheets);
@@ -95,21 +103,19 @@ pub(crate) fn assemble(
     let ids: Vec<PageId> = names.iter().map(|_| PageId::new()).collect();
     let mut losses = Losses::default();
     tree.note_open_names(&mut losses);
+    let mut words = texts::words(&tree);
+    let mut simulation = Simulation::new(&tree, &order, &words, workbook, models, &mut losses);
     let mut schematic = Schematic {
-        circuit: Circuit {
-            id: CircuitId::new(),
-            name: project.to_owned(),
-            pages: Vec::new(),
-            components: Vec::new(),
-            accepted: Vec::new(),
-        },
+        circuit: Circuit::new(CircuitId::new(), project, Vec::new()),
         symbols: Vec::new(),
         paths: BTreeMap::new(),
         footprints: BTreeMap::new(),
+        models: Vec::new(),
     };
-    let standing =
-        Gatherer { tree: &tree, project, pages: &ids, losses: &mut losses }.gather(&order, &mut schematic)?;
-    let nets = nets::find(&tree, &standing, &names, &order, &mut losses)?;
+    let mut gatherer = Gatherer { tree: &tree, project, pages: &ids, losses: &mut losses, simulation: &mut simulation };
+    let standing = gatherer.gather(&order, &mut schematic)?;
+    let mut nets = nets::find(&tree, &standing, &names, &order, &mut losses)?;
+    schematic.models = simulation.finish(&mut schematic.circuit, &standing, &mut nets, &mut losses);
     let Circuit { pages, components, .. } = &mut schematic.circuit;
     let references: Vec<&str> = components.iter().map(|component| component.reference.as_str()).collect();
     let (mut drafts, uses) = wiring::draw(&tree, &standing, &order, &references, nets, &mut losses)?;
@@ -121,7 +127,7 @@ pub(crate) fn assemble(
     for index in order {
         let mut page = Page::new(ids[index], names[index].clone());
         page.size = tree.sheets[index].file.size;
-        page.texts = texts::page_texts(&tree, index, &mut losses);
+        page.texts = texts::page_texts(&tree, index, take(&mut words[index]), &mut losses);
         drafts[index].fill(&mut page);
         pages.push(page.into());
     }

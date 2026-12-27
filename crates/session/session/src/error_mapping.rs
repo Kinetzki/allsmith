@@ -21,6 +21,7 @@ impl From<DocError> for SessionError {
     fn from(error: DocError) -> Self {
         let (code, details) = match &error {
             DocError::InvalidArgs { field, .. } => (ErrorCode::InvalidArgs, json!({ "field": field })),
+            DocError::SetupInvalid { field, .. } => (ErrorCode::SetupInvalid, json!({ "field": field })),
             DocError::NotFound { what, id } => (ErrorCode::NotFound, json!({ "what": what, "id": id })),
             DocError::ReferenceTaken { reference } => (ErrorCode::ReferenceTaken, json!({ "reference": reference })),
             DocError::Locked { reference } => (ErrorCode::Locked, json!({ "reference": reference })),
@@ -71,6 +72,7 @@ impl From<LibraryError> for SessionError {
     fn from(error: LibraryError) -> Self {
         let (code, details) = match &error {
             LibraryError::NotFound { kind, name } => (ErrorCode::NotFound, json!({ "what": kind, "id": name })),
+            LibraryError::NoModelFile { name } => (ErrorCode::NotFound, json!({ "what": "model file", "id": name })),
             LibraryError::Unavailable { .. } => (ErrorCode::LibraryUnavailable, Value::Null),
             LibraryError::Unreadable { name, .. } => (ErrorCode::LibraryUnavailable, json!({ "id": name })),
             LibraryError::Exists { name } => (ErrorCode::FileExists, json!({ "id": name })),

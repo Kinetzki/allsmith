@@ -9,10 +9,10 @@ fn source(gives: Supplied, inner_resistance: Option<f64>) -> Source {
     Source { name: "supply".into(), plus: at("VIN"), minus: None, gives, inner_resistance }
 }
 
-/// Behind the resistor and the capacitor, and in front of what is recorded.
+/// Behind the resistor and the capacitor, and in front of the temperature.
 fn written(setup: &TestSetup) -> Vec<String> {
     let text = write(&state(&rc()), setup).unwrap().text;
-    text.lines().skip(3).take_while(|line| !line.starts_with(".save")).map(str::to_owned).collect()
+    text.lines().skip(3).take_while(|line| !line.starts_with(".temp")).map(str::to_owned).collect()
 }
 
 fn over_time(gives: Supplied) -> TestSetup {
@@ -114,17 +114,24 @@ fn t_deck_06_a_current_holds_no_net() {
 }
 
 #[test]
-fn a_calculation_over_frequency_gets_as_far_as_it_was_asked_to() {
-    for (from, to, expected) in [
-        (1.0, 1e5, ".ac dec 20 1e0 1e5"),
-        (20.0, 20e3, ".ac dec 20 2e1 2e4"),
-        // A decade has 20 steps, so the next one behind 95 Hz is at 100 Hz.
-        (10.0, 95.0, ".ac dec 20 1e1 1e2"),
+fn t_deck_20_a_calculation_over_frequency_ends_where_it_was_asked_to() {
+    for (from, to, points_per_decade, expected) in [
+        (1.0, 1e5, 20, ".ac dec 20 1e0 1e5"),
+        (20.0, 20e3, 20, ".ac dec 20 2e1 2e4"),
+        (3.0, 30.0, 20, ".ac dec 20 3e0 3e1"),
+        // The simulator makes its steps longer until they end there. With one more they get no longer than asked for.
+        (100.0, 15e3, 10, ".ac dec 11 1e2 1.5e4"),
+        (10.0, 100.5, 20, ".ac dec 21 1e1 1.005e2"),
+        // Within a decade only equal steps end there. Compared with its frequency, the first one is the longest.
+        (10.0, 95.0, 20, ".ac lin 71 1e1 9.5e1"),
+        (10.0, 11.0, 1000, ".ac lin 45 1e1 1.1e1"),
+        // Of two points the simulator only calculates the first.
+        (1000.0, 1001.0, 20, ".ac lin 3 1e3 1.001e3"),
     ] {
         let calculation = Calculation::OverFrequency {
             from: quantity(from),
             to: quantity(to),
-            points_per_decade: 20,
+            points_per_decade,
             input: "supply".into(),
         };
         let text = write(&state(&rc()), &TestSetup { calculation, ..at_rest() }).unwrap().text;

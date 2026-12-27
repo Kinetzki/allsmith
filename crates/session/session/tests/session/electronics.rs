@@ -48,8 +48,7 @@ impl Electronics {
     fn on(rig: Rig) -> Self {
         let (circuit, page) = (CircuitId::new(), PageId::new());
         let pages = vec![Arc::new(Page::new(page, "Page 1"))];
-        let (components, accepted) = (Vec::new(), Vec::new());
-        let new = Circuit { id: circuit, name: "Divider".into(), pages, components, accepted };
+        let new = Circuit::new(circuit, "Divider", pages);
         rig.user(vec![Command::AddCircuit { circuit: Arc::new(new) }]).unwrap();
         Self { rig, circuit, page }
     }
@@ -251,23 +250,27 @@ fn deleting_a_circuit_takes_its_board_along() {
 
 #[test]
 fn t_doc_09_the_files_of_an_older_version_change_only_with_the_next_save() {
-    let rig = Rig::app();
-    rig.add_box("Base", [30.0, 20.0, 10.0]);
-    rig.session.save().unwrap();
-    let project =
-        rig.repository.files().unwrap()["project.json"].replace("\"schema_version\": 2", "\"schema_version\": 1");
-    let mut older: serde_json::Value = serde_json::from_str(&project).unwrap();
-    for list in ["circuits", "boards", "symbols", "footprints"] {
-        older.as_object_mut().unwrap().remove(list);
-    }
-    rig.repository.write_outside("project.json", &older.to_string());
-    let files = rig.repository.files().unwrap();
+    const SINCE_2: [&str; 4] = ["circuits", "boards", "symbols", "footprints"];
+    const SINCE_3: [&str; 1] = ["simulation_models"];
+    for (version, missing) in [(1, [&SINCE_2[..], &SINCE_3].concat()), (2, SINCE_3.to_vec())] {
+        let rig = Rig::app();
+        rig.add_box("Base", [30.0, 20.0, 10.0]);
+        rig.session.save().unwrap();
+        let mut older: serde_json::Value =
+            serde_json::from_str(&rig.repository.files().unwrap()["project.json"]).unwrap();
+        older["schema_version"] = version.into();
+        for list in missing {
+            older.as_object_mut().unwrap().remove(list).unwrap_or_else(|| panic!("{list} is in every project"));
+        }
+        rig.repository.write_outside("project.json", &older.to_string());
+        let files = rig.repository.files().unwrap();
 
-    let opened = Rig::reopen(HostMode::App, rig.repository.clone()).unwrap();
-    let snapshot = opened.session.snapshot();
-    assert_eq!(snapshot.project, rig.session.snapshot().project);
-    assert!(!snapshot.dirty);
-    assert_eq!(opened.repository.files().unwrap(), files, "opening writes nothing");
-    opened.session.save().unwrap();
-    assert_eq!(opened.repository.files().unwrap(), to_files(&snapshot.project));
+        let opened = Rig::reopen(HostMode::App, rig.repository.clone()).unwrap();
+        let snapshot = opened.session.snapshot();
+        assert_eq!(snapshot.project, rig.session.snapshot().project);
+        assert!(!snapshot.dirty);
+        assert_eq!(opened.repository.files().unwrap(), files, "opening writes nothing");
+        opened.session.save().unwrap();
+        assert_eq!(opened.repository.files().unwrap(), to_files(&snapshot.project));
+    }
 }

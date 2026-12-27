@@ -35,7 +35,10 @@ export interface Arrangement {
 }
 
 const SMALLEST_SHARE = 0.15;
-const EVERYTHING: Room = { left: 0, top: 0, width: 1, height: 1 };
+export const EVERYTHING: Room = { left: 0, top: 0, width: 1, height: 1 };
+
+/** Leaves each side of a divider enough to be found again. */
+export const withinReach = (share: number): number => Math.min(Math.max(share, SMALLEST_SHARE), 1 - SMALLEST_SHARE);
 
 export const panesIn = (layout: PaneLayout): PaneId[] =>
   typeof layout === "number" ? [layout] : layout.sides.flatMap(panesIn);
@@ -65,12 +68,10 @@ export function neighbourOf(layout: PaneLayout, pane: PaneId): PaneId | undefine
   return neighbourOf(first, pane) ?? neighbourOf(second, pane);
 }
 
-/** Moves a divider, but leaves each side enough to be found again. */
+/** Moves a divider as far as it goes. */
 export function withShare(layout: PaneLayout, split: PaneId, share: number): PaneLayout {
   if (typeof layout === "number") return layout;
-  if (layout.id === split) {
-    return { ...layout, share: Math.min(Math.max(share, SMALLEST_SHARE), 1 - SMALLEST_SHARE) };
-  }
+  if (layout.id === split) return { ...layout, share: withinReach(share) };
   const [first, second] = layout.sides;
   return { ...layout, sides: [withShare(first, split, share), withShare(second, split, share)] };
 }

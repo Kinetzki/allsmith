@@ -1,4 +1,4 @@
-//! The files of a circuit, one for each page.
+//! The files of a circuit: one for each page, and those with its simulation models.
 
 mod boxes;
 mod connections;
@@ -18,13 +18,13 @@ use allsmith_electronics_state::CircuitState;
 
 pub(super) use sheet::Sheet;
 
-use super::{board::ComponentLinks, names::Names};
+use super::{board::ComponentLinks, names::Names, simulation::Simulation};
 use crate::left_out::LeftOuts;
-use standing::{Gatherer, Standing};
+use standing::{Gathered, Gatherer, Standing};
 
 pub(super) struct Schematic<'a> {
     pub sheets: Vec<Sheet<'a>>,
-    /// Name, text and what is not in it, in the order of the pages.
+    /// Name, text and what is not in it. Those of the pages come first, in their order.
     pub files: Vec<(String, (String, LeftOuts))>,
     /// For the board.
     pub links: ComponentLinks,
@@ -33,7 +33,9 @@ pub(super) struct Schematic<'a> {
 pub(super) fn write<'a>(state: &'a CircuitState, names: &Names) -> Schematic<'a> {
     let sheets = sheet::sheets(&state.circuit, &names.project);
     let file = sheets.first().map(|sheet| sheet.file.clone()).unwrap_or_default();
-    let (standing, mut unplaced) = Gatherer { state, names, left_out: LeftOuts::default(), file }.gather();
+    let simulation = Simulation::new(state, &names.project);
+    let gatherer = Gatherer { state, names, simulation, left_out: LeftOuts::default(), file };
+    let Gathered { standing, left_out: mut unplaced, simulation } = gatherer.gather();
     let mut on_pages: BTreeMap<PageId, Vec<&Standing>> = BTreeMap::new();
     for one in &standing {
         on_pages.entry(one.place.page).or_default().push(one);
@@ -46,6 +48,7 @@ pub(super) fn write<'a>(state: &'a CircuitState, names: &Names) -> Schematic<'a>
         left_out.append(&std::mem::take(&mut unplaced));
         files.push((sheet.file.clone(), (text, left_out)));
     }
+    files.extend(simulation.into_files().into_iter().map(|(path, text)| (path, (text, LeftOuts::default()))));
     let links = links::links(&standing, &sheets, &state.netlist);
     Schematic { sheets, files, links }
 }

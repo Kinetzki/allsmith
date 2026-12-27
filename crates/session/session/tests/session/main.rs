@@ -23,6 +23,7 @@ mod queries;
 mod reservation;
 mod settling;
 mod shipped_library;
+mod simulation_models;
 mod storage;
 mod transactions;
 mod views;

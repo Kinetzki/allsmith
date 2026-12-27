@@ -306,6 +306,15 @@ impl SourceFolder for MemoryFolder {
     fn read(&self, path: &str) -> Result<Option<Vec<u8>>, StoreError> {
         Ok(self.0.get(path).cloned())
     }
+
+    fn read_at_most(&self, path: &str, bytes: u64) -> Result<Vec<u8>, StoreError> {
+        check_scope(Path::new(path), ExportScope::ProjectOnly)?;
+        let contents = self.0.get(path).ok_or_else(|| missing(path))?;
+        if contents.len() as u64 > bytes {
+            return Err(StoreError::TooLarge { path: path.to_owned() });
+        }
+        Ok(contents.clone())
+    }
 }
 
 impl Contents {

@@ -29,4 +29,5 @@ ts-rs.workspace = true
 
 [dev-dependencies]
 allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-model-reader.workspace = true
 tempfile.workspace = true

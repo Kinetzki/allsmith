@@ -104,6 +104,7 @@ fn circuit_of(sample: &Sample) -> CircuitState {
         circuit: Arc::new(sample.circuit.clone()),
         symbols: Default::default(),
         footprints: Some(sample.footprints.iter().map(|own| (own.id, Arc::clone(own))).collect()),
+        simulation_models: Default::default(),
         netlist: Netlist::default(),
         problems: Vec::new(),
     }

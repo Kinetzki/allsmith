@@ -10,7 +10,9 @@ use allsmith_flat_view as flat_view;
 use allsmith_part_library::PartSource;
 
 use super::ProjectView;
-use crate::{ElectronicParts, PartPicture, ProjectPart, SceneRequest, SessionError, model::not_found};
+use crate::{
+    ElectronicParts, PartPicture, ProjectPart, SceneRequest, SessionError, model::not_found, own_library::component_of,
+};
 
 impl<'a> ProjectView<'a> {
     pub fn circuit(&self, circuit: CircuitId) -> Result<Arc<CircuitState>, SessionError> {
@@ -52,17 +54,14 @@ impl<'a> ProjectView<'a> {
     /// `unit` counts from 1 and means nothing for a footprint.
     pub fn project_part_scene(&self, part: ProjectPart, unit: u16) -> Result<FlatScene, SessionError> {
         let project = &self.model().project;
-        match part {
-            ProjectPart::Symbol { symbol: id } => {
-                let symbol = project.symbols.iter().find(|symbol| symbol.id == id);
-                let symbol = symbol.ok_or_else(|| not_found("symbol", id))?;
-                Ok(flat_view::symbol(symbol, unit, Turn::default(), false))
+        let symbol = match part {
+            ProjectPart::Footprint { footprint } => {
+                return Ok(flat_view::footprint(project.catalog().footprint(footprint)?));
             }
-            ProjectPart::Footprint { footprint: id } => {
-                let footprint = project.footprints.iter().find(|footprint| footprint.id == id);
-                Ok(flat_view::footprint(footprint.ok_or_else(|| not_found("footprint", id))?))
-            }
-        }
+            ProjectPart::Symbol { symbol } => symbol,
+            ProjectPart::Component { circuit, component } => component_of(project, circuit, component)?.symbol,
+        };
+        Ok(flat_view::symbol(project.catalog().symbol(symbol)?, unit, Turn::default(), false))
     }
 
     /// A page of a schematic or a board, ready to draw.

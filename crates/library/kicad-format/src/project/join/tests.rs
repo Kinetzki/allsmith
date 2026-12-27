@@ -23,7 +23,13 @@ impl Files {
         let footprints = footprints.collect();
         let board = Board::new(BoardId::new(), "Main", None);
         Self {
-            schematic: Schematic { circuit, symbols: Vec::new(), paths: BTreeMap::new(), footprints },
+            schematic: Schematic {
+                circuit,
+                symbols: Vec::new(),
+                paths: BTreeMap::new(),
+                footprints,
+                models: Vec::new(),
+            },
             board: BoardFile { board, footprints: vec![chip("R_0603"), header("Pins_1x02")], links: BTreeMap::new() },
         }
     }

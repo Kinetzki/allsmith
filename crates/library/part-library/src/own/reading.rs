@@ -3,7 +3,9 @@
 use std::{collections::BTreeMap, fs, path::Path};
 
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
-use allsmith_kicad_format::{KicadError, LibraryPart, MAX_BYTES, Source, read_footprint, read_symbol_files};
+use allsmith_kicad_format::{
+    KicadError, LibraryPart, MAX_BYTES, Source, SymbolSimulation, read_footprint, read_symbol_files,
+};
 
 use super::{
     Contents, Parts, SkippedFile,
@@ -52,12 +54,16 @@ impl<T> Parts<T> {
     }
 }
 
-fn read_symbols(library: &str, files: &[FoundFile], skipped: &mut Skipped<'_>) -> Vec<Read<Symbol>> {
+fn read_symbols(
+    library: &str,
+    files: &[FoundFile],
+    skipped: &mut Skipped<'_>,
+) -> Vec<Read<(Symbol, SymbolSimulation)>> {
     let texts: Vec<(String, String)> = files.iter().filter_map(|file| skipped.text(file)).collect();
     let sources: Vec<Source<'_>> = texts.iter().map(|(file, text)| Source { file, text }).collect();
     let mut read = BTreeMap::new();
     for symbol in read_symbol_files(&sources) {
-        let LibraryPart { part, keywords } = match symbol {
+        let LibraryPart { part, keywords, simulation } = match symbol {
             Ok(reading) => reading.item,
             Err(error) => {
                 skipped.unreadable(&error);
@@ -67,7 +73,7 @@ fn read_symbols(library: &str, files: &[FoundFile], skipped: &mut Skipped<'_>) -
         let pins = count_numbers(part.pins().map(|pin| &pin.number));
         let item = item(&part.name, &part.description, keywords, pins);
         let part = Symbol { source: Some(LibraryRef::new(library, &part.name)), ..part };
-        read.insert(part.name.clone(), Read { item, part });
+        read.insert(part.name.clone(), Read { item, part: (part, simulation) });
     }
     read.into_values().collect()
 }
@@ -77,7 +83,7 @@ fn read_footprints(library: &str, files: &[FoundFile], skipped: &mut Skipped<'_>
     let read = files.iter().filter_map(|found| {
         let (file, text) = skipped.text(found)?;
         let read = read_footprint(Source { file: &file, text: &text });
-        let LibraryPart { part, keywords } = read.map_err(|error| skipped.unreadable(&error)).ok()?.item;
+        let LibraryPart { part, keywords, .. } = read.map_err(|error| skipped.unreadable(&error)).ok()?.item;
         let name = found.path.file_stem()?.to_string_lossy().into_owned();
         let pads = count_numbers(part.pads.iter().map(|pad| &pad.number));
         let item = item(&name, &part.description, keywords, pads);

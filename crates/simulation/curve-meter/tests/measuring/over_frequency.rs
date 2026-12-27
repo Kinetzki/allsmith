@@ -1,9 +1,9 @@
 use std::f64::consts::TAU;
 
 use allsmith_electronics_model::{Reading, Towards};
-use allsmith_simulation_state::{Axis, Curves, NoValue, Outcome, Unit, Values};
+use allsmith_simulation_state::{Axis, Curves, NoValue, Unit, Values};
 
-use crate::{at, between, close, curves, outcome, quantity, value};
+use crate::{at, between, close, curves, find, quantity, value};
 
 /// 1 / (2π · 1 kΩ · 1 µF).
 const CORNER: f64 = 159.155;
@@ -26,7 +26,7 @@ fn towards(towards: Towards) -> Reading {
 
 #[test]
 fn t_meter_03_values_of_the_rc_circuit_over_frequency() {
-    let of = |reading| outcome(&filters(), at("OUT"), reading);
+    let of = |reading| find(&filters(), at("OUT"), reading);
     close(value(&of(towards(Towards::HigherFrequencies)), Unit::Hertz), CORNER, CORNER * 0.003);
     close(value(&of(Reading::Gain { frequency: quantity(CORNER) }), Unit::Decibels), -3.0103, 0.01);
     close(value(&of(Reading::Angle { frequency: quantity(CORNER) }), Unit::Degrees), -45.0, 0.05);
@@ -37,9 +37,9 @@ fn t_meter_03_values_of_the_rc_circuit_over_frequency() {
 #[test]
 fn t_meter_03_the_other_side_of_a_filter() {
     let high = || between("VIN", "OUT");
-    let found = outcome(&filters(), high(), towards(Towards::LowerFrequencies));
+    let found = find(&filters(), high(), towards(Towards::LowerFrequencies));
     close(value(&found, Unit::Hertz), CORNER, CORNER * 0.003);
-    let angle = outcome(&filters(), high(), Reading::Angle { frequency: quantity(CORNER) });
+    let angle = find(&filters(), high(), Reading::Angle { frequency: quantity(CORNER) });
     close(value(&angle, Unit::Degrees), 45.0, 0.05);
 }
 
@@ -50,10 +50,10 @@ fn t_meter_03_a_gain_that_never_drops_has_no_cutoff() {
         (at("SHORT"), Towards::HigherFrequencies),
         (at("OUT"), Towards::LowerFrequencies),
     ] {
-        assert_eq!(outcome(&filters(), subject, towards(side)), NoValue::NeverReached.into());
+        assert_eq!(find(&filters(), subject, towards(side)).outcome, NoValue::NeverReached.into());
     }
-    let silent = outcome(&filters(), at("SHORT"), Reading::HighestGain);
-    assert_eq!(silent, Outcome::Value { value: -400.0, unit: Unit::Decibels });
+    let silent = find(&filters(), at("SHORT"), Reading::HighestGain);
+    assert_eq!(value(&silent, Unit::Decibels), -400.0);
 }
 
 #[test]
@@ -61,6 +61,6 @@ fn an_angle_can_go_past_half_a_turn() {
     let at_angle = |degrees: f64| [degrees.to_radians().cos(), degrees.to_radians().sin()];
     let values = Values::Complex(vec![at_angle(-170.0), at_angle(170.0)]);
     let curves = curves(Axis::Frequency(vec![1.0, 100.0]), [("OUT", values)]);
-    let angle = outcome(&curves, at("OUT"), Reading::Angle { frequency: quantity(10f64.powf(0.5)) });
+    let angle = find(&curves, at("OUT"), Reading::Angle { frequency: quantity(10f64.powf(0.5)) });
     close(value(&angle, Unit::Degrees), -175.0, 1e-3);
 }
