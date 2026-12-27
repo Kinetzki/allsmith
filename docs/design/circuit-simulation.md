@@ -28,7 +28,7 @@ Every ID means one thing across all three documents. Release 2 is still getting 
 - A410: a source that is drawn in a KiCad schematic becomes a source of the test setup "KiCad". Another test setup has no supply until somebody gives it one.
 - A452: a symbol of the own library names its model file with the whole path on this computer, and KiCad copies that path into its schematic.
 
-**Waiting for the owner:** the review after B54 ([section 9](#9-build-plan)), which is to simulate one of their own circuits in the window.
+**Waiting for the owner:** the review after B54 ([section 9](#9-build-plan)), which is to simulate one of their own circuits in the window, and when the three blockers for production use are to be cured ([section 12](#12-open-questions-and-next-steps)).
 
 **Build vs. buy:** the simulator is adopted, not written (D71). Test setups, the filter for models, measurements and curves are our own, because no program offers them to agents together with the board.
 
@@ -342,3 +342,13 @@ All slices are built, and every row of the test specification has a test. Two th
 
 1. The review after B54 (section 9): the owner simulates one of their own circuits in the window.
 2. Makers of chips other than Texas Instruments are not covered by F53. A few of their models, downloaded by hand in a browser, would show whether the rules are wide enough for them.
+
+**Three blockers stand in the way of production use.** Designing a racing drone with three circuit boards in version 0.3.0 showed them on 2026-12-27. In each one the output is wrong and nothing says so. They are only noted here: they wait for the owner's word, and then each gets a slice in the build plan first.
+
+| Blocker | Where in the code | What would end it |
+|---|---|---|
+| **A hole under a component on the other side is not found.** The pin of a plug goes through the board where a capacitor sits on the other side. The board check finds nothing, and the factory files are written for a board that nobody can assemble. KiCad reports it as `pth_inside_courtyard` | `crates/boards/board-checker/src/components.rs` compares the room of components on one side with each other, but not with holes | The same rule in allsmith's check: small |
+| **A component that gets another value keeps the simulation model of the old part.** The simulation goes on with the old part. Only the list of models under a result shows it | `SetDetails` in `crates/documents/electronics-model/src/apply/circuit.rs` leaves the model as it is | Say so, or take the model away: small |
+| **A MOSFET made from data sheet values has no capacitance to its drain** (A416), and neither the tool nor the window mentions it. When the drain rises by 25 V within 0.1 µs and 10 Ω hold the gate, the gate stays at 0.000 V. With the manufacturer's model it rises to 0.93 V. So a simulation cannot show whether both switches of a half bridge conduct at once | `crates/library/model-maker/src/transistors.rs` | Say so: small. Add the capacitance: medium |
+
+Until then, check a board in KiCad as well before ordering it, give a component its new model together with its new value, and simulate fast switching with the manufacturer's model. The drone and a script that repeats all three lie in `samples/racing-drone`, which is not part of the repository.

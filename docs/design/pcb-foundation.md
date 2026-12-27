@@ -482,4 +482,4 @@ Contract tests need KiCad 10 on the computer. Its demo projects are the test mat
 
 The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, and A258 to A278 on 2026-12-27. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
 
-All slices are built, and every row of the test specification has a test.
+All slices are built, and every row of the test specification has a test. One of the three blockers for production use concerns boards: a hole under a component on the other side is not found. All three stand in [section 12 of release 3](circuit-simulation.md#12-open-questions-and-next-steps).

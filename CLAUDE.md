@@ -2,7 +2,7 @@
 
 Desktop CAD for Windows that AI agents drive over MCP: parametric parts, assemblies and 2D drawings (release 1), and KiCad-style PCB design on the same core (release 2). License: GPL-3.
 
-**State:** releases 1 to 3 are built, the third one with circuit simulation. The current version is 0.3.0, not published yet.
+**State:** releases 1 to 3 are built, the third one with circuit simulation. The current version is 0.3.0. Its source is on [GitHub](https://github.com/Kinetzki/allsmith), an installer is not published yet. Three [blockers for production use](docs/design/circuit-simulation.md#12-open-questions-and-next-steps) are noted and wait for the owner's word.
 
 ## Read before changing anything
 
