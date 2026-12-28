@@ -414,7 +414,8 @@ fn t_draw_07_a_sheet_shows_the_plate_and_the_boxes_of_its_components() {
     let bench = Bench::apart(sample(Some(RESISTOR), None));
     bench.put_together();
     let (drawing, view) = (DrawingId::new(), ViewId::new());
-    let kind = ViewKind::Base { model: ModelRef::Assembly(bench.assembly), direction: ViewDirection::Front };
+    let kind =
+        ViewKind::Base { model: ModelRef::Assembly(bench.assembly), direction: ViewDirection::Front, exploded: 0.0 };
     let commands = vec![
         Command::AddDrawing { id: drawing, name: "Lamp".into(), sheet: Sheet::default() },
         Command::AddView {

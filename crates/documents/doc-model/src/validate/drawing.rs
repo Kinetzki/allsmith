@@ -45,7 +45,10 @@ pub(crate) fn view(project: &Project, drawing: &Drawing, view: &DrawingView, lin
     optional_name("name", &view.name)?;
     point("position", &view.position)?;
     match &view.kind {
-        ViewKind::Base { model, direction: _ } => {
+        ViewKind::Base { model, direction: _, exploded } => {
+            ensure((0.0..=1.0).contains(exploded), "kind.exploded", "must be between 0 and 1")?;
+            let is_assembly = matches!(model, ModelRef::Assembly(_));
+            ensure(is_assembly || *exploded == 0.0, "kind.exploded", "is only for a view of an assembly")?;
             if links == Links::Live {
                 match model {
                     ModelRef::Part(id) => lookup::find(&project.parts, *id).map(drop)?,

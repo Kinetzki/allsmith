@@ -66,7 +66,7 @@ impl ProjectView<'_> {
         self.ways_in(&self.shown_model(), assembly)
     }
 
-    fn ways_in(&self, model: &Model, assembly: AssemblyId) -> Result<Arc<WaysApart>, SessionError> {
+    pub(super) fn ways_in(&self, model: &Model, assembly: AssemblyId) -> Result<Arc<WaysApart>, SessionError> {
         self.check_may_go_on()?;
         self.session.workshop.ways.of(model, assembly)
     }

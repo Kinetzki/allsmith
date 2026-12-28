@@ -4,4 +4,8 @@ import type { ViewDirection } from "./ViewDirection";
 import type { ViewId } from "./ViewId";
 import type { ViewSide } from "./ViewSide";
 
-export type ViewKind = { "type": "base", model: ModelRef, direction: ViewDirection, } | { "type": "projected", parent: ViewId, side: ViewSide, } | { "type": "section", parent: ViewId, origin: [number, number, number], normal: [number, number, number], };
+export type ViewKind = { "type": "base", model: ModelRef, direction: ViewDirection, 
+/**
+ * Only for an assembly: how far it is pulled apart, from 0 to 1. 0 when left out.
+ */
+exploded?: number, } | { "type": "projected", parent: ViewId, side: ViewSide, } | { "type": "section", parent: ViewId, origin: [number, number, number], normal: [number, number, number], };

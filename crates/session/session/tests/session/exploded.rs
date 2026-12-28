@@ -12,15 +12,17 @@ use std::{
 };
 
 use allsmith_doc_model::{
-    AssemblyId, BodyOperation, Command, DrawingId, FrameRef, Instance, InstanceId, Joint, JointFrame, JointId,
-    JointMotion, Member, PartId, PlaneRef, Point3, ShapeKind, ShapeRef, Transform,
+    AssemblyId, BodyOperation, Command, DrawingId, DrawingView, FrameRef, Instance, InstanceId, Joint, JointFrame,
+    JointId, JointMotion, Member, ModelRef, PartId, PlaneRef, Point3, ShapeKind, ShapeRef, Transform, ViewDirection,
+    ViewId, ViewKind,
 };
 use allsmith_kernel_proto::SurfaceKind;
 use allsmith_mesh_data::SceneBody;
 use allsmith_session::{
-    Actor, ErrorCode, SessionError, Transaction,
+    Actor, ErrorCode, ExportFormat, ExportRequest, ExportTarget, SessionError, Transaction,
     testing::samples::{BoxPart, electronics, extrude, sketch},
 };
+use allsmith_sheet_model::{RenderedSheet, ViewOutcome};
 
 use crate::{
     board_bodies::sample,
@@ -383,4 +385,77 @@ fn t_session_54_what_cannot_be_shown_is_refused() {
     let ways = out_of_time(&|script| script.view().ways_apart(assembly).map(|ways| ways.len()));
     let scene = out_of_time(&|script| script.view().exploded_scene(assembly, 1.0).map(|scene| scene.len()));
     assert_eq!([ways, scene], [ErrorCode::Cancelled; 2]);
+}
+
+/// A new drawing with a view of the assembly for each of these.
+fn draw(bench: &Bench, exploded: &[f64]) -> DrawingId {
+    let drawing = DrawingId::new();
+    let view = |exploded: &f64| {
+        let (model, direction) = (ModelRef::Assembly(bench.assembly), ViewDirection::Front);
+        let kind = ViewKind::Base { model, direction, exploded: *exploded };
+        let view = DrawingView { id: ViewId::new(), name: String::new(), position: [200.0, 150.0], kind };
+        Command::AddView { drawing, view }
+    };
+    let sheet = Command::AddDrawing { id: drawing, name: "Sheet".into(), sheet: Default::default() };
+    bench.rig.user([sheet].into_iter().chain(exploded.iter().map(view)).collect()).unwrap();
+    drawing
+}
+
+/// How high each view of a sheet shows the instances, to within a micrometre.
+fn heights(sheet: &RenderedSheet) -> Vec<BTreeMap<InstanceId, f64>> {
+    let in_view = |outcome: &ViewOutcome| {
+        let ViewOutcome::Drawn { placements, .. } = outcome else { panic!("{outcome:?}") };
+        let height = |at: &Transform| (at.translation[2] * 1e3).round() / 1e3;
+        placements.iter().map(|(instance, at)| (*instance, height(at))).collect()
+    };
+    sheet.views.iter().map(|view| in_view(&view.outcome)).collect()
+}
+
+#[test]
+fn t_session_55_only_the_view_that_says_so_shows_the_parts_apart() {
+    let (bench, [floor, board, roof]) = framed_board();
+    let assembly = bench.assembly;
+    let export = |format| {
+        let (actor, target) = (Actor::User, ExportTarget::Model(ModelRef::Assembly(assembly)));
+        let (path, overwrite, despite_problems) = ("lamp".into(), true, false);
+        bench.rig.session.export(ExportRequest { actor, target, format, path, overwrite, despite_problems }).unwrap();
+        bench.rig.repository.export("lamp").unwrap()
+    };
+    let others = || {
+        let view = bench.rig.session.view();
+        let (hits, bill) = (view.interference(assembly).unwrap(), view.bill_of_materials(assembly).unwrap());
+        let files = [ExportFormat::Step, ExportFormat::Stl].map(export);
+        (format!("{hits:?} {bill:?}"), files, view.assembly_scene(assembly).unwrap())
+    };
+    let before = others();
+    let at = |raised| BTreeMap::from([(floor, -2.0), (board, raised), (roof, 30.0 + 2.0 * raised)]);
+    for share in [0.5, 1.0] {
+        let drawing = draw(&bench, &[share, 0.0]);
+        let sheet = bench.rig.session.view().render_drawing(drawing).unwrap();
+        assert_eq!(heights(&sheet), [at(3.0 * share), at(0.0)], "at {share}");
+        assert_eq!(others(), before, "at {share}");
+    }
+
+    let drawing = draw(&bench, &[1.0]);
+    let view = bench.rig.session.view();
+    bench.rig.user(vec![Command::DeleteInstance { assembly, instance: board }]).unwrap();
+    assert_eq!(heights(&view.render_drawing(drawing).unwrap()), [at(3.0)], "an older version has its own ways");
+}
+
+#[test]
+fn t_session_55_a_view_of_an_assembly_that_is_gone_says_so_and_a_script_out_of_time_ends() {
+    let (bench, _) = framed_board();
+    let [plain, drawing] = [0.0, 0.5].map(|exploded| draw(&bench, &[exploded]));
+    for drawing in [plain, drawing] {
+        let late = bench.rig.session.transaction(Actor::Agent, bench.rig.base(), "Script", |transaction| {
+            transaction.stop_at(Instant::now());
+            transaction.view().render_drawing(drawing)
+        });
+        assert_eq!(code(late), ErrorCode::Cancelled);
+    }
+
+    bench.rig.user(vec![Command::DeleteAssembly { assembly: bench.assembly }]).unwrap();
+    let sheet = bench.rig.session.view().render_drawing(drawing).unwrap();
+    let ViewOutcome::Failed { reason } = &sheet.views[0].outcome else { panic!("{sheet:?}") };
+    assert_eq!(reason, "the assembly was deleted");
 }

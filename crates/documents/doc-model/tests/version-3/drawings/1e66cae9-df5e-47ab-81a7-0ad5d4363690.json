@@ -1,0 +1,180 @@
+{
+  "id": "1e66cae9-df5e-47ab-81a7-0ad5d4363690",
+  "name": "Lamp",
+  "sheet": {
+    "width": 420.0,
+    "height": 297.0,
+    "scale": 1.0,
+    "projection": "first"
+  },
+  "title_block": {
+    "title": "",
+    "number": "",
+    "revision": "",
+    "author": "",
+    "date": "",
+    "material": ""
+  },
+  "views": [
+    {
+      "id": "109d475d-663a-4f28-9151-51dd9f294745",
+      "name": "Case",
+      "position": [
+        70.0,
+        230.0
+      ],
+      "kind": {
+        "type": "base",
+        "model": {
+          "type": "part",
+          "id": "b15c4b6e-53a9-46d3-ae30-7d2f1814c86e"
+        },
+        "direction": "top"
+      }
+    },
+    {
+      "id": "b3092b17-cd40-4c71-b0d6-dc2df1db37bd",
+      "name": "Case, below",
+      "position": [
+        70.0,
+        170.0
+      ],
+      "kind": {
+        "type": "projected",
+        "parent": "109d475d-663a-4f28-9151-51dd9f294745",
+        "side": "below"
+      }
+    },
+    {
+      "id": "11a700cb-4c3f-42db-a08e-e35dc12ac4f4",
+      "name": "Lamp",
+      "position": [
+        200.0,
+        230.0
+      ],
+      "kind": {
+        "type": "base",
+        "model": {
+          "type": "assembly",
+          "id": "32ddc91b-5d10-4672-98c0-e508a101c4a6"
+        },
+        "direction": "front"
+      }
+    },
+    {
+      "id": "9d9f3369-c47f-4968-bb78-fcede17b08e9",
+      "name": "Lamp, right",
+      "position": [
+        280.0,
+        230.0
+      ],
+      "kind": {
+        "type": "projected",
+        "parent": "11a700cb-4c3f-42db-a08e-e35dc12ac4f4",
+        "side": "right"
+      }
+    },
+    {
+      "id": "f1171b1a-d5c0-47f1-94db-177f8e33c4af",
+      "name": "Section A-A",
+      "position": [
+        200.0,
+        170.0
+      ],
+      "kind": {
+        "type": "section",
+        "parent": "11a700cb-4c3f-42db-a08e-e35dc12ac4f4",
+        "origin": [
+          30.0,
+          0.0,
+          0.0
+        ],
+        "normal": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "id": "575205c2-e24b-43c5-bb61-e1680e94f0d6",
+      "name": "Isometric",
+      "position": [
+        340.0,
+        120.0
+      ],
+      "kind": {
+        "type": "base",
+        "model": {
+          "type": "assembly",
+          "id": "32ddc91b-5d10-4672-98c0-e508a101c4a6"
+        },
+        "direction": "isometric"
+      }
+    }
+  ],
+  "dimensions": [
+    {
+      "id": "12b9c5ba-130c-46ff-945b-74a0b7ea11ae",
+      "view": "109d475d-663a-4f28-9151-51dd9f294745",
+      "kind": {
+        "type": "linear",
+        "a": {
+          "instance": null,
+          "shape": {
+            "kind": "edge",
+            "name": "6ba3278b-9e68-4e96-b759-764c918b74e1/cap/end|6ba3278b-9e68-4e96-b759-764c918b74e1/side/9613911e-ecb5-470a-af35-3dbfe2ed1e72",
+            "neighbors": [
+              "6ba3278b-9e68-4e96-b759-764c918b74e1/cap/end",
+              "6ba3278b-9e68-4e96-b759-764c918b74e1/side/37e8f30a-a3cb-42e4-99a1-0c6c75d74a30",
+              "6ba3278b-9e68-4e96-b759-764c918b74e1/side/6b30e1f2-83c2-4bcd-85a6-dee25ea68539",
+              "6ba3278b-9e68-4e96-b759-764c918b74e1/side/9613911e-ecb5-470a-af35-3dbfe2ed1e72"
+            ]
+          }
+        },
+        "b": null
+      },
+      "text_at": [
+        0.0,
+        30.0
+      ]
+    },
+    {
+      "id": "aff8dae1-5877-4e00-90f8-49ae4ddbbc22",
+      "view": "11a700cb-4c3f-42db-a08e-e35dc12ac4f4",
+      "kind": {
+        "type": "linear",
+        "a": {
+          "instance": "ac3f79c6-6718-4ee2-ac99-db7d7dab3adf",
+          "shape": {
+            "kind": "edge",
+            "name": "6ba3278b-9e68-4e96-b759-764c918b74e1/cap/start|6ba3278b-9e68-4e96-b759-764c918b74e1/side/9613911e-ecb5-470a-af35-3dbfe2ed1e72",
+            "neighbors": [
+              "6ba3278b-9e68-4e96-b759-764c918b74e1/cap/start",
+              "6ba3278b-9e68-4e96-b759-764c918b74e1/side/37e8f30a-a3cb-42e4-99a1-0c6c75d74a30",
+              "6ba3278b-9e68-4e96-b759-764c918b74e1/side/6b30e1f2-83c2-4bcd-85a6-dee25ea68539",
+              "6ba3278b-9e68-4e96-b759-764c918b74e1/side/9613911e-ecb5-470a-af35-3dbfe2ed1e72"
+            ]
+          }
+        },
+        "b": {
+          "instance": "c12f8fcd-e64f-4bf1-b10f-8dc62fa2e554",
+          "shape": {
+            "kind": "edge",
+            "name": "741483ad-c63b-4338-96c9-35a9aaa7ab29/cap/end|741483ad-c63b-4338-96c9-35a9aaa7ab29/side/15ce4ff0-d273-49ca-982d-70d523835e2b",
+            "neighbors": [
+              "741483ad-c63b-4338-96c9-35a9aaa7ab29/cap/end",
+              "741483ad-c63b-4338-96c9-35a9aaa7ab29/side/15ce4ff0-d273-49ca-982d-70d523835e2b",
+              "741483ad-c63b-4338-96c9-35a9aaa7ab29/side/a2272f3f-9857-49a1-a9b3-843c0c39cdc2",
+              "741483ad-c63b-4338-96c9-35a9aaa7ab29/side/b09fae74-b743-49ad-9584-11eae5395ab8"
+            ]
+          }
+        }
+      },
+      "text_at": [
+        45.0,
+        0.0
+      ]
+    }
+  ]
+}

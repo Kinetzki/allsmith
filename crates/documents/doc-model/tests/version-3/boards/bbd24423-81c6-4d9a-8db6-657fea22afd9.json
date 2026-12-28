@@ -1,0 +1,30 @@
+{
+  "id": "bbd24423-81c6-4d9a-8db6-657fea22afd9",
+  "name": "Plate",
+  "circuit": null,
+  "outline": {
+    "type": "own",
+    "shapes": [{"type": "rectangle", "from": [0.0, 0.0], "to": [50.0, 30.0]}]
+  },
+  "thickness": 1.6,
+  "copper_layers": 2,
+  "rules": {
+    "minimum": {"clearance": 0.0, "track_width": 0.1, "via_diameter": 0.5, "hole": 0.3, "ring": 0.1, "copper_to_edge": 0.5, "copper_to_hole": 0.25, "hole_to_hole": 0.25, "spokes": 2},
+    "default": {"clearance": 0.2, "track_width": 0.2, "via_diameter": 0.6, "via_hole": 0.3},
+    "classes": []
+  },
+  "openings": {
+    "mask_margin": 0.0,
+    "paste_margin": 0.0,
+    "paste_ratio": 0.0,
+    "covers_vias": [true, true]
+  },
+  "placements": [],
+  "loose": [],
+  "tracks": [],
+  "vias": [],
+  "areas": [],
+  "texts": [],
+  "drawings": [],
+  "accepted": []
+}

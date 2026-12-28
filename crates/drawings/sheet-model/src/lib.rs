@@ -2,7 +2,9 @@
 //!
 //! All coordinates are millimetres on the paper from the sheet's lower-left corner.
 
-use allsmith_doc_model::{DimensionId, DisplayUnits, Point2, Point3, Sheet, TitleBlock, ViewId};
+use std::collections::BTreeMap;
+
+use allsmith_doc_model::{DimensionId, DisplayUnits, InstanceId, Point2, Point3, Sheet, TitleBlock, Transform, ViewId};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -50,6 +52,8 @@ pub enum ViewOutcome {
         /// Where the model's origin lies on the paper. Every other model point is found from here
         /// along the view's axes, times the sheet's scale.
         model_origin: Point2,
+        /// Where the view shows each instance of an assembly. In an exploded view that is not where it stands.
+        placements: BTreeMap<InstanceId, Transform>,
         visible: Vec<Vec<Point2>>,
         hidden: Vec<Vec<Point2>>,
         /// Outlines of cut faces, each with its outer loop first.

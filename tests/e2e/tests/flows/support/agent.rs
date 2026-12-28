@@ -71,8 +71,12 @@ impl Agent {
     }
 
     pub fn picture(&mut self, part: &Value) -> String {
-        let model = json!({ "model": { "type": "part", "id": part } });
-        let answer = self.client.request("tools/call", json!({ "name": "render_view", "arguments": model }));
+        self.view(json!({ "model": { "type": "part", "id": part } }))
+    }
+
+    /// What `render_view` shows.
+    pub fn view(&mut self, arguments: Value) -> String {
+        let answer = self.client.request("tools/call", json!({ "name": "render_view", "arguments": arguments }));
         let image = &answer["result"]["content"][0];
         assert_eq!((&image["type"], &image["mimeType"]), (&json!("image"), &json!("image/png")), "{answer}");
         image["data"].as_str().unwrap().to_owned()

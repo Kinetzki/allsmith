@@ -272,7 +272,7 @@ fn t_e2e_05_two_parts_become_an_assembly_and_a_drawing() {
         drawing,
         dimension: Dimension { id: DimensionId::new(), view, kind: DimensionKind::Linear { a, b }, text_at },
     };
-    let kind = ViewKind::Base { model: ModelRef::Assembly(assembly), direction: ViewDirection::Front };
+    let kind = ViewKind::Base { model: ModelRef::Assembly(assembly), direction: ViewDirection::Front, exploded: 0.0 };
     user(
         &session,
         vec![

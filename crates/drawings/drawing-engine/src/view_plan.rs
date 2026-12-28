@@ -10,6 +10,8 @@ use crate::view_frame::ViewFrame;
 #[derive(Debug, Clone)]
 pub struct ViewPlan {
     pub model: ModelRef,
+    /// How far an assembly is pulled apart, from 0 to 1.
+    pub exploded: f64,
     pub frame: ViewFrame,
     pub section: Option<SectionPlane>,
     pub aligned: Option<Alignment>,
@@ -86,9 +88,13 @@ fn plan_view(
     angle: ProjectionAngle,
 ) -> Result<ViewPlan, String> {
     match kind {
-        ViewKind::Base { model, direction } => {
-            Ok(ViewPlan { model: *model, frame: ViewFrame::looking(*direction), section: None, aligned: None })
-        }
+        ViewKind::Base { model, direction, exploded } => Ok(ViewPlan {
+            model: *model,
+            exploded: *exploded,
+            frame: ViewFrame::looking(*direction),
+            section: None,
+            aligned: None,
+        }),
         ViewKind::Projected { side, .. } => {
             let (parent_index, parent) = usable(parent)?;
             let shared = match side {
@@ -97,6 +103,7 @@ fn plan_view(
             };
             Ok(ViewPlan {
                 model: parent.model,
+                exploded: parent.exploded,
                 frame: parent.frame.beside(*side, angle),
                 section: None,
                 aligned: Some(Alignment { parent: parent_index, shared }),
@@ -110,7 +117,8 @@ fn plan_view(
             let frame =
                 parent.frame.facing(DVec3::from_array(*normal)).ok_or("the section plane has no valid normal")?;
             let section = SectionPlane { origin: *origin, normal: frame.toward_viewer.to_array() };
-            Ok(ViewPlan { model: parent.model, frame, section: Some(section), aligned: None })
+            let (model, exploded) = (parent.model, parent.exploded);
+            Ok(ViewPlan { model, exploded, frame, section: Some(section), aligned: None })
         }
     }
 }

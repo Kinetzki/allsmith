@@ -9,6 +9,7 @@ use crate::{dxf_reader, pdf_reader, sheets::*};
 fn drawn(dimensions: Vec<allsmith_sheet_model::RenderedDimension>) -> ViewOutcome {
     ViewOutcome::Drawn {
         model_origin: [0.0; 2],
+        placements: Default::default(),
         visible: vec![],
         hidden: vec![],
         cut_faces: vec![],

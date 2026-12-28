@@ -1,6 +1,6 @@
 //! An AI client that drives the built MCP server, with and without the app, on real geometry.
 
-use std::{path::Path, sync::Arc};
+use std::{fs, path::Path, sync::Arc};
 
 use allsmith_agent_tools::{AgentTools, LazyRenderer};
 use allsmith_attach_channel::AttachServer;
@@ -19,7 +19,7 @@ use crate::support::{
     assert_near, body, built,
     divider::routed_divider,
     filter::{halved, supply},
-    open, resize, user,
+    has_line, open, pdf_reader, resize, user,
 };
 
 const PLATE_VOLUME: f64 = 8000.0 - std::f64::consts::PI * 9.0 * 10.0;
@@ -107,6 +107,51 @@ fn t_e2e_07_an_agent_gets_a_picture_without_a_window() {
     assert!(picture.starts_with("iVBORw0KGgo"), "not a PNG");
     assert!(picture.len() > nothing.len(), "the plate is not in the picture");
     agent.client.finish();
+}
+
+#[test]
+#[ignore = "slow"]
+fn t_e2e_31_an_agent_shows_an_assembly_pulled_apart_in_a_picture_and_on_a_drawing() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut agent = Agent::start(folder.path());
+    let plate = agent.plate_with_a_hole();
+    let lid = agent.change("add_part", json!({ "name": "Lid" }))["part"].clone();
+    let outline = json!([{ "type": "rectangle", "label": "base", "min": [0, 0], "max": [40, 20] }]);
+    let sketch = json!({ "part": lid, "plane": { "type": "xy" }, "shapes": outline });
+    let sketch = agent.change("add_sketch", sketch)["sketch"].clone();
+    let kind = json!({ "type": "extrude", "sketch": sketch, "distance": 5 });
+    agent.change("add_feature", json!({ "part": lid, "kind": kind }));
+    let assembly = agent.change("add_assembly", json!({ "name": "Box" }))["assembly"].clone();
+    let on_top = json!({ "translation": [0, 0, 10], "rotation": [0, 0, 0, 1] });
+    let edits = json!([
+        { "type": "add_instance", "instance": { "part": plate, "grounded": true } },
+        { "type": "add_instance", "instance": { "part": lid, "placement": on_top } },
+    ]);
+    agent.change("edit_assembly", json!({ "assembly": assembly, "edits": edits }));
+    agent.client.finish();
+    let saved = || fs::read(folder.path().join(format!("assemblies/{}.json", assembly.as_str().unwrap()))).unwrap();
+    let before = saved();
+
+    let mut agent = Agent::start(folder.path());
+    let model = json!({ "type": "assembly", "id": assembly });
+    let [together, apart, again] =
+        [0.0, 0.5, 0.5].map(|exploded| agent.view(json!({ "model": model, "from": "front", "exploded": exploded })));
+    assert!(together != apart && apart == again);
+
+    let drawing = agent.change("add_drawing", json!({ "name": "Box" }))["drawing"].clone();
+    let kind = json!({ "type": "base", "model": model, "direction": "front", "exploded": 0.5 });
+    let edits = json!([{ "type": "add_view", "view": { "position": [200, 150], "kind": kind } }]);
+    agent.change("edit_drawing", json!({ "drawing": drawing, "edits": edits }));
+    let item = json!({ "type": "drawing", "id": drawing });
+    agent.read("export_file", json!({ "item": item, "format": "pdf", "path": "box.pdf" }));
+    agent.client.finish();
+
+    let page = pdf_reader::read(&fs::read(folder.path().join("box.pdf")).unwrap());
+    let lines: Vec<_> = page.strokes.into_iter().map(|stroke| stroke.points).collect();
+    // Fully apart, 2 mm lie between them, which is a twentieth of the 40 mm. The middle of the view is at 150.
+    let is_drawn = |height: f64| has_line(&lines, [180.0, 220.0].map(|x| [x, 150.0 - 8.0 + height]));
+    assert_eq!([0.0, 10.0, 11.0, 16.0].map(is_drawn), [true; 4], "both edges of the plate, then those of the lid");
+    assert_eq!(saved(), before, "the assembly itself has not changed");
 }
 
 #[test]

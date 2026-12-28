@@ -204,7 +204,7 @@ export class FakeBackend extends FakeSession {
   usual(command: string, args: Args): unknown {
     if (!this.info && FOR_THE_SESSION.test(command)) throw refusal("NOT_FOUND", "no project is open");
     if (command.startsWith("library_")) return this.library.answer(command, args);
-    const { parts, assemblies, drawings, units } = this.project;
+    const { assemblies, drawings } = this.project;
     switch (command) {
       case "project_current":
         return this.info;
@@ -325,7 +325,10 @@ export class FakeBackend extends FakeSession {
         this.refuseBeforeRecovery();
         return this.models.give(args as unknown as WantedModel);
       case "drawing_render":
-        return { revision: this.revision, sheet: renderSheet(find(drawings, args.drawing as string), parts, units) };
+        return {
+          revision: this.revision,
+          sheet: renderSheet(find(drawings, args.drawing as string), this.project, this.loading),
+        };
       case "exchange_import_step":
       case "exchange_open_kicad":
         return null;

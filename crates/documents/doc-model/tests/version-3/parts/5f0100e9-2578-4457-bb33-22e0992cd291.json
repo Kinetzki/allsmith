@@ -1,0 +1,173 @@
+{
+  "id": "5f0100e9-2578-4457-bb33-22e0992cd291",
+  "name": "Lid",
+  "features": [
+    {
+      "id": "13cda695-a128-458b-ab33-7a1f432f1c43",
+      "name": "Sketch 1",
+      "kind": {
+        "type": "sketch",
+        "sketch": {
+          "plane": {
+            "type": "xy",
+            "offset": 0.0
+          },
+          "entities": [
+            {
+              "id": "005666bb-9c31-4a5d-bf5b-c8ddb065e970",
+              "construction": false,
+              "geometry": {
+                "type": "point",
+                "at": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            {
+              "id": "ba8dca8e-d974-4690-bb10-e9393b839a0b",
+              "construction": false,
+              "geometry": {
+                "type": "point",
+                "at": [
+                  60.0,
+                  0.0
+                ]
+              }
+            },
+            {
+              "id": "a28314db-7143-4272-93e1-0149dd032101",
+              "construction": false,
+              "geometry": {
+                "type": "point",
+                "at": [
+                  60.0,
+                  40.0
+                ]
+              }
+            },
+            {
+              "id": "2cf8c766-5db7-4e69-9028-9dd2155a5dcc",
+              "construction": false,
+              "geometry": {
+                "type": "point",
+                "at": [
+                  0.0,
+                  40.0
+                ]
+              }
+            },
+            {
+              "id": "15ce4ff0-d273-49ca-982d-70d523835e2b",
+              "construction": false,
+              "geometry": {
+                "type": "line",
+                "start": "005666bb-9c31-4a5d-bf5b-c8ddb065e970",
+                "end": "ba8dca8e-d974-4690-bb10-e9393b839a0b"
+              }
+            },
+            {
+              "id": "b09fae74-b743-49ad-9584-11eae5395ab8",
+              "construction": false,
+              "geometry": {
+                "type": "line",
+                "start": "ba8dca8e-d974-4690-bb10-e9393b839a0b",
+                "end": "a28314db-7143-4272-93e1-0149dd032101"
+              }
+            },
+            {
+              "id": "b097e4cc-8dba-4a35-bcf4-671716e14451",
+              "construction": false,
+              "geometry": {
+                "type": "line",
+                "start": "a28314db-7143-4272-93e1-0149dd032101",
+                "end": "2cf8c766-5db7-4e69-9028-9dd2155a5dcc"
+              }
+            },
+            {
+              "id": "a2272f3f-9857-49a1-a9b3-843c0c39cdc2",
+              "construction": false,
+              "geometry": {
+                "type": "line",
+                "start": "2cf8c766-5db7-4e69-9028-9dd2155a5dcc",
+                "end": "005666bb-9c31-4a5d-bf5b-c8ddb065e970"
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "id": "ad711136-51d4-4e2d-91bc-6783f6b4db1a",
+              "rule": {
+                "type": "horizontal",
+                "line": "15ce4ff0-d273-49ca-982d-70d523835e2b"
+              }
+            },
+            {
+              "id": "c84f0621-92c4-46d5-b733-0f68161a324b",
+              "rule": {
+                "type": "horizontal",
+                "line": "b097e4cc-8dba-4a35-bcf4-671716e14451"
+              }
+            },
+            {
+              "id": "4c08a535-2ecd-4457-8d97-59f0c6f976c6",
+              "rule": {
+                "type": "vertical",
+                "line": "a2272f3f-9857-49a1-a9b3-843c0c39cdc2"
+              }
+            },
+            {
+              "id": "fcb0fcbe-45e1-443c-aef7-13ca531b3ac5",
+              "rule": {
+                "type": "vertical",
+                "line": "b09fae74-b743-49ad-9584-11eae5395ab8"
+              }
+            },
+            {
+              "id": "dcaea24f-46fd-4728-9707-ffab4535a26c",
+              "rule": {
+                "type": "horizontal_distance",
+                "a": "005666bb-9c31-4a5d-bf5b-c8ddb065e970",
+                "b": "ba8dca8e-d974-4690-bb10-e9393b839a0b",
+                "value": 60.0
+              }
+            },
+            {
+              "id": "d2a447f8-337e-412f-9ab0-b18eef302dc1",
+              "rule": {
+                "type": "vertical_distance",
+                "a": "005666bb-9c31-4a5d-bf5b-c8ddb065e970",
+                "b": "2cf8c766-5db7-4e69-9028-9dd2155a5dcc",
+                "value": 40.0
+              }
+            },
+            {
+              "id": "625ad8db-74f0-4dad-9a89-b9ef05b88e0c",
+              "rule": {
+                "type": "fixed",
+                "point": "005666bb-9c31-4a5d-bf5b-c8ddb065e970",
+                "at": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "741483ad-c63b-4338-96c9-35a9aaa7ab29",
+      "name": "Extrude 1",
+      "kind": {
+        "type": "extrude",
+        "sketch": "13cda695-a128-458b-ab33-7a1f432f1c43",
+        "distance": 3.0,
+        "direction": "normal",
+        "operation": {
+          "type": "new_body"
+        }
+      }
+    }
+  ]
+}

@@ -1,6 +1,10 @@
+use allsmith_doc_model::{DrawingView, ViewKind};
 use serde_json::{Value, json};
 
-use crate::support::{Bench, part_ref};
+use crate::{
+    rendering::base_and_lid,
+    support::{Bench, part_ref},
+};
 
 pub fn sheet_with_one_view(bench: &Bench) -> (Value, Value, Value) {
     let made = bench.add_box("Plate", [40.0, 20.0, 10.0]);
@@ -133,6 +137,49 @@ fn t_tools_07_a_dimension_that_its_view_cannot_show_moves_to_another_view() {
     let after = views();
     assert_eq!(after[0]["outcome"]["dimensions"].as_array().unwrap().len(), 1, "nothing stays behind");
     assert_eq!(after[1]["outcome"]["dimensions"][0]["outcome"]["text"], "20");
+}
+
+#[test]
+fn t_tools_39_a_view_shows_an_assembly_as_far_apart_as_asked() {
+    let bench = Bench::new();
+    let (assembly, part) = (base_and_lid(&bench), part_ref(&bench.add_box("Plate", [40.0, 20.0, 10.0]).part));
+    let drawing = bench.change("add_drawing", json!({ "name": "Sheet" }))["drawing"].clone();
+    let view = |id: &Value, model: &Value, exploded: f64| {
+        let kind = json!({ "type": "base", "model": model, "direction": "front", "exploded": exploded });
+        json!({ "id": id, "position": [100, 100], "kind": kind })
+    };
+    let edit = |edit: &str, view: Value| json!({ "drawing": drawing, "edits": [{ "type": edit, "view": view }] });
+    let shares = || {
+        let views = bench.snapshot().project.drawings[0].views.clone();
+        let share = |view: &DrawingView| match view.kind {
+            ViewKind::Base { exploded, .. } => exploded,
+            _ => panic!("{view:?}"),
+        };
+        views.iter().map(share).collect::<Vec<_>>()
+    };
+    let (before, old) = (bench.state()["project"].clone(), bench.revision());
+    let added = bench.change("edit_drawing", edit("add_view", view(&json!("apart"), &assembly, 0.5)));
+    assert_eq!(shares(), [0.5]);
+    let shown = bench.call("get_drawing", json!({ "drawing": drawing })).unwrap();
+    assert_eq!(shown["views"][0]["outcome"]["type"], "drawn", "{shown}");
+    assert!(!shown.to_string().contains("placements"), "where each part is drawn is left out: {shown}");
+    let id = &added["ids"]["apart"];
+    bench.change("edit_drawing", edit("edit_view", view(id, &assembly, 1.0)));
+    assert_eq!(shares(), [1.0]);
+
+    let mut late = edit("edit_view", view(id, &assembly, 0.2));
+    late["base_revision"] = json!(old);
+    assert_eq!(bench.call("edit_drawing", late).unwrap_err().code, "STALE_REVISION");
+    for (model, exploded) in [(&assembly, 1.5), (&part, 0.5)] {
+        let refused = bench.refused("edit_drawing", edit("edit_view", view(id, model, exploded)));
+        let is_named = refused.message.contains("view.kind.exploded");
+        assert_eq!((&*refused.code, is_named), ("INVALID_ARGS", true), "{exploded}: {refused}");
+    }
+
+    bench.change("undo", json!({}));
+    assert_eq!(shares(), [0.5]);
+    bench.change("undo", json!({}));
+    assert_eq!(bench.state()["project"], before);
 }
 
 #[test]

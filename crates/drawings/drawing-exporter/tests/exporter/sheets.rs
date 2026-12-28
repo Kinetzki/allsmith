@@ -61,6 +61,7 @@ pub fn plate_at(scale: f64) -> RenderedSheet {
         [100.0, 200.0],
         ViewOutcome::Drawn {
             model_origin: at(-20.0, -5.0),
+            placements: Default::default(),
             visible: vec![vec![at(0.0, 0.0), at(3.0, 1.0), at(4.0, 4.0)]],
             hidden: vec![vec![at(7.0, -5.0), at(7.0, 5.0)]],
             cut_faces: vec![vec![outline]],

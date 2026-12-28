@@ -5,6 +5,8 @@ pub mod agent;
 pub mod divider;
 pub mod filter;
 pub mod kicad_simulator;
+#[path = "../../../../../crates/drawings/drawing-exporter/tests/exporter/pdf_reader.rs"]
+pub mod pdf_reader;
 pub mod programs;
 
 use std::{
@@ -88,6 +90,12 @@ pub fn edge(session: &Session, part: PartId, fits: impl Fn(&EdgeInfo) -> bool) -
 /// The upper edge along X at y = 0.
 pub fn is_front_top(edge: &EdgeInfo, top: f64) -> bool {
     [edge.start, edge.end].iter().all(|[_, y, z]| y.abs() < 1e-6 && (z - top).abs() < 1e-6)
+}
+
+/// Whether one of the lines goes through both points, to within a hundredth of a millimetre.
+pub fn has_line(lines: &[Vec<[f64; 2]>], ends: [[f64; 2]; 2]) -> bool {
+    let is_near = |a: &[f64; 2], b: &[f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]) < 0.01;
+    lines.iter().any(|line| ends.iter().all(|end| line.iter().any(|point| is_near(point, end))))
 }
 
 #[track_caller]

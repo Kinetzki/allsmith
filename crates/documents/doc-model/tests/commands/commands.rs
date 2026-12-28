@@ -154,7 +154,7 @@ fn t_doc_07_views_projected_from_a_moved_view_keep_their_distance_to_it() {
         kind: kind.clone(),
     };
     let projected = |parent, side| ViewKind::Projected { parent: id(parent), side };
-    let base = ViewKind::Base { model: ModelRef::Part(PART), direction: ViewDirection::Front };
+    let base = ViewKind::Base { model: ModelRef::Part(PART), direction: ViewDirection::Front, exploded: 0.0 };
     let (beside, below) = (projected(1, ViewSide::Right), projected(2, ViewSide::Below));
     let section = ViewKind::Section { parent: id(1), origin: [0.0; 3], normal: [0.0, 1.0, 0.0] };
     let mut project = full_project();

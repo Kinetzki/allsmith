@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::{collections::BTreeMap, time::Instant};
 
 use allsmith_doc_model::{
     DisplayUnits, Drawing, DrawingView, InstanceId, ModelRef, Transform, ViewDirection, ViewKind,
@@ -30,8 +30,9 @@ pub struct PlacedPart<'a> {
 
 /// Where the engine finds current geometry.
 pub trait ModelSource {
-    /// The parts of a model, or why it cannot be drawn.
-    fn placed_parts(&self, model: ModelRef) -> Result<Vec<PlacedPart<'_>>, String>;
+    /// The parts of a model, or why it cannot be drawn. Those of an assembly are pulled apart as far as `exploded`
+    /// says, from 0 to 1.
+    fn placed_parts(&self, model: ModelRef, exploded: f64) -> Result<Vec<PlacedPart<'_>>, String>;
 }
 
 struct Projection<'a> {
@@ -96,7 +97,7 @@ fn project_view<'a>(
         if !(scale.is_finite() && scale > 0.0) {
             return Err("the sheet scale must be above 0".to_owned());
         }
-        let parts = models.placed_parts(plan.model)?;
+        let parts = models.placed_parts(plan.model, plan.exploded)?;
         let drawn = project(&plan, &parts, kernel)?;
         Ok(Projection { plan, parts, drawn })
     });
@@ -121,7 +122,8 @@ fn lay_out(
     };
     let frame = projection.plan.frame;
     let is_isometric = matches!(view.kind, ViewKind::Base { direction: ViewDirection::Isometric, .. });
-    let paper = PaperView { frame, map, depth: (!is_isometric).then_some(frame.toward_viewer) };
+    let depth = (!is_isometric).then_some(frame.toward_viewer);
+    let paper = PaperView { frame, map, depth, is_exploded: projection.plan.exploded > 0.0 };
     let dimensions: Vec<RenderedDimension> = drawing
         .dimensions
         .iter()
@@ -134,8 +136,16 @@ fn lay_out(
         .filter_map(|(section, plane)| cutting_line(section, plane, &paper, &projection.drawn))
         .collect();
     let cut_faces: Vec<_> = projection.drawn.cut_faces.iter().map(|loops| map.polylines(loops)).collect();
+    // Of a board, the plate comes first. Its components do not count as instances.
+    let mut placements = BTreeMap::new();
+    for part in &projection.parts {
+        if let Some(instance) = part.instance {
+            placements.entry(instance).or_insert(part.transform);
+        }
+    }
     ViewOutcome::Drawn {
         model_origin: map.point(DVec2::ZERO).to_array(),
+        placements,
         visible: map.polylines(&projection.drawn.visible),
         hidden: map.polylines(&projection.drawn.hidden),
         hatch: hatch(&cut_faces),

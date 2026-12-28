@@ -82,6 +82,7 @@ fn t_drawexp_04_dashes_go_on_around_corners_and_short_lines_stay_visible() {
     let short = vec![[70.0, 50.0], [70.0, 50.1]];
     let hidden = ViewOutcome::Drawn {
         model_origin: [50.0, 50.0],
+        placements: Default::default(),
         visible: vec![],
         hidden: vec![around, short],
         cut_faces: vec![],
@@ -123,6 +124,7 @@ fn t_drawexp_04_capitals_stand_on_the_line_and_are_as_tall_as_in_the_pdf() {
     let label = |name: &str| {
         let drawn = ViewOutcome::Drawn {
             model_origin: [100.0, 100.0],
+            placements: Default::default(),
             visible: vec![],
             hidden: vec![],
             cut_faces: vec![],
@@ -161,6 +163,7 @@ fn t_drawexp_04_an_empty_sheet_has_its_border_and_a_text_is_never_read_as_markup
 fn t_drawexp_04_a_line_with_countless_dashes_is_drawn_solid() {
     let endless = ViewOutcome::Drawn {
         model_origin: [0.0, 0.0],
+        placements: Default::default(),
         visible: vec![],
         hidden: vec![vec![[0.0, 0.0], [1e6, 0.0]]; 100],
         cut_faces: vec![],

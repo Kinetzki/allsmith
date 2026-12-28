@@ -8,9 +8,12 @@ pub use kernel::FakeKernel;
 pub use parts::{block, trough, wedge};
 pub use shapes::{arc, edge_ref, face as shape_face, face_ref, line, plane, topology};
 
+use std::collections::BTreeMap;
+
 use allsmith_doc_model::{
-    Dimension, DimensionId, DimensionKind, DimensionTarget, DisplayUnits, Drawing, DrawingId, DrawingView, InstanceId,
-    ModelRef, PartId, Point2, ShapeRef, Sheet, TitleBlock, Transform, ViewDirection, ViewId, ViewKind, ViewSide,
+    AssemblyId, Dimension, DimensionId, DimensionKind, DimensionTarget, DisplayUnits, Drawing, DrawingId, DrawingView,
+    InstanceId, ModelRef, PartId, Point2, Point3, ShapeRef, Sheet, TitleBlock, Transform, ViewDirection, ViewId,
+    ViewKind, ViewSide,
 };
 use allsmith_drawing_engine::{ModelSource, PlacedPart, render};
 use allsmith_kernel_proto::{StateId, Topology};
@@ -27,26 +30,31 @@ pub struct TestPart {
 #[derive(Default)]
 pub struct Model {
     pub parts: Vec<TestPart>,
+    /// How far an instance goes until the model is fully apart.
+    pub ways: BTreeMap<InstanceId, Point3>,
     pub error: Option<String>,
 }
 
 impl Model {
     pub fn part(topology: Topology) -> Self {
-        Self { parts: vec![TestPart { instance: None, topology, transform: Transform::IDENTITY }], error: None }
+        let part = TestPart { instance: None, topology, transform: Transform::IDENTITY };
+        Self { parts: vec![part], ..Self::default() }
     }
 }
 
 impl ModelSource for Model {
-    fn placed_parts(&self, _model: ModelRef) -> Result<Vec<PlacedPart<'_>>, String> {
+    fn placed_parts(&self, _model: ModelRef, exploded: f64) -> Result<Vec<PlacedPart<'_>>, String> {
         if let Some(error) = &self.error {
             return Err(error.clone());
         }
-        let parts = self.parts.iter().enumerate().map(|(index, part)| PlacedPart {
-            instance: part.instance,
-            name: "part",
-            state: state(index),
-            topology: &part.topology,
-            transform: part.transform,
+        let parts = self.parts.iter().enumerate().map(|(index, part)| {
+            let way = part.instance.and_then(|instance| self.ways.get(&instance)).copied().unwrap_or_default();
+            let mut transform = part.transform;
+            for (along, way) in transform.translation.iter_mut().zip(way) {
+                *along += way * exploded;
+            }
+            let (instance, topology) = (part.instance, &part.topology);
+            PlacedPart { instance, name: "part", state: state(index), topology, transform }
         });
         Ok(parts.collect())
     }
@@ -81,7 +89,11 @@ pub fn view(number: u128, position: Point2, kind: ViewKind) -> DrawingView {
 }
 
 pub fn base(direction: ViewDirection) -> ViewKind {
-    ViewKind::Base { model: ModelRef::Part(PartId(Uuid::nil())), direction }
+    ViewKind::Base { model: ModelRef::Part(PartId(Uuid::nil())), direction, exploded: 0.0 }
+}
+
+pub fn exploded(direction: ViewDirection, exploded: f64) -> ViewKind {
+    ViewKind::Base { model: ModelRef::Assembly(AssemblyId(Uuid::nil())), direction, exploded }
 }
 
 pub fn projected(parent: u128, side: ViewSide) -> ViewKind {
@@ -143,7 +155,11 @@ pub fn failure(view: &RenderedView) -> &str {
 
 /// Renders one dimension in a view of the given direction, centred at the sheet's origin.
 pub fn dimension_in(direction: ViewDirection, model: &Model, text_at: Point2, kind: DimensionKind) -> DimensionOutcome {
-    let drawing = drawing(vec![view(1, [0.0, 0.0], base(direction))], vec![dimension(1, text_at, kind)]);
+    dimension_on(base(direction), model, text_at, kind)
+}
+
+pub fn dimension_on(shown: ViewKind, model: &Model, text_at: Point2, kind: DimensionKind) -> DimensionOutcome {
+    let drawing = drawing(vec![view(1, [0.0, 0.0], shown)], vec![dimension(1, text_at, kind)]);
     let (sheet, _) = render_with(&drawing, model);
     match &sheet.views[0].outcome {
         ViewOutcome::Drawn { dimensions, .. } => dimensions[0].outcome.clone(),

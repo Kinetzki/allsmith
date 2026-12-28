@@ -63,7 +63,7 @@ fn t_tools_05_assemblies_are_drawn_too() {
 }
 
 /// An assembly of a base, 40 by 20 by 10 mm, with a lid of 5 mm on it.
-fn base_and_lid(bench: &Bench) -> Value {
+pub fn base_and_lid(bench: &Bench) -> Value {
     let [base, lid] = [("Base", 10.0), ("Lid", 5.0)].map(|(name, height)| bench.add_box(name, [40.0, 20.0, height]));
     let assembly = bench.change("add_assembly", json!({ "name": "Box" }))["assembly"].clone();
     let on_top = json!({ "translation": [0, 0, 10], "rotation": [0, 0, 0, 1] });

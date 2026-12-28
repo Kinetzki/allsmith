@@ -6,7 +6,7 @@ import { axesOf, positionOf } from "./axes";
 import { dimensionFor } from "./dimensions";
 import { freeViewName, keepInLine, movedTo, sectionName, sideOf } from "./placing";
 import { sectionKind } from "./sections";
-import { VIEW_NAMES } from "./views";
+import { explodedTo, VIEW_NAMES } from "./views";
 
 type NewView = Extract<Command, { type: "add_view" }>;
 
@@ -22,9 +22,10 @@ export function viewAt(
   at: Vec2,
 ): NewView | undefined {
   if (tool.type === "base_view") {
-    const { model, direction } = tool;
+    const { model, direction, exploded } = tool;
     if (!model) return undefined;
-    return addView(drawing, freeViewName(drawing, VIEW_NAMES[direction]), { type: "base", model, direction }, at);
+    const kind = explodedTo({ type: "base", model, direction }, exploded);
+    return addView(drawing, freeViewName(drawing, VIEW_NAMES[direction]), kind, at);
   }
   if (tool.type === "projected_view") {
     const parent = drawing.views.find(({ id }) => id === tool.parent);

@@ -1,5 +1,4 @@
 import type {
-  AssemblyState,
   DimensionTarget,
   EdgeInfo,
   InstanceId,
@@ -11,7 +10,7 @@ import type {
   ViewAxes,
 } from "../../../shared/contract";
 import { add, cross, dot, scale, subtract, type Vec2, type Vec3 } from "../../../shared/geometry/vector";
-import { hasBody, memberId, memberOf } from "../../../shared/model/members";
+import { memberId, memberOf } from "../../../shared/model/members";
 import { projectPoint, towardViewer } from "./axes";
 import type { CutPlane } from "./subjects";
 
@@ -33,12 +32,16 @@ interface ShownMember {
   placement: Transform | undefined;
 }
 
-/** The parts and boards that a drawing shows. Of a board, only its plate has edges to measure. */
-export function shownMembers(model: ModelRef, project: Project, state: AssemblyState | undefined): ShownMember[] {
+/** The parts and boards that a view shows at these places. Of a board, only its plate has edges to measure. */
+export function shownMembers(
+  model: ModelRef,
+  project: Project,
+  placements: Record<InstanceId, Transform>,
+): ShownMember[] {
   if (model.type === "part") return [{ instance: null, member: { part: model.id }, placement: undefined }];
   const assembly = project.assemblies.find(({ id }) => id === model.id);
-  return (assembly?.instances ?? []).filter(({ id }) => hasBody(id, state)).flatMap((instance) => {
-    const placement = state?.placements[instance.id];
+  return (assembly?.instances ?? []).flatMap((instance) => {
+    const placement = placements[instance.id];
     return placement ? [{ instance: instance.id, member: memberOf(instance), placement }] : [];
   });
 }

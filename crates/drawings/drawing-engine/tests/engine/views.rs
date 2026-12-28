@@ -2,6 +2,7 @@
 
 use crate::support::*;
 use allsmith_doc_model::{DisplayUnits, InstanceId, Point2, ProjectionAngle, Transform, ViewDirection, ViewSide};
+use allsmith_drawing_engine::render;
 use allsmith_sheet_model::{RenderedView, ViewOutcome};
 
 const BLOCK: [f64; 3] = [40.0, 20.0, 10.0];
@@ -161,7 +162,7 @@ fn t_draw_01_views_align_by_model_point_when_the_parent_shows_less() {
         ],
         vec![],
     );
-    let sheet = allsmith_drawing_engine::render(&drawing, DisplayUnits::Millimeters, &model, &kernel);
+    let sheet = render(&drawing, DisplayUnits::Millimeters, &model, &kernel);
     assert_close(visible(&sheet.views[1])[0][0], [80.0, 97.5], "model origin in the section");
     assert_close(on_paper(&sheet.views[1], [0.0; 3], 1.0), [80.0, 97.5], "reported origin of the section");
     // The first line of the block runs along its bottom, where Z is 0.
@@ -186,7 +187,7 @@ fn t_draw_01_views_scale_around_their_centre() {
 fn t_draw_01_assemblies_are_drawn_with_every_part_in_place() {
     let moved = Transform { translation: [60.0, 0.0, 0.0], ..Transform::IDENTITY };
     let part = |transform| TestPart { instance: Some(InstanceId::new()), topology: block(BLOCK, 3.0), transform };
-    let model = Model { parts: vec![part(Transform::IDENTITY), part(moved)], error: None };
+    let model = Model { parts: vec![part(Transform::IDENTITY), part(moved)], ..Model::default() };
     let drawing = drawing(vec![view(1, [0.0, 0.0], base(ViewDirection::Front))], vec![]);
     let (sheet, kernel) = render_with(&drawing, &model);
 
@@ -195,4 +196,38 @@ fn t_draw_01_assemblies_are_drawn_with_every_part_in_place() {
     assert_eq!(items, [(state(0), Transform::IDENTITY), (state(1), moved)]);
     assert_close(visible(&sheet.views[0])[0][0], [-50.0, -5.0], "first block starts at the left");
     assert_close(visible(&sheet.views[0])[14][0], [10.0, -5.0], "second block starts 60 further");
+}
+
+#[test]
+fn t_draw_08_a_view_and_those_that_come_from_it_show_an_assembly_pulled_apart() {
+    let [below, above] = [(); 2].map(|()| InstanceId::new());
+    let at = |z| Transform { translation: [0.0, 0.0, z], ..Transform::IDENTITY };
+    let part = |instance, z| TestPart { instance: Some(instance), topology: block(BLOCK, 3.0), transform: at(z) };
+    // The second and the third belong to the same instance, like a board and a component on it.
+    let parts = vec![part(below, 0.0), part(above, 10.0), part(above, 20.0)];
+    let model = Model { parts, ways: [(above, [0.0, 0.0, 30.0])].into(), ..Model::default() };
+    let mut kernel = FakeKernel::of(&model);
+    kernel.cut_faces = vec![vec![vec![[20.0, 0.0, 0.0], [20.0, 20.0, 0.0], [20.0, 20.0, 10.0]]]];
+
+    for share in [0.0, 0.5, 1.0] {
+        let views = vec![
+            view(1, [0.0, 0.0], exploded(ViewDirection::Front, share)),
+            view(2, [100.0, 0.0], projected(1, ViewSide::Right)),
+            view(3, [0.0, 100.0], section(2, [20.0, 0.0, 0.0], [1.0, 0.0, 0.0])),
+            view(4, [100.0, 100.0], exploded(ViewDirection::Isometric, share)),
+            view(5, [200.0, 100.0], exploded(ViewDirection::Front, 0.0)),
+        ];
+        kernel.requests.lock().unwrap().clear();
+        let sheet = render(&drawing(views, vec![]), DisplayUnits::Millimeters, &model, &kernel);
+        let requests = kernel.requests.lock().unwrap();
+        for (index, (items, asked)) in requests.iter().enumerate() {
+            let moved = if index == 4 { 0.0 } else { 30.0 * share };
+            let places: Vec<_> = items.iter().map(|item| item.transform).collect();
+            assert_eq!(places, [at(0.0), at(10.0 + moved), at(20.0 + moved)], "view {} at {share}", index + 1);
+            assert_eq!(asked.section.map(|plane| plane.origin), (index == 2).then_some([20.0, 0.0, 0.0]));
+            let ViewOutcome::Drawn { placements, .. } = &sheet.views[index].outcome else { panic!("{sheet:?}") };
+            assert_eq!(*placements, [(below, at(0.0)), (above, at(10.0 + moved))].into(), "view {}", index + 1);
+        }
+        assert_eq!(requests.len(), 5);
+    }
 }

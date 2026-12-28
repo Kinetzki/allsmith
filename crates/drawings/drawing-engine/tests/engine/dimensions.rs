@@ -172,7 +172,7 @@ fn t_draw_03_a_view_that_is_slightly_off_measures_like_an_exact_one() {
     let half_turn = 2.5e-4f64;
     let tilted = Transform { translation: [0.0; 3], rotation: [half_turn.sin(), 0.0, 0.0, half_turn.cos()] };
     let part = TestPart { instance: None, topology: block([40.0, 20.0, 10.0], 3.0), transform: tilted };
-    let model = Model { parts: vec![part], error: None };
+    let model = Model { parts: vec![part], ..Model::default() };
     for (direction, kind, text) in [
         (ViewDirection::Front, distance(face("bottom"), face("top")), "10"),
         (ViewDirection::Top, distance(face("bottom"), face("top")), "10"),
@@ -260,7 +260,7 @@ fn t_draw_03_assembly_dimensions_use_each_instance_where_it_stands() {
         topology: block([40.0, 20.0, 10.0], 3.0),
         transform,
     };
-    let model = Model { parts: vec![part(first, Transform::IDENTITY), part(second, turned)], error: None };
+    let model = Model { parts: vec![part(first, Transform::IDENTITY), part(second, turned)], ..Model::default() };
     let on = |instance, name| DimensionTarget { instance: Some(instance), shape: face(name) };
     let measure = |a, b| dimension_in(ViewDirection::Top, &model, [0.0, 0.0], DimensionKind::Linear { a, b: Some(b) });
 
@@ -270,6 +270,49 @@ fn t_draw_03_assembly_dimensions_use_each_instance_where_it_stands() {
         dangling(&measure(on(first, "left"), on(InstanceId::new(), "left"))),
         "the view no longer shows the part that was measured"
     );
+}
+
+#[test]
+fn t_draw_09_an_exploded_view_shows_sizes_and_angles_but_no_distance_between_parts() {
+    let [first, second] = [(); 2].map(|()| InstanceId::new());
+    let part = |instance, y| TestPart {
+        instance: Some(instance),
+        topology: block([40.0, 20.0, 10.0], 3.0),
+        transform: Transform { translation: [0.0, y, 0.0], ..Transform::IDENTITY },
+    };
+    let on = |instance, shape| DimensionTarget { instance: Some(instance), shape };
+    let between = |a, b| DimensionKind::Linear { a, b: Some(b) };
+    let (rim, long) = (edge("hole", "top"), edge("bottom", "front"));
+    let sizes = [
+        (DimensionKind::Linear { a: on(second, long), b: None }, "40"),
+        (between(on(second, face("left")), on(second, face("right"))), "40"),
+        (DimensionKind::Radial { edge: on(second, rim.clone()) }, "R3"),
+        (DimensionKind::Diameter { edge: on(second, rim) }, "⌀6"),
+        (DimensionKind::Angle { a: on(first, face("left")), b: on(second, face("front")) }, "90°"),
+    ];
+    let apart = between(on(first, face("back")), on(second, face("front")));
+    let gone = between(on(first, face("back")), on(InstanceId::new(), face("front")));
+
+    for ways in [vec![(second, [0.0, 7.0, 25.0])], vec![(first, [0.0, 7.0, 25.0]), (second, [0.0, 7.0, 25.0])]] {
+        let (parts, ways) = (vec![part(first, 0.0), part(second, 50.0)], ways.into_iter().collect());
+        let model = Model { parts, ways, ..Model::default() };
+        let measure = |share, kind: &DimensionKind| {
+            dimension_on(exploded(ViewDirection::Top, share), &model, [0.0, 0.0], kind.clone())
+        };
+        for share in [0.0, 0.5, 1.0] {
+            for (kind, text) in &sizes {
+                assert_eq!(value_and_text(&measure(share, kind)).1, *text, "{kind:?} at {share}");
+            }
+            assert_eq!(dangling(&measure(share, &gone)), "the view no longer shows the part that was measured");
+        }
+        assert_eq!(value_and_text(&measure(0.0, &apart)).1, "30");
+        for share in [0.5, 1.0] {
+            assert_eq!(
+                dangling(&measure(share, &apart)),
+                "this view shows the parts pulled apart; a view that is not exploded shows the distance between them"
+            );
+        }
+    }
 }
 
 #[test]

@@ -54,7 +54,7 @@ fn t_draw_05_unusable_kernel_answers_fail_the_view() {
 
 #[test]
 fn t_draw_05_a_model_that_cannot_be_drawn_fails_its_view_with_the_reason() {
-    let model = Model { parts: vec![], error: Some("the part was deleted".to_owned()) };
+    let model = Model { error: Some("the part was deleted".to_owned()), ..Model::default() };
     let (sheet, kernel) = render_with(&three_views(), &model);
     assert_eq!(failure(&sheet.views[0]), "the part was deleted");
     assert!(kernel.views().is_empty());

@@ -287,7 +287,7 @@ fn broken_items_can_be_moved_and_repaired_but_not_pointed_at_something_missing()
         validate(&project, &Command::EditJoint { assembly: ASSEMBLY, joint: renamed }).unwrap();
     }
 
-    let elsewhere = ViewKind::Base { model: ModelRef::Part(PART), direction: ViewDirection::Back };
+    let elsewhere = ViewKind::Base { model: ModelRef::Part(PART), direction: ViewDirection::Back, exploded: 0.0 };
     not_found(Command::EditView {
         drawing: DRAWING,
         view: DrawingView { kind: elsewhere, ..drawing.views[0].clone() },

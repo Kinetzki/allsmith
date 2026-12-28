@@ -1,0 +1,64 @@
+{
+  "id": "32ddc91b-5d10-4672-98c0-e508a101c4a6",
+  "name": "Lamp",
+  "instances": [
+    {
+      "id": "ac3f79c6-6718-4ee2-ac99-db7d7dab3adf",
+      "name": "Case",
+      "part": "b15c4b6e-53a9-46d3-ae30-7d2f1814c86e",
+      "grounded": true,
+      "placement": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "703373f1-d4c5-4e25-bc1c-e4d99b7b5c49",
+      "name": "Plate",
+      "board": "bbd24423-81c6-4d9a-8db6-657fea22afd9",
+      "grounded": false,
+      "placement": {
+        "translation": [
+          5.0,
+          5.0,
+          10.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "c12f8fcd-e64f-4bf1-b10f-8dc62fa2e554",
+      "name": "Lid",
+      "part": "5f0100e9-2578-4457-bb33-22e0992cd291",
+      "grounded": false,
+      "placement": {
+        "translation": [
+          0.0,
+          0.0,
+          11.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    }
+  ],
+  "joints": []
+}

@@ -225,6 +225,7 @@ pub fn full_project() -> Project {
         position: [100.0, 120.0],
         kind,
     };
+    let base = |model, direction| ViewKind::Base { model, direction, exploded: 0.0 };
     let on = |shape, instance| DimensionTarget { instance, shape };
     let dimension = |number, view, kind| Dimension {
         id: DimensionId(Uuid::from_u128(number)),
@@ -253,8 +254,8 @@ pub fn full_project() -> Project {
             sheet: Sheet { scale: 0.5, projection: ProjectionAngle::Third, ..Sheet::default() },
             title_block: TitleBlock { title: "A (b) \\ \"c\"\nd".into(), ..TitleBlock::default() },
             views: vec![
-                view(0x3101, ViewKind::Base { model: ModelRef::Part(PART), direction: ViewDirection::Front }),
-                view(0x3102, ViewKind::Base { model: ModelRef::Assembly(ASSEMBLY), direction: ViewDirection::Top }),
+                view(0x3101, base(ModelRef::Part(PART), ViewDirection::Front)),
+                view(0x3102, base(ModelRef::Assembly(ASSEMBLY), ViewDirection::Top)),
                 view(0x3103, ViewKind::Projected { parent: ViewId(Uuid::from_u128(0x3101)), side: ViewSide::Left }),
                 view(
                     0x3104,

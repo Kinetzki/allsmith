@@ -22,7 +22,7 @@ export function DrawingToolbar({ project, drawing, onExported }: DrawingToolbarP
     {
       icon: "base_view",
       label: "Base view",
-      start: firstModel(project) && { type: "base_view", model: firstModel(project), direction: "front" },
+      start: firstModel(project) && { type: "base_view", model: firstModel(project), direction: "front", exploded: 0 },
       missing: "The project has no parts",
     },
     {

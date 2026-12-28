@@ -2,13 +2,13 @@ import { useState } from "react";
 
 import type { Drawing, DrawingView, Project, RenderedSheet, ViewDirection, ViewKind, ViewSide } from "../../../shared/contract";
 import { sentence } from "../../../shared/ipc/failure";
-import { Button, Checkbox, ErrorNote, LengthInput, Section, Select, TextInput } from "../../../shared/ui";
+import { Button, Checkbox, ErrorNote, LengthInput, Section, Select, Slider, TextInput } from "../../../shared/ui";
 import { remove, submit } from "../editor";
 import { axesOf, positionOf } from "../model/axes";
 import { editView } from "../model/commands";
 import { placeFor } from "../model/placing";
 import { cutOf, sectionKind } from "../model/sections";
-import { SIDE_NAMES, VIEW_NAMES, modelKey, modelOfKey, modelOptions, optionsOf } from "../model/views";
+import { explodedTo, SIDE_NAMES, VIEW_NAMES, modelKey, modelOfKey, modelOptions, optionsOf } from "../model/views";
 
 interface ViewDetailsProps {
   project: Project;
@@ -63,7 +63,7 @@ function KindFields({ project, sheet, kind, onChange }: KindFieldsProps) {
           label="Model"
           value={modelKey(kind.model)}
           options={modelOptions(project)}
-          onChange={(key) => onChange({ ...kind, model: modelOfKey(key) ?? kind.model })}
+          onChange={(key) => onChange(explodedTo({ ...kind, model: modelOfKey(key) ?? kind.model }, 0))}
         />
         <Select<ViewDirection>
           label="Seen from"
@@ -71,6 +71,9 @@ function KindFields({ project, sheet, kind, onChange }: KindFieldsProps) {
           options={optionsOf(VIEW_NAMES)}
           onChange={(direction) => onChange({ ...kind, direction })}
         />
+        {kind.model.type === "assembly" && (
+          <Slider label="Exploded" value={kind.exploded ?? 0} onChange={(exploded) => onChange(explodedTo(kind, exploded))} />
+        )}
       </>
     );
   }

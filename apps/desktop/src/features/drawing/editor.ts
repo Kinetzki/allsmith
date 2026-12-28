@@ -10,7 +10,7 @@ import type { Cut } from "./model/sections";
 
 export type DrawingTool =
   | { type: "select" }
-  | { type: "base_view"; model: ModelRef | undefined; direction: ViewDirection }
+  | { type: "base_view"; model: ModelRef | undefined; direction: ViewDirection; exploded: number }
   | { type: "projected_view"; parent: ViewId }
   /** `at` is missing until the cutting line is placed on the parent view. */
   | { type: "section_view"; parent: ViewId; cut: Omit<Cut, "at"> & { at: number | undefined } }

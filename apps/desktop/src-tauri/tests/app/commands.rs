@@ -198,7 +198,7 @@ fn t_seam_27_an_exported_drawing_is_written_where_the_user_picked() {
     window.open(window.disk.path());
     let sample = allsmith_session::testing::samples::box_part("Base", [30.0, 20.0, 10.0]);
     let (drawing, view) = (DrawingId::new(), ViewId::new());
-    let kind = ViewKind::Base { model: ModelRef::Part(sample.part), direction: ViewDirection::Front };
+    let kind = ViewKind::Base { model: ModelRef::Part(sample.part), direction: ViewDirection::Front, exploded: 0.0 };
     let mut commands = sample.commands;
     commands.push(Command::AddDrawing { id: drawing, name: "Sheet".to_owned(), sheet: Sheet::default() });
     commands.push(Command::AddView {

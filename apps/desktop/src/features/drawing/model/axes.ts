@@ -1,4 +1,4 @@
-import type { RenderedSheet, ViewAxes, ViewId } from "../../../shared/contract";
+import type { RenderedSheet, RenderedView, ViewAxes, ViewId } from "../../../shared/contract";
 import { cross, dot, type Vec2, type Vec3 } from "../../../shared/geometry/vector";
 
 export const projectPoint = ({ right, up }: ViewAxes, point: Vec3): Vec2 => [dot(point, right), dot(point, up)];
@@ -13,8 +13,16 @@ export const axesOf = (sheet: RenderedSheet | undefined, id: ViewId): ViewAxes |
 export const positionOf = (sheet: RenderedSheet | undefined, id: ViewId): Vec2 | undefined =>
   sheet?.views.find((view) => view.id === id)?.position;
 
-/** Where the model's origin lies on the paper. Undefined for a view that is not drawn. */
-export function originOf(sheet: RenderedSheet | undefined, id: ViewId): Vec2 | undefined {
+type Drawn = Extract<RenderedView["outcome"], { type: "drawn" }>;
+
+function drawnOf(sheet: RenderedSheet | undefined, id: ViewId): Drawn | undefined {
   const outcome = sheet?.views.find((view) => view.id === id)?.outcome;
-  return outcome?.type === "drawn" ? outcome.model_origin : undefined;
+  return outcome?.type === "drawn" ? outcome : undefined;
 }
+
+/** Where the model's origin lies on the paper. Undefined for a view that is not drawn. */
+export const originOf = (sheet: RenderedSheet | undefined, id: ViewId): Vec2 | undefined => drawnOf(sheet, id)?.model_origin;
+
+/** Where a view shows the instances of its assembly. In an exploded view that is not where they stand. */
+export const placementsOf = (sheet: RenderedSheet | undefined, id: ViewId): Drawn["placements"] =>
+  drawnOf(sheet, id)?.placements ?? {};

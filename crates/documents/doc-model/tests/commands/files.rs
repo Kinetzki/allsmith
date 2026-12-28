@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use allsmith_doc_model::{
-    Command, DocError, FeatureId, Part, PartId, Project, SCHEMA_VERSION, SimulationModelId, apply,
+    Command, DocError, DrawingView, FeatureId, ModelRef, Part, PartId, Project, SCHEMA_VERSION, SimulationModelId,
+    ViewDirection, ViewKind, apply,
     files::{ProjectFiles, from_files, from_mixed_files, to_files},
 };
 use allsmith_electronics_model::{
@@ -72,7 +73,8 @@ fn files_of_version_1(project: &Project) -> ProjectFiles {
     files
 }
 
-/// `version-1` was saved by the released 0.1.0, `version-2` with the files of 0.2.0.
+/// `version-1` was saved by the released 0.1.0, `version-2` with the files of 0.2.0, and `version-3` with those of
+/// 0.3.0 before a view could be exploded.
 fn saved(folder: &str) -> ProjectFiles {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(folder);
     let mut files = ProjectFiles::new();
@@ -142,6 +144,63 @@ fn without_news(path: &str, mut document: Value) -> Value {
         }
     }
     document
+}
+
+/// Of each base view, whether it shows an assembly and how far that is exploded.
+fn exploded_views(project: &Project) -> Vec<(bool, f64)> {
+    let views = project.drawings.iter().flat_map(|drawing| &drawing.views);
+    let base = views.filter_map(|view| match view.kind {
+        ViewKind::Base { model, exploded, .. } => Some((matches!(model, ModelRef::Assembly(_)), exploded)),
+        _ => None,
+    });
+    base.collect()
+}
+
+#[test]
+fn t_doc_24_drawings_of_version_0_3_0_stay_the_same_to_the_letter() {
+    let saved = saved("version-3");
+    assert!(saved["project.json"].contains(&version(3)));
+    let project = from_files(&saved).unwrap();
+    assert_eq!(exploded_views(&project), [(false, 0.0), (true, 0.0), (true, 0.0)]);
+    assert_eq!((project.drawings[0].views.len(), project.boards.len()), (6, 1));
+    assert_eq!(to_files(&project), saved);
+}
+
+/// Changes a view of the sample to one of this model.
+fn show(model: ModelRef, exploded: f64) -> (Project, Command) {
+    let project = full_project();
+    let kind = ViewKind::Base { model, direction: ViewDirection::Front, exploded };
+    let view = DrawingView { kind, ..project.drawings[0].views[1].clone() };
+    (project, Command::EditView { drawing: DRAWING, view })
+}
+
+#[test]
+fn t_doc_25_how_far_an_assembly_is_exploded_is_kept_with_the_view() {
+    let drawing = format!("drawings/{DRAWING}.json");
+    for exploded in [0.4, 1.0, 0.0] {
+        let (project, command) = show(ModelRef::Assembly(ASSEMBLY), exploded);
+        let edited = apply(&project, &command).unwrap();
+        assert_eq!(exploded_views(&edited), [(false, 0.0), (true, exploded)]);
+        let files = to_files(&edited);
+        assert_eq!(files[&drawing].contains("\"exploded\""), exploded != 0.0, "{exploded}");
+        assert_eq!(from_files(&files).unwrap(), edited);
+    }
+
+    let (assembly, part) = (ModelRef::Assembly(ASSEMBLY), ModelRef::Part(PART));
+    for (model, exploded) in [(assembly, -0.01), (assembly, 1.01), (assembly, f64::NAN), (part, 0.4)] {
+        let (project, command) = show(model, exploded);
+        let refused = apply(&project, &command).unwrap_err();
+        assert!(
+            matches!(&refused, DocError::InvalidArgs { field, .. } if field == "view.kind.exploded"),
+            "{refused:?}"
+        );
+    }
+    for (direction, exploded) in [("top", "-0.01"), ("top", "1.01"), ("front", "0.4")] {
+        let direction = format!("\"direction\": \"{direction}\"");
+        let refused = load_with(&drawing, &direction, &format!("{direction}, \"exploded\": {exploded}")).unwrap_err();
+        let DocError::CorruptFile { file, reason } = &refused else { panic!("{refused:?}") };
+        assert!(*file == drawing && reason.contains("kind.exploded"), "{refused}");
+    }
 }
 
 #[test]

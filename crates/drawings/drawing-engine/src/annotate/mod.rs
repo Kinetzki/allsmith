@@ -34,6 +34,8 @@ pub struct PaperView {
     pub map: PaperMap,
     /// The direction that distances leave out. Isometric views have none.
     pub depth: Option<DVec3>,
+    /// Whether the parts of an assembly are pulled apart in it.
+    pub is_exploded: bool,
 }
 
 impl PaperView {

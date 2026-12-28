@@ -388,6 +388,7 @@ dependencies = [
  "allsmith-sheet-model",
  "allsmith-simulation-jobs",
  "allsmith-simulator-client",
+ "lopdf",
  "serde_json",
  "tempfile",
  "zip",

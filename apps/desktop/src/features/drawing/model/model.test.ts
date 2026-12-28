@@ -139,7 +139,7 @@ describe("placing views", () => {
   it("moves base views freely and projected ones only along their line", () => {
     const stored = drawing(FRONT_VIEW, { type: "projected", parent: PARENT, side: "right" });
     const [base, projected] = stored.views;
-    const sheet = renderSheet(stored, [], "millimeters");
+    const sheet = renderSheet(stored, { ...sampleProject(), parts: [] }, new Set());
     expect(movedTo(sheet, base!, [250, 130])).toEqual([250, 130]);
     expect(movedTo(sheet, projected!, [250, 130])).toEqual([250, 100]);
   });

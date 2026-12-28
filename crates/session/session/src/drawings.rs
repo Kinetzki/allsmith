@@ -1,11 +1,14 @@
 //! Where the drawing engine finds current geometry.
 
+use std::{collections::BTreeMap, sync::Arc};
+
 use allsmith_board_solid::{BoardSolid, Body};
-use allsmith_doc_model::{ModelRef, Transform};
+use allsmith_doc_model::{AssemblyId, ModelRef, Transform};
 use allsmith_drawing_engine::{ModelSource, PlacedPart};
 use allsmith_kernel_proto::Topology;
 
 use crate::{
+    WaysApart,
     bodies::within,
     model::{Model, Placed, Shown},
 };
@@ -13,12 +16,20 @@ use crate::{
 /// Dimensions end at parts and plates, not at the boxes of components.
 static NOTHING: Topology = Topology { bodies: Vec::new() };
 
-impl ModelSource for Model {
-    fn placed_parts(&self, model: ModelRef) -> Result<Vec<PlacedPart<'_>>, String> {
+/// What the views of a drawing show.
+pub(crate) struct Models<'a> {
+    pub model: &'a Model,
+    /// Of the assemblies that a view shows pulled apart.
+    pub ways: BTreeMap<AssemblyId, Arc<WaysApart>>,
+}
+
+impl ModelSource for Models<'_> {
+    fn placed_parts(&self, model: ModelRef, exploded: f64) -> Result<Vec<PlacedPart<'_>>, String> {
+        let Model { project, built, .. } = self.model;
         let parts: Vec<_> = match model {
             ModelRef::Part(id) => {
-                let part = self.project.part(id).ok_or("the part was deleted")?;
-                let built = self.built.parts.get(&id);
+                let part = project.part(id).ok_or("the part was deleted")?;
+                let built = built.parts.get(&id);
                 let placed = built.and_then(|built| {
                     Some(PlacedPart {
                         instance: None,
@@ -31,9 +42,10 @@ impl ModelSource for Model {
                 placed.into_iter().collect()
             }
             ModelRef::Assembly(id) => {
-                let assembly = self.project.assembly(id).ok_or("the assembly was deleted")?;
+                let assembly = project.assembly(id).ok_or("the assembly was deleted")?;
+                let ways = self.ways.get(&id).cloned().unwrap_or_default();
                 let mut parts = Vec::new();
-                for placed in self.placed(assembly) {
+                for placed in self.model.placed(assembly).map(|placed| placed.on_its_way(&ways, exploded)) {
                     match placed.shown {
                         Shown::Part(built) => parts.extend(built.final_state.map(|state| PlacedPart {
                             instance: Some(placed.instance.id),

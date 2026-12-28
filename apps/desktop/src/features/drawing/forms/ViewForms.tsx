@@ -1,6 +1,6 @@
 import type { Drawing, Project, RenderedSheet, RenderedView, ViewDirection, ViewSide } from "../../../shared/contract";
 import type { Vec2 } from "../../../shared/geometry/vector";
-import { Button, Checkbox, LengthInput, Section, Select } from "../../../shared/ui";
+import { Button, Checkbox, LengthInput, Section, Select, Slider } from "../../../shared/ui";
 import { chooseTool, type DrawingTool, place } from "../editor";
 import { positionOf } from "../model/axes";
 import { viewAt } from "../model/commands";
@@ -30,7 +30,7 @@ export function BaseViewForm({ project, ...placing }: FormProps<"base_view"> & {
           label="Model"
           value={modelKey(tool.model)}
           options={modelOptions(project)}
-          onChange={(key) => chooseTool({ ...tool, model: modelOfKey(key) })}
+          onChange={(key) => chooseTool({ ...tool, model: modelOfKey(key), exploded: 0 })}
         />
         <Select<ViewDirection>
           label="Seen from"
@@ -38,6 +38,9 @@ export function BaseViewForm({ project, ...placing }: FormProps<"base_view"> & {
           options={optionsOf(VIEW_NAMES)}
           onChange={(direction) => chooseTool({ ...tool, direction })}
         />
+        {tool.model?.type === "assembly" && (
+          <Slider label="Exploded" value={tool.exploded} onChange={(exploded) => chooseTool({ ...tool, exploded })} />
+        )}
         <p>Click on the sheet to place it.</p>
         <div className="dw-buttons">
           <Button onClick={() => placeAt(placing, [width / 2, height / 2])}>Place in the middle</Button>

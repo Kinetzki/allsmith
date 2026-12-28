@@ -1,8 +1,8 @@
 //! Drawings as laid-out sheets.
 
-use std::sync::OnceLock;
+use std::{collections::BTreeMap, sync::OnceLock};
 
-use allsmith_doc_model::{AssemblyId, DrawingId, ModelRef, ViewKind};
+use allsmith_doc_model::{AssemblyId, Drawing, DrawingId, ModelRef, ViewKind};
 use allsmith_flat_scene::FlatScene;
 use allsmith_kernel_proto::{Kernel, KernelError, KernelRequest, KernelResponse};
 use allsmith_sheet_model::RenderedSheet;
@@ -10,6 +10,7 @@ use allsmith_sheet_model::RenderedSheet;
 use super::ProjectView;
 use crate::{
     SessionError,
+    drawings::Models,
     live_kernel::LiveKernel,
     model::{Model, not_found},
 };
@@ -18,7 +19,7 @@ impl ProjectView<'_> {
     pub fn render_drawing(&self, drawing: DrawingId) -> Result<RenderedSheet, SessionError> {
         self.check_may_go_on()?;
         let model = self.shown_model();
-        rendered(&model, drawing, &self.kernel(&model))
+        self.rendered(&model, drawing, &self.kernel(&model))
     }
 
     /// The sheet as its PDF shows it, ready to draw.
@@ -29,26 +30,34 @@ impl ProjectView<'_> {
     /// With all 3D shapes, for a file. A sheet with a view missing because the worker died is no sheet to hand out.
     /// Views that fail for a reason in the model stay marked on it.
     pub(crate) fn finished_drawing(&self, drawing: DrawingId) -> Result<RenderedSheet, SessionError> {
-        self.with_shapes(&drawn_assemblies(self.model(), drawing), |model| {
+        let shown = self.model().project.drawing(drawing).into_iter().flat_map(shown_assemblies);
+        let assemblies: Vec<AssemblyId> = shown.map(|(assembly, _)| assembly).collect();
+        self.with_shapes(&assemblies, |model| {
             let kernel = Watched { kernel: self.kernel(model), death: OnceLock::new() };
-            let sheet = rendered(model, drawing, &kernel)?;
+            let sheet = self.rendered(model, drawing, &kernel)?;
             kernel.death.into_inner().map_or(Ok(sheet), |death| Err(death.into()))
         })
     }
+
+    fn rendered(&self, model: &Model, drawing: DrawingId, kernel: &impl Kernel) -> Result<RenderedSheet, SessionError> {
+        let drawing = model.project.drawing(drawing).ok_or_else(|| not_found("drawing", drawing))?;
+        let mut ways = BTreeMap::new();
+        for (assembly, exploded) in shown_assemblies(drawing) {
+            // The view of a deleted one says so by itself.
+            if exploded > 0.0 && model.project.assembly(assembly).is_some() {
+                ways.insert(assembly, self.ways_in(model, assembly)?);
+            }
+        }
+        Ok(allsmith_drawing_engine::render(drawing, model.project.units, &Models { model, ways }, kernel))
+    }
 }
 
-fn rendered(model: &Model, drawing: DrawingId, kernel: &impl Kernel) -> Result<RenderedSheet, SessionError> {
-    let drawing = model.project.drawing(drawing).ok_or_else(|| not_found("drawing", drawing))?;
-    Ok(allsmith_drawing_engine::render(drawing, model.project.units, model, kernel))
-}
-
-fn drawn_assemblies(model: &Model, drawing: DrawingId) -> Vec<AssemblyId> {
-    let views = model.project.drawing(drawing).into_iter().flat_map(|drawing| &drawing.views);
-    let shown = views.filter_map(|view| match view.kind {
-        ViewKind::Base { model: ModelRef::Assembly(assembly), .. } => Some(assembly),
+/// Each with how far it is pulled apart.
+fn shown_assemblies(drawing: &Drawing) -> impl Iterator<Item = (AssemblyId, f64)> {
+    drawing.views.iter().filter_map(|view| match view.kind {
+        ViewKind::Base { model: ModelRef::Assembly(assembly), exploded, .. } => Some((assembly, exploded)),
         _ => None,
-    });
-    shown.collect()
+    })
 }
 
 /// Remembers the first time the worker did not survive a request.

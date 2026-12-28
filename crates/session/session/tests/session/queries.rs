@@ -81,7 +81,7 @@ fn front_view(rig: &Rig, part: &BoxPart, width: f64) -> DrawingId {
     let topology = rig.session.view().topology(part.part).unwrap();
     let edge = topology.bodies[0].edges.iter().find(|edge| edge.length == width).unwrap();
     let (id, view) = (DrawingId::new(), ViewId::new());
-    let kind = ViewKind::Base { model: ModelRef::Part(part.part), direction: ViewDirection::Front };
+    let kind = ViewKind::Base { model: ModelRef::Part(part.part), direction: ViewDirection::Front, exploded: 0.0 };
     let a = DimensionTarget { instance: None, shape: edge.reference.clone() };
     let kind_of_dimension = DimensionKind::Linear { a, b: None };
     let dimension = Dimension { id: DimensionId::new(), view, kind: kind_of_dimension, text_at: [0.0, 30.0] };

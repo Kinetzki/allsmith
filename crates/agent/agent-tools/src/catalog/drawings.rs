@@ -20,7 +20,8 @@ Views: start with a `base` view of a part or assembly. `projected` views sit on 
 lined up with it, so only the free coordinate of their `position` counts. They move along when the parent is moved. A \
 `section` view cuts the model of its parent with the plane through `origin` with `normal`, both in model coordinates, \
 and looks against the normal. A parent that sees the plane edge-on shows the cutting line, marked A for a section named \
-\"Section A-A\". The scale is set for the whole sheet: 0.5 means 1:2.
+\"Section A-A\". With `exploded`, from 0 to 1, a base view and those that come from it show an assembly pulled apart, \
+without distances between its parts. The scale is set for the whole sheet: 0.5 means 1:2.
 
 Dimensions show real sizes at every scale. In all views but an isometric one, `linear` leaves out the part that lies \
 along the viewing direction. `linear` with only `a` gives the length of an edge, with `b` the distance between two \
@@ -130,12 +131,13 @@ fn get_drawing(view: &ProjectView<'_>, arguments: GetDrawing) -> Outcome {
     Ok(rendered)
 }
 
-/// The drawn lines are many and tell an agent nothing. An exported PDF shows them.
+/// The drawn lines and the places of the parts are many and tell an agent nothing. An exported PDF shows them.
 fn drop_lines(rendered: &mut Value) {
-    const LINES: [&str; 7] = ["visible", "hidden", "cut_faces", "hatch", "lines", "arrows", "cutting_lines"];
+    const DRAWN: [&str; 8] =
+        ["visible", "hidden", "cut_faces", "hatch", "lines", "arrows", "cutting_lines", "placements"];
     match rendered {
         Value::Object(fields) => {
-            fields.retain(|name, _| !LINES.contains(&name.as_str()));
+            fields.retain(|name, _| !DRAWN.contains(&name.as_str()));
             fields.values_mut().for_each(drop_lines);
         }
         Value::Array(items) => items.iter_mut().for_each(drop_lines),

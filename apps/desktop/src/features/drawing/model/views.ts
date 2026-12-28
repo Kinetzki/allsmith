@@ -1,4 +1,4 @@
-import type { ModelRef, Project, ViewDirection, ViewSide } from "../../../shared/contract";
+import type { ModelRef, Project, ViewDirection, ViewKind, ViewSide } from "../../../shared/contract";
 import type { Option } from "../../../shared/ui";
 
 export const VIEW_NAMES: Record<ViewDirection, string> = {
@@ -15,6 +15,11 @@ export const SIDE_NAMES: Record<ViewSide, string> = { left: "Left", right: "Righ
 
 export const optionsOf = <T extends string>(names: Record<T, string>): Option<T>[] =>
   Object.entries<string>(names).map(([value, label]) => ({ value: value as T, label }));
+
+type BaseView = Extract<ViewKind, { type: "base" }>;
+
+/** A view that is put together says nothing about it, like those in the project. */
+export const explodedTo = (view: BaseView, exploded: number): BaseView => ({ ...view, exploded: exploded || undefined });
 
 const keyOf = ({ type, id }: ModelRef) => `${type}/${id}`;
 

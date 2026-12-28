@@ -1,6 +1,6 @@
 # allsmith: exploded view of an assembly (design)
 
-**Status:** Agreed, being built: B63 to B66 are written, B67 is left · **Last updated:** 2026-12-29 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md) · **Test spec:** [exploded-view.tests.md](exploded-view.tests.md)
+**Status:** Agreed and built, B63 to B67. The owner has yet to judge the order of the parts · **Last updated:** 2026-12-29 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md) · **Test spec:** [exploded-view.tests.md](exploded-view.tests.md)
 
 Numbers go on from those of [release 3](circuit-simulation.md) (R51, Q25, F74, D84, A461, S119, P12, B63), so every ID means one thing in all documents. What the three releases say still holds unless this document changes it.
 
@@ -80,6 +80,7 @@ Whoever has put together an assembly wants to see what it consists of and how it
 | F85 | The window has a memory for how each pane looks at each document, as long as the project is open (`createDocumentMemory`) | Nothing new is needed for D86 and for several panes |
 | F86 | Only the solver knows the axis of a joint (`assembly-solver/src/frame.rs`) | It has to give it out |
 | F87 | A sheet has one scale for all its views | An exploded view, which needs more room, often needs a drawing of its own (A476) |
+| F88 | The window works out by itself where the edges of a view lie on the sheet, from the places of the parts in the assembly (`useViewGeometry`, `viewEdges`) | In an exploded view these would lie beside the drawn lines. A drawn view therefore says where it shows each instance (`placements`), and the window takes the places from there |
 
 **Build or buy:** nothing to buy. OCCT and `wgpu` offer nothing for this, and the methods of other programs are not libraries for Rust. The rules are small and work on meshes that the app already has.
 
@@ -154,7 +155,7 @@ S4, S15, S21, S23, S24 and S27 exist since release 1. The table says what they c
 | S21 | AppShell → Session | call | ways_apart(assembly) beside the scene | typed error to UI | T-SHELL-26 |
 | S23 | ViewportUI → AppShell | Tauri IPC and events | whether ways are wanted; ways in the header | keeps last picture, shows error | T-E2E-29 |
 | S24 | ViewportUI → Renderer | WASM call | setWays, explode | fallback or message | T-SEAM-73 |
-| S27 | DrawingUI → AppShell | Tauri IPC | `exploded` in a view that is added or changed | error shown inline | T-DRAWUI-03 |
+| S27 | DrawingUI → AppShell | Tauri IPC | `exploded` in a view that is added or changed; in the sheet, where a drawn view shows each instance | error shown inline | T-DRAWUI-03, T-DRAWUI-05 |
 
 **Repository layout**, with what this design adds or changes:
 
@@ -181,6 +182,7 @@ crates/
   modeling/assembly-solver/src/frame.rs                       axis of a joint
   session/session/src/exploded.rs                             ways of an assembly, the last ones kept
   session/session/src/project_view/shapes.rs, drawings.rs     scene and parts at their exploded places
+  drawings/sheet-model/src/lib.rs                             where a view shows each instance
   drawings/drawing-engine/src/view_plan.rs, render.rs, dimension.rs
   rendering/renderer/src/scene/mod.rs, viewport.rs            ways and share
   rendering/renderer-web/src/viewport.rs
@@ -191,6 +193,7 @@ apps/desktop/
   src/features/viewport/exploded/                             setting, switch, slider, name beside the pointer
   src/features/viewport/scene/SceneSync.ts, ViewportController.ts
   src/features/drawing/forms/ViewForms.tsx, ViewDetails.tsx
+  src/features/drawing/useViewGeometry.ts, model/edges.ts     edges where the view shows them
 ```
 
 `tests/architecture` gets `assembly-exploder` with `doc-model` and `mesh-data`, and `session` may use it. The new crate is optimized in test builds, like `placer`, with a line in `Cargo.toml`. Tests lie in the crate's `tests/<name>/`, or beside the code of the window.
@@ -270,7 +273,7 @@ That plan was made at the same time. It fits itself to what this one leaves, and
 - Depends on: AssemblyExploder, AssemblySolver, DrawingEngine
 
 ### DrawingEngine (modified) · Full
-- **Interface:** `ModelSource::placed_parts(model, exploded)`. A view that comes from another one takes over its `exploded` together with its model.
+- **Interface:** `ModelSource::placed_parts(model, exploded)`. A view that comes from another one takes over its `exploded` together with its model. A drawn view of an assembly carries `placements`: where it shows each instance (F88).
 - **Data:** none stored, as before.
 - **Invariant:** never show a number that is not real. Parts are moved and never turned, so sizes within one part and all angles stay right. A distance between two parts has no value in an exploded view, and says why (D94).
 - **Failure behavior:** as before, a view that cannot be drawn is marked and the others continue.
@@ -285,7 +288,7 @@ That plan was made at the same time. It fits itself to what this one leaves, and
 
 ### AgentTools (modified) · Full
 - `render_view` gets `exploded` from 0 to 1, only for an assembly. For a part, 0 is the same as leaving it out. `from` shows everything where it then is, and `camera` is taken as it is given.
-- `edit_drawing` takes `exploded` in a base view. Its description says so in one sentence and stays below 2,000 characters.
+- `edit_drawing` takes `exploded` in a base view. Its description says so in one sentence and stays below 2,000 characters. `get_drawing` leaves `placements` out, like the drawn lines.
 - **Failure behavior:** INVALID_ARGS naming `exploded`, before anything is drawn. The rest as before.
 - **Security, concurrency, observability:** as before.
 - Depends on: Session
@@ -305,7 +308,8 @@ That plan was made at the same time. It fits itself to what this one leaves, and
 - Depends on: AppShell, Renderer
 
 ### DrawingUI (modified) · Compact
-- A slider "Exploded" in the form for a new base view and in the details of one, only while its model is an assembly. Changing the model to a part sets it back to 0. In the details it takes effect with "Apply", like everything there.
+- A slider "Exploded" in the form for a new base view and in the details of one, only while its model is an assembly. Choosing another model sets it back to 0. In the details it takes effect with "Apply", like everything there.
+- The edges that can be picked for a dimension lie where the view shows them (F88).
 - **Failure behavior:** as before, an error is shown in the form.
 - **Security:** as before.
 - Depends on: AppShell
@@ -401,9 +405,9 @@ The owner confirmed all of them on 2026-12-28.
 | B64 | Real assemblies come apart in the right order | AssemblyExploder (all other rules), AssemblySolver (axis), Session (axes, boards) | B63 | T-EXPLODE-02, T-EXPLODE-03, T-EXPLODE-04, T-EXPLODE-05, T-EXPLODE-06, T-EXPLODE-07, T-EXPLODE-08, T-EXPLODE-09, T-EXPLODE-10, T-EXPLODE-11, T-EXPLODE-12, T-EXPLODE-13, T-EXPLODE-14, T-EXPLODE-15, T-EXPLODE-16, T-EXPLODE-17, T-EXPLODE-18, T-JOINT-06, T-SESSION-50, T-SESSION-51 |
 | B65 | Working while the assembly is apart: changes, tools, names, several panes | Session (last ways kept), Renderer (picking, framing, wrong values), ViewportUI (changes, memory, names, failures) | B64 | T-SESSION-52, T-SESSION-53, T-RENDER-12, T-RENDER-13, T-RENDER-14, T-VIEW-07, T-VIEW-08, T-VIEW-09, T-VIEW-10, T-VIEW-11, T-VIEW-12, T-VIEW-13, T-E2E-30 |
 | B66 | Agents get pictures of the exploded view | Session (exploded_scene), AgentTools (render_view) | B64 | T-SESSION-54, T-TOOLS-38, T-SEAM-72 |
-| B67 | Exploded views on drawings, README and guide | DocModel, Session (parts for drawings), DrawingEngine, DrawingUI, AgentTools (edit_drawing) | B66 | T-DOC-24, T-DOC-25, T-SESSION-55, T-DRAW-08, T-DRAW-09, T-DRAWUI-03, T-DRAWUI-04, T-TOOLS-39, T-SEAM-71, T-E2E-31 |
+| B67 | Exploded views on drawings, README and guide | DocModel, Session (parts for drawings), DrawingEngine, DrawingUI, AgentTools (edit_drawing) | B66 | T-DOC-24, T-DOC-25, T-SESSION-55, T-DRAW-08, T-DRAW-09, T-DRAWUI-03, T-DRAWUI-04, T-DRAWUI-05, T-TOOLS-39, T-SEAM-71, T-E2E-31 |
 
-After every slice there is a portable build to try (D33). **Review after B64:** the owner pulls the racing drone and the keyboard apart and says whether the order reads like an assembly manual. If not, the rules are corrected before B66 and B67 rest on them. On 2026-12-29 the owner had B66 begin and has not said anything about the order yet. The pictures take over whatever is corrected later, because the ways come from AssemblyExploder alone.
+After every slice there is a portable build to try (D33), except as long as the owner wants none, which is so since 2026-12-28. So far T-E2E-29 and T-E2E-30 have run in the real window only with a debug version of the app. **Review after B64:** the owner pulls the racing drone and the keyboard apart and says whether the order reads like an assembly manual. If not, the rules are corrected before B66 and B67 rest on them. On 2026-12-29 the owner had B66 and B67 begin and has not said anything about the order yet. Pictures and drawings take over whatever is corrected later, because the ways come from AssemblyExploder alone.
 
 **Beside the 3D view of boards:** both change `scene_changes`, `ViewportPane` and `render_view`. B71 begins with what B65 leaves of them, B73 and the slices after it begin when B67 is done (D106 of that plan).
 
@@ -423,7 +427,7 @@ After every slice there is a portable build to try (D33). **Review after B64:** 
 
 ## 11. Test plan
 
-54 test cases, in the [test spec](exploded-view.tests.md): 45 unit, 6 integration, 3 e2e. By subsystem: Modeling 19, Documents 2, Session 7, Drawings 2, Rendering 4, Agent 2, Desktop 12, Cross-component 6. The commands stay those of the releases.
+55 test cases, in the [test spec](exploded-view.tests.md): 46 unit, 6 integration, 3 e2e. By subsystem: Modeling 19, Documents 2, Session 7, Drawings 2, Rendering 4, Agent 2, Desktop 13, Cross-component 6. The commands stay those of the releases.
 
 Highest-risk cases:
 - T-EXPLODE-15: in 600 random assemblies, no part lies in another one at the end.

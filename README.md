@@ -4,6 +4,8 @@ Allsmith is a CAD program for Windows in which you and an AI agent design mechan
 
 ![A drill press vise in Allsmith, assembled from eight different parts](docs/images/assembly.png)
 
+![The same vise pulled apart in the exploded view, with the slider that sets how far](docs/images/exploded.png)
+
 ![A schematic and its board side by side](docs/images/board.png)
 
 ![A simulated power supply: its voltages over time, and a regulator that gives off more heat than allowed](docs/images/simulation.png)
@@ -13,8 +15,8 @@ Allsmith is a CAD program for Windows in which you and an AI agent design mechan
 ## What it can do
 
 - **Parts:** sketches with constraints and dimensions, then extrude, revolve, sweep, loft, hole, fillet, chamfer, shell, pattern, mirror and combine. Every step stays editable. If a change breaks a later step, that step is kept and marked with the reason.
-- **Assemblies:** rigid, revolute, slider, cylindrical and planar joints, an interference check and a bill of materials.
-- **Drawings:** base, projected and section views with dimensions that follow the model, exported as PDF or DXF.
+- **Assemblies:** rigid, revolute, slider, cylindrical and planar joints, an interference check and a bill of materials. The exploded view pulls an assembly apart as far as you like, in the order in which its parts lie on each other.
+- **Drawings:** base, projected and section views with dimensions that follow the model, exported as PDF or DXF. A view can also show an assembly pulled apart.
 - **Schematics:** symbols from KiCad's library, wires, net names and several pages, with a check for mistakes such as pins that lead nowhere.
 - **Simulation:** voltages, currents and power in a circuit at rest, over time and over frequency, calculated by [ngspice](https://ngspice.sourceforge.io). Set limits, and each run says whether the circuit keeps them, also across a range of values, temperatures or tolerances. Resistors, capacitors and inductors need only their value. Most ordinary diodes and single bipolar transistors from the library begin with a generic model. Other parts, such as LEDs, Zener diodes, MOSFETs and ICs, need a few numbers from their data sheet or the manufacturer's SPICE model. Parts without a model are left out and listed, and models of switching converters often do not work.
 - **Boards:** components, tracks, vias and copper areas on 2 or 4 copper layers. A rule check runs along with every change. Allsmith can suggest places for the components and draws the remaining tracks with [Freerouting](https://github.com/freerouting/freerouting).
@@ -96,7 +98,7 @@ Before the last two, run `npm run renderer` in `apps/desktop` and `cargo build -
 | `crates` | Documents, modeling, circuits, simulation, boards, part library, routing, drawings, geometry, storage, rendering, session and agent access, one crate per component |
 | `apps/desktop` | The Tauri app: the Rust side in `src-tauri`, the React interface in `src` |
 | `tests` | Tests that span several components |
-| `docs/design` | The design of [mechanics](docs/design/cad-foundation.md), [electronics](docs/design/pcb-foundation.md) and [circuit simulation](docs/design/circuit-simulation.md) with all requirements and decisions, each component in detail, and the cases that must pass |
+| `docs/design` | The design of [mechanics](docs/design/cad-foundation.md), [electronics](docs/design/pcb-foundation.md) and [circuit simulation](docs/design/circuit-simulation.md) with all requirements and decisions, each component in detail, and the cases that must pass. After them comes the [exploded view](docs/design/exploded-view.md) |
 
 ## License
 

@@ -89,6 +89,10 @@ pub enum ViewKind {
     Base {
         model: ModelRef,
         direction: ViewDirection,
+        /// Only for an assembly: how far it is pulled apart, from 0 to 1. 0 when left out.
+        #[serde(default, skip_serializing_if = "is_put_together")]
+        #[ts(optional, as = "Option<f64>")]
+        exploded: f64,
     },
     Projected {
         parent: ViewId,
@@ -100,6 +104,11 @@ pub enum ViewKind {
         origin: Point3,
         normal: Point3,
     },
+}
+
+/// Then the field stays out of the file, so that drawings from before it do not change (A481).
+fn is_put_together(exploded: &f64) -> bool {
+    *exploded == 0.0
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]

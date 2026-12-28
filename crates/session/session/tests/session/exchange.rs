@@ -232,7 +232,7 @@ fn t_seam_06_an_export_survives_or_reports_a_dead_worker() {
     // Each drawing needs a view of its own, because one that was drawn before does not need the worker.
     let drawing = |direction| {
         let drawing = DrawingId::new();
-        let kind = ViewKind::Base { model: ModelRef::Part(part.part), direction };
+        let kind = ViewKind::Base { model: ModelRef::Part(part.part), direction, exploded: 0.0 };
         let view = DrawingView { id: ViewId::new(), name: String::new(), position: [100.0, 100.0], kind };
         let add_drawing = Command::AddDrawing { id: drawing, name: "Sheet".into(), sheet: Sheet::default() };
         rig.user(vec![add_drawing, Command::AddView { drawing, view }]).unwrap();

@@ -24,6 +24,16 @@ export const bodiesIn = (project: Project, { instances }: Assembly, loading: Loa
     });
   });
 
+/** In millimetres, between one instance and the next one. */
+const APART = 30;
+
+/** One above the other, as they are listed. The app itself looks at how they lie on each other. */
+export const wayOf = ({ instances }: Assembly, instance: string): Vec3 => [
+  0,
+  0,
+  instances.findIndex(({ id }) => id === instance) * APART,
+];
+
 /** Why boards in an assembly have no body, by the instance. */
 export const obstaclesIn = (project: Project, { instances }: Assembly): Record<string, string> =>
   Object.fromEntries(

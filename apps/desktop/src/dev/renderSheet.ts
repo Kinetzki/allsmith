@@ -1,34 +1,41 @@
 import type {
   Dimension,
+  DimensionTarget,
   DisplayUnits,
   Drawing,
   DrawingView,
   EdgeInfo,
-  Part,
+  InstanceId,
+  Project,
   RenderedDimension,
   RenderedSheet,
   RenderedView,
+  Transform,
   ViewAxes,
+  ViewKind,
 } from "../shared/contract";
-import { dot, type Vec2, type Vec3 } from "../shared/geometry/vector";
+import { add, dot, scale, type Vec2, type Vec3 } from "../shared/geometry/vector";
 import { formatLength } from "../shared/units/length";
-import { solidsOf } from "./solids";
+import { bodiesIn, wayOf } from "./assemblyBodies";
+import { type Solid, solidsOf } from "./solids";
 
 const FROM_TOP: ViewAxes = { right: [1, 0, 0], up: [0, 1, 0] };
 /** What first angle puts to the right of a top view: the model seen from its left. */
 const FROM_LEFT: ViewAxes = { right: [0, 0, 1], up: [0, 1, 0] };
 
-/** Draws parts as wireframes from above or from the left, which is all the demo needs. */
-export function renderSheet(drawing: Drawing, parts: Part[], units: DisplayUnits): RenderedSheet {
+type Loading = ReadonlySet<string>;
+
+/** Draws models as wireframes from above or from the left, which is all the demo needs. */
+export function renderSheet(drawing: Drawing, project: Project, loading: Loading): RenderedSheet {
   return {
     sheet: drawing.sheet,
-    units,
+    units: project.units,
     title_block: drawing.title_block,
-    views: drawing.views.map((view) => renderView(drawing, view, parts, units)),
+    views: drawing.views.map((view) => renderView(drawing, view, project, loading)),
   };
 }
 
-function renderView(drawing: Drawing, view: DrawingView, parts: Part[], units: DisplayUnits): RenderedView {
+function renderView(drawing: Drawing, view: DrawingView, project: Project, loading: Loading): RenderedView {
   const { id, name, kind } = view;
   const position = drawnAt(drawing, view);
   const base = baseOf(drawing, view);
@@ -37,30 +44,25 @@ function renderView(drawing: Drawing, view: DrawingView, parts: Part[], units: D
   }
   const axes = kind.type === "base" ? FROM_TOP : FROM_LEFT;
   const failed = (reason: string): RenderedView => ({ id, name, position, axes, outcome: { type: "failed", reason } });
-  const { model } = base.kind;
-  const part = model.type === "part" && parts.find((candidate) => candidate.id === model.id);
-  if (!part) return failed("the part it shows was deleted");
+  const { model, exploded = 0 } = base.kind;
+  const shown = shownBy(base.kind, project, loading);
+  if (!shown) return failed(`the ${model.type} it shows was deleted`);
+  const { lines, placements } = shown;
+  if (lines.length === 0) return failed(`the ${model.type} has no solid yet`);
 
-  const project = (point: Vec3): Vec2 => [dot(point, axes.right), dot(point, axes.up)];
-  const { scale } = drawing.sheet;
-  const lines = solidsOf(part).flatMap(({ topology, edges, edgePoints }) =>
-    edges.map(({ start, count }, index) => ({
-      edge: topology.edges[index] as EdgeInfo,
-      points: Array.from({ length: count }, (_, step) => {
-        const at = (start + step) * 3;
-        return project(edgePoints.slice(at, at + 3) as Vec3);
-      }),
-    })),
-  );
-  if (lines.length === 0) return failed("the part has no solid yet");
+  const flat = (point: Vec3): Vec2 => [dot(point, axes.right), dot(point, axes.up)];
+  const { scale: paperScale } = drawing.sheet;
   const middle = (axis: 0 | 1) => {
-    const values = lines.flatMap(({ points }) => points.map((point) => point[axis]));
+    const values = lines.flatMap(({ points }) => points.map((point) => flat(point)[axis]));
     return (Math.min(...values) + Math.max(...values)) / 2;
   };
-  const origin: Vec2 = [position[0] - middle(0) * scale, position[1] - middle(1) * scale];
-  const onPaper = ([x, y]: Vec2): Vec2 => [origin[0] + x * scale, origin[1] + y * scale];
-  const isRound = ({ edge }: (typeof lines)[number]) => edge.curve === "circle";
-  const drawn = (which: typeof lines) => which.map(({ points }) => points.map(onPaper));
+  const origin: Vec2 = [position[0] - middle(0) * paperScale, position[1] - middle(1) * paperScale];
+  const toPaper = (point: Vec3): Vec2 => {
+    const [x, y] = flat(point);
+    return [origin[0] + x * paperScale, origin[1] + y * paperScale];
+  };
+  const isRound = ({ edge }: Line) => edge.curve === "circle";
+  const drawn = (which: Line[]) => which.map(({ points }) => points.map(toPaper));
   return {
     id,
     name,
@@ -69,6 +71,7 @@ function renderView(drawing: Drawing, view: DrawingView, parts: Part[], units: D
     outcome: {
       type: "drawn",
       model_origin: origin,
+      placements,
       visible: drawn(kind.type === "base" ? lines : lines.filter((line) => !isRound(line))),
       hidden: drawn(kind.type === "base" ? [] : lines.filter(isRound)),
       cut_faces: [],
@@ -78,16 +81,63 @@ function renderView(drawing: Drawing, view: DrawingView, parts: Part[], units: D
         .map((dimension) =>
           renderDimension(dimension, {
             centre: position,
-            edges: lines.map(({ edge }) => edge),
-            toPaper: (point) => onPaper(project(point)),
-            scale,
-            units,
+            lines,
+            isExploded: exploded > 0,
+            toPaper,
+            scale: paperScale,
+            units: project.units,
           }),
         ),
       cutting_lines: [],
     },
   };
 }
+
+interface Line {
+  instance: InstanceId | null;
+  /** Where the view shows it. */
+  edge: EdgeInfo;
+  points: Vec3[];
+}
+
+interface Shown {
+  lines: Line[];
+  placements: Record<InstanceId, Transform>;
+}
+
+/** What a base view shows, where it shows it. Undefined when the model is gone. */
+function shownBy(
+  { model, exploded = 0 }: Extract<ViewKind, { type: "base" }>,
+  project: Project,
+  loading: Loading,
+): Shown | undefined {
+  if (model.type === "part") {
+    const part = project.parts.find(({ id }) => id === model.id);
+    return part && { lines: solidsOf(part).flatMap((solid) => linesOf(solid, null, [0, 0, 0])), placements: {} };
+  }
+  const assembly = project.assemblies.find(({ id }) => id === model.id);
+  if (!assembly) return undefined;
+  const bodies = bodiesIn(project, assembly, loading).map(({ instance, solid, placement }) => {
+    const translation = add(placement.translation, scale(wayOf(assembly, instance), exploded));
+    return { instance, solid, placement: { ...placement, translation } };
+  });
+  return {
+    lines: bodies.flatMap(({ solid, instance, placement }) => linesOf(solid, instance, placement.translation)),
+    placements: Object.fromEntries(bodies.map(({ instance, placement }) => [instance, placement])),
+  };
+}
+
+/** Turned instances are drawn as if they were not. */
+const linesOf = ({ topology, edges, edgePoints }: Solid, instance: InstanceId | null, place: Vec3): Line[] =>
+  edges.map(({ start, count }, index) => {
+    const edge = topology.edges[index] as EdgeInfo;
+    const points = Array.from({ length: count }, (_, step) => {
+      const at = (start + step) * 3;
+      return add(edgePoints.slice(at, at + 3) as Vec3, place);
+    });
+    const [from, to, origin] = [add(edge.start, place), add(edge.end, place), add(edge.origin, place)];
+    return { instance, edge: { ...edge, start: from, end: to, origin }, points };
+  });
 
 /** Projected views lie in line with their parent, whatever their stored position says. */
 export function drawnAt(drawing: Drawing, { position, kind }: DrawingView): Vec2 {
@@ -105,25 +155,32 @@ const baseOf = (drawing: Drawing, view: DrawingView | undefined): DrawingView | 
 
 interface Measured {
   centre: Vec2;
-  edges: EdgeInfo[];
+  lines: Line[];
+  isExploded: boolean;
   toPaper(point: Vec3): Vec2;
   scale: number;
   units: DisplayUnits;
 }
 
-function renderDimension({ id, kind, text_at }: Dimension, { centre, edges, toPaper, scale, units }: Measured): RenderedDimension {
+const APART = "this view shows the parts pulled apart; a view that is not exploded shows the distance between them";
+
+function renderDimension({ id, kind, text_at }: Dimension, measured: Measured): RenderedDimension {
+  const { centre, lines, isExploded, toPaper, scale, units } = measured;
   const at: Vec2 = [centre[0] + text_at[0], centre[1] + text_at[1]];
-  const find = (name: string) => edges.find(({ reference }) => reference.name === name);
-  const dangling: RenderedDimension = { id, text_at: at, outcome: { type: "dangling", reason: "the edge it measures is gone" } };
+  const find = ({ instance, shape }: DimensionTarget) =>
+    lines.find((line) => line.instance === instance && line.edge.reference.name === shape.name)?.edge;
+  const dangling = (reason: string): RenderedDimension => ({ id, text_at: at, outcome: { type: "dangling", reason } });
+  const isGone = dangling("the edge it measures is gone");
   if (kind.type === "radial" || kind.type === "diameter") {
-    const edge = find(kind.edge.shape.name);
-    if (!edge?.radius) return dangling;
+    const edge = find(kind.edge);
+    if (!edge?.radius) return isGone;
     const value = kind.type === "radial" ? edge.radius : edge.radius * 2;
     const text = `${kind.type === "radial" ? "R" : "⌀"}${formatLength(value, units)}`;
     return { id, text_at: at, outcome: { type: "value", value, text, lines: [[toPaper(edge.origin), at]], arrows: [] } };
   }
-  const [a, b] = [find(kind.a.shape.name), kind.b ? find(kind.b.shape.name) : undefined];
-  if (!a || (kind.b && !b)) return dangling;
+  const [a, b] = [find(kind.a), kind.b ? find(kind.b) : undefined];
+  if (!a || (kind.b && !b)) return isGone;
+  if (isExploded && kind.type === "linear" && kind.b && kind.a.instance !== kind.b.instance) return dangling(APART);
   const [start, end] = b ? [toPaper(a.origin), toPaper(b.origin)] : [toPaper(a.start), toPaper(a.end)];
   const value = Math.hypot(end[0] - start[0], end[1] - start[1]) / scale;
   const isLevel = Math.abs(end[0] - start[0]) >= Math.abs(end[1] - start[1]);

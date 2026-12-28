@@ -10,7 +10,8 @@ use std::{
 };
 
 use allsmith_doc_model::{
-    AssemblyId, Command, FeatureKind, Instance, InstanceId, Member, ModelRef, PartId, ShapeKind, ShapeRef, Transform,
+    AssemblyId, BodyOperation, Command, DrawingId, DrawingView, FeatureKind, Instance, InstanceId, Member, ModelRef,
+    PartId, PlaneRef, ShapeKind, ShapeRef, Sheet, Transform, ViewDirection, ViewId, ViewKind,
 };
 use allsmith_electronics_model::{
     Angle, Board, ComponentModel, Footprint, FootprintId, Length, Ratio, Side,
@@ -22,8 +23,9 @@ use allsmith_kicad_format::testing::kicad;
 use allsmith_part_library::KicadShapes;
 use allsmith_session::{
     Actor, ExportFormat, ExportRequest, ExportTarget, HostMode, Session, SessionEvent,
-    testing::samples::{BoxPart, box_part, electronics},
+    testing::samples::{BoxPart, box_part, electronics, extrude, sketch},
 };
+use allsmith_sheet_model::ViewOutcome;
 use serde_json::{Value, json};
 
 use crate::support::{agent::Agent, *};
@@ -68,17 +70,16 @@ struct ShapeFiles {
     names: Vec<String>,
 }
 
-/// Blocks of 2 by 1 mm, each this many millimetres high, as the real kernel writes them.
-fn blocks(heights: &[f64]) -> ShapeFiles {
+/// As the real kernel writes them.
+fn shape_files(parts: impl IntoIterator<Item = (String, BoxPart)>) -> ShapeFiles {
     let [workshop, folder] = [(); 2].map(|()| tempfile::tempdir().unwrap());
     let session = open(workshop.path(), HostMode::App);
-    let names = heights.iter().map(|height| {
-        let name = format!("Block{height}.step");
-        let block = box_part("Block", [2.0, 1.0, *height]);
-        user(&session, block.commands).unwrap();
+    let names = parts.into_iter().map(|(name, part)| {
+        let name = format!("{name}.step");
+        user(&session, part.commands).unwrap();
         let request = ExportRequest {
             actor: Actor::User,
-            target: ExportTarget::Model(ModelRef::Part(block.part)),
+            target: ExportTarget::Model(ModelRef::Part(part.part)),
             format: ExportFormat::Step,
             path: folder.path().join(&name),
             overwrite: false,
@@ -89,6 +90,20 @@ fn blocks(heights: &[f64]) -> ShapeFiles {
     });
     let names = names.collect();
     ShapeFiles { folder, names }
+}
+
+/// Blocks of 2 by 1 mm, each this many millimetres high.
+fn blocks(heights: &[f64]) -> ShapeFiles {
+    shape_files(heights.iter().map(|height| (format!("Block{height}"), box_part("Block", [2.0, 1.0, *height]))))
+}
+
+/// A step of 2 by 1 mm that is 1 mm high, with a post of half a millimetre at its left end that reaches 3 mm.
+fn step_with_post() -> ShapeFiles {
+    let mut step = box_part("Step", [2.0, 1.0, 1.0]);
+    let outline = sketch(PlaneRef::Xy { offset: 0.0 }, 0.5, 1.0);
+    let post = extrude(outline.id, 3.0, BodyOperation::Join { target: None });
+    step.commands.extend([outline, post].map(|feature| Command::AddFeature { part: step.part, feature, after: None }));
+    shape_files([("Step".to_owned(), step)])
 }
 
 fn kicad_files() -> Vec<String> {
@@ -156,6 +171,79 @@ fn t_seam_37_plate_and_shapes_are_shown_and_measured() {
     for (body, at) in shown.iter().zip(at) {
         assert!((body.transform[12] - at.mm()[0] as f32).abs() < 1e-3 && (body.transform[14] - 1.65).abs() < 1e-3);
         assert_eq!(body.shape.mesh().faces.len(), 6);
+    }
+}
+
+#[test]
+fn t_seam_71_an_exploded_view_shows_each_part_as_far_from_its_place_as_its_way_says() {
+    let (folder, files) = (tempfile::tempdir().unwrap(), step_with_post());
+    let library = KicadShapes::from_folder(files.folder.path().to_owned());
+    let session = open_with(folder.path(), HostMode::App, Arc::new(real_kernel()), library);
+    let mut sample = Sample::new().with("R", &["R1"]);
+    with_shapes(&mut sample, &files.names);
+    let board = sample.board();
+    let [x, y] = board.placements[0].at.mm();
+    // The cover hangs over the low end of the step, beside the post. A box around the step would reach into it.
+    let (floor, cover) = (box_part("Floor", [60.0, 40.0, 2.0]), box_part("Cover", [1.0, 0.8, 0.5]));
+    let [on_floor, on_board, on_cover] = [(); 3].map(|()| InstanceId::new());
+    let (assembly, drawing) = (AssemblyId::new(), DrawingId::new());
+    let put = |id, member, translation| {
+        let placement = Transform { translation, ..Transform::IDENTITY };
+        let instance = Instance { id, name: String::new(), member, grounded: id == on_floor, placement };
+        Command::AddInstance { assembly, instance }
+    };
+    let (model, direction) = (ModelRef::Assembly(assembly), ViewDirection::Front);
+    let kind = ViewKind::Base { model, direction, exploded: 0.5 };
+    let view = DrawingView { id: ViewId::new(), name: String::new(), position: [200.0, 150.0], kind };
+    let mut commands = [floor.commands.clone(), cover.commands.clone()].concat();
+    let instances = [
+        put(on_floor, floor.part.into(), [-5.0, -5.0, -2.0]),
+        put(on_board, board.id.into(), [0.0; 3]),
+        put(on_cover, cover.part.into(), [x + 0.8, y + 0.1, 2.85]),
+    ];
+    commands.extend(electronics(&sample, board));
+    commands.push(Command::AddAssembly { id: assembly, name: "Lamp".into() });
+    commands.extend(instances);
+    commands.push(Command::AddDrawing { id: drawing, name: "Lamp".into(), sheet: Sheet::default() });
+    commands.push(Command::AddView { drawing, view });
+    user(&session, commands).unwrap();
+    let is_loaded = || session.view().boxed_components(assembly).unwrap().is_empty();
+    wait_until("loading the shape", Duration::from_secs(20), is_loaded);
+    let step = &session.view().assembly_scene(assembly).unwrap()[2];
+    assert!(step.shape.mesh().faces.len() > 6, "it is no box");
+
+    let ways = session.view().ways_apart(assembly).unwrap();
+    for (instance, expected) in [(on_floor, 0.0), (on_board, 3.0), (on_cover, 7.8)] {
+        assert!((ways[&instance][2] - expected).abs() < 0.12, "clear of the box around the step: {ways:?}");
+    }
+    let sheet = session.view().render_drawing(drawing).unwrap();
+    let ViewOutcome::Drawn { model_origin: [left, low], placements, visible, .. } = &sheet.views[0].outcome else {
+        panic!("{sheet:?}")
+    };
+    let pdf = ExportRequest {
+        actor: Actor::User,
+        target: ExportTarget::Drawing(drawing),
+        format: ExportFormat::Pdf,
+        path: folder.path().join("lamp.pdf"),
+        overwrite: false,
+        despite_problems: false,
+    };
+    let page = pdf_reader::read(&fs::read(session.export(pdf).unwrap().path).unwrap());
+    let printed: Vec<_> = page.strokes.into_iter().map(|stroke| stroke.points).collect();
+    // The lower edge of each part and the upper one of the box, as they lie in the assembly.
+    for (instance, from, to, height) in [
+        (on_floor, -5.0, 55.0, -2.0),
+        (on_board, 0.0, 50.0, 0.0),
+        (on_board, x, x + 2.0, 4.65),
+        (on_cover, x + 0.8, x + 1.8, 2.85),
+    ] {
+        let gone = ways[&instance][2] * 0.5;
+        let at = |gone: f64| [from, to].map(|across| [left + across, low + height + gone]);
+        assert!(has_line(visible, at(gone)) && has_line(&printed, at(gone)), "{height}, gone {gone}: {visible:?}");
+        assert!(gone == 0.0 || !has_line(&printed, at(0.0)), "nothing is left at {height}");
+        let place = placements[&instance].translation[2];
+        let before = session.snapshot().assemblies[&assembly].placements[&instance].translation[2];
+        assert_near(place, before + gone);
     }
 }
 

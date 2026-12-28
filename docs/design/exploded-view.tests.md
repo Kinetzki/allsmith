@@ -34,8 +34,8 @@ Companion to [exploded-view.md](exploded-view.md). One row per rule, numbered on
 ## DocModel
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-DOC-24 | drawings saved by version 0.3.0 | opened and saved again | no view is exploded, and the files are the same to the letter | views of a part, of an assembly and of a board; views that come from them | unit | R57, D19, A481 |
-| T-DOC-25 | a base view with `exploded` | checked, written and read again | it is kept for an assembly, everything else is refused, naming `kind.exploded` | 0.4; 1; 0, which is left out of the file; refused: -0.01; 1.01; NaN; 0.4 for a part or a board | unit | R57, A476, A480 |
+| T-DOC-24 | drawings saved by version 0.3.0 | opened and saved again | no view is exploded, and the files are the same to the letter | views of a part and of an assembly with a board; views that come from them; a distance between two parts | unit | R57, D19, A481 |
+| T-DOC-25 | a base view with `exploded` | checked, written and read again | it is kept for an assembly, everything else is refused, naming `kind.exploded` | 0.4; 1; 0, which is left out of the file; refused, in a command and in a file: -0.01; 1.01; NaN; 0.4 for a part | unit | R57, A476, A480 |
 
 ## Session
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -46,12 +46,12 @@ Companion to [exploded-view.md](exploded-view.md). One row per rule, numbered on
 | T-SESSION-52 | ways that have been worked out | asked for again | they are only worked out anew when meshes, places, joints or what is grounded have changed | the same version; a change to a drawing; another assembly in between; a joint's value: new ones; a part's shape: new ones; a part that stays where it is but is not grounded any more: new ones; two ask at once: worked out once | unit | R54, Q26 |
 | T-SESSION-53 | an assembly whose ways take long to work out | somebody changes the project meanwhile | the change is done at once, and the answer holds for the version that was asked; asking has changed neither documents nor revision, undo stack or the mark for unsaved changes | the user; an agent; undo | unit | R55, D86, Q26 |
 | T-SESSION-54 | an assembly with a board | its bodies are asked for at a share | each is at its place plus that share of its instance's way | 0: the same as put together, without ways being worked out for it; 0.5; 1; the board stands upright; the assembly has changed since: bodies and ways of the version that was asked; -0.1, 1.1 and NaN: INVALID_ARGS; an assembly that is gone: NOT_FOUND; a script that is out of time: CANCELLED, for the ways alone, too | unit | R56, A480 |
-| T-SESSION-55 | a drawing with an exploded view of an assembly | the drawing, interference, bill of materials, STEP and STL are asked for | only the view has the parts apart, all others are as without it | 0.5; 1; a second view of the same assembly that is put together | unit | R55, R57, A478 |
+| T-SESSION-55 | a drawing with an exploded view of an assembly | the drawing, interference, bill of materials, STEP and STL are asked for | only the view has the parts apart, all others are as without it | 0.5; 1; a second view of the same assembly that is put together; the assembly has changed since: the parts and ways of the version that was asked; an assembly that is gone: the view says so; a script that is out of time: CANCELLED | unit | R55, R57, A478 |
 
 ## DrawingEngine
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-DRAW-08 | a base view with `exploded` 0.5 | rendered, with the views that come from it | all of them show the parts at 0.5 | projected; isometric; a section cuts the parts where they are drawn; without `exploded`: as before | unit | R57, A476, A477 |
+| T-DRAW-08 | a base view with `exploded` 0.5 | rendered, with the views that come from it | all of them show the parts at 0.5, and say where they show each instance | projected; isometric; a section cuts the parts where they are drawn; a board has one place for all its components; without `exploded`: as before | unit | R57, A476, A477 |
 | T-DRAW-09 | dimensions in an exploded view | rendered | sizes within one part and all angles are as before; a distance between two parts has no number and says why | length, radius and diameter in one part; an angle between two parts; two parts that move alike; `exploded` 0: as before | unit | D94, A66 |
 
 ## Renderer
@@ -90,7 +90,8 @@ Companion to [exploded-view.md](exploded-view.md). One row per rule, numbered on
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
 | T-DRAWUI-03 | an assembly and the form for a view of it | "Exploded" is set to 40 % and confirmed | the command carries 0.4 | a new view; the details of an existing one, with "Apply"; an error is shown in the form; not touched: 0 | unit | R57, D87 |
-| T-DRAWUI-04 | the form for a new view | another model is chosen | "Exploded" is there only for an assembly, and begins at 0 each time | a part; a board; back to an assembly | unit | A476 |
+| T-DRAWUI-04 | the form for a new view | another model is chosen | "Exploded" is there only for an assembly, and begins at 0 each time | a part; another assembly; back to the first one; the details of an existing view | unit | A476 |
+| T-DRAWUI-05 | a sheet with an exploded view of an assembly, and the tool Dimension | an edge is picked | it lies on the drawn line, not where the part stands in the assembly | a view that comes from it; not exploded: as before; an instance without a body has no edges | unit | R57, D12 |
 
 ## Cross-component
 | ID | Seam / flow | Given | When | Then | Level | Covers |
@@ -114,7 +115,7 @@ Which tests cover which requirement, without the `T-` in front.
 | R54 |  |  | SESSION-52 |  | RENDER-12 |  | SHELL-26, VIEW-07 | E2E-30 |
 | R55 |  |  | SESSION-53, 55 |  |  |  |  | E2E-29, 31 |
 | R56 |  |  | SESSION-54 |  |  | TOOLS-38 |  | SEAM-72, E2E-31 |
-| R57 |  | DOC-24, 25 | SESSION-55 | DRAW-08 |  | TOOLS-39 | DRAWUI-03 | SEAM-71, E2E-31 |
+| R57 |  | DOC-24, 25 | SESSION-55 | DRAW-08 |  | TOOLS-39 | DRAWUI-03, 05 | SEAM-71, E2E-31 |
 | R58 |  |  |  |  |  |  | VIEW-09 |  |
 | R59 |  |  |  |  | RENDER-12 |  | VIEW-13 | E2E-30 |
 | Q25 |  |  |  |  | RENDER-14 |  | VIEW-06 |  |

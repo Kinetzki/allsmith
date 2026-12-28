@@ -7,7 +7,7 @@ import { memberId } from "../../shared/model/members";
 import { useSession } from "../../shared/state/session";
 import { useStore } from "../../shared/state/store";
 import { loadTopology, topology } from "../../shared/state/topology";
-import { axesOf, originOf } from "./model/axes";
+import { axesOf, originOf, placementsOf } from "./model/axes";
 import { shownMembers, type ViewEdge, viewEdges } from "./model/edges";
 import { subjectOf } from "./model/subjects";
 
@@ -33,10 +33,9 @@ export function useViewGeometry(
       const subject = subjectOf(drawing, id);
       if (!subject) return [];
       const { model, section } = subject;
-      const state = model.type === "assembly" ? snapshot.assemblies[model.id] : undefined;
-      return [{ id, section, members: shownMembers(model, snapshot.project, state) }];
+      return [{ id, section, members: shownMembers(model, snapshot.project, placementsOf(sheet, id)) }];
     });
-  }, [drawing, snapshot, isNeeded]);
+  }, [drawing, snapshot, sheet, isNeeded]);
 
   const shown = new Map(subjects.flatMap(({ members }) => members.map(({ member }) => [memberId(member), member] as const)));
   const wanted = [...shown.keys()].sort().join(" ");
