@@ -2,8 +2,9 @@
 
 Usage: <output.json> <board.kicad_pcb>...
 
-Beside each board lie what factory.py has written, "ours.zip", and in "shift.json" what leads from our coordinates to
-those on KiCad's sheet, with y pointing up. In the folder "bare" areas are empty, so there all copper has to be the same.
+Beside each board lie what factory.py has written, "ours.zip", what allsmith writes for JLCPCB in "order.zip", and in
+"shift.json" what leads from our coordinates to those on KiCad's sheet, with y pointing up. In the folder "bare" areas
+are empty, so there all copper has to be the same.
 The output lists what differs on each board.
 """
 
@@ -67,6 +68,9 @@ def holes(text):
             if found[2]:
                 tools[found[1]] = float(found[2]), purpose
             tool = tools.get(found[1])
+        elif found := re.match(r"^X(-?[\d.]+)Y(-?[\d.]+)G85X(-?[\d.]+)Y(-?[\d.]+)$", line):
+            ends = [float(number) * 1e6 for number in found.groups()]
+            yield tool, sorted([tuple(ends[:2]), tuple(ends[2:])])
         elif found := re.match(r"^(G0[01])?X(-?[\d.]+)Y(-?[\d.]+)$", line):
             place = float(found[2]) * 1e6, float(found[3]) * 1e6
             if found[1] == "G00":
@@ -108,12 +112,26 @@ def compare_lists(ours, theirs, shift, board):
     yield from (f"bill of materials: {name} does not belong there" for name in listed - wanted)
 
 
-def packages(folder):
+def compare_orders(ours, theirs, shift):
+    """JLCPCB knows the layers by the endings, and wants a slot as one line with a G85."""
+    pictures = lambda files: ((re.search(r"%TF\.FileFunction,([^*]+)", text), name) for name, text in files.items())
+    endings = lambda files: {what[1]: name.rpartition(".")[2] for what, name in pictures(files) if what}
+    mine, other = endings(ours), endings(theirs)
+    for what in sorted(mine.keys() | other.keys()):
+        if mine.get(what) != other.get(what):
+            yield f"{what}: {mine.get(what)} instead of {other.get(what)}"
+    for name in ("PTH.drl", "NPTH.drl"):
+        yield from compare_holes(name, ours[name], theirs[name], shift)
+        if (slots := ours[name].count("G85")) != (wanted := theirs[name].count("G85")):
+            yield f"{name}: {slots} slots instead of {wanted}"
+
+
+def packages(folder, ours="ours.zip", theirs="kicad"):
     """Files by the end of their names, because each program puts the name of the board in front in its own way."""
     short = lambda name: name if name.endswith(".gbr") else re.split(r"[-/]", name)[-1]
-    with zipfile.ZipFile(folder / "ours.zip") as archive:
+    with zipfile.ZipFile(folder / ours) as archive:
         ours = {short(name): archive.read(name).decode() for name in archive.namelist()}
-    theirs = {short(path.name): path.read_text(encoding="utf-8") for path in (folder / "kicad").iterdir()}
+    theirs = {short(path.name): path.read_text(encoding="utf-8") for path in (folder / theirs).iterdir()}
     return ours, theirs
 
 
@@ -124,7 +142,8 @@ def compared(board):
     found += compare_pictures(*packages(board.parent / "bare"), shift, False)
     for name in ("PTH.drl", "NPTH.drl"):
         found += compare_holes(name, ours[name], theirs[name], shift)
-    return {"pictures": found, "lists": [*compare_lists(ours, theirs, shift, board)]}
+    order = [*compare_orders(*packages(board.parent, "order.zip", "order"), shift)]
+    return {"pictures": found, "lists": [*compare_lists(ours, theirs, shift, board)], "order": order}
 
 
 if __name__ == "__main__":

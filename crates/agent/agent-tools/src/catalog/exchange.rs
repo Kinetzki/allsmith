@@ -59,8 +59,16 @@ Format kicad writes a circuit and its board, whichever of them you name, as a pr
 folder, after which its files are called. The reply lists as `left_out` what KiCad has no place for. A folder with \
 files that allsmith did not write is never replaced.
 
-BOARD_HAS_PROBLEMS: a board or its schematic with errors gives no factory files. Correct them, get_problems lists \
-all. Set `despite_problems` only when the user wants the files anyway.
+Format jlcpcb writes a board for JLCPCB, which also solders the parts. `path` names its new folder, with gerbers.zip \
+for the board, bom.csv with the parts to buy and cpl.csv with their places. The user uploads them. Give components \
+JLCPCB's order number in the field `LCSC Part #`, such as C25804. The reply lists those without one as \
+`without_number`. JLCPCB draws many parts turned against their footprints. The usual turns are allowed for, but some \
+are wrong. So tell the user to check in JLCPCB's preview, before paying, that each part lies on its pads, with pin 1 \
+and plus at their marks. The field `JLCPCB turn` corrects a component: 0, 90, 180 or 270 degrees counterclockwise, \
+instead of 270 for most chips, 180 for most SOT packages and 0 for the rest.
+
+BOARD_HAS_PROBLEMS: a board or its schematic with errors gives no files for making it. Correct them, get_problems \
+lists all. Set `despite_problems` only when the user wants the files anyway.
 
 Example: export_file {item: {type: \"part\", id: \"<uuid>\"}, format: \"step\", path: \"exports/bracket.step\"}";
 
@@ -116,7 +124,7 @@ struct ExportFile {
     path: String,
     #[serde(default)]
     overwrite: bool,
-    /// For fabrication.
+    /// For fabrication and jlcpcb.
     #[serde(default)]
     despite_problems: bool,
     /// For csv.
@@ -212,6 +220,9 @@ fn export_file(tools: &AgentTools, arguments: ExportFile) -> Outcome<ToolOutput>
     }
     if !written.left_out.is_empty() {
         value["left_out"] = pages::first_of(&written.left_out)?;
+    }
+    if !written.without_number.is_empty() {
+        value["without_number"] = pages::first_of(&written.without_number)?;
     }
     Ok(ToolOutput::Json { value })
 }

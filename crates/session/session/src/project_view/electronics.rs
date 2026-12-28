@@ -35,6 +35,11 @@ impl<'a> ProjectView<'a> {
         self.model().board_to_make(board, false).map(drop)
     }
 
+    /// The same for the files for JLCPCB, which a component can keep back, too (A534).
+    pub fn check_files_for_jlcpcb(&self, board: BoardId, despite_problems: bool) -> Result<(), SessionError> {
+        self.model().for_jlcpcb(board, despite_problems).map(drop)
+    }
+
     /// Of the library and of the project itself.
     pub fn electronic_parts(&self) -> ElectronicParts<'a> {
         ElectronicParts::new(&self.model().project, &*self.session.library)

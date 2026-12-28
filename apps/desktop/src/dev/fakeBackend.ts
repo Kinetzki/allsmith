@@ -144,7 +144,7 @@ export class FakeBackend extends FakeSession {
   }
 
   private export(target: ExportTarget, format: ExportFormat, despiteProblems: boolean): Exported {
-    if (format === "fabrication") this.checkCanBeMade(target, despiteProblems);
+    if (format === "fabrication" || format === "jlcpcb") this.checkCanBeMade(target, despiteProblems);
     return exportedInto(FOLDER, this, target, format);
   }
 

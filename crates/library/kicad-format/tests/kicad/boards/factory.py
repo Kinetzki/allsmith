@@ -3,8 +3,8 @@
 Usage: factory.py <output.json> <board.kicad_pcb>...
 
 Saves each board again with its areas filled anew, and once more in the folder "bare" beside it with areas that are
-empty. What KiCad writes goes into a folder "kicad" beside each of the two. The output says where the first footprint of
-each board lies on its sheet.
+empty. What KiCad writes goes into a folder "kicad" beside each of the two, and with the endings and slots that JLCPCB
+expects into a folder "order". The output says where the first footprint of each board lies on its sheet.
 """
 
 import json
@@ -59,6 +59,9 @@ def write(path):
     export(path, "drill", "--excellon-separate-th", "--excellon-oval-format", "route", "-o", target)
     export(path, "pos", "--format", "csv", "--units", "mm", "--exclude-dnp", "-o", target / "positions.csv")
     export(bare, "gerbers", "--no-protel-ext", "--layers", copper, "-o", bare.parent / "kicad")
+    order = path.parent / "order"
+    export(path, "gerbers", "--layers", f"{copper},{OTHER_LAYERS}", "-o", order)
+    export(path, "drill", "--excellon-separate-th", "--excellon-oval-format", "alternate", "-o", order)
     first = board.GetFootprints()[0].GetPosition()
     return [first.x, first.y]
 

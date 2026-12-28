@@ -17,12 +17,21 @@ struct Tool {
     is_for_components: bool,
 }
 
+/// How a slot is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Slots {
+    /// The tool goes down at one end and moves to the other.
+    Routed,
+    /// As one line to drill, which KiCad calls the alternate form.
+    Drilled,
+}
+
 /// Where the middle of each tool starts and ends. At a round hole both are the same.
 type Holes = BTreeMap<Tool, Vec<[Point; 2]>>;
 
 /// One file for plated holes, one for others, and one for each further pair of layers that vias join. The first two
 /// are there even without holes, so that nobody has to ask for them.
-pub fn files(board: &Board, footprints: &[&PlacedFootprint]) -> Vec<File> {
+pub fn files(board: &Board, footprints: &[&PlacedFootprint], slots: Slots) -> Vec<File> {
     let mut plated = Holes::new();
     let mut unplated = Holes::new();
     let mut between: BTreeMap<[CopperLayer; 2], Holes> = BTreeMap::new();
@@ -42,13 +51,13 @@ pub fn files(board: &Board, footprints: &[&PlacedFootprint]) -> Vec<File> {
     }
     let count = board.copper_layers;
     let through = [
-        file("PTH", &format!("Plated,1,{count},PTH"), "Plated,PTH", plated),
-        file("NPTH", &format!("NonPlated,1,{count},NPTH"), "NonPlated,NPTH", unplated),
+        file("PTH", &format!("Plated,1,{count},PTH"), "Plated,PTH", plated, slots),
+        file("NPTH", &format!("NonPlated,1,{count},NPTH"), "NonPlated,NPTH", unplated, slots),
     ];
     let others = between.into_iter().map(|(ends, holes)| {
         let [from, to] = ends.map(|end| CopperLayer::stack(count).take_while(|layer| *layer < end).count() + 1);
         let kind = if ends.iter().any(|end| end.side().is_some()) { "Blind" } else { "Buried" };
-        file(&ends.map(name).join("-"), &format!("Plated,{from},{to},{kind}"), "Plated,Buried", holes)
+        file(&ends.map(name).join("-"), &format!("Plated,{from},{to},{kind}"), "Plated,Buried", holes, slots)
     });
     through.into_iter().chain(others).collect()
 }
@@ -63,7 +72,7 @@ fn name(layer: CopperLayer) -> String {
 }
 
 /// `content` and `plating` as the attributes for them say it.
-fn file(name: &str, content: &str, plating: &str, mut holes: Holes) -> File {
+fn file(name: &str, content: &str, plating: &str, mut holes: Holes, slots: Slots) -> File {
     let version = env!("CARGO_PKG_VERSION");
     let mut text = format!(
         "M48\n\
@@ -88,7 +97,7 @@ fn file(name: &str, content: &str, plating: &str, mut holes: Holes) -> File {
     }
     for (holes, number) in holes.values().zip(1..) {
         let ways = holes.iter().filter(|way| !is_round(way));
-        let ways: String = ways.map(|[from, to]| routed(*from, *to)).collect();
+        let ways: String = ways.map(|[from, to]| slots.cut(*from, *to)).collect();
         choose_and_drill(&mut text, number, &ways);
     }
     text.push_str("M30\n");
@@ -101,9 +110,14 @@ fn choose_and_drill(text: &mut String, tool: usize, holes: &str) {
     }
 }
 
-/// The tool goes down at one end and moves to the other.
-fn routed(from: Point, to: Point) -> String {
-    format!("G00{}\nM15\nG01{}\nM16\nG05\n", place(from), place(to))
+impl Slots {
+    fn cut(self, from: Point, to: Point) -> String {
+        let [from, to] = [from, to].map(place);
+        match self {
+            Self::Routed => format!("G00{from}\nM15\nG01{to}\nM16\nG05\n"),
+            Self::Drilled => format!("{from}G85{to}\nG05\n"),
+        }
+    }
 }
 
 fn place(point: Point) -> String {

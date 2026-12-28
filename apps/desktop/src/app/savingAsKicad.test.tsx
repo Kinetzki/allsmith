@@ -80,7 +80,7 @@ describe("T-PANEL-10 a circuit and a board for others", () => {
   it("T-PANEL-10 what KiCad has no place for is listed", async () => {
     const fake = await open("Blinker");
     const left_out: LeftOut[] = [{ file: "Blinker.kicad_sch", what: "notes on nets", count: 3, line: 0 }];
-    const saved: Exported = { path: "D:\\KiCad\\Blinker", unknown_heights: [], boxes: [], left_out };
+    const saved: Exported = { path: "D:\\KiCad\\Blinker", unknown_heights: [], boxes: [], left_out, without_number: [] };
     fake.on("exchange_export", () => saved);
     await choose(SAVE);
     expect(heading()).toBe("The KiCad project is saved, with these remarks");

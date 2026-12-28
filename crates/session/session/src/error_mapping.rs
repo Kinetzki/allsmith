@@ -85,14 +85,15 @@ impl From<LibraryError> for SessionError {
 
 impl From<FabricationError> for SessionError {
     fn from(error: FabricationError) -> Self {
-        let code = match &error {
-            FabricationError::NoOutline { .. } => ErrorCode::NoOutline,
+        let (code, details) = match &error {
+            FabricationError::NoOutline { .. } => (ErrorCode::NoOutline, Value::Null),
+            FabricationError::NotATurn { reference, .. } => (ErrorCode::InvalidArgs, json!({ "reference": reference })),
             FabricationError::Packing(_) => {
                 tracing::error!(%error, "a board could not be packed for manufacturing");
-                ErrorCode::Internal
+                (ErrorCode::Internal, Value::Null)
             }
         };
-        Self::new(code, error.to_string())
+        Self::new(code, error.to_string()).with_details(details)
     }
 }
 

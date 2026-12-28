@@ -13,11 +13,18 @@ export function exportedInto(folder: string, session: FakeSession, target: Expor
     unknown_heights: boxes.filter(({ is_height_known }) => !is_height_known),
     boxes: standInsIn(boxes),
     left_out: [],
+    without_number: format === "jlcpcb" ? withoutNumber(session, target) : [],
   };
+}
+
+function withoutNumber({ project }: FakeSession, { id }: ExportTarget): string[] {
+  const circuit = project.circuits.find((one) => one.id === project.boards.find((board) => board.id === id)?.circuit);
+  return (circuit?.components ?? []).filter(({ fields }) => !fields["LCSC Part #"]).map(({ reference }) => reference);
 }
 
 function nameFor({ type }: ExportTarget, format: ExportFormat): string {
   if (format === "kicad") return "Blinker";
   if (format === "fabrication") return "board.zip";
+  if (format === "jlcpcb") return "board JLCPCB";
   return type === "circuit" ? "schematic.pdf" : "bracket.step";
 }

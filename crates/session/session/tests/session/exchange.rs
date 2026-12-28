@@ -4,13 +4,15 @@ use std::{
 };
 
 use allsmith_doc_model::{
-    CircuitId, Command, DrawingId, DrawingView, FeatureKind, ModelRef, PartId, Sheet, ViewDirection, ViewId, ViewKind,
+    BoardId, CircuitId, Command, DrawingId, DrawingView, FeatureKind, ModelRef, PartId, Sheet, ViewDirection, ViewId,
+    ViewKind,
 };
-use allsmith_electronics_model::testing::Sample;
+use allsmith_electronics_model::{BoardEdit, BoardOutline, testing::Sample};
 use allsmith_kernel_proto::KernelError;
 use allsmith_project_store::FolderRepository;
 use allsmith_session::{
-    Actor, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, Session, SessionDeps, SessionError,
+    Actor, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, HostMode, Session, SessionDeps,
+    SessionError,
     testing::{FakeKernel, samples::electronics},
 };
 
@@ -111,6 +113,77 @@ fn a_circuit_and_its_board_become_one_folder_for_kicad() {
     let pdf = export(&rig.session, Actor::Agent, ExportTarget::Circuit(circuit), ExportFormat::Pdf, "pages.pdf", false);
     assert_eq!(pdf.unwrap(), Path::new("pages.pdf"));
     assert!(rig.repository.export("pages.pdf").unwrap().starts_with(b"%PDF"));
+}
+
+struct Order {
+    rig: Rig,
+    board: BoardId,
+}
+
+impl Order {
+    /// Two resistors that nothing joins yet, which is an error. `turn` is what R2 says about itself.
+    fn new(turn: &str) -> Self {
+        let mut sample = Sample::new().with("R", &["R1", "R2"]).connect("A", &[("R1", "2"), ("R2", "1")]);
+        for (index, field, text) in [(0, "LCSC Part #", "C25804"), (1, "JLCPCB turn", turn)] {
+            Arc::make_mut(&mut sample.circuit.components[index]).fields.insert(field.into(), text.into());
+        }
+        let board = sample.board();
+        let (rig, id) = (Rig::app(), board.id);
+        rig.user(electronics(&sample, board)).unwrap();
+        Self { rig, board: id }
+    }
+
+    fn export(&self, path: &str, overwrite: bool, despite_problems: bool) -> Result<Exported, SessionError> {
+        let (actor, target, format) = (Actor::Agent, ExportTarget::Board(self.board), ExportFormat::Jlcpcb);
+        self.rig.session.export(ExportRequest { actor, target, format, path: path.into(), overwrite, despite_problems })
+    }
+
+    fn is_written(&self, folder: &str) -> bool {
+        let names = ["gerbers.zip", "bom.csv", "cpl.csv"];
+        let found = names.map(|name| self.rig.repository.export(format!("{folder}/{name}")).is_some());
+        assert!(found == [true; 3] || found == [false; 3], "all or nothing: {found:?}");
+        found[0]
+    }
+}
+
+#[test]
+fn t_session_89_a_board_becomes_a_folder_for_jlcpcb() {
+    let order = Order::new("90");
+    let before = order.rig.fingerprint();
+    let exported = order.export("order", false, true).unwrap();
+    assert_eq!((&*exported.path, exported.without_number), (Path::new("order"), vec!["R2".to_owned()]));
+    assert!(order.is_written("order"));
+    assert_eq!(order.rig.fingerprint(), before, "the document stays as it is");
+    assert_eq!(code(order.export("order", false, true)), ErrorCode::FileExists);
+    order.export("order", true, true).unwrap();
+    assert_eq!(code(order.export("../order", false, true)), ErrorCode::PathOutsideProject);
+    order.rig.repository.fail_saves(true);
+    assert_eq!(code(order.export("other", false, true)), ErrorCode::SaveFailed);
+    assert!(!order.is_written("other"));
+}
+
+#[test]
+fn t_session_89_a_board_that_cannot_be_made_gives_no_files_for_jlcpcb() {
+    let order = Order::new("");
+    let view = order.rig.session.view();
+    assert_eq!(code(order.export("order", false, false)), ErrorCode::BoardHasProblems);
+    assert_eq!(code(view.check_files_for_jlcpcb(order.board, false)), ErrorCode::BoardHasProblems);
+    view.check_files_for_jlcpcb(order.board, true).unwrap();
+    let edits = vec![BoardEdit::SetOutline { outline: BoardOutline::None }];
+    order.rig.user(vec![Command::EditBoard { board: order.board, edits }]).unwrap();
+    assert_eq!(code(order.export("order", false, true)), ErrorCode::NoOutline);
+    assert!(!order.is_written("order"));
+}
+
+#[test]
+fn t_session_89_a_turn_that_is_no_angle_is_refused_with_its_component() {
+    let order = Order::new("left");
+    let checked = order.rig.session.view().check_files_for_jlcpcb(order.board, true);
+    for refused in [checked.unwrap_err(), order.export("order", false, true).unwrap_err()] {
+        assert_eq!((refused.code, &refused.details["reference"]), (ErrorCode::InvalidArgs, &"R2".into()));
+        assert!(refused.message.contains("\"left\""), "{refused}");
+    }
+    assert!(!order.is_written("order"));
 }
 
 #[test]

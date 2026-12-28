@@ -14,4 +14,8 @@ boxes: Array<BoxedComponent>,
 /**
  * What KiCad has no place for.
  */
-left_out: Array<LeftOut>, };
+left_out: Array<LeftOut>, 
+/**
+ * References of the components whose part has to be chosen at JLCPCB, because they have no order number.
+ */
+without_number: Array<string>, };

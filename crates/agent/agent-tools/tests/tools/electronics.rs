@@ -210,6 +210,36 @@ fn a_board_is_placed_connected_and_exported() {
 }
 
 #[test]
+fn t_tools_78_an_export_for_jlcpcb_names_the_components_without_an_order_number() {
+    let bench = Bench::new();
+    let TwoResistors { circuit, board } = two_resistors(&bench);
+    let edits = json!([place("R1", [10.0, 15.0]), place("R2", [20.0, 15.0])]);
+    bench.change("edit_board", json!({ "board": board, "edits": edits }));
+    let set = |reference: &str, field: &str, text: &str| {
+        let edit = json!({ "type": "change_component", "component": reference, "fields": { field: text } });
+        bench.change("edit_circuit", json!({ "circuit": circuit, "edits": [edit] }));
+    };
+    let export = |item: &str, id: &Value, path: &str, despite_problems: bool| {
+        let item = json!({ "type": item, "id": id });
+        let arguments = json!({ "item": item, "format": "jlcpcb", "path": path, "despite_problems": despite_problems });
+        bench.call("export_file", arguments)
+    };
+    let first = export("board", &board, "first", true).unwrap();
+    assert_eq!(first, json!({ "path": "first", "without_number": { "total": 2, "first": ["R1", "R2"] } }));
+    assert!(bench.repository.export("first/cpl.csv").is_some());
+    set("R1", "LCSC Part #", "C25804");
+    set("R2", "LCSC Part #", "C25804");
+    assert_eq!(export("board", &board, "second", true).unwrap(), json!({ "path": "second" }));
+
+    assert_eq!(export("board", &board, "third", false).unwrap_err().code, "BOARD_HAS_PROBLEMS");
+    assert_eq!(export("circuit", &circuit, "third", true).unwrap_err().code, "INVALID_ARGS");
+    set("R2", "JLCPCB turn", "left");
+    let refused = export("board", &board, "third", true).unwrap_err();
+    assert_eq!((&*refused.code, &refused.details["reference"]), ("INVALID_ARGS", &json!("R2")));
+    assert!(bench.repository.export("third/cpl.csv").is_none());
+}
+
+#[test]
 fn placing_again_keeps_what_is_left_out() {
     let bench = Bench::new();
     let TwoResistors { board, .. } = two_resistors(&bench);

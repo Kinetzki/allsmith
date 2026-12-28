@@ -6,6 +6,7 @@ mod contents;
 mod coverage;
 mod holes;
 mod hostile;
+mod jlcpcb;
 mod layers;
 mod lists;
 mod openings;

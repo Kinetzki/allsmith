@@ -16,6 +16,7 @@ import {
 import { IconButton, Menu, type MenuEntry, useShortcuts } from "../shared/ui";
 import {
   exportFactoryFiles,
+  exportForJlcpcb,
   exportModel,
   exportSchematic,
   importFile,
@@ -124,6 +125,7 @@ function FileMenu({ isOpen }: { isOpen: boolean }) {
       run: () => void (circuit && exportSchematic(circuit)),
     },
     { type: "item", label: "Export factory files…", disabled: !board, run: () => void (board && exportFactoryFiles(board)) },
+    { type: "item", label: "Export for JLCPCB…", disabled: !board, run: () => void (board && exportForJlcpcb(board)) },
     {
       type: "item",
       label: "Save as KiCad project…",

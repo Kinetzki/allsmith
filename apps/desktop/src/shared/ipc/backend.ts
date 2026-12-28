@@ -211,7 +211,7 @@ export const backend = {
     openKicad: () => call<OpenedKicad | null>("exchange_open_kicad"),
     /** Adds the symbols or the footprint of one file to the project. */
     importParts: () => call<ImportedParts | null>("exchange_import_parts"),
-    /** Factory files of a board with errors are refused, unless they are wanted `despiteProblems`. */
+    /** Files to make a board with errors are refused, unless they are wanted `despiteProblems`. */
     exportTo: (target: ExportTarget, format: ExportFormat, despiteProblems = false) =>
       call<Exported | null>("exchange_export", { target, format, despiteProblems }),
   },

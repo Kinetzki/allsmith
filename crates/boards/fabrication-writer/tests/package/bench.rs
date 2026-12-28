@@ -1,7 +1,12 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use allsmith_electronics_model::{testing::chip, *};
-use allsmith_electronics_state::{BoardState, FilledArea, FootprintOwner, Outline, PlacedFootprint};
+use allsmith_electronics_model::{
+    testing::{Sample, chip},
+    *,
+};
+use allsmith_electronics_state::{
+    BoardState, CircuitState, FilledArea, FootprintOwner, Netlist, Outline, PlacedFootprint,
+};
 use allsmith_fabrication_writer::package;
 
 use crate::reader::Package;
@@ -66,6 +71,36 @@ pub fn footprint(pads: Vec<Pad>) -> Footprint {
     footprint.reference_text.place.hidden = true;
     footprint.value_text.place.hidden = true;
     footprint
+}
+
+/// From a library, without any pads.
+pub fn named(name: &str) -> Footprint {
+    let source = Some(LibraryRef::new("Samples", name));
+    Footprint { source, ..footprint(Vec::new()) }
+}
+
+pub fn circuit_of(sample: &Sample) -> CircuitState {
+    CircuitState {
+        circuit: Arc::new(sample.circuit.clone()),
+        symbols: Default::default(),
+        footprints: Some(sample.footprints.iter().map(|own| (own.id, Arc::clone(own))).collect()),
+        simulation_models: Default::default(),
+        netlist: Netlist::default(),
+        problems: Vec::new(),
+    }
+}
+
+/// Places every component of the circuit.
+pub fn placed(sample: &Sample) -> Bench {
+    let mut bench = Bench::new(2);
+    for (component, column) in sample.circuit.components.iter().zip(1..) {
+        let placed = bench.place(&component.reference, chip("R_0603"), 5.0 * f64::from(column), 15.0);
+        placed.owner = FootprintOwner::Component(component.id);
+        placed.value = component.value.clone();
+        placed.is_fitted = component.fitted;
+        placed.presence = component.presence;
+    }
+    bench
 }
 
 /// A board of 50 by 30 mm that is filled piece by piece.

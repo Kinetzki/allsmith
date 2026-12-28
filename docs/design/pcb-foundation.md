@@ -8,11 +8,11 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 
 **What was built:** schematics and circuit boards in the same project, the same app and the same agent access as parts, from the circuit idea to the files a manufacturer needs. The board can be put into its case, and KiCad projects can be opened and saved.
 
-**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), four (B30 to B33) close the gaps that were left after building (D57), B34 lets programs reach the running app at an address (D58), B35 gives each mode a tab (D59), B36 splits the view (D60), and B37 moves the lists of layers, components and views to the left panel (D59). B38 to B41 let agents see and control what they could not reach before (D61, D62).
+**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), four (B30 to B33) close the gaps that were left after building (D57), B34 lets programs reach the running app at an address (D58), B35 gives each mode a tab (D59), B36 splits the view (D60), and B37 moves the lists of layers, components and views to the left panel (D59). B38 to B41 let agents see and control what they could not reach before (D61, D62). B81 adds an export for JLCPCB (D121).
 
-**Decided:** D34 to D54 in three rounds of questions, D55 to D63 after building (section 7).
+**Decided:** D34 to D54 in three rounds of questions, D55 to D63 and D121 after building (section 7).
 
-**Accepted defaults:** A115 to A279, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A115 to A279 and A531 to A535, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
 
 - A118: a change that would join two named nets is refused until it says which name stays.
 - A125: new boards have 2 or 4 copper layers. KiCad boards with up to 32 layers open, too.
@@ -23,6 +23,7 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 - A155: where a KiCad schematic and its board differ, connections come from the schematic and footprints from the board.
 - A163: what release 2 leaves out.
 - A279: a pin or a screw that comes out under another component is an error, on either side of the board.
+- A533: the export for JLCPCB turns chips and small transistors by the name of their package. That is wrong for some parts, so the user looks at JLCPCB's preview before paying (A535).
 
 **Top risks** (section 10): a mistake in factory files costs a batch of boards; KiCad projects can lose something when opened; 23 new components are a lot for one developer.
 
@@ -96,6 +97,7 @@ Rules of release 1 that hold for the new documents too, and that the tests cite:
 | F28 | `rmcp` 3.17 also answers MCP over HTTP, for clients of all protocol versions from 2024-11-05 to 2026-07-28 and without sessions. It does not listen by itself (read in its source) | AgentPort listens with hyper (MIT) and hands the requests to `rmcp` |
 | F29 | Since version 2026-07-28, [MCP over HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) knows no sessions, and closing the connection cancels a call. Claude Code 2.1.358 asks for that version first, needs nothing but address and header, and says when the key is refused (measured). Codex takes a fixed header from its settings (read in its source) | No sessions, so agents go on working after allsmith was restarted. A call that an older client gives up runs to its end |
 | F30 | Since version 150, scrolling returns a promise in Chromium ([caniuse](https://caniuse.com/wf-scroll-promises)). React calls what an effect returns as its clean-up, so an effect that hands that promise on stops its whole view. The app did that with web view 159 when the circuit view closed, and not with 147 (measured). Windows updates the web view by itself, so the same build works on one computer and not on another | No effect returns what a call answers, and the stand-in of the window's tests answers with a promise (B43) |
+| F111 | JLCPCB asks for three files: a zip file with Gerber files under KiCad's usual endings and drill files with slots in KiCad's ["alternate" form](https://jlcpcb.com/help/article/how-to-generate-gerber-and-drill-files-in-kicad-8), a [list of parts](https://jlcpcb.com/help/article/how-to-generate-the-bom-and-centroid-file-from-kicad) with JLCPCB's order numbers, and a [list of places](https://jlcpcb.com/help/article/pick-place-file-for-pcb-assembly). Its own drawing of a part [can be turned](https://jlcpcb.com/help/article/39-pcb-assembly-faqs-part-2) against ours, and it publishes no list of these turns. Among 174 chips and transistors in a [public copy](https://github.com/CDFER/JLCPCB-Kicad-Library) of its most common parts, the name of the package gives the right turn for 155, and for 107 of 114 drawings the place of the part is the middle of the box around its pads (measured) | The export turns parts by the name of their package, a field corrects it, and the user is told to look at JLCPCB's preview (A533 to A535) |
 
 **Build vs. buy:** D2 settled this for the product: own app and data model, exchange with KiCad. Bought in are KiCad's libraries, Freerouting as router, and polygon operations.
 
@@ -276,8 +278,8 @@ flowchart LR
 | S49 | Session → Placer | call | suggest(state, components) | those without room are named | T-SEAM-43 |
 | S51 | Session → BoardSolid | call | bodies(board), loadNext | box with the reason | T-SEAM-37 |
 | S52 | BoardSolid → KernelClient | call | build, prepare, load | KERNEL error becomes a box or a broken board | T-SEAM-37 |
-| S53 | Session → FabricationWriter | call | package(state) to bytes | error, nothing written | T-SEAM-34 |
-| S54 | FabricationWriter → manufacturer | files | Gerber X2, Excellon, CSV | file refused by the factory | T-FAB-03, T-FAB-05 |
+| S53 | Session → FabricationWriter | call | package(state) to bytes, jlcpcb(state) to three files | error, nothing written | T-SEAM-34 |
+| S54 | FabricationWriter → manufacturer | files | Gerber X2, Excellon, CSV | file refused by the factory | T-FAB-03, T-FAB-05, T-FAB-09 |
 | S55 | Session → FlatView | call | page, board, pdf | none | T-SEAM-32 |
 | S56 | RoutingJobs → Session | call | reserve, change, release | ROUTER_BUSY; a refused result ends the job | T-SEAM-41 |
 | S59 | RouterClient → Freerouting | child process, files | DSN in, SES out | ended after its time, typed error | T-SEAM-42 |
@@ -328,7 +330,7 @@ scripts/           fetch-libraries.ps1  fetch-router.ps1   (fixed versions, chec
 
 **Where a change goes:**
 - A new board rule: `BoardRule` in `crates/documents/electronics-state`, the rule itself in `crates/boards/board-checker`.
-- Another file for manufacturers: `crates/boards/fabrication-writer`.
+- Another file for manufacturers: `crates/boards/fabrication-writer`. What JLCPCB expects stands only in its module `jlcpcb`.
 - A newer version of KiCad: `crates/library/kicad-format` and nothing else.
 - Another router: `crates/routing/specctra` and `crates/routing/router-client`.
 - A new question about the project: `crates/session/session/src/project_view`. The tool that asks it is made with `Tool::reading`.
@@ -387,10 +389,11 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 | D61 | Agents can see everything that the user can see and lead the window: the log, what is open and selected, pictures of drawings, symbols, footprints and the window itself; open a document there, select something and bring it into view. On a board they can move several things together and change what is laid or drawn | B38 to B40. Tools reach the program around the project through one port, `Host`; a server without a window offers the part of it that it can |
 | D62 | Agents can also save, create, open, reload, close and restore projects and add new parts to the own library, each within a limit: they save only what they have read; they open only projects that were open before or lie in one folder that the user has chosen, and create new ones only there; never while work is unsaved; they restore work after a crash but never discard it; they never replace a part of the own library | B41. Changes D21 (agents had no save), D51 (they could only read that library) and, for the app's port, A2 and A19 (they stayed in one project) |
 | D63 | Left with the user: accepting violations (D53), files outside the project folder (A19), the settings, agent access with its port and key, and closing the app | No tools for these, and refusals say so |
+| D121 | A board can also be exported for JLCPCB, which makes it and solders the parts: as a folder with the three files that its order page asks for | One export for a certain manufacturer beside the factory files, which stay as they are. B81. allsmith uploads nothing (A10) |
 
 ## 8. Assumptions
 
-None is open. The owner has accepted A115 to A279; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+None is open. The owner has accepted A115 to A279 and A531 to A535; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -437,6 +440,7 @@ None is open. The owner has accepted A115 to A279; they stand in [pcb-foundation
 | B41 | Agents save, open and restore projects and add own parts | Session (save, restore), PartLibrary (add), AgentTools, AppShell (projects), PanelsUI (settings), McpServer (host) | B40 | T-SESSION-46, T-SESSION-47, T-TOOLS-34, T-TOOLS-35, T-SHELL-25, T-PANEL-22, T-SEAM-70 |
 | B42 | The board check finds holes under components | BoardChecker | B41 | T-DRC-10 |
 | B43 | The circuit view and the library go on working in newer web views | CircuitUI (tabs of the pages), LibraryUI (results) | B42 | T-CIRCUITUI-05 |
+| B81 | Files for JLCPCB | FabricationWriter (jlcpcb), Session (export), AgentTools (export_file), AppShell (choosing the folder), BoardUI (menu, messages) | B43 | T-FAB-08, T-FAB-09, T-FAB-10, T-FAB-11, T-SESSION-89, T-TOOLS-78, T-BOARDUI-09 |
 
 After every slice there is a portable build to try (D33). It brings the library along from B12 and the router from B21, each with its notice.
 
@@ -446,6 +450,7 @@ After every slice there is a portable build to try (D33). It brings the library 
 |---|---|---|
 | Factory files with a mistake: layer mirrored, areas outdated, slot missing | Compared with KiCad's files by a reader that is not ours; areas are always worked out for the exported state; errors block the export | T-FAB-03, T-SESSION-23 |
 | Parts turned wrongly in the placement list, above all on the back | Compared with KiCad's list | T-FAB-05 |
+| JLCPCB solders a part turned, because its drawing of the part differs from ours | The usual turn of each kind of package, a field that corrects it, and the advice to check every part in JLCPCB's preview | T-FAB-11, T-BOARDUI-09 |
 | A net joined or lost without anyone noticing | Joining is refused; every pin of all demo projects is compared with KiCad's netlist | T-SESSION-21, T-KICAD-01 |
 | Something of a KiCad project is lost | Everything left out is listed; saving never writes over the original | T-KICAD-03, T-STORE-11 |
 | Large boards get slow | P6 and P7 first; only what changed is worked out, sent and stored | T-ELBUILD-05, T-RENDER-07 |
@@ -461,7 +466,7 @@ After every slice there is a portable build to try (D33). It brings the library 
 
 ## 11. Test plan and verification
 
-278 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 185 unit, 72 integration, 11 contract, 10 end to end. All 166 of release 1 keep passing.
+285 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 191 unit, 72 integration, 12 contract, 10 end to end. All 166 of release 1 keep passing.
 
 - `cargo test --tests -p <crate>` while working on one crate: nothing that depends on it is compiled.
 - `cargo quick` when the crate is finished: it takes less than a minute, and nothing else has to be installed.
@@ -484,6 +489,6 @@ Contract tests need KiCad 10 on the computer. Its demo projects are the test mat
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, A258 to A278 on 2026-12-27, and A279 on 2026-12-28. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
+The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, A258 to A278 on 2026-12-27, and A279 and A531 to A535 on 2026-12-28. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
 
-All slices are built, and every row of the test specification has a test. B42 came after the first large design had shown that a hole under a component on the other side was not found, one of three blockers for production use ([section 12 of release 3](circuit-simulation.md#12-open-questions-and-next-steps)). B43 keeps the window working in web views from version 150 on (F30).
+All slices are built, and every row of the test specification has a test. B42 came after the first large design had shown that a hole under a component on the other side was not found, one of three blockers for production use ([section 12 of release 3](circuit-simulation.md#12-open-questions-and-next-steps)). B43 keeps the window working in web views from version 150 on (F30). B81 writes the files for JLCPCB. They agree with KiCad's own export and, for one keyboard, with JLCPCB's drawings of its parts, but nothing has been uploaded there yet.

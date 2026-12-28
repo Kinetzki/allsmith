@@ -37,14 +37,16 @@ pub async fn exchange_export<R: Runtime>(
     let session = desktop.projects.session()?;
     background::run(move || {
         let name = target_name(&session.snapshot().project, target)?;
-        if let (ExportTarget::Board(board), ExportFormat::Fabrication, false) = (target, format, despite_problems) {
-            session.view().check_factory_files(board)?;
+        match (target, format) {
+            (ExportTarget::Board(board), ExportFormat::Fabrication) if !despite_problems => {
+                session.view().check_factory_files(board)?;
+            }
+            (ExportTarget::Board(board), ExportFormat::Jlcpcb) => {
+                session.view().check_files_for_jlcpcb(board, despite_problems)?;
+            }
+            _ => {}
         }
-        let picked = match format {
-            ExportFormat::Kicad => dialogs::pick_new_kicad_folder(&app, &name)?,
-            _ => dialogs::pick_export_file(&app, &name, format)?,
-        };
-        match picked {
+        match dialogs::pick_export(&app, &name, format)? {
             Some(path) => export_as_user(&session, target, format, path, despite_problems).map(Some),
             None => Ok(None),
         }

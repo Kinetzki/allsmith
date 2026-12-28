@@ -1,9 +1,10 @@
 //! A Gerber file for each layer that something is made from.
 
 use allsmith_electronics_model::{Board, CopperLayer, Layer, Patch, Point, Side};
-use allsmith_electronics_state::{BoardState, FilledArea, PlacedFootprint};
+use allsmith_electronics_state::{BoardState, FilledArea, Outline, PlacedFootprint};
 
 use crate::{
+    FabricationError,
     attributes::{Function, Owner},
     contours::edges,
     cuts::without_holes,
@@ -15,8 +16,21 @@ use crate::{
 /// Of the pen that draws the edge, whose middle is what counts.
 const EDGE_WIDTH: i64 = 50_000;
 
-/// Copper, solder mask, solder paste and print.
-pub fn files(state: &BoardState, footprints: &[&PlacedFootprint]) -> Vec<File> {
+/// Copper, solder mask, solder paste, print and edge. `ending` gives each file that of its name.
+pub fn files(
+    state: &BoardState,
+    footprints: &[&PlacedFootprint],
+    ending: fn(Layer) -> String,
+) -> Result<Vec<File>, FabricationError> {
+    let edge = match &state.outline {
+        Outline::Missing { reason } => return Err(FabricationError::NoOutline { reason: reason.clone() }),
+        Outline::Closed { edge, cutouts } => profile(edge, cutouts),
+    };
+    let file = |layer: Layer, gerber: Gerber| {
+        // KiCad calls the print by another name in files than on the board.
+        let name = layer.to_string().replace("SilkS", "Silkscreen").replace('.', "_");
+        File { name: format!("{name}.{}", ending(layer)), content: gerber.finish() }
+    };
     let board = &*state.board;
     let pads: Vec<_> = footprints.iter().copied().flat_map(BoardPad::all_of).collect();
     let graphics = graphics(board, footprints);
@@ -46,17 +60,17 @@ pub fn files(state: &BoardState, footprints: &[&PlacedFootprint]) -> Vec<File> {
             file(layer, gerber)
         })
     });
-    copper.chain(others).collect()
+    Ok(copper.chain(others).chain([file(Layer::Edge, edge)]).collect())
 }
 
 /// The edge of the board and of everything that is cut out of it.
-pub fn profile(edge: &[Point], cutouts: &[Vec<Point>]) -> File {
+fn profile(edge: &[Point], cutouts: &[Vec<Point>]) -> Gerber {
     let mut gerber = Gerber::new("Profile,NP", "Positive");
     for corners in [edge].into_iter().chain(cutouts.iter().map(Vec::as_slice)) {
         let lines: Vec<_> = edges(corners).map(|(from, to)| Patch::line(from, to, EDGE_WIDTH)).collect();
         gerber.drawing(&lines, Function::Profile, Owner::default());
     }
-    file(Layer::Edge, gerber)
+    gerber
 }
 
 fn outer_place(side: Side) -> &'static str {
@@ -64,12 +78,6 @@ fn outer_place(side: Side) -> &'static str {
         Side::Front => "Top",
         Side::Back => "Bot",
     }
-}
-
-/// KiCad calls the print by another name in files than on the board.
-fn file(layer: Layer, gerber: Gerber) -> File {
-    let name = layer.to_string().replace("SilkS", "Silkscreen").replace('.', "_");
-    File { name: format!("{name}.gbr"), content: gerber.finish() }
 }
 
 /// Pads, vias and tracks.

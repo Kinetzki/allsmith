@@ -37,6 +37,7 @@ pub(crate) struct Contents {
     pub unknown_heights: Vec<BoxedComponent>,
     pub boxes: Vec<BoxedComponent>,
     pub left_out: Vec<LeftOut>,
+    pub without_number: Vec<String>,
 }
 
 impl From<Vec<u8>> for Contents {
@@ -65,6 +66,7 @@ impl Session {
             (ExportTarget::Board(board), ExportFormat::Fabrication) => {
                 view.model().fabrication(board, despite_problems)?.into()
             }
+            (ExportTarget::Board(board), ExportFormat::Jlcpcb) => view.model().for_jlcpcb(board, despite_problems)?,
             (ExportTarget::Circuit(circuit), ExportFormat::Pdf) => {
                 allsmith_flat_view::pdf(view.model().circuit(circuit)?).into()
             }
@@ -72,17 +74,17 @@ impl Session {
             (ExportTarget::Board(board), ExportFormat::Kicad) => view.model().board_for_kicad(board, &path)?,
             (_, _) => {
                 let message = "models export as step or stl, drawings as pdf or dxf, circuits as pdf or kicad, \
-                               boards as fabrication files or kicad, and simulations as csv";
+                               boards as fabrication files, jlcpcb or kicad, and simulations as csv";
                 return Err(SessionError::new(ErrorCode::InvalidArgs, message));
             }
         };
         self.admission().check(actor)?;
-        let Contents { data, unknown_heights, boxes, left_out } = contents;
+        let Contents { data, unknown_heights, boxes, left_out, without_number } = contents;
         let path = match data {
             Data::File(bytes) => self.repository.write_export(&path, &bytes, overwrite, scope(actor)),
             Data::Folder(files) => self.repository.write_export_folder(&path, &files, overwrite, scope(actor)),
         };
-        Ok(Exported { path: path.map_err(while_writing)?, unknown_heights, boxes, left_out })
+        Ok(Exported { path: path.map_err(while_writing)?, unknown_heights, boxes, left_out, without_number })
     }
 
     /// Numbers that a circuit has led to, as CSV.
@@ -153,8 +155,8 @@ fn check_ending(path: &Path, format: ExportFormat) -> Result<(), SessionError> {
         ExportFormat::Dxf => &["dxf"],
         ExportFormat::Fabrication => &["zip"],
         ExportFormat::Csv => &["csv"],
-        // A folder, whose files have the names that KiCad expects.
-        ExportFormat::Kicad => return Ok(()),
+        // Folders, whose files have the names that others expect.
+        ExportFormat::Jlcpcb | ExportFormat::Kicad => return Ok(()),
     };
     let ending = path.extension().unwrap_or_default();
     if endings.iter().any(|allowed| ending.eq_ignore_ascii_case(allowed)) {

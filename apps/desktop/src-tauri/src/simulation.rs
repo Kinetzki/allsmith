@@ -109,7 +109,7 @@ pub async fn simulation_export<R: Runtime>(
 ) -> Result<Option<PathBuf>, SessionError> {
     let project = desktop.projects.opened()?;
     background::run(move || {
-        let pick = |name: &str| dialogs::pick_export_file(&app, name, ExportFormat::Csv);
+        let pick = |name: &str| dialogs::pick_export(&app, name, ExportFormat::Csv);
         export_picked(&project, job, &TableRequest { of, part }, pick)
     })
     .await

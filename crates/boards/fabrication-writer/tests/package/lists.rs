@@ -3,23 +3,18 @@
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    testing::{Sample, chip, header},
+    testing::{Sample, header},
     *,
 };
-use allsmith_electronics_state::{CircuitState, FootprintOwner, Netlist};
+use allsmith_electronics_state::FootprintOwner;
 use allsmith_fabrication_writer::package;
 
 use crate::{
-    bench::{Bench, footprint},
+    bench::{Bench, circuit_of, footprint, named, placed},
     reader::Package,
 };
 
 const PLACEMENT_HEAD: &str = "Ref,Val,Package,PosX,PosY,Rot,Side";
-
-fn named(name: &str) -> Footprint {
-    let source = Some(LibraryRef::new("Samples", name));
-    Footprint { source, ..footprint(Vec::new()) }
-}
 
 /// Places, angles and order are those of the list that kicad-cli 10.0.8 wrote for a board with these parts.
 #[test]
@@ -97,30 +92,6 @@ fn listed(sample: &Sample, bench: &Bench) -> [Vec<String>; 2] {
         let rows = package.rows(list).into_iter().skip(1);
         rows.map(|row| row.split('"').nth(1).unwrap().to_owned()).collect()
     })
-}
-
-fn circuit_of(sample: &Sample) -> CircuitState {
-    CircuitState {
-        circuit: Arc::new(sample.circuit.clone()),
-        symbols: Default::default(),
-        footprints: Some(sample.footprints.iter().map(|own| (own.id, Arc::clone(own))).collect()),
-        simulation_models: Default::default(),
-        netlist: Netlist::default(),
-        problems: Vec::new(),
-    }
-}
-
-/// Places every component of the circuit.
-fn placed(sample: &Sample) -> Bench {
-    let mut bench = Bench::new(2);
-    for (component, column) in sample.circuit.components.iter().zip(1..) {
-        let placed = bench.place(&component.reference, chip("R_0603"), 5.0 * f64::from(column), 15.0);
-        placed.owner = FootprintOwner::Component(component.id);
-        placed.value = component.value.clone();
-        placed.is_fitted = component.fitted;
-        placed.presence = component.presence;
-    }
-    bench
 }
 
 #[test]

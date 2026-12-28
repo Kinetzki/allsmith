@@ -5,20 +5,19 @@ import { problemCountsOf } from "../../shared/state/problemCounts";
 import { session } from "../../shared/state/session";
 import { Button, Dialog } from "../../shared/ui";
 import { countsInWords } from "../../shared/units/count";
-import { exportFactoryFiles } from "../exchange";
 import { closeQuestion, type Question } from "../shell";
 
 export function BoardProblemsDialog({ question }: { question: Extract<Question, { type: "board_problems" }> }) {
-  const { board, total, problems } = question;
+  const { board, total, problems, exportAnyway } = question;
   const more = total - problems.length;
 
   const showProblems = () => {
     closeQuestion();
     openProblems(whereErrorsAre(board));
   };
-  const exportAnyway = () => {
+  const goAhead = () => {
     closeQuestion();
-    void exportFactoryFiles(board, true);
+    void exportAnyway();
   };
 
   return (
@@ -27,7 +26,7 @@ export function BoardProblemsDialog({ question }: { question: Extract<Question, 
       onCancel={closeQuestion}
       actions={
         <>
-          <Button variant="danger" onClick={exportAnyway}>
+          <Button variant="danger" onClick={goAhead}>
             Export anyway
           </Button>
           <Button onClick={closeQuestion}>Cancel</Button>

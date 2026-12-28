@@ -18,10 +18,12 @@ export type Question =
   | { type: "left_out_for_kicad"; path: string; left_out: LeftOut[] }
   /** Simulation models of the library that cannot be used. */
   | { type: "models_left_out"; left_out: LeftOut[] }
-  /** `failure` names the folder and what is wrong with it. */
-  | { type: "kicad_folder_refused"; target: ElectronicsRef; failure: Failure }
-  /** Factory files were refused. `problems` are the first of all errors of the board and its circuit. */
-  | { type: "board_problems"; board: BoardId; total: number; problems: Problem[] }
+  /** `failure` names the folder and what is wrong with it, `retry` lets the user choose another one. */
+  | { type: "folder_refused"; title: string; failure: Failure; retry(): Promise<void> }
+  /** Files to make the board were refused. `problems` are the first of all errors of the board and its circuit. */
+  | { type: "board_problems"; board: BoardId; total: number; problems: Problem[]; exportAnyway(): Promise<void> }
+  /** `without_number` are the components for which JLCPCB does not know the part. */
+  | { type: "files_for_jlcpcb"; path: string; without_number: string[] }
   | { type: "settings" };
 
 /** What KiCad has files for, too. */

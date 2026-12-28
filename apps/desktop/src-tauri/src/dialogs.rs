@@ -29,13 +29,13 @@ pub fn pick_library_folder<R: Runtime>(app: &AppHandle<R>, kind: FolderKind) -> 
     over_main_window(app).set_title(title).blocking_pick_folder().map(local_path).transpose()
 }
 
-/// Asks for the place and name of a folder that does not exist yet.
 pub fn pick_new_project_folder<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
-    let picked = over_main_window(app)
-        .set_title("New project: choose a place and a name for its folder")
-        .set_file_name("New project")
-        .blocking_save_file();
-    picked.map(local_path).transpose()
+    pick_new_folder(app, "New project: choose a place and a name for its folder", "New project")
+}
+
+/// Asks for the place and name of a folder that does not exist yet.
+fn pick_new_folder<R: Runtime>(app: &AppHandle<R>, title: &str, name: &str) -> Result<Option<PathBuf>, SessionError> {
+    over_main_window(app).set_title(title).set_file_name(name).blocking_save_file().map(local_path).transpose()
 }
 
 pub fn pick_step_file<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
@@ -72,33 +72,31 @@ pub fn pick_simulation_models<R: Runtime>(app: &AppHandle<R>) -> Result<Option<P
     picked.map(local_path).transpose()
 }
 
-/// Asks for the place and name of the folder that becomes a project of KiCad.
-pub fn pick_new_kicad_folder<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<Option<PathBuf>, SessionError> {
-    let picked = over_main_window(app)
-        .set_title("Save as KiCad project: choose a place and a name for its folder")
-        .set_file_name(file_stem(name))
-        .blocking_save_file();
-    picked.map(local_path).transpose()
-}
-
-/// The dialog itself asks before an existing file is replaced.
-pub fn pick_export_file<R: Runtime>(
+/// Asks for a file, or for the folder that some formats need. The dialog itself asks before an existing file is replaced.
+pub fn pick_export<R: Runtime>(
     app: &AppHandle<R>,
     name: &str,
     format: ExportFormat,
 ) -> Result<Option<PathBuf>, SessionError> {
+    let name = file_stem(name);
     let (label, extension) = match format {
+        ExportFormat::Kicad => {
+            return pick_new_folder(app, "Save as KiCad project: choose a place and a name for its folder", &name);
+        }
+        ExportFormat::Jlcpcb => {
+            let title = "Export for JLCPCB: choose a place and a name for the folder";
+            return pick_new_folder(app, title, &format!("{name} JLCPCB"));
+        }
         ExportFormat::Step => ("STEP", "step"),
         ExportFormat::Stl => ("STL", "stl"),
         ExportFormat::Pdf => ("PDF", "pdf"),
         ExportFormat::Dxf => ("DXF", "dxf"),
         ExportFormat::Fabrication => ("factory files", "zip"),
-        ExportFormat::Kicad => ("KiCad", "kicad_pro"),
         ExportFormat::Csv => ("CSV", "csv"),
     };
     let picked = over_main_window(app)
         .set_title(format!("Export {label}"))
-        .set_file_name(format!("{}.{extension}", file_stem(name)))
+        .set_file_name(format!("{name}.{extension}"))
         .add_filter(label, &[extension])
         .blocking_save_file();
     picked.map(local_path).transpose()

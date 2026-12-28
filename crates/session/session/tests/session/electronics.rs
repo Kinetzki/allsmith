@@ -201,16 +201,10 @@ fn t_seam_32_pages_and_boards_come_as_scenes_of_the_current_revision() {
     assert_eq!(code(session.view().scene(&unknown)), ErrorCode::NotFound);
 }
 
-fn export_factory_files(electronics: &Electronics, board: BoardId, path: &str) -> Result<(), SessionError> {
-    let request = ExportRequest {
-        actor: Actor::Agent,
-        target: ExportTarget::Board(board),
-        format: ExportFormat::Fabrication,
-        path: path.into(),
-        overwrite: false,
-        despite_problems: true,
-    };
-    electronics.rig.session.export(request).map(drop)
+fn export_to_make(rig: &Rig, board: BoardId, format: ExportFormat, path: &str) -> Result<(), SessionError> {
+    let (actor, target, path) = (Actor::Agent, ExportTarget::Board(board), path.into());
+    let request = ExportRequest { actor, target, format, path, overwrite: false, despite_problems: true };
+    rig.session.export(request).map(drop)
 }
 
 #[test]
@@ -218,22 +212,27 @@ fn t_seam_34_factory_files_are_written_whole_or_not_at_all() {
     let electronics = Electronics::new();
     electronics.draft(vec![resistors(&["R1", "R2"]), connect("MID", &["R1.2", "R2.1"])]).unwrap();
     let board = electronics.add_board();
-    electronics.rig.repository.fail_saves(true);
-    assert_eq!(code(export_factory_files(&electronics, board, "divider.zip")), ErrorCode::SaveFailed);
-    assert!(electronics.rig.repository.export("divider.zip").is_none());
-
-    electronics.rig.repository.fail_saves(false);
-    assert_eq!(code(export_factory_files(&electronics, board, "divider.gbr")), ErrorCode::InvalidArgs);
-    export_factory_files(&electronics, board, "divider.zip").unwrap();
-    let package = electronics.rig.repository.export("divider.zip").unwrap();
-    assert!(package.starts_with(b"PK"), "a zip file");
-    assert_eq!(code(export_factory_files(&electronics, board, "divider.zip")), ErrorCode::FileExists);
-
     let bare = Board::new(BoardId::new(), "Bare", None);
-    let id = bare.id;
-    electronics.rig.user(vec![Command::AddBoard { board: Arc::new(bare) }]).unwrap();
-    assert_eq!(code(export_factory_files(&electronics, id, "bare.zip")), ErrorCode::NoOutline);
-    assert!(electronics.rig.repository.export("bare.zip").is_none());
+    let without_outline = bare.id;
+    let rig = &electronics.rig;
+    rig.user(vec![Command::AddBoard { board: Arc::new(bare) }]).unwrap();
+    let formats = [
+        (ExportFormat::Fabrication, "divider.zip", vec!["divider.zip"]),
+        (ExportFormat::Jlcpcb, "order", vec!["order/gerbers.zip", "order/bom.csv", "order/cpl.csv"]),
+    ];
+    for (format, path, files) in formats {
+        let export = |board| export_to_make(rig, board, format, path);
+        let written = || files.iter().filter(|file| rig.repository.export(file).is_some()).count();
+        rig.repository.fail_saves(true);
+        assert_eq!((code(export(board)), written()), (ErrorCode::SaveFailed, 0));
+        rig.repository.fail_saves(false);
+        assert_eq!((code(export(without_outline)), written()), (ErrorCode::NoOutline, 0));
+        export(board).unwrap();
+        assert_eq!(written(), files.len());
+        assert!(rig.repository.export(files[0]).unwrap().starts_with(b"PK"), "a zip file");
+        assert_eq!(code(export(board)), ErrorCode::FileExists);
+    }
+    assert_eq!(code(export_to_make(rig, board, ExportFormat::Fabrication, "divider.gbr")), ErrorCode::InvalidArgs);
 }
 
 #[test]

@@ -310,14 +310,16 @@ pub enum ExportFormat {
     Dxf,
     /// One zip file with everything a manufacturer of boards needs.
     Fabrication,
+    /// A new folder with the files that JLCPCB asks for, to make a board and solder its parts.
+    Jlcpcb,
     /// A new folder with a project of KiCad 10.
     Kicad,
     /// The numbers of a simulation. Those who have simulated know them, so they write it with `write_table`.
     Csv,
 }
 
-/// STEP and STL take a model, PDF a drawing or a circuit, DXF a drawing, fabrication files a board. A project of KiCad
-/// gets the circuit and its board, whichever of them is named. None of them has a table.
+/// STEP and STL take a model, PDF a drawing or a circuit, DXF a drawing, fabrication files and those for JLCPCB a board. A
+/// project of KiCad gets the circuit and its board, whichever of them is named. None of them has a table.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", content = "id", rename_all = "snake_case")]
 #[ts(export)]
@@ -336,7 +338,7 @@ pub struct ExportRequest {
     pub format: ExportFormat,
     pub path: PathBuf,
     pub overwrite: bool,
-    /// Writes the factory files of a board although it has errors (D49).
+    /// Writes the files for making a board although it has errors (D49).
     pub despite_problems: bool,
 }
 
@@ -350,6 +352,8 @@ pub struct Exported {
     pub boxes: Vec<BoxedComponent>,
     /// What KiCad has no place for.
     pub left_out: Vec<LeftOut>,
+    /// References of the components whose part has to be chosen at JLCPCB, because they have no order number.
+    pub without_number: Vec<String>,
 }
 
 /// What a flat picture shows.

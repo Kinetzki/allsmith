@@ -14,7 +14,7 @@ import type {
   Recorded,
 } from "../shared/contract";
 import { backend } from "../shared/ipc/backend";
-import { toFailure } from "../shared/ipc/failure";
+import { type Failure, toFailure } from "../shared/ipc/failure";
 import { importStep, openKicad, session } from "../shared/state/session";
 import { type DocumentRef, isOpenDocument, openDocument, startTask, workspace } from "../shared/state/workspace";
 import { countsInWords } from "../shared/units/count";
@@ -85,36 +85,82 @@ export const exportCurves = (job: JobId, of: Recorded[], part: [from: number, to
 /** What another folder or another name for it can put right. */
 const ABOUT_THE_FOLDER: readonly ErrorCode[] = ["FILE_EXISTS", "INVALID_ARGS", "SAVE_FAILED"];
 
-/** A circuit and its board become one KiCad project, whichever of the two it is. A refused folder can be changed. */
-export const saveAsKicad = (target: ElectronicsRef) =>
-  attempt(async () => {
-    try {
-      const exported = await backend.exchange.exportTo(target, "kicad");
-      if (!exported) return;
-      const { path, left_out } = exported;
-      if (left_out.length > 0) return ask({ type: "left_out_for_kicad", path, left_out });
-      closeQuestionOf("kicad_folder_refused");
-      inform(`The KiCad project is saved in ${path}`);
-    } catch (cause) {
-      const failure = toFailure(cause);
-      if (ABOUT_THE_FOLDER.includes(failure.code)) return ask({ type: "kicad_folder_refused", target, failure });
-      closeQuestionOf("kicad_folder_refused");
+/** When only the folder is refused, the user can `retry` with another one. */
+async function exportFolder(
+  title: string,
+  retry: () => Promise<void>,
+  exportIt: () => Promise<Exported | null>,
+): Promise<Exported | null> {
+  try {
+    const exported = await exportIt();
+    if (exported) closeQuestionOf("folder_refused");
+    return exported;
+  } catch (cause) {
+    const failure = toFailure(cause);
+    if (!isAboutTheFolder(failure)) {
+      closeQuestionOf("folder_refused");
       throw cause;
     }
+    ask({ type: "folder_refused", title, failure, retry });
+    return null;
+  }
+}
+
+/** A component can be refused with the same code as a folder, and is named then. */
+const isAboutTheFolder = ({ code, details }: Failure): boolean =>
+  ABOUT_THE_FOLDER.includes(code) && !(typeof details === "object" && details !== null && "reference" in details);
+
+/** A circuit and its board become one KiCad project, whichever of the two it is. */
+export const saveAsKicad = (target: ElectronicsRef): Promise<void> =>
+  attempt(async () => {
+    const exported = await exportFolder(
+      "The KiCad project is not saved yet",
+      () => saveAsKicad(target),
+      () => backend.exchange.exportTo(target, "kicad"),
+    );
+    if (!exported) return;
+    const { path, left_out } = exported;
+    if (left_out.length > 0) return ask({ type: "left_out_for_kicad", path, left_out });
+    inform(`The KiCad project is saved in ${path}`);
   });
 
 /** Makes the files that a manufacturer needs. When the board has errors, the user decides. */
-export const exportFactoryFiles = (board: BoardId, despiteProblems = false) =>
-  attempt(async () => {
-    try {
+export const exportFactoryFiles = (board: BoardId, despiteProblems = false): Promise<void> =>
+  attempt(() =>
+    askAboutErrors(board, () => exportFactoryFiles(board, true), async () => {
       const exported = await backend.exchange.exportTo({ type: "board", id: board }, "fabrication", despiteProblems);
       if (exported) informExported(exported.path);
-    } catch (cause) {
-      const { code, details } = toFailure(cause);
-      if (code !== "BOARD_HAS_PROBLEMS" || !areErrors(details)) throw cause;
-      ask({ type: "board_problems", board, ...details });
-    }
-  });
+    }),
+  );
+
+/** The same for JLCPCB, which solders the parts as well. */
+export const exportForJlcpcb = (board: BoardId, despiteProblems = false): Promise<void> =>
+  attempt(() =>
+    askAboutErrors(board, () => exportForJlcpcb(board, true), async () => {
+      const exported = await exportFolder(
+        "The files for JLCPCB are not saved yet",
+        () => exportForJlcpcb(board, despiteProblems),
+        () => backend.exchange.exportTo({ type: "board", id: board }, "jlcpcb", despiteProblems),
+      );
+      if (!exported) return;
+      const { path, without_number } = exported;
+      ask({ type: "files_for_jlcpcb", path, without_number });
+    }),
+  );
+
+async function askAboutErrors(
+  board: BoardId,
+  exportAnyway: () => Promise<void>,
+  work: () => Promise<void>,
+): Promise<void> {
+  try {
+    await work();
+  } catch (cause) {
+    const { code, details } = toFailure(cause);
+    if (code !== "BOARD_HAS_PROBLEMS" || !areErrors(details)) throw cause;
+    ask({ type: "board_problems", board, ...details, exportAnyway });
+  }
+}
 
 /** What the app says about a refused board: how many errors it has, and the first of them. */
 const areErrors = (details: unknown): details is { total: number; problems: Problem[] } =>

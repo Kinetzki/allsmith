@@ -151,6 +151,10 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-FAB-05 | components on the back, turned or not fitted | packed | places and angles as in KiCad's placement list; those not fitted or kept out by a mark are missing there and in the bill of materials | | contract | R23, A156, A176 |
 | T-FAB-06 | hostile references, values and names | packed | valid files with the text as it is; no cell runs as a formula | comma; quote; line break; `=1+1`; `%`; `*`; unicode | unit | R23, A157 |
 | T-FAB-07 | a via that has no ring on some layers | packed; drawn | the file and the picture of such a layer show none, and the hole is there | | unit | R23, R28, A254 |
+| T-FAB-08 | boards with 2 and 4 layers, plated and unplated holes, slots | packed for JLCPCB | three files; `gerbers.zip` holds the pictures and holes of the factory files, each picture with the ending that KiCad gives it, and slots as one drilled line; the same board gives the same bytes; a board without an outline gives nothing | inner layers; slot; buried via | unit | R23, D121, A531 |
+| T-FAB-09 | KiCad's demo boards | packed for JLCPCB and by KiCad with its own endings and "alternate" slots | the same endings for the same layers, and the same holes and slots | 2 layers; 4 layers; slots | contract | R23, Q10, D121, A531 |
+| T-FAB-10 | components with and without an order number | packed for JLCPCB | both lists name the same components; one line for each value, footprint and number, with at most 200 references; those without a number are listed and named | fields `LCSC`, `lcsc part #`, `JLCPCB Part #`; a field with something else in it; not fitted; kept out of one list by a mark; without a place; without a reference; 201 of one kind; hostile text | unit | R23, D121, A532, A157 |
+| T-FAB-11 | components whose pads do not lie around their origin, turned, on both sides | packed for JLCPCB | the middle of the pads as the place, and the angle with the turn of the package or of the field `JLCPCB turn` | every kind of package in A533; the same with a name from JLCPCB's library; peg without copper; no pads; turn of 90, -90 and 360; empty field; a field that is no angle: refused with the component's name | unit | R23, D121, A533, A534 |
 
 ## Specctra
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -245,6 +249,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-BOARDUI-06 | a board with mistakes | the factory files are exported | the list of mistakes with "Export anyway" | | unit | R23, D49 |
 | T-BOARDUI-07 | the name or value of a component on a board | dragged, turned, deleted, shown again, put back | matching commands, each one undo step; the component stays where it is | locked component; footprint without a component | unit | R18, D12, A255 |
 | T-BOARDUI-08 | a board that is covered with copper | the user clicks or drags between the letters of a text, between the pads of a footprint, or beside them | the text, the footprint or the area is meant | text on the back; turned; moved; hidden layer; text over a footprint; area below a footprint; first corner of a new area, which gets the net below | unit | R18, D12, A257 |
+| T-BOARDUI-09 | an open board | File > Export for JLCPCB is chosen | the folder is asked for, and afterwards the window says where the files are, which components have no order number, and what to check on JLCPCB's page | mistakes on the board, with "Export anyway"; a folder that is refused: another one can be chosen; cancelled; all with a number | unit | R23, D12, D121, A535 |
 
 ## LibraryUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -276,6 +281,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SESSION-45 | components, tracks and vias on a board | an agent moves them together | one undo step; a track that would break a rule there refuses all of it, and nothing changes; a user is still told to lay tracks again | locked component; router at work; stale revision | unit | R18, D43, A183, A272 |
 | T-SESSION-46 | unsaved work | an agent saves with the revision it has read | saved and no longer dirty; with an older revision STALE_REVISION, and nothing is written | user changed something; files changed outside; disk full; without a window | unit | R34, D62, A276 |
 | T-SESSION-47 | work that a crash has left | an agent restores it | restored as one undo step of the agent; it has no way to discard the work, and after a refusal all of it stays | files changed since; damaged; nothing to restore | unit | R34, D62, A278 |
+| T-SESSION-89 | a board with a circuit | exported for JLCPCB | a folder with the three files, and the components without an order number are named; the document stays as it is | errors on the board: BOARD_HAS_PROBLEMS, and "anyway"; no outline; turn that is no angle; folder that is there already; an agent outside the project; disk full | unit | R23, D121, D49, A531, A534 |
 
 ## AssemblySolver
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -340,6 +346,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-TOOLS-33 | the app and a server without a window | the tools for the window are called | they reach the window with what was asked and hand back its answer or its refusal; without a window NOT_IN_APP | document; item; feature; place; user busy; silent | unit | R32, R33, A273, A275 |
 | T-TOOLS-34 | projects of an app that is played | the tools for projects are called | those that lead to another project ask the app once with what was given, and give NOT_IN_APP inside one project; saving and restoring go to the session, and without a window saving says that all is saved; a script reaches none | save; create; open; reload; close; restore | unit | R34, D62, A277 |
 | T-TOOLS-35 | a part of the project | an agent adds it to the own library | it is there, a symbol with its own footprint; one with that name is never replaced | the same content; other content; unknown part; a component by its reference, also one that several circuits have | unit | R34, D62 |
+| T-TOOLS-78 | a board | an agent exports it with `jlcpcb` | the reply names the folder and how many components have no order number, with the first of them; a refusal says why | none without a number; errors on the board; a turn that is no angle; a circuit instead of a board | unit | R23, R27, D121, A535 |
 
 ## McpServer
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -423,7 +430,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SEAM-31 | S42, S43, S44 | the shipped library | "add two resistors and connect them" | copied, placed and connected in one change | integration | R24, D40 |
 | T-SEAM-32 | S55 | the real session | a page and a board are asked for | their scenes at the current revision | integration | R28 |
 | T-SEAM-33 | S66, S68 | the WASM build | a flat scene is loaded, the pointer is over an item | it is drawn in the canvas and picked | integration | R15, R19 |
-| T-SEAM-34 | S53 | the real store | factory files are exported; the disk fails | the zip file is there; after the failure nothing is | integration | R23, Q5 |
+| T-SEAM-34 | S53 | the real store | factory files are exported, and the files for JLCPCB; the disk fails | the zip file and the folder are there; after the failure nothing is | integration | R23, Q5 |
 | T-SEAM-35 | S45 | a demo project of KiCad | opened | its documents arrive as one change | integration | R25 |
 | T-SEAM-36 | S40, S41 | one sketch | used as outline of a board and extruded as a part | both have the same loops | integration | D35 |
 | T-SEAM-37 | S51, S52, S72 | the real worker | a board with components is put into an assembly | plate and shapes are shown and measured | integration | R26 |

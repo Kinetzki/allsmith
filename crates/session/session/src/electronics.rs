@@ -5,10 +5,11 @@ use std::{collections::BTreeMap, sync::Arc};
 use allsmith_doc_model::{BoardId, CircuitId};
 use allsmith_electronics_builder::BoardVersion;
 use allsmith_electronics_state::{BoardState, CircuitState, Outline};
-use allsmith_fabrication_writer::FabricationError;
+use allsmith_fabrication_writer::{FabricationError, JlcpcbOrder};
 
 use crate::{
     ChangedItem, SessionError,
+    exchange::{Contents, Data},
     model::{Model, not_found},
     problems::check_can_be_made,
 };
@@ -42,6 +43,13 @@ impl Model {
     pub fn fabrication(&self, id: BoardId, despite_problems: bool) -> Result<Vec<u8>, SessionError> {
         let (board, circuit) = self.board_to_make(id, despite_problems)?;
         Ok(allsmith_fabrication_writer::package(board, circuit)?)
+    }
+
+    /// The files that JLCPCB asks for (D121).
+    pub fn for_jlcpcb(&self, id: BoardId, despite_problems: bool) -> Result<Contents, SessionError> {
+        let (board, circuit) = self.board_to_make(id, despite_problems)?;
+        let JlcpcbOrder { files, without_number } = allsmith_fabrication_writer::jlcpcb(board, circuit)?;
+        Ok(Contents { data: Data::Folder(files), without_number, ..Contents::default() })
     }
 
     /// The board and its circuit, unless something speaks against making them.

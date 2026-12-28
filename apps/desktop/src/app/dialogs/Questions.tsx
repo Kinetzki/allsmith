@@ -5,7 +5,8 @@ import { ErrorBoundary } from "../ErrorBoundary";
 import { attempt, closeQuestion, type Question, shell, useShell } from "../shell";
 import { BoardProblemsDialog } from "./BoardProblemsDialog";
 import { ExternalChangeDialog } from "./ExternalChangeDialog";
-import { KicadFolderDialog } from "./KicadFolderDialog";
+import { FolderRefusedDialog } from "./FolderRefusedDialog";
+import { JlcpcbDialog } from "./JlcpcbDialog";
 import { RecoveryDialog } from "./RecoveryDialog";
 import { RestoreOverChangesDialog } from "./RestoreOverChangesDialog";
 import { UnsavedDialog } from "./UnsavedDialog";
@@ -59,10 +60,12 @@ function Asked({ question }: { question: Question }) {
           onClose={closeQuestion}
         />
       );
-    case "kicad_folder_refused":
-      return <KicadFolderDialog question={question} />;
+    case "folder_refused":
+      return <FolderRefusedDialog question={question} />;
     case "board_problems":
       return <BoardProblemsDialog question={question} />;
+    case "files_for_jlcpcb":
+      return <JlcpcbDialog path={question.path} withoutNumber={question.without_number} />;
     case "settings":
       return settings && <SettingsDialog settings={settings} onSettings={onSettings} onClose={closeQuestion} />;
   }

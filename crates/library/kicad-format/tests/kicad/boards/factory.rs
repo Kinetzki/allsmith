@@ -1,9 +1,9 @@
-//! T-FAB-03, T-FAB-05: the factory files of KiCad's demo boards show the same as those that KiCad writes.
+//! T-FAB-03, T-FAB-05, T-FAB-09: the factory files of KiCad's demo boards show the same as those that KiCad writes.
 
 use std::{fs, path::Path, sync::LazyLock};
 
 use allsmith_electronics_state::BoardState;
-use allsmith_fabrication_writer::package;
+use allsmith_fabrication_writer::{jlcpcb, package};
 use serde::Deserialize;
 
 use super::{kicad::Demos, ours, python::ask};
@@ -19,6 +19,7 @@ const COMPARE: &str = concat!(include_str!("gerber.py"), include_str!("pictures.
 struct Differences {
     pictures: Vec<String>,
     lists: Vec<String>,
+    order: Vec<String>,
 }
 
 /// Writing all the files takes long, so the tests share them.
@@ -31,7 +32,9 @@ static FOUND: LazyLock<Vec<Differences>> = LazyLock::new(|| {
         let read = ours::read(board).item;
         let state = ours::state(read.clone());
         pack(&state, &folder.join("bare"));
-        pack(&ours::settled(read), folder);
+        let settled = ours::settled(read);
+        pack(&settled, folder);
+        fs::write(folder.join("order.zip"), &jlcpcb(&settled, None).unwrap().files["gerbers.zip"]).unwrap();
         // On KiCad's sheet y points down, in factory files it points up.
         let own = state.footprints[0].at;
         let shift = [first[0] - own.x, -first[1] - own.y];
@@ -62,4 +65,10 @@ fn t_fab_03_pictures_and_holes_are_those_of_kicad() {
 #[ignore = "needs KiCad 10"]
 fn t_fab_05_placements_and_bill_of_materials_are_those_of_kicad() {
     assert_same(|found| &found.lists);
+}
+
+#[test]
+#[ignore = "needs KiCad 10"]
+fn t_fab_09_endings_and_drill_files_for_jlcpcb_are_those_of_kicad() {
+    assert_same(|found| &found.order);
 }
