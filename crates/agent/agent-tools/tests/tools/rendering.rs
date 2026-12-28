@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{io::Cursor, sync::Arc};
 
 use allsmith_agent_tools::{AgentTools, LazyRenderer, ToolDispatcher, ToolOutput};
 use allsmith_doc_model::Command;
@@ -62,6 +62,64 @@ fn t_tools_05_assemblies_are_drawn_too() {
     assert_eq!((drawn[0].scene.len(), drawn[0].view, drawn[0].size), (2, front, (64, 32)));
 }
 
+/// An assembly of a base, 40 by 20 by 10 mm, with a lid of 5 mm on it.
+fn base_and_lid(bench: &Bench) -> Value {
+    let [base, lid] = [("Base", 10.0), ("Lid", 5.0)].map(|(name, height)| bench.add_box(name, [40.0, 20.0, height]));
+    let assembly = bench.change("add_assembly", json!({ "name": "Box" }))["assembly"].clone();
+    let on_top = json!({ "translation": [0, 0, 10], "rotation": [0, 0, 0, 1] });
+    let edits = json!([
+        { "type": "add_instance", "instance": { "part": base.part, "grounded": true } },
+        { "type": "add_instance", "instance": { "part": lid.part, "placement": on_top } },
+    ]);
+    bench.change("edit_assembly", json!({ "assembly": assembly, "edits": edits }));
+    json!({ "type": "assembly", "id": assembly })
+}
+
+#[test]
+fn t_tools_38_an_assembly_is_drawn_as_far_apart_as_asked() {
+    for host in [HostMode::App, HostMode::Headless] {
+        let bench = Bench::hosted_by(host);
+        let model = base_and_lid(&bench);
+        let before = bench.state();
+        let heights_seen = |arguments: Value| {
+            picture(&bench.tools, arguments);
+            let drawn = bench.renderer.drawn.lock().unwrap().pop().unwrap();
+            (drawn.view, drawn.scene.iter().map(|body| body.transform[14]).collect::<Vec<_>>())
+        };
+        let projection = Projection::Orthographic;
+        let front = ViewSpec::Fit { from: StandardView::Front, projection };
+        let left_out = json!({ "model": model, "from": "front" });
+        assert_eq!(heights_seen(left_out), (front, vec![0.0, 10.0]));
+        for (exploded, lid) in [(0.0, 10.0), (0.5, 11.0), (1.0, 12.0)] {
+            let arguments = json!({ "model": model, "from": "front", "exploded": exploded });
+            assert_eq!(heights_seen(arguments), (front, vec![0.0, lid]), "at {exploded}");
+        }
+        let camera = json!({ "eye": [0, -90, 5], "target": [0, 0, 5] });
+        let look = ViewSpec::Look { eye: [0.0, -90.0, 5.0], target: [0.0, 0.0, 5.0], up: [0.0, 0.0, 1.0], projection };
+        let close = json!({ "model": model, "camera": camera, "exploded": 1 });
+        assert_eq!(heights_seen(close), (look, vec![0.0, 12.0]), "the camera stays where it was put");
+        assert_eq!(bench.state(), before);
+    }
+}
+
+#[test]
+fn t_tools_38_only_an_assembly_is_pulled_apart_and_no_further_than_fully() {
+    let bench = Bench::new();
+    let (assembly, part) = (base_and_lid(&bench), part_ref(&bench.add_box("Plate", [40.0, 20.0, 10.0]).part));
+    let board = json!({ "type": "board", "id": two_resistors(&bench).board });
+    for (model, exploded, reason) in [
+        (&assembly, -0.1, "exploded must be between 0"),
+        (&assembly, 1.1, "exploded must be between 0"),
+        (&part, 0.5, "exploded: only an assembly"),
+        (&board, 0.5, "unknown variant `board`, expected `part` or `assembly`"),
+    ] {
+        let error = bench.call("render_view", json!({ "model": model, "exploded": exploded })).unwrap_err();
+        assert_eq!((&*error.code, error.message.contains(reason)), ("INVALID_ARGS", true), "{model}: {error}");
+    }
+    assert!(bench.renderer.drawn.lock().unwrap().is_empty());
+    assert_eq!(picture(&bench.tools, json!({ "model": part, "exploded": 0 })), FAKE_PNG, "as if it were left out");
+}
+
 #[test]
 fn t_tools_05_a_computer_without_graphics_gets_a_clear_error() {
     let bench = Bench::new();
@@ -99,6 +157,32 @@ fn t_seam_17_the_real_renderer_draws_a_valid_png() {
     assert_ne!(front, top);
     let too_large = json!({ "model": part_ref(&made.part), "width": 4097 });
     assert_eq!(tools.dispatch("render_view", too_large).unwrap_err().code, "INVALID_ARGS");
+}
+
+/// How many bands of rows show something, with nothing but background above, between and below them. Looks at the right
+/// quarter of the picture, because the axes are in the left half. The background gets darker from row to row.
+fn bands(png: &[u8]) -> usize {
+    let mut reader = png::Decoder::new(Cursor::new(png)).read_info().unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let row_bytes = reader.next_frame(&mut pixels).unwrap().line_size;
+    let shows = |row: &[u8]| {
+        let row = row.as_chunks::<4>().0;
+        row[row.len() / 4 * 3..].iter().any(|pixel| *pixel != row[0])
+    };
+    let rows: Vec<bool> = pixels.chunks_exact(row_bytes).map(shows).collect();
+    assert_eq!((rows.first(), rows.last()), (Some(&false), Some(&false)), "nothing is cut off");
+    rows.windows(2).filter(|pair| pair[1] && !pair[0]).count()
+}
+
+#[test]
+fn t_seam_72_the_real_renderer_shows_background_between_parts_that_are_apart() {
+    let bench = Bench::new();
+    let (model, tools) = (base_and_lid(&bench), really_drawing(&bench));
+    let bands_at = |exploded: f64| {
+        let size = json!({ "model": model, "from": "front", "exploded": exploded, "width": 200, "height": 150 });
+        bands(&picture(&tools, size))
+    };
+    assert_eq!([0.0, 1.0].map(bands_at), [1, 2]);
 }
 
 #[test]

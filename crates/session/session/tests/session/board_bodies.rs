@@ -216,8 +216,9 @@ fn t_session_33_a_question_waits_for_the_shapes_that_are_loading() {
     thread::scope(|scope| {
         let comparison = scope.spawn(|| bench.compare());
         let file = scope.spawn(|| bench.export(ExportFormat::Step));
+        let picture = scope.spawn(|| bench.rig.session.view().exploded_scene(bench.assembly, 1.0).unwrap());
         thread::sleep(Duration::from_millis(100));
-        assert!(!comparison.is_finished() && !file.is_finished());
+        assert!(!comparison.is_finished() && !file.is_finished() && !picture.is_finished());
         held.release();
         let report = comparison.join().unwrap();
         let hits: Vec<_> = report.overlaps.iter().cloned().map(|hit| bench.hit(hit)).collect();
@@ -226,6 +227,9 @@ fn t_session_33_a_question_waits_for_the_shapes_that_are_loading() {
         let (bodies, exported) = file.join().unwrap();
         assert_eq!(bodies, ["Lid", "Lamp board", "Lamp board/R1", "Lamp board/R2"]);
         assert_eq!((exported.boxes.len(), named(&exported.unknown_heights)[0].0.as_str()), (0, "J1"));
+        let scene = picture.join().unwrap();
+        let is_shape = |index: usize| !scene[index].shape.colors().is_empty();
+        assert_eq!([0, 1, 2, 3, 4].map(is_shape), [false, false, true, true, false], "the resistors are no boxes");
     });
 }
 

@@ -45,7 +45,7 @@ Companion to [exploded-view.md](exploded-view.md). One row per rule, numbered on
 | T-SESSION-51 | an assembly with a board, a part of two bodies and a part that is used four times | its ways are asked for | one way for the board with all its components, one for the part with both bodies, and the four count as equal | 3D shapes loaded, not loaded, missing: the boxes of the drawings count; a board that stands somewhere else takes its components along; an instance without a body has no way | unit | D88, A465, A469, A474 |
 | T-SESSION-52 | ways that have been worked out | asked for again | they are only worked out anew when meshes, places, joints or what is grounded have changed | the same version; a change to a drawing; another assembly in between; a joint's value: new ones; a part's shape: new ones; a part that stays where it is but is not grounded any more: new ones; two ask at once: worked out once | unit | R54, Q26 |
 | T-SESSION-53 | an assembly whose ways take long to work out | somebody changes the project meanwhile | the change is done at once, and the answer holds for the version that was asked; asking has changed neither documents nor revision, undo stack or the mark for unsaved changes | the user; an agent; undo | unit | R55, D86, Q26 |
-| T-SESSION-54 | an assembly with a board | its bodies are asked for at a share | each is at its place plus that share of its instance's way | 0: the same as put together; 0.5; 1; -0.1, 1.1 and NaN: INVALID_ARGS; an assembly that is gone: NOT_FOUND | unit | R56, A480 |
+| T-SESSION-54 | an assembly with a board | its bodies are asked for at a share | each is at its place plus that share of its instance's way | 0: the same as put together, without ways being worked out for it; 0.5; 1; the board stands upright; the assembly has changed since: bodies and ways of the version that was asked; -0.1, 1.1 and NaN: INVALID_ARGS; an assembly that is gone: NOT_FOUND; a script that is out of time: CANCELLED, for the ways alone, too | unit | R56, A480 |
 | T-SESSION-55 | a drawing with an exploded view of an assembly | the drawing, interference, bill of materials, STEP and STL are asked for | only the view has the parts apart, all others are as without it | 0.5; 1; a second view of the same assembly that is put together | unit | R55, R57, A478 |
 
 ## DrawingEngine
@@ -65,7 +65,7 @@ Companion to [exploded-view.md](exploded-view.md). One row per rule, numbered on
 ## AgentTools
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-TOOLS-38 | any host | render_view with `exploded` | the picture shows the parts at that share, and `from` shows all of them | left out: as before; 0.5; 1; refused, naming `exploded`: -0.1; 1.1; a part; a board | unit | R56, A480 |
+| T-TOOLS-38 | any host | render_view with `exploded` | the picture shows the parts at that share, and `from` shows all of them | left out and 0: as before; 0.5; 1; with a `camera`, which stays where it was put; refused, naming `exploded`: -0.1; 1.1; a part; a board: refused as a model, until B74 draws boards (T-TOOLS-58) | unit | R56, A480 |
 | T-TOOLS-39 | a drawing with a view of an assembly | edit_drawing adds or changes a view with `exploded` | one change and one undo step | an old revision; refused: 1.5; a view of a part; the description has at most 2,000 characters | unit | R57, D7, A480 |
 
 ## AppShell

@@ -8,6 +8,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
+    time::Instant,
 };
 
 use allsmith_doc_model::{
@@ -15,8 +16,9 @@ use allsmith_doc_model::{
     JointMotion, Member, PartId, PlaneRef, Point3, ShapeKind, ShapeRef, Transform,
 };
 use allsmith_kernel_proto::SurfaceKind;
+use allsmith_mesh_data::SceneBody;
 use allsmith_session::{
-    Actor, ErrorCode,
+    Actor, ErrorCode, SessionError, Transaction,
     testing::samples::{BoxPart, electronics, extrude, sketch},
 };
 
@@ -70,6 +72,10 @@ impl Bench {
     fn ways(&self) -> BTreeMap<InstanceId, Point3> {
         let ways = self.rig.session.view().ways_apart(self.assembly).unwrap();
         ways.iter().map(|(id, way)| (*id, way.map(|along| (along * 1e3).round() / 1e3))).collect()
+    }
+
+    fn scene(&self, exploded: f64) -> Result<Vec<SceneBody>, SessionError> {
+        self.rig.session.view().exploded_scene(self.assembly, exploded)
     }
 }
 
@@ -292,4 +298,89 @@ fn t_session_53_changes_go_on_while_ways_are_worked_out() {
     });
     assert_eq!(ways.keys().copied().collect::<BTreeSet<_>>(), blocks.iter().copied().collect());
     assert_eq!(bench.ways().len(), 319);
+}
+
+/// A board that stands on its edge between a floor and a roof, so its own axes are not those of the assembly.
+fn framed_board() -> (Bench, [InstanceId; 3]) {
+    let bench = Bench::new();
+    let (sample, board) = sample(None, None);
+    let id = board.id;
+    bench.rig.user(electronics(&sample, board)).unwrap();
+    let upright = Transform { rotation: [FRAC_1_SQRT_2, 0.0, 0.0, FRAC_1_SQRT_2], ..Transform::IDENTITY };
+    let plate = bench.rig.add_box("Plate", [60.0, 40.0, 2.0]);
+    let floor = bench.put(plate.part, at([0.0, -20.0, -2.0]));
+    let board = bench.put(id, upright);
+    let roof = bench.put(plate.part, at([0.0, -20.0, 30.0]));
+    (bench, [floor, board, roof])
+}
+
+#[test]
+fn t_session_54_every_body_has_gone_its_share_of_the_way_of_its_instance() {
+    let (bench, [floor, board, roof]) = framed_board();
+    let ways = BTreeMap::from([(floor, [0.0; 3]), (board, [0.0, 0.0, 3.0]), (roof, [0.0, 0.0, 6.0])]);
+    assert_eq!(bench.ways(), ways);
+
+    let together = bench.rig.session.view().assembly_scene(bench.assembly).unwrap();
+    assert_eq!(together.len(), 6, "the floor, the plate, two resistors, the pins and the roof");
+    assert_eq!(bench.scene(0.0).unwrap(), together);
+    for share in [0.5, 1.0] {
+        let scene = bench.scene(share).unwrap();
+        assert_eq!(scene.len(), together.len());
+        for (shown, before) in scene.iter().zip(&together) {
+            let way = ways.iter().find(|(instance, _)| shown.id.starts_with(&format!("{instance}/"))).unwrap().1;
+            let mut transform = before.transform;
+            for (along, way) in transform[12..15].iter_mut().zip(way) {
+                *along += (way * share) as f32;
+            }
+            let is_there = shown.transform.iter().zip(&transform).all(|(at, expected)| (at - expected).abs() < 1e-4);
+            assert!(is_there, "{} at {share}: {:?} instead of {transform:?}", shown.id, shown.transform);
+            assert_eq!(SceneBody { transform: before.transform, ..shown.clone() }, *before);
+        }
+    }
+}
+
+#[test]
+fn t_session_54_bodies_and_ways_belong_to_the_version_that_was_asked() {
+    let (bench, [_, board, roof]) = framed_board();
+    let (view, apart) = (bench.rig.session.view(), bench.scene(1.0).unwrap());
+    bench.rig.user(vec![Command::DeleteInstance { assembly: bench.assembly, instance: board }]).unwrap();
+    assert_eq!(view.exploded_scene(bench.assembly, 1.0).unwrap(), apart);
+    let now = bench.scene(1.0).unwrap();
+    assert_eq!((now.len(), now[1].id.starts_with(&roof.to_string())), (2, true));
+}
+
+#[test]
+fn t_session_54_no_ways_are_worked_out_for_an_assembly_put_together() {
+    let (bench, [_, board, _]) = framed_board();
+    let ways = || bench.rig.session.view().ways_apart(bench.assembly).unwrap();
+    let last = ways();
+    bench.rig.user(vec![Command::DeleteInstance { assembly: bench.assembly, instance: board }]).unwrap();
+    assert_eq!(bench.scene(0.0).unwrap().len(), 2);
+    bench.rig.session.undo(Actor::User, None).unwrap();
+    assert!(Arc::ptr_eq(&last, &ways()), "those without the board would have taken its place");
+}
+
+#[test]
+fn t_session_54_what_cannot_be_shown_is_refused() {
+    let (bench, _) = framed_board();
+    for wrong in [-0.1, 1.1, f64::NAN] {
+        let refused = bench.scene(wrong).unwrap_err();
+        assert_eq!((refused.code, &refused.details["field"]), (ErrorCode::InvalidArgs, &"exploded".into()), "{wrong}");
+    }
+    for exploded in [0.0, 0.5] {
+        let gone = bench.rig.session.view().exploded_scene(AssemblyId::new(), exploded);
+        assert_eq!(code(gone), ErrorCode::NotFound);
+    }
+
+    let out_of_time = |ask: &dyn Fn(&Transaction<'_>) -> Result<usize, SessionError>| {
+        let script = bench.rig.session.transaction(Actor::Agent, bench.rig.base(), "Script", |transaction| {
+            transaction.stop_at(Instant::now());
+            ask(transaction)
+        });
+        code(script)
+    };
+    let assembly = bench.assembly;
+    let ways = out_of_time(&|script| script.view().ways_apart(assembly).map(|ways| ways.len()));
+    let scene = out_of_time(&|script| script.view().exploded_scene(assembly, 1.0).map(|scene| scene.len()));
+    assert_eq!([ways, scene], [ErrorCode::Cancelled; 2]);
 }

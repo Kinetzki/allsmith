@@ -41,3 +41,4 @@ allsmith-router-client = { workspace = true, features = ["testing"] }
 allsmith-routing-jobs = { workspace = true, features = ["testing"] }
 allsmith-session = { workspace = true, features = ["testing"] }
 allsmith-simulator-client = { workspace = true, features = ["testing"] }
+png = "0.18"

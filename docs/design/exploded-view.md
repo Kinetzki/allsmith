@@ -1,6 +1,6 @@
 # allsmith: exploded view of an assembly (design)
 
-**Status:** Agreed, being built · **Last updated:** 2026-12-28 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md) · **Test spec:** [exploded-view.tests.md](exploded-view.tests.md)
+**Status:** Agreed, being built: B63 to B66 are written, B67 is left · **Last updated:** 2026-12-29 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md) · **Test spec:** [exploded-view.tests.md](exploded-view.tests.md)
 
 Numbers go on from those of [release 3](circuit-simulation.md) (R51, Q25, F74, D84, A461, S119, P12, B63), so every ID means one thing in all documents. What the three releases say still holds unless this document changes it.
 
@@ -26,9 +26,9 @@ Numbers go on from those of [release 3](circuit-simulation.md) (R51, Q25, F74, D
 **Build or buy:** build. Nothing on offer fits, see [section 2](#2-verified-facts-and-findings).
 
 **Top risks:**
-- The order looks wrong in an assembly unlike the two that were tried. The owner judges it after B64, before pictures and drawings rest on it.
+- The order looks wrong in an assembly unlike the two that were tried. The owner has yet to judge it. Whatever is corrected then holds for the window, pictures and drawings alike, because they take it from one place.
 - Somebody takes a distance in the exploded view for a real one. Such a dimension has no value (D94).
-- The plan for the 3D view of boards changes the same places in the code. This design is built first, that one after it, never both at the same time.
+- The plan for the 3D view of boards changes the same places in the code. This design is built first. Of that one, only slices that change other places are built beside it (D106 there).
 
 ## 1. Requirements
 
@@ -204,14 +204,14 @@ apps/desktop/
 
 ### Shared with the 3D view of boards
 
-That plan was made at the same time. It is built after this one (D106 there) and fits itself to what it finds. What the two have agreed:
+That plan was made at the same time. It fits itself to what this one leaves, and its D106 says which of its slices begin when. What the two have agreed:
 
 | Place | This design | The other plan | Agreed |
 |---|---|---|---|
 | `scene_changes` | asks for ways and gets them in the header | a board becomes a third kind of model | One command. The ways are empty for a part and a board |
 | `ViewportPane` | switch and slider | a switch between the flat and the 3D view of a board | The one only for assemblies, the other only for boards |
 | Toolbar of the Assemblies tab | nothing (D93) | "Insert board" | Only that plan changes it |
-| `render_view` | `exploded` | pictures of a board by itself | `exploded` is refused for a part and a board, with the reason |
+| `render_view` | `exploded` | pictures of a board by itself (B74) | `exploded` is refused for a part and a board, with the reason |
 | Bodies of a board | go along with their instance | copper and print are painted on the plate | All names keep beginning with `<instance>/`, so whatever is added there goes along, too |
 
 ## 4. Components
@@ -255,7 +255,7 @@ That plan was made at the same time. It is built after this one (D106 there) and
   | Operation | Input | Output | Errors | Idempotent? |
   |---|---|---|---|---|
   | `ways_apart` | assembly | a way for each instance that can be seen, for the version of the view | NOT_FOUND | yes, it only reads |
-  | `exploded_scene` | assembly, `exploded` | the bodies of the scene at their exploded places, after waiting for 3D shapes like `loaded_assembly_scene` | NOT_FOUND, INVALID_ARGS | yes, it only reads |
+  | `exploded_scene` | assembly, `exploded` | the bodies of the scene at their exploded places, after waiting for 3D shapes for 45 s at most. Takes the place of `loaded_assembly_scene`, which was the same at 0 | NOT_FOUND, INVALID_ARGS | yes, it only reads |
 
   DrawingEngine gets the parts of a model through `placed_parts(model, exploded)`.
 - **Items:** a part with all its bodies, or a board with its plate and the boxes of its components (F83). Instances of the same part or board are equal. Instances without a body are left out.
@@ -264,7 +264,7 @@ That plan was made at the same time. It is built after this one (D106 there) and
 - **State machine:** none.
 - **Invariants:** nothing here changes a document, the revision, the undo stack or the mark for unsaved changes. Bodies and ways of one answer belong to the same version.
 - **Failure behavior:** a broken joint still links its parts. 3D shapes that do not load within 45 s are boxes, as before. An agent's transaction that is cancelled or out of time ends before the ways are worked out.
-- **Security:** `exploded` is checked here, too, although every caller has checked it.
+- **Security:** `exploded` is checked here, before anything else, so that the same rule holds for whoever asks.
 - **Concurrency:** works on one version without a lock on the project (F82), so changes go on. When two ask for the same assembly at once, the ways are worked out once and the second one waits.
 - **Observability:** logs duration, number of parts and triangles, and how many relations were turned round. No names.
 - Depends on: AssemblyExploder, AssemblySolver, DrawingEngine
@@ -284,7 +284,7 @@ That plan was made at the same time. It is built after this one (D106 there) and
 - **Security, concurrency, observability:** as before.
 
 ### AgentTools (modified) · Full
-- `render_view` gets `exploded` from 0 to 1, only for an assembly. `from` shows everything where it then is, and `camera` is taken as it is given.
+- `render_view` gets `exploded` from 0 to 1, only for an assembly. For a part, 0 is the same as leaving it out. `from` shows everything where it then is, and `camera` is taken as it is given.
 - `edit_drawing` takes `exploded` in a base view. Its description says so in one sentence and stays below 2,000 characters.
 - **Failure behavior:** INVALID_ARGS naming `exploded`, before anything is drawn. The rest as before.
 - **Security, concurrency, observability:** as before.
@@ -403,9 +403,9 @@ The owner confirmed all of them on 2026-12-28.
 | B66 | Agents get pictures of the exploded view | Session (exploded_scene), AgentTools (render_view) | B64 | T-SESSION-54, T-TOOLS-38, T-SEAM-72 |
 | B67 | Exploded views on drawings, README and guide | DocModel, Session (parts for drawings), DrawingEngine, DrawingUI, AgentTools (edit_drawing) | B66 | T-DOC-24, T-DOC-25, T-SESSION-55, T-DRAW-08, T-DRAW-09, T-DRAWUI-03, T-DRAWUI-04, T-TOOLS-39, T-SEAM-71, T-E2E-31 |
 
-After every slice there is a portable build to try (D33). **Review after B64:** the owner pulls the racing drone and the keyboard apart and says whether the order reads like an assembly manual. If not, the rules are corrected before B66 and B67 rest on them.
+After every slice there is a portable build to try (D33). **Review after B64:** the owner pulls the racing drone and the keyboard apart and says whether the order reads like an assembly manual. If not, the rules are corrected before B66 and B67 rest on them. On 2026-12-29 the owner had B66 begin and has not said anything about the order yet. The pictures take over whatever is corrected later, because the ways come from AssemblyExploder alone.
 
-**Before B71 and up,** the 3D view of boards, because both change `scene_changes`, `ViewportPane` and `render_view`. The owner wants this design built first (D106 of that plan), and that one starts from its finished state.
+**Beside the 3D view of boards:** both change `scene_changes`, `ViewportPane` and `render_view`. B71 begins with what B65 leaves of them, B73 and the slices after it begin when B67 is done (D106 of that plan).
 
 ## 10. Risks and rollout
 

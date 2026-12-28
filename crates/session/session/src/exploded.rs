@@ -13,9 +13,10 @@ use allsmith_board_solid::Body;
 use allsmith_doc_model::{Assembly, AssemblyId, Instance, InstanceId, Joint, Member, Point3, Transform};
 use allsmith_mesh_data::{SceneShape, ShapeKey};
 use glam::{DQuat, DVec3};
+use serde_json::json;
 
 use crate::{
-    SessionError,
+    ErrorCode, SessionError,
     assemblies::shape_of,
     bodies::within,
     model::{Model, Placed, Shown},
@@ -23,6 +24,26 @@ use crate::{
 
 /// For each instance that can be seen, how far it goes until the assembly is fully apart, in millimetres.
 pub type WaysApart = BTreeMap<InstanceId, Point3>;
+
+/// How far an assembly can be pulled apart.
+pub(crate) fn check_share(exploded: f64) -> Result<(), SessionError> {
+    if (0.0..=1.0).contains(&exploded) {
+        return Ok(());
+    }
+    let message = "exploded must be between 0 (put together) and 1 (fully apart)";
+    Err(SessionError::new(ErrorCode::InvalidArgs, message).with_details(json!({ "field": "exploded" })))
+}
+
+impl Placed<'_> {
+    /// Moved by this share of its way.
+    pub fn on_its_way(mut self, ways: &WaysApart, exploded: f64) -> Self {
+        if let Some(way) = ways.get(&self.instance.id) {
+            let start = DVec3::from_array(self.transform.translation);
+            self.transform.translation = (start + DVec3::from_array(*way) * exploded).to_array();
+        }
+        self
+    }
+}
 
 /// The last ways of each assembly. Working them out can take a second, and most changes leave them as they are.
 #[derive(Default)]

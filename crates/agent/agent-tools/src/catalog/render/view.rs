@@ -17,7 +17,13 @@ Returns a PNG picture of a part or assembly as it is now. Use it to check that t
 top, bottom. For a detail use `camera` instead: `eye` is where you look from, `target` what you look at, in model \
 coordinates. A part without bodies gives an empty picture.
 
-Example: render_view {model: {type: \"part\", id: \"<uuid>\"}, from: \"top\"}";
+`exploded` pulls an assembly apart in the picture, from 0 (put together) to 1 (fully apart). The parts leave in the \
+order in which they lie on each other, each board with all that is on it. So the picture shows what is inside and how \
+it goes together. The project stays as it is: take no distances between parts from such a picture.
+
+Examples:
+render_view {model: {type: \"part\", id: \"<uuid>\"}, from: \"top\"}
+render_view {model: {type: \"assembly\", id: \"<uuid>\"}, exploded: 1}";
 
 /// A thousand times the size a model may have.
 const MAX_COORDINATE: f64 = 1e9;
@@ -28,6 +34,9 @@ struct RenderView {
     model: ModelRef,
     from: Option<Side>,
     camera: Option<Camera>,
+    /// Only for an assembly: how far it is pulled apart, from 0 to 1. 0 when left out.
+    #[serde(default)]
+    exploded: f64,
     /// Shows distant parts smaller. Off when left out, so parallel edges stay parallel.
     #[serde(default)]
     perspective: bool,
@@ -79,8 +88,11 @@ pub fn tool() -> Tool {
 fn render_view(tools: &AgentTools, arguments: RenderView) -> Outcome<ToolOutput> {
     let view = view(&arguments)?;
     let scene = match arguments.model {
+        ModelRef::Part(_) if arguments.exploded != 0.0 => {
+            return Err(errors::invalid("exploded: only an assembly can be pulled apart, and this is a part"));
+        }
         ModelRef::Part(id) => tools.session().view().part_scene(id)?,
-        ModelRef::Assembly(id) => tools.session().view().loaded_assembly_scene(id)?,
+        ModelRef::Assembly(id) => tools.session().view().exploded_scene(id, arguments.exploded)?,
     };
     let (width, height) = size(arguments.width, arguments.height);
     let png = tools.renderer().render_png(&scene, &view, width, height).map_err(errors::from_render)?;
