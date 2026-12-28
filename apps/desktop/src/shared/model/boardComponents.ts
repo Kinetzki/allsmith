@@ -1,4 +1,5 @@
-import type { Assembly, Board, Footprint, InstanceId, Project } from "../contract";
+import type { Assembly, Board, BoxedComponent, Footprint, InstanceId, Project, ShownModel } from "../contract";
+import { assemblyOf, boardOf } from "./lookup";
 import { boardAt, instanceIn } from "./members";
 
 /** What stands on a board as people know it: a component of its circuit, or a footprint that belongs to none. */
@@ -36,4 +37,18 @@ export function componentIn(
   const board = boardAt(project, instanceIn(assembly, instance));
   const component = board && componentOn(project, board, item);
   return component && { board, component };
+}
+
+/** What a box stands in for, in the assembly or on the board that is shown. */
+export function componentOf(
+  project: Project,
+  model: ShownModel,
+  { instance, component: { item } }: Pick<BoxedComponent, "instance" | "component">,
+): BoardComponent | undefined {
+  if (instance === null) {
+    const board = boardOf(project, model);
+    return board && componentOn(project, board, item);
+  }
+  const assembly = assemblyOf(project, model);
+  return assembly && componentIn(project, assembly, { instance, item })?.component;
 }

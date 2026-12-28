@@ -1,6 +1,6 @@
 //! What agents see of the app's window, and what they show there.
 
-use allsmith_agent_tools::{ToShow, ToolDispatcher, ToolOutput, WindowError};
+use allsmith_agent_tools::{BoardLook, ToShow, ToolDispatcher, ToolOutput, WindowError};
 use allsmith_session::HostMode;
 use serde_json::{Value, json};
 
@@ -84,7 +84,7 @@ fn t_tools_33_what_is_selected_has_the_names_that_other_tools_use() {
     let (r1, title) = (desk.component("component", "R1"), format!("text:{}", uuid::Uuid::new_v4()));
     let board = json!({ "type": "board", "id": desk.board });
     let seen = desk.see(state(board.clone(), json!([format!("pad:{r1}:0"), title])));
-    assert_eq!(seen["panes"], json!([{ "document": board, "page": null }]));
+    assert_eq!(seen["panes"], json!([{ "document": board, "page": null, "view": null }]));
     let items = json!([{ "item": format!("pad:{r1}:0"), "reference": "R1" }, { "item": title }]);
     assert_eq!(seen["selected"]["items"], json!({ "total": 2, "first": items }));
 
@@ -144,6 +144,62 @@ fn t_tools_33_things_on_a_board_are_shown_where_they_lie() {
     let place = desk.show(json!({ "type": "board", "id": desk.board, "at": [3, 4] }));
     assert_eq!((place.items.len(), place.place.unwrap().at), (0, [3.0, 4.0]));
     assert_eq!(desk.show(json!({ "type": "board", "id": desk.board })).place, None);
+}
+
+#[test]
+fn t_tools_59_a_board_is_shown_in_3d_with_components_selected() {
+    let desk = Desk::new();
+    let board = |more: Value| {
+        let mut document = json!({ "type": "board", "id": desk.board });
+        document.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        document
+    };
+    let [r1, r2] = ["R1", "R2"].map(|reference| desk.component("component", reference));
+    let shown = desk.show(board(json!({ "view": "3d", "items": ["r1", r2] })));
+    assert_eq!((json!(shown.document), shown.view), (board(json!({})), Some(BoardLook::InSpace)));
+    assert_eq!((shown.items, shown.layer, shown.place), (vec![r1.clone(), r2], None, None));
+    let shown = desk.show(board(json!({ "view": "3d" })));
+    assert_eq!((shown.view, shown.items.len()), (Some(BoardLook::InSpace), 0));
+    for flat in [json!({ "items": ["R1"] }), json!({ "view": "2d", "items": ["R1"] })] {
+        let shown = desk.show(board(flat));
+        assert_eq!((shown.view, &shown.items), (Some(BoardLook::Flat), &vec![r1.clone()]));
+        assert_near(&shown, [10.0, 15.0]);
+    }
+    assert_eq!(desk.show(json!({ "type": "circuit", "id": desk.circuit })).view, None);
+
+    desk.edit_board(json!([{ "type": "add_track", "net": "MID", "layer": "F.Cu", "points": [[12, 20], [18, 20]] }]));
+    let plate = desk.bench.add_box("Plate", [40.0, 20.0, 10.0]);
+    for (refused, code, reason) in [
+        (board(json!({ "view": "4d" })), "INVALID_ARGS", "expected `2d` or `3d`"),
+        (board(json!({ "view": "3d", "at": [3, 4] })), "INVALID_ARGS", "at: "),
+        (board(json!({ "view": "3d", "items": ["R1", desk.first("tracks")] })), "INVALID_ARGS", "only components"),
+        (board(json!({ "view": "3d", "items": [format!("pad:{r1}:0")] })), "INVALID_ARGS", "only components"),
+        (board(json!({ "view": "3d", "items": ["R9"] })), "NOT_FOUND", "R9"),
+        (json!({ "type": "part", "id": plate.part, "view": "3d" }), "INVALID_ARGS", "unknown field `view`"),
+    ] {
+        let (found, message) = desk.refused(refused.clone());
+        assert!(found == code && message.contains(reason), "{refused}: {found} {message}");
+    }
+    desk.edit_board(json!([{ "type": "take_off", "components": ["R2"] }]));
+    assert_eq!(desk.refused(board(json!({ "view": "3d", "items": ["R2"] }))).0, "NOT_FOUND", "it has no place");
+}
+
+#[test]
+fn t_tools_60_every_board_says_in_which_view_it_is_shown() {
+    let desk = Desk::new();
+    let (board, circuit) =
+        (json!({ "type": "board", "id": desk.board }), json!({ "type": "circuit", "id": desk.circuit }));
+    let mut several = state(board.clone(), json!([desk.component("component", "R1")]));
+    let panes = json!([
+        { "document": board, "page": null, "view": "3d" },
+        { "document": board, "page": null, "view": "2d" },
+        { "document": circuit, "page": null, "view": null },
+        { "document": null, "page": null, "view": null },
+    ]);
+    several["panes"] = panes.clone();
+    let seen = desk.see(several);
+    assert_eq!(seen["panes"], panes);
+    assert_eq!(seen["selected"]["items"]["first"][0]["reference"], "R1");
 }
 
 #[test]

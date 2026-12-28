@@ -1,10 +1,10 @@
-import { bringToTop, isBoardInUse } from "../features/board";
+import { bringToTop, isBoardInUse, lookIn, turnBoard } from "../features/board";
 import { isCircuitInUse, openPage, openPageOf } from "../features/circuit";
 import { isDrawingInUse, selectedOnDrawing } from "../features/drawing";
-import type { AgentQuestion, ToShow, WindowAnswer, WindowState } from "../shared/contract";
+import type { AgentQuestion, ShownPane, ToShow, WindowAnswer, WindowState } from "../shared/contract";
 import { backend } from "../shared/ipc/backend";
 import { circuitOf } from "../shared/model/lookup";
-import { panesIn } from "../shared/model/paneLayout";
+import { type PaneId, panesIn } from "../shared/model/paneLayout";
 import { itemsOf, type ProjectItem } from "../shared/model/projectItems";
 import { itemSelection, showItems } from "../shared/state/itemSelection";
 import { selectFeature, selection } from "../shared/state/selection";
@@ -27,12 +27,16 @@ function windowState(): WindowState {
   const project = session.get().snapshot?.project ?? null;
   const circuit = circuitOf(project, state.document);
   const others = panesIn(state.layout).filter((pane) => pane !== state.active);
+  const shown = (pane: PaneId, page: ShownPane["page"]): ShownPane => {
+    const document = documentIn(state, pane);
+    return { document, page, view: document?.type === "board" ? lookIn(pane, document.id) : null };
+  };
   const { feature, shapes, component } = selection.get();
   const drawn = selectedOnDrawing();
   return {
     panes: [
-      { document: state.document, page: (circuit && openPageOf(circuit)?.id) ?? null },
-      ...others.map((pane) => ({ document: documentIn(state, pane), page: null })),
+      shown(state.active, (circuit && openPageOf(circuit)?.id) ?? null),
+      ...others.map((pane) => shown(pane, null)),
     ],
     selected: {
       items: [...itemSelection.get().selected, ...(drawn ? [`${drawn.type}:${drawn.id}`] : [])],
@@ -70,7 +74,7 @@ function busyWith(): string | null {
   return WORK[workspace.get().task.type] ?? null;
 }
 
-async function show({ revision, document, page, feature, items, layer, place }: ToShow): Promise<WindowAnswer> {
+async function show({ revision, document, page, view, feature, items, layer, place }: ToShow): Promise<WindowAnswer> {
   await caughtUp(revision);
   const busy = busyWith();
   if (busy) return { type: "busy", with: busy };
@@ -81,9 +85,11 @@ async function show({ revision, document, page, feature, items, layer, place }: 
   // To open it again would clear what the user has selected in it.
   if (!isOpen(document)) openDocument(document);
   if (page !== null) openPage(document.id, page);
+  if (view !== null) turnBoard(document.id, view);
   if (layer !== null) bringToTop(document.id, layer);
   if (feature !== null) selectFeature(feature);
-  if (place) showItems(items, { at: place.at, radius: place.radius, isClose: place.is_close });
+  const sought = place && { at: place.at, radius: place.radius, isClose: place.is_close };
+  if (sought || items.length > 0) showItems(items, sought);
   return { type: "shown" };
 }
 

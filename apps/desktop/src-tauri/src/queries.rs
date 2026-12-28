@@ -13,7 +13,7 @@ use serde::Serialize;
 use tauri::State;
 use ts_rs::TS;
 
-use crate::{background, state::Desktop};
+use crate::{background, meshes::ShownModel, state::Desktop};
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "desktop/")]
@@ -42,14 +42,19 @@ pub async fn query_interference(
     background::run(move || session.view().interference(assembly)).await
 }
 
-/// The components on the boards of an assembly that a box stands in for, and why.
+/// The components on a board, or on the boards of an assembly, that a box stands in for, and why.
 #[tauri::command]
 pub async fn query_boxed_components(
     desktop: State<'_, Arc<Desktop>>,
-    assembly: AssemblyId,
+    model: ShownModel,
 ) -> Result<Vec<BoxedComponent>, SessionError> {
     let session = desktop.projects.session()?;
-    background::run(move || session.view().boxed_components(assembly)).await
+    background::run(move || match model {
+        ShownModel::Part(_) => Ok(Vec::new()),
+        ShownModel::Assembly(assembly) => session.view().boxed_components(assembly),
+        ShownModel::Board(board) => session.view().boxes_on_board(board),
+    })
+    .await
 }
 
 #[tauri::command]

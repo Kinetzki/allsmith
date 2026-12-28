@@ -10,10 +10,15 @@ interface ToolbarSelectProps<T extends string> {
   title?: string;
   /** Before the choice, such as its colour. */
   mark?: ReactNode;
+  disabled?: boolean;
 }
 
+/** For a choice that means nothing at the moment, with the reason. */
+export type Rest = Pick<ToolbarSelectProps<string>, "disabled" | "title"> | false;
+
 /** A choice between the tools. It gives the focus back, because keys mean nothing to the board as long as it has it. */
-export function ToolbarSelect<T extends string>({ label, value, options, onChange, title, mark }: ToolbarSelectProps<T>) {
+export function ToolbarSelect<T extends string>(props: ToolbarSelectProps<T>) {
+  const { label, value, options, onChange, title, mark, disabled } = props;
   return (
     <label className="bd-choice" title={title}>
       <span>{label}</span>
@@ -21,6 +26,7 @@ export function ToolbarSelect<T extends string>({ label, value, options, onChang
         {mark}
         <select
           value={value}
+          disabled={disabled}
           onChange={({ currentTarget }) => {
             const chosen = options.find((option) => option.value === currentTarget.value);
             currentTarget.blur();

@@ -259,7 +259,7 @@ fn t_seam_91_shapes_appear_on_a_board_that_stands_in_no_assembly() {
     let (id, at) = (board.id, [0, 1].map(|index| board.placements[index].at.mm()));
     user(&session, electronics(&sample, board)).unwrap();
 
-    let components = || session.view().board_scene(id).unwrap().split_off(1);
+    let components = || session.view().board_scene(id).unwrap().unwrap().split_off(1);
     let heights = || components().iter().map(|body| height(&body.shape.mesh().positions)).collect::<Vec<_>>();
     assert_eq!(heights(), [1.0, 1.0], "a box stands in for each component until its shape is there");
     wait_until("loading the shapes", Duration::from_secs(20), || heights() == [3.0, 5.0]);

@@ -10,7 +10,7 @@ import { createWasmFlatRenderer } from "../renderer/wasm";
 import { useItemSelection } from "../state/itemSelection";
 import { useIsActivePane } from "../state/pane";
 import { ErrorNote, IconButton, Settling } from "../ui";
-import { FlatController } from "./FlatController";
+import { FlatController, type SightMemory } from "./FlatController";
 import { PlacedPopup, type Popup } from "./PlacedPopup";
 import { PointerPosition } from "./PointerPosition";
 import type { FlatTool } from "./tool";
@@ -39,11 +39,13 @@ interface FlatPaneProps extends Shown {
   options?: ReactNode;
   /** Something to choose from right where it matters. */
   popup?: Popup | undefined;
+  /** Where the picture was left the last time. Without one, it always begins with all of it. */
+  memory?: SightMemory;
 }
 
 /** Shows a page or a board. */
 export function FlatPane(props: FlatPaneProps) {
-  const { request: wanted, label, has, withParts, emptyHint, isSettling, grid, note, controls, options, popup } = props;
+  const { request: wanted, label, has, withParts, emptyHint, isSettling, grid, note, controls, options, popup, memory } = props;
   // The tools reach for the selection themselves, which is that of another pane while this one is only watched.
   const tool = useIsActivePane() && props.tool ? props.tool : LOOKING;
   const request = useSteady(wanted);
@@ -51,6 +53,10 @@ export function FlatPane(props: FlatPaneProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const rendering = useRenderer(canvas, createWasmFlatRenderer, FlatController);
   const { controller } = rendering;
+  // Comes before the first picture, which begins there.
+  useEffect(() => {
+    if (memory) controller?.resume(memory);
+  }, [controller]);
   const failure = useFlatScene(controller, request);
   const { onDoubleClick, hint: hintHere, ...pointing } = useFlatTool(controller, { request, has, withParts, tool });
   const navigation = useFlatNavigation(pane, controller, pointing);
@@ -85,16 +91,12 @@ export function FlatPane(props: FlatPaneProps) {
           {note && <ErrorNote>{note}</ErrorNote>}
         </>
       }
+      options={options}
       failure={failure ? `The ${request.type} could not be refreshed. ${failure.message}` : undefined}
       {...navigation}
       onDoubleClick={onDoubleClick}
     >
       {controller && <WordsOverlay controller={controller} />}
-      {options && (
-        <div className="fl-options" {...OVER_PICTURE}>
-          {options}
-        </div>
-      )}
       {controller && popup && <PlacedPopup pane={pane} controller={controller} {...popup} />}
       {controller && hint && (
         <p className="fl-hint" {...OVER_PICTURE}>

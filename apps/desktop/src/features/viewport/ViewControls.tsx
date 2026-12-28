@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 
-import type { Projection, StandardView } from "../../shared/renderer/types";
+import type { StandardView } from "../../shared/renderer/types";
 import { IconButton, Menu } from "../../shared/ui";
 import { VIEW_KEYS } from "./useNavigation";
 import type { ViewportController } from "./ViewportController";
@@ -16,7 +16,7 @@ const NAMES: Record<StandardView, string> = {
 };
 
 export function ViewControls({ controller }: { controller: ViewportController }) {
-  const [projection, setProjection] = useState<Projection>("orthographic");
+  const projection = useSyncExternalStore(controller.onCamera, controller.getProjection);
   const other = projection === "orthographic" ? "perspective" : "orthographic";
   return (
     <div className="cv-controls ui-toolbar" role="toolbar" aria-label="View">
@@ -34,10 +34,7 @@ export function ViewControls({ controller }: { controller: ViewportController })
       <IconButton
         icon={projection}
         label={`Switch to ${other} view`}
-        onClick={() => {
-          controller.setProjection(other);
-          setProjection(other);
-        }}
+        onClick={() => controller.setProjection(other)}
       />
       <IconButton icon="fit" label="Fit the model in the window" shortcut="F" onClick={() => controller.fit()} />
     </div>

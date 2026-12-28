@@ -2,10 +2,12 @@
 
 use std::{
     sync::{
-        Arc,
+        Arc, Barrier, Mutex,
         atomic::{AtomicBool, Ordering},
+        mpsc,
     },
     thread,
+    time::Duration,
 };
 
 use allsmith_doc_model::Project;
@@ -131,6 +133,30 @@ fn t_elbuild_06_whoever_comes_second_waits_for_the_first() {
         threads.into_iter().map(|thread| thread.join().unwrap()).collect()
     });
     assert!(results.iter().all(|result| Arc::ptr_eq(result, &results[0])));
+}
+
+#[test]
+fn t_elbuild_06_whoever_waits_for_another_one_can_give_up() {
+    let project = project();
+    let state = update(&project, &ElectronicsState::default(), NO_SKETCHES);
+    let (begun, is_first) = (Barrier::new(2), AtomicBool::new(true));
+    let (give_up, given_up) = mpsc::channel();
+    let given_up = Mutex::new(given_up);
+    let slow = || {
+        if is_first.swap(false, Ordering::SeqCst) {
+            begun.wait();
+            // In vain when nobody gives up before the work is done.
+            let _ = given_up.lock().unwrap().recv_timeout(Duration::from_secs(10));
+        }
+        true
+    };
+    thread::scope(|scope| {
+        let first = scope.spawn(|| version(&state).settle(&slow).is_some());
+        begun.wait();
+        assert!(version(&state).settle(&|| false).is_none());
+        give_up.send(()).unwrap();
+        assert!(first.join().unwrap());
+    });
 }
 
 #[test]

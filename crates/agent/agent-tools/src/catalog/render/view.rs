@@ -1,4 +1,4 @@
-use allsmith_doc_model::{ModelRef, Point3};
+use allsmith_doc_model::{AssemblyId, BoardId, PartId, Point3};
 use allsmith_renderer::{Projection, StandardView, ViewSpec};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use schemars::JsonSchema;
@@ -11,11 +11,14 @@ use crate::{
 };
 
 const RENDER_VIEW: &str = "\
-Returns a PNG picture of a part or assembly as it is now. Use it to check that the model looks right.
+Returns a PNG picture of a part, an assembly or a board in 3D as it is now. Use it to check that the model looks right.
 
 `from` selects a standard view that shows everything: isometric (default), front (looking along +Y), back, left, right, \
 top, bottom. For a detail use `camera` instead: `eye` is where you look from, `target` what you look at, in model \
 coordinates. A part without bodies gives an empty picture.
+
+A board is shown with its components, and a plain box stands in for one without a 3D shape. It lies as in 2D, with its \
+underside at z = 0, so `from: \"bottom\"` shows its back. For its layers use render_sheet.
 
 `exploded` pulls an assembly apart in the picture, from 0 (put together) to 1 (fully apart). The parts leave in the \
 order in which they lie on each other, each board with all that is on it. So the picture shows what is inside and how \
@@ -23,7 +26,8 @@ it goes together. The project stays as it is: take no distances between parts fr
 
 Examples:
 render_view {model: {type: \"part\", id: \"<uuid>\"}, from: \"top\"}
-render_view {model: {type: \"assembly\", id: \"<uuid>\"}, exploded: 1}";
+render_view {model: {type: \"assembly\", id: \"<uuid>\"}, exploded: 1}
+render_view {model: {type: \"board\", id: \"<uuid>\"}}";
 
 /// A thousand times the size a model may have.
 const MAX_COORDINATE: f64 = 1e9;
@@ -31,7 +35,7 @@ const MAX_COORDINATE: f64 = 1e9;
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct RenderView {
-    model: ModelRef,
+    model: Model,
     from: Option<Side>,
     camera: Option<Camera>,
     /// Only for an assembly: how far it is pulled apart, from 0 to 1. 0 when left out.
@@ -44,6 +48,14 @@ struct RenderView {
     width: Option<u32>,
     /// Pixels, 1 to 4096. 768 when left out.
     height: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", content = "id", rename_all = "snake_case")]
+enum Model {
+    Part(PartId),
+    Assembly(AssemblyId),
+    Board(BoardId),
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, JsonSchema)]
@@ -87,12 +99,14 @@ pub fn tool() -> Tool {
 
 fn render_view(tools: &AgentTools, arguments: RenderView) -> Outcome<ToolOutput> {
     let view = view(&arguments)?;
+    let project = tools.session().view();
     let scene = match arguments.model {
-        ModelRef::Part(_) if arguments.exploded != 0.0 => {
-            return Err(errors::invalid("exploded: only an assembly can be pulled apart, and this is a part"));
+        Model::Assembly(id) => project.exploded_scene(id, arguments.exploded)?,
+        _ if arguments.exploded != 0.0 => {
+            return Err(errors::invalid("exploded: only an assembly can be pulled apart"));
         }
-        ModelRef::Part(id) => tools.session().view().part_scene(id)?,
-        ModelRef::Assembly(id) => tools.session().view().exploded_scene(id, arguments.exploded)?,
+        Model::Part(id) => project.part_scene(id)?,
+        Model::Board(id) => project.loaded_board_scene(id)?,
     };
     let (width, height) = size(arguments.width, arguments.height);
     let png = tools.renderer().render_png(&scene, &view, width, height).map_err(errors::from_render)?;

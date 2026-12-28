@@ -108,6 +108,53 @@ fn t_render_02_edges_behind_a_thin_wall_are_not_picked() {
     }
 }
 
+#[test]
+fn t_render_31_a_camera_that_is_set_again_shows_the_same_picture() {
+    for projection in PROJECTIONS {
+        let mut view = showing(vec![cube()], StandardView::Front, projection);
+        view.orbit(37.0, -12.0);
+        view.pan(20.0, 45.0);
+        view.zoom(1.7, 120.0, 260.0);
+        let mut other = showing(vec![cube()], StandardView::Top, Projection::Orthographic);
+        assert_ne!(other.view_projection(), view.view_projection());
+        other.set_camera(&view.camera()).unwrap();
+        assert_eq!(other.view_projection(), view.view_projection(), "{projection:?}");
+        for view in [&mut view, &mut other] {
+            view.orbit(-5.0, 9.0);
+            view.zoom(0.8, 10.0, 10.0);
+        }
+        assert_eq!(other.view_projection(), view.view_projection(), "{projection:?}, after it went on from there");
+    }
+}
+
+#[test]
+fn t_render_31_numbers_that_are_no_camera_change_nothing() {
+    let mut viewport = showing(vec![cube()], StandardView::Isometric, Projection::Perspective);
+    let (camera, before) = (viewport.camera(), viewport.view_projection());
+    let with = |index: usize, number: f64| {
+        let mut numbers = camera;
+        numbers[index] = number;
+        numbers.to_vec()
+    };
+    let [turn, height, projection] = [3, 7, 8];
+    let refused = [
+        ("nothing", vec![]),
+        ("one too few", camera[1..].to_vec()),
+        ("one too many", [&camera[..], &[1.0]].concat()),
+        ("a place that is not a number", with(0, f64::NAN)),
+        ("a turn that is not finite", with(turn, f64::INFINITY)),
+        ("no turn", with(turn, 5.0)),
+        ("a height of 0", with(height, 0.0)),
+        ("a height below 0", with(height, -1.0)),
+        ("a height without an end", with(height, f64::INFINITY)),
+        ("no projection", with(projection, 0.5)),
+    ];
+    for (name, numbers) in refused {
+        assert!(viewport.set_camera(&numbers).is_err(), "{name}");
+        assert_eq!(viewport.view_projection(), before, "{name}");
+    }
+}
+
 /// A plate with rows of small rings drawn on it, 200 in each, and every ring an edge of its own.
 fn plate_with_rings(count: u32) -> Mesh {
     const PIECES: u32 = 16;

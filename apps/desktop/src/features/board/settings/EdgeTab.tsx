@@ -10,6 +10,7 @@ import { formatLength, formatLengthWithUnit } from "../../../shared/units/length
 import { correct } from "../corrections";
 import { drawEdge } from "../editor";
 import { presentOutline } from "../followed";
+import { turnBoard } from "../look/look";
 import { edgeOf, withCutouts } from "../model/edge";
 import type { OpenBoard } from "../model/open";
 import { followed, FollowedSketch, SketchEdge } from "./SketchEdge";
@@ -67,7 +68,13 @@ export function EdgeTab({ project, board }: OpenBoard) {
       <fieldset>
         <legend>Any other shape</legend>
         <p>Click its corners on the board, one after the other.</p>
-        <Button icon="line" onClick={drawEdge}>
+        <Button
+          icon="line"
+          onClick={() => {
+            turnBoard(board.id, "2d");
+            drawEdge();
+          }}
+        >
           Draw the edge
         </Button>
       </fieldset>

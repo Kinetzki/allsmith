@@ -4,10 +4,10 @@ import { FlatPane } from "../../shared/flat/FlatPane";
 import { useIsActivePane } from "../../shared/state/pane";
 import { useProblemCounts } from "../../shared/state/problemCounts";
 import { session } from "../../shared/state/session";
-import { Button } from "../../shared/ui";
 import { useConnectionsInSight } from "./connections";
-import { chooseTool, letGoOfLost, openSettings, resetEditor, SELECT, stepBack, useEditor } from "./editor";
-import { hasEdge } from "./model/edge";
+import { edgeHint } from "./EdgeHint";
+import { chooseTool, letGoOfLost, resetEditor, SELECT, stepBack, useEditor } from "./editor";
+import { useFlatSight } from "./look/flatSights";
 import { withParts } from "./model/handling";
 import { itemOf } from "./model/items";
 import { type OpenBoard, requestFor } from "./model/open";
@@ -35,6 +35,7 @@ export function FlatBoard({ open, controls }: { open: OpenBoard; controls: React
     optionsOf(chosen, open, () => void putAway(undefined))
   );
   const suggested = useSuggested();
+  const sight = useFlatSight(board.id);
   const isSettled = useProblemCounts(board.id)?.is_settled ?? true;
   const has = useCallback((item: string) => itemOf(project, board, item) !== undefined, [project, board]);
   const marked = useCallback((items: string[]) => withParts(project, board, items), [project, board]);
@@ -42,7 +43,8 @@ export function FlatBoard({ open, controls }: { open: OpenBoard; controls: React
   useEffect(() => {
     if (isActive) letGoOfLost(has, session.get().snapshot?.revision ?? 0);
   }, [has, isActive]);
-  useEffect(() => (isActive ? resetEditor : undefined), [board.id, isActive]);
+  // Tools rest in 3D, so they end here. Not on the way back, because "Place" brings one along from there.
+  useEffect(() => (isActive ? resetEditor : undefined), [isActive]);
   useEffect(() => {
     if (isActive && stage === "working") chooseTool(SELECT);
   }, [stage, isActive]);
@@ -53,7 +55,7 @@ export function FlatBoard({ open, controls }: { open: OpenBoard; controls: React
       label={`Board ${board.name}`}
       has={has}
       withParts={marked}
-      emptyHint={hasEdge(project, board) ? undefined : NO_EDGE}
+      emptyHint={edgeHint(project, board)}
       isSettling={!isSettled}
       tool={tool}
       grid={open.grid}
@@ -70,12 +72,7 @@ export function FlatBoard({ open, controls }: { open: OpenBoard; controls: React
         )
       }
       popup={popupOf(chosen, open)}
+      memory={sight}
     />
   );
 }
-
-const NO_EDGE = (
-  <>
-    This board has no edge yet. <Button onClick={() => openSettings("edge")}>Set the edge…</Button>
-  </>
-);

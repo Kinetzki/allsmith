@@ -20,6 +20,11 @@
   pointer-events: none;
 }
 
+.vp-empty button {
+  margin-left: var(--gap-2);
+  pointer-events: auto;
+}
+
 .vp-exploded {
   position: absolute;
   /* The axis cross stands in the lower left corner. In a narrow view the slider keeps 200 px for as long as it can. */

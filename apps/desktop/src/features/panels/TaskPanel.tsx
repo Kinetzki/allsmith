@@ -1,10 +1,10 @@
+import { BoxesPanel } from "../../shared/boxes/Boxes";
+import { LostRefusal } from "../../shared/boxes/HeightField";
 import type { Assembly, AssemblyState, Part, PartState, Project } from "../../shared/contract";
 import { useSelection } from "../../shared/state/selection";
 import { useTask } from "../../shared/state/workspace";
-import { BoxesPanel } from "./assembly/Boxes";
 import { BillOfMaterialsPanel } from "./assembly/Checks";
 import { ComponentInfo, type ShowOnBoard } from "./assembly/ComponentInfo";
-import { LostRefusal } from "./assembly/HeightField";
 import { InsertForm, PlacementForm } from "./assembly/InstanceForms";
 import { InterferencePanel } from "./assembly/Interference";
 import { JointForm } from "./assembly/JointForm";
@@ -61,7 +61,7 @@ function AssemblyTask({ project, assembly, state, onShowOnBoard }: AssemblyTaskP
     case "interference":
       return <InterferencePanel {...common} />;
     case "boxed_components":
-      return <BoxesPanel {...common} />;
+      return <BoxesPanel project={project} model={{ type: "assembly", id: assembly.id }} />;
     case "bill_of_materials":
       return <BillOfMaterialsPanel assembly={assembly} />;
     default:

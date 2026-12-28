@@ -14,18 +14,25 @@ interface CanvasFrameProps extends HTMLAttributes<HTMLDivElement> {
   name: string;
   /** In the upper right corner. Clicks on them do not reach the picture. */
   controls: ReactNode;
+  /** In the upper left corner, such as what an open tool has to be told. */
+  options?: ReactNode;
   /** Why the picture is older than the project. */
   failure: string | undefined;
 }
 
 /** A canvas for pointer and keys. Its messages are shown over it, or in its place when nothing can draw it. */
 export function CanvasFrame(props: CanvasFrameProps) {
-  const { pane, canvas, rendering, name, controls, failure, className = "", children, ...rest } = props;
+  const { pane, canvas, rendering, name, controls, options, failure, className = "", children, ...rest } = props;
   const { state, attempt, retry } = rendering;
   return (
     <div className={`cv-pane ${className}`} ref={pane} role="application" tabIndex={0} {...rest}>
       <canvas key={attempt} ref={canvas} className="cv-canvas" />
       {children}
+      {options && (
+        <div className="cv-options" {...OVER_PICTURE}>
+          {options}
+        </div>
+      )}
       {state.type === "unavailable" && (
         <div className="cv-message" role="alert">
           <h2>{name} is not available</h2>

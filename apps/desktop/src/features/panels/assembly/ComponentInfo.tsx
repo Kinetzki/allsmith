@@ -1,10 +1,9 @@
+import { BoxFacts } from "../../../shared/boxes/BoxFacts";
+import { useBoxOf } from "../../../shared/boxes/useBoxes";
 import type { Assembly, BoardId, Project } from "../../../shared/contract";
-import { sentence } from "../../../shared/ipc/failure";
 import { componentIn, nameOnBoard } from "../../../shared/model/boardComponents";
 import { clearSelection, type PickedComponent } from "../../../shared/state/selection";
 import { Button, Facts, IconButton, Section } from "../../../shared/ui";
-import { useBoxOf } from "./boxedComponents";
-import { HeightField } from "./HeightField";
 
 export type ShowOnBoard = (board: BoardId, item: string) => void;
 
@@ -17,7 +16,7 @@ interface ComponentInfoProps {
 
 /** What the user has clicked on a board that stands in an assembly. */
 export function ComponentInfo({ project, assembly, picked, onShowOnBoard }: ComponentInfoProps) {
-  const box = useBoxOf(picked);
+  const box = useBoxOf({ type: "assembly", id: assembly.id }, picked.item, picked.instance);
   const found = componentIn(project, assembly, picked);
   if (!found) return null;
   const { board, component } = found;
@@ -36,8 +35,7 @@ export function ComponentInfo({ project, assembly, picked, onShowOnBoard }: Comp
         ]}
       />
       <div className="pn-form">
-        {box && <p className="pn-remark">A box stands in for it. {sentence(box.reason)}</p>}
-        {box && footprint && <HeightField key={footprint.id} project={project} footprint={footprint} />}
+        <BoxFacts project={project} box={box} footprint={footprint} />
         <div className="pn-buttons">
           <Button icon="board" onClick={() => onShowOnBoard(board.id, picked.item)}>
             Show on the board

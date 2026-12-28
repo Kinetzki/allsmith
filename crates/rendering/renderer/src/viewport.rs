@@ -137,6 +137,18 @@ impl Viewport {
         Ok(())
     }
 
+    /// Where the viewer stands. Only `set_camera` knows what the numbers mean.
+    pub fn camera(&self) -> [f64; 9] {
+        self.camera.to_numbers()
+    }
+
+    /// Goes back to where a view stood when it was asked for its `camera`. Any other numbers change nothing.
+    pub fn set_camera(&mut self, camera: &[f64]) -> Result<(), RenderError> {
+        let no_camera = || RenderError::Failed("these numbers are no camera".to_owned());
+        self.camera = Camera::from_numbers(camera).ok_or_else(no_camera)?;
+        Ok(())
+    }
+
     /// Faces the front of a plane, with its origin in the middle, at the current scale.
     pub fn look_at_plane(&mut self, origin: [f32; 3], normal: [f32; 3], up: [f32; 3]) {
         let [origin, normal, up] = [origin, normal, up].map(|v| DVec3::from_array(v.map(f64::from)));

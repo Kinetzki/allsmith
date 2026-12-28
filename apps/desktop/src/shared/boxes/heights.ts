@@ -1,7 +1,7 @@
-import type { Footprint } from "../../../shared/contract";
-import { fieldReason, toFailure } from "../../../shared/ipc/failure";
-import { apply, session } from "../../../shared/state/session";
-import { createStore, useStore } from "../../../shared/state/store";
+import type { Footprint } from "../contract";
+import { fieldReason, toFailure } from "../ipc/failure";
+import { apply, onOtherProject } from "../state/session";
+import { createStore, useStore } from "../state/store";
 
 interface HeightsState {
   /** Why a height was refused whose field was gone by then, because something else was selected right after. */
@@ -30,6 +30,4 @@ export async function setHeight(
   return undefined;
 }
 
-session.subscribe(() => {
-  if (!session.get().project && store.get().lostRefusal !== null) forgetLostRefusal();
-});
+onOtherProject(forgetLostRefusal);

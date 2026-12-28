@@ -3,7 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use allsmith_doc_model::{AssemblyId, BoardId, Command, Instance, InstanceId, Member, Transform};
+use allsmith_doc_model::{AssemblyId, BoardId, Command, Instance, InstanceId, Member, PartId, Transform};
 use allsmith_electronics_model::{Board, BoardEdit, BoardOutline, Placement, Point, Shape, testing::Sample};
 use allsmith_mesh_data::{SceneBody, SceneShape, ShapeKey, decode_scene};
 use allsmith_session::testing::samples::electronics;
@@ -168,6 +168,38 @@ fn t_shell_46_a_board_by_itself_comes_in_bodies_and_only_new_ones_are_sent() {
     apply(vec![Command::DeleteBoard { board: id }]);
     let gone = json!({ "model": model, "known": known, "exploded": false });
     assert_eq!(rig.window.refusal("scene_changes", gone)["code"], "NOT_FOUND");
+}
+
+#[test]
+fn t_shell_47_a_board_says_why_it_has_no_body_and_which_components_are_boxes() {
+    let rig = Rig::new();
+    let apply =
+        |commands: Vec<Command>| rig.window.call("change_apply", json!({ "commands": commands, "label": null }));
+    let sample = Sample::new().with("R", &["R1", "R2"]);
+    let board = sample.board();
+    let id = board.id;
+    apply(electronics(&sample, board));
+    let model = json!({ "type": "board", "id": id });
+    let header = || ask(&rig, json!({ "model": model, "known": {}, "exploded": false }), &[]).0;
+    let boxes = |model: &Value| rig.window.call("query_boxed_components", json!({ "model": model }));
+    let boxed = |reference: &str| {
+        let component = json!({ "item": format!("component:{}", sample.id_of(reference)), "reference": reference });
+        let reason = "its footprint has no 3D shape";
+        json!({ "instance": null, "component": component, "reason": reason, "is_loading": false, "is_height_known": true })
+    };
+    assert_eq!(header()["without_body"], Value::Null);
+    assert_eq!(boxes(&model), json!([boxed("R1"), boxed("R2")]));
+
+    let edits = vec![BoardEdit::SetOutline { outline: BoardOutline::None }];
+    apply(vec![Command::EditBoard { board: id, edits }]);
+    let empty = header();
+    assert_eq!((&empty["bodies"], boxes(&model)), (&json!([]), json!([])));
+    let reason = empty["without_body"].as_str().unwrap();
+    assert!(reason.contains("none has been drawn yet"), "{reason}");
+
+    assert_eq!(boxes(&json!({ "type": "part", "id": PartId::new() })), json!([]));
+    let gone = json!({ "model": { "type": "board", "id": BoardId::new() } });
+    assert_eq!(rig.window.refusal("query_boxed_components", gone)["code"], "NOT_FOUND");
 }
 
 #[test]

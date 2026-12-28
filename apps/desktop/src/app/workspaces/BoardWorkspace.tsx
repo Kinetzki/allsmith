@@ -19,13 +19,7 @@ export const boardContents = (project: Project, board: Board): Contents => ({
     <BoardPane
       project={project}
       board={board}
-      inSpace={(controls) => (
-        <ViewportPane
-          document={{ type: "board", id: board.id }}
-          controls={controls}
-          emptyHint="A board needs a closed edge to be seen in 3D."
-        />
-      )}
+      inSpace={(over) => <ViewportPane document={{ type: "board", id: board.id }} {...over} />}
     />
   ),
   panel: <CheckedBoardPanel project={project} board={board} />,

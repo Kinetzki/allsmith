@@ -19,6 +19,8 @@ function isMadeOf(ids: string[], model: ShownModel, project: Project | undefined
 interface SceneState {
   failure: Failure | null;
   isEmpty: boolean;
+  /** Why a board by itself has no body, if it has none. */
+  withoutBody: string | null;
   /**
    * Rises with every picture, because the renderer drops highlights on replaced bodies, and with every
    * change to something else, because the picture may already have waited for that news.
@@ -35,7 +37,7 @@ export function useScene(
   model: ShownModel | null,
   exploded: number | undefined,
 ): SceneState {
-  const [state, setState] = useState<SceneState>({ failure: null, isEmpty: false, updates: 0 });
+  const [state, setState] = useState<SceneState>({ failure: null, isEmpty: false, withoutBody: null, updates: 0 });
   const epoch = useSession(({ epoch }) => epoch);
   const askAgain = useRef<() => void>(undefined);
   const type = model?.type;
@@ -62,8 +64,9 @@ export function useScene(
     const showScene = oneAtATime(() =>
       run(async () => {
         if (!isCurrent) return;
-        const { bodyCount } = await controller.show(shown);
-        if (isCurrent) setState(({ updates }) => ({ failure: null, isEmpty: bodyCount === 0, updates: updates + 1 }));
+        const { bodyCount, withoutBody } = await controller.show(shown);
+        if (!isCurrent) return;
+        setState(({ updates }) => ({ failure: null, isEmpty: bodyCount === 0, withoutBody, updates: updates + 1 }));
       }),
     );
     const loadTopologies = (members: Member[]) => run(async () => void (await Promise.all(members.map(loadTopology))));

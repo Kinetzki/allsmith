@@ -37,6 +37,12 @@ export const isOnBoard = (id: string): boolean => /\/(component|loose):/.test(id
 /** What the picture calls the bodies of a component starts like this. */
 export const startOfBodies = ({ instance, item }: PickedComponent): string => `${instance}/${item}:`;
 
+/** The component of a board by itself that a body belongs to, as the flat picture calls it. Nothing for the plate. */
+export function componentOfBody(id: string): string | undefined {
+  const [, instance, kind, owner] = SCENE_ID.exec(id) ?? [];
+  return instance === undefined && kind ? `${kind}:${owner}` : undefined;
+}
+
 /** The parts and boards in a document that have something to pick. */
 export function shownMembers({ project, assemblies }: Snapshot, document: DocumentRef): Member[] {
   if (document.type === "part") return [{ part: document.id }];

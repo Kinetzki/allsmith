@@ -5,7 +5,11 @@ import type { InstanceId } from "./InstanceId";
 /**
  * A component on a board that a box stands in for.
  */
-export type BoxedComponent = { instance: InstanceId, component: ComponentName, reason: string, 
+export type BoxedComponent = { 
+/**
+ * Where the board stands. Nothing for a board by itself.
+ */
+instance: InstanceId | null, component: ComponentName, reason: string, 
 /**
  * Whether the box is there only until the 3D shape has been read.
  */

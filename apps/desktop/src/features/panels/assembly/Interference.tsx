@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 
+import { BoxedList } from "../../../shared/boxes/BoxedList";
 import type { Assembly, ComponentName, InstanceId, Interference, InterferenceReport, Project } from "../../../shared/contract";
 import { backend } from "../../../shared/ipc/backend";
 import { componentIn, nameOnBoard } from "../../../shared/model/boardComponents";
@@ -11,7 +12,6 @@ import { openDocument } from "../../../shared/state/workspace";
 import { Button } from "../../../shared/ui";
 import { countsInWords } from "../../../shared/units/count";
 import { formatVolume } from "../../../shared/units/length";
-import { BoxedList } from "./BoxedList";
 import { CheckPanel } from "./Checks";
 
 const TEXTS = {
@@ -65,7 +65,7 @@ function Report({ project, assembly, report }: InAssembly & { report: Interferen
           <p className="ui-empty">
             {amountOf(unknown_heights.length)} not compared, because nobody has entered how high they are.
           </p>
-          <BoxedList {...inAssembly} boxes={unknown_heights} />
+          <BoxedList project={project} model={{ type: "assembly", id: assembly.id }} boxes={unknown_heights} />
         </section>
       )}
       {Object.entries(without_body).map(([instance, reason]) => (

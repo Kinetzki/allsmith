@@ -17,10 +17,10 @@ work on its folder alone and every change is saved at once. `folder` is where th
 run left unsaved work behind that nobody has restored yet, and `damaged` when that cannot be read. `router` is the \
 latest job of the automatic router, whoever started it.
 
-`window` is what the user sees in the app. `panes` are the documents side by side, the active one first, and `selected` \
-is what the user has picked there, so use it when they say \"this\" or \"here\". `items` have the names that edits take, and \
-the `reference` of a component. `shapes` are faces and edges as get_topology names them. `busy_with` says what the user \
-is in the middle of.";
+`window` is what the user sees in the app. `panes` are the documents side by side, the active one first, with \
+the `view` in which each board is shown. `selected` is what the user has picked in the active one, so use it when they \
+say \"this\" or \"here\". `items` have the names that edits take, and the `reference` of a component. `shapes` are faces \
+and edges as get_topology names them. `busy_with` says what the user is in the middle of.";
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

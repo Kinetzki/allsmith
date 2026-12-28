@@ -33,5 +33,6 @@ pub use projects::{KnownProject, KnownProjects, Opened, ProjectDesk};
 pub use renderer::{LazyRenderer, ModelRenderer};
 pub use tools::{AgentTools, tool_definitions};
 pub use window::{
-    Selected, SelectedComponent, SelectedShape, ShownPane, ShownPlace, ToShow, Window, WindowError, WindowState,
+    BoardLook, Selected, SelectedComponent, SelectedShape, ShownPane, ShownPlace, ToShow, Window, WindowError,
+    WindowState,
 };

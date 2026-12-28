@@ -355,7 +355,7 @@ impl Session {
         self.commit(writer, next, Step { actor, label, origin: Origin::NewWork })
     }
 
-    /// How long questions wait for 3D shapes.
+    /// How long questions wait for 3D shapes, and pictures also for copper areas.
     #[cfg(feature = "testing")]
     pub fn wait_for_shapes_at_most(&self, longest: std::time::Duration) {
         self.workshop.loader.wait_at_most(longest);

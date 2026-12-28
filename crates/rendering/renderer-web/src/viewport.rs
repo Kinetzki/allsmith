@@ -111,6 +111,18 @@ impl Viewport {
         self.host.borrow_mut().viewport.fit();
     }
 
+    /// Where the viewer stands. Only `setCamera` knows what the numbers mean.
+    pub fn camera(&self) -> Box<[f64]> {
+        self.host.borrow().viewport.camera().into()
+    }
+
+    /// Goes back to where a view stood when it was asked for its `camera`. Throws and changes nothing for any other
+    /// numbers.
+    #[wasm_bindgen(js_name = setCamera)]
+    pub fn set_camera(&self, camera: &[f64]) -> Result<(), JsError> {
+        Ok(self.host.borrow_mut().viewport.set_camera(camera)?)
+    }
+
     /// Faces the front of a plane, with its origin in the middle, at the current scale.
     #[wasm_bindgen(js_name = lookAtPlane)]
     pub fn look_at_plane(&self, origin: &[f32], normal: &[f32], up: &[f32]) -> Result<(), JsError> {

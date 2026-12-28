@@ -2,6 +2,7 @@ import { useItemSelection } from "../../../shared/state/itemSelection";
 import { useRoutedBoard } from "../../../shared/state/routing";
 import { Button, ToolButton } from "../../../shared/ui";
 import { useEditor } from "../editor";
+import { RESTS, useIsInSpace } from "../look/look";
 import type { OpenBoard } from "../model/open";
 import { suggestPlaces } from "./suggest";
 import { forUnplaced, type Wish, wishFor } from "./wish";
@@ -23,11 +24,13 @@ export function SuggestForAll({ open }: { open: OpenBoard }) {
 function useOffer(open: OpenBoard, wish: Wish, label: string) {
   const isPlacing = useEditor((state) => state.isPlacing);
   const isRouted = useRoutedBoard({ type: "board", id: open.board.id }) !== undefined;
+  const isInSpace = useIsInSpace(open.board.id);
+  const title = isInSpace ? RESTS : wish.title;
   return {
     label: isPlacing ? "Placing…" : label,
-    title: isPlacing ? "Looking for the best places. This takes 10 seconds at most." : wish.title,
+    title: isPlacing ? "Looking for the best places. This takes 10 seconds at most." : title,
     "aria-busy": isPlacing,
-    disabled: isPlacing || isRouted || wish.amount === 0,
+    disabled: isPlacing || isRouted || isInSpace || wish.amount === 0,
     onClick: () => void suggestPlaces(open, wish),
   };
 }

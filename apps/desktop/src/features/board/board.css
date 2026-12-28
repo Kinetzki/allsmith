@@ -22,20 +22,32 @@
 }
 
 .bd-pane {
+  display: flex;
+  flex-direction: column;
   container: bd-pane / inline-size;
   height: 100%;
 }
 
-/* The switch to 3D stands in the other corner. */
-.bd-pane .fl-options {
-  max-width: calc(100% - 108px);
+.bd-pane > .cv-pane {
+  flex: 1;
+  min-height: 0;
 }
 
-/* Too narrow for both beside each other. Below the switch there is only a small button. */
-@container bd-pane (max-width: 410px) {
-  .bd-pane .fl-options {
+/* The switch between 2D and 3D stands in the other corner, above what the view itself has there. */
+.bd-pane .cv-options {
+  max-width: calc(100% - 124px);
+}
+
+/* Too narrow for both beside each other. Below the switch, the flat view has only a small button. */
+@container bd-pane (max-width: 430px) {
+  .bd-pane .cv-options {
     top: 46px;
     max-width: calc(100% - 54px);
+  }
+
+  .bd-pane .vp-pane .cv-options {
+    top: 84px;
+    max-width: calc(100% - 16px);
   }
 }
 

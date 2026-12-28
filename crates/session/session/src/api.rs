@@ -282,7 +282,8 @@ pub struct ComponentName {
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct BoxedComponent {
-    pub instance: InstanceId,
+    /// Where the board stands. Nothing for a board by itself.
+    pub instance: Option<InstanceId>,
     pub component: ComponentName,
     pub reason: String,
     /// Whether the box is there only until the 3D shape has been read.

@@ -1,7 +1,16 @@
-import type { Assembly, BoxedComponent, Interference, InterferenceReport, Project, Transform } from "../shared/contract";
+import type {
+  Assembly,
+  BoxedComponent,
+  Interference,
+  InterferenceReport,
+  Project,
+  ShownModel,
+  Transform,
+} from "../shared/contract";
 import type { Vec3 } from "../shared/geometry/vector";
 import { boardAt, partAt } from "../shared/model/members";
 import { bodiesOfBoard, type BoardBody, obstacleOf } from "./boardBodies";
+import { find } from "./lists";
 import { solidsOf } from "./solids";
 
 type Loading = ReadonlySet<string>;
@@ -48,6 +57,15 @@ export const boxesIn = (project: Project, assembly: Assembly, loading: Loading):
   bodiesIn(project, assembly, loading).flatMap(({ instance, component, box }) =>
     component && box ? [{ instance, component, ...box }] : [],
   );
+
+/** The same for whatever the 3D view can show. Only a board by itself stands nowhere. */
+export function boxesOf(project: Project, model: ShownModel, loading: Loading): BoxedComponent[] {
+  if (model.type === "part") return [];
+  if (model.type === "assembly") return boxesIn(project, find(project.assemblies, model.id), loading);
+  return bodiesOfBoard(project, find(project.boards, model.id), loading).flatMap(({ component, box }) =>
+    component && box ? [{ instance: null, component, ...box }] : [],
+  );
+}
 
 /** Which boxes around the bodies lie in each other. Turned instances are taken as if they were not. */
 export function interferenceIn(project: Project, assembly: Assembly, loading: Loading): InterferenceReport {

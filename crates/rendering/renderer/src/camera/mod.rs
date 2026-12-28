@@ -67,6 +67,20 @@ impl Camera {
         }
     }
 
+    pub fn to_numbers(self) -> [f64; 9] {
+        let ([x, y, z], [i, j, k, w]) = (self.target.to_array(), self.rotation.to_array());
+        [x, y, z, i, j, k, w, self.height, number_of(self.projection)]
+    }
+
+    /// Nothing for numbers that `to_numbers` cannot have given out.
+    pub fn from_numbers(numbers: &[f64]) -> Option<Self> {
+        let &[x, y, z, i, j, k, w, height, projection] = numbers else { return None };
+        let (target, rotation) = (DVec3::new(x, y, z), DQuat::from_xyzw(i, j, k, w));
+        let projection = PROJECTIONS.into_iter().find(|kind| number_of(*kind) == projection)?;
+        let is_camera = target.is_finite() && rotation.is_normalized() && height.is_finite() && height > 0.0;
+        is_camera.then_some(Self { target, rotation, height, projection })
+    }
+
     pub fn set_projection(&mut self, projection: Projection) {
         self.projection = projection;
     }
@@ -86,6 +100,15 @@ impl Camera {
     /// From the eye to the target. Also used for the orthographic eye, whose depth has no effect.
     fn distance(&self) -> f64 {
         self.height / (2.0 * (FIELD_OF_VIEW / 2.0).tan())
+    }
+}
+
+const PROJECTIONS: [Projection; 2] = [Projection::Orthographic, Projection::Perspective];
+
+fn number_of(projection: Projection) -> f64 {
+    match projection {
+        Projection::Orthographic => 0.0,
+        Projection::Perspective => 1.0,
     }
 }
 

@@ -8,6 +8,22 @@ import { SceneFeed } from "./SceneFeed";
 
 /** So many pixels apart, two places tell well enough how large a pixel is. */
 const SPAN = 1000;
+/** So many millimetres around a place can be seen at every scale that makes sense. */
+const AROUND = 100;
+
+/** The part of a page or board that is seen. */
+export interface Sight {
+  /** The place in the middle. */
+  at: Vec2;
+  /** How many millimetres a pixel shows. */
+  perPixel: number;
+}
+
+/** Nothing stands for all of the page or board. */
+export interface SightMemory {
+  last: Sight | undefined;
+  keep(sight: Sight | undefined): void;
+}
 
 /**
  * Owns one renderer for pages and boards, and draws only after something changed. Once disposed it ignores
@@ -27,6 +43,9 @@ export class FlatController {
   private isBlank = true;
   /** Nobody has moved the camera, so everything stays in view when the pane gets another size. */
   private isWhole = true;
+  private memory: SightMemory | undefined;
+  /** What to do with the first picture: show again what was seen before, and go to a place that was sought since. */
+  private first: { sight?: Sight | undefined; place?: Place } = {};
 
   /** `onLost` is told why when the picture can no longer be drawn, which is not tried again. */
   constructor(renderer: FlatRenderer, onLost: (reason: unknown) => void) {
@@ -76,9 +95,16 @@ export class FlatController {
     }
   }
 
+  /** The first picture begins where the last one was left, which is told again as soon as this one is. */
+  resume(memory: SightMemory): void {
+    this.memory = memory;
+    this.first.sight = memory.last;
+  }
+
   /** Brings a place into view, as soon as there is a picture. */
   lookAt(place: Place | "everything"): void {
     if (place === "everything") return this.fit();
+    if (!this.hasPicture) this.first.place = place;
     this.renderer?.show(...place.at, place.radius, place.isClose ?? false);
     this.isWhole = false;
     this.cameraChanged();
@@ -111,6 +137,7 @@ export class FlatController {
   }
 
   fit(): void {
+    this.first = {};
     this.renderer?.fit();
     this.isWhole = true;
     this.cameraChanged();
@@ -153,15 +180,37 @@ export class FlatController {
     this.drawer.stop();
     this.cameraListeners.clear();
     this.overlayListeners.clear();
+    this.memory?.keep(this.sight());
     this.renderer?.free();
     this.renderer = undefined;
   }
 
   private update(bytes: Uint8Array): void {
     this.renderer?.update(bytes);
+    const isFirst = !this.hasPicture;
     this.hasPicture = true;
     this.isBlank = false;
+    if (isFirst) this.begin();
     this.cameraChanged();
+  }
+
+  private begin(): void {
+    const { sight, place } = this.first;
+    this.first = {};
+    if (!sight) return;
+    // The renderer is told how much is to be seen, not at which scale. So it is asked once to learn that.
+    this.renderer?.show(...sight.at, AROUND, true);
+    this.renderer?.show(...sight.at, (AROUND * sight.perPixel) / this.perPixel(), true);
+    this.isWhole = false;
+    if (place) this.renderer?.show(...place.at, place.radius, place.isClose ?? false);
+  }
+
+  /** What is seen, unless that is everything. */
+  private sight(): Sight | undefined {
+    if (!this.hasPicture) return this.first.sight;
+    const { width, height } = this.size;
+    const at = this.isWhole ? undefined : this.position(width / 2, height / 2);
+    return at && { at, perPixel: this.perPixel() };
   }
 
   private clear(): void {

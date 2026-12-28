@@ -24,7 +24,7 @@ import type {
   Warning,
 } from "../shared/contract";
 import { isPort, portStatus } from "./agentPort";
-import { boxesIn, interferenceIn } from "./assemblyBodies";
+import { boxesOf, interferenceIn } from "./assemblyBodies";
 import { applyCommand } from "./commands";
 import { exportedInto } from "./exporting";
 import { FakeSession } from "./fakeSession";
@@ -278,7 +278,7 @@ export class FakeBackend extends FakeSession {
       case "query_interference":
         return interferenceIn(this.project, find(assemblies, args.assembly as string), this.loading);
       case "query_boxed_components":
-        return boxesIn(this.project, find(assemblies, args.assembly as string), this.loading);
+        return boxesOf(this.project, args.model as ShownModel, this.loading);
       case "query_bill_of_materials":
         return billOf(this.project, find(assemblies, args.assembly as string));
       case "query_nets":

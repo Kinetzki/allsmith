@@ -1,6 +1,6 @@
 //! Parts, boards and assemblies in space.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use allsmith_doc_model::{AssemblyId, BoardId, Command, Member, PartId, Transform, apply};
 use allsmith_kernel_proto::Topology;
@@ -10,10 +10,11 @@ use allsmith_rebuilder::{BuiltPart, Edit, ShownBody, solve_sketch};
 use super::{ProjectView, scene};
 use crate::{
     BomRow, BoxedComponent, ErrorCode, PartState, SessionError, WaysApart,
+    bodies::{boxes_on, is_loading},
     exploded::check_share,
     model::{Model, Placed, Shown, part_state},
-    solids::solid,
-    workshop::placed_by,
+    solids::SolidOrReason,
+    workshop::{Workshop, placed_by},
 };
 
 impl ProjectView<'_> {
@@ -32,13 +33,42 @@ impl ProjectView<'_> {
         Ok(bodies.iter().map(|body| scene::of_part(None, body, &Transform::IDENTITY)).collect())
     }
 
-    /// A board by itself, at the origin. Nothing if it cannot have a body. From now on its 3D shapes are loaded.
-    pub fn board_scene(&self, board: BoardId) -> Result<Vec<SceneBody>, SessionError> {
-        let (model, loader) = (self.model(), &self.session.workshop.loader);
-        let version = model.board_version(board)?;
+    /// A board by itself, at the origin, or why it has no body. Components whose 3D shapes are still loading are boxes,
+    /// and `ShapesLoaded` says when to look again.
+    pub fn board_scene(&self, board: BoardId) -> Result<Result<Vec<SceneBody>, String>, SessionError> {
+        let solid = self.board_in_space(board)?;
+        Ok(solid.map(|solid| scene::of_board(None, &solid, &Transform::IDENTITY)))
+    }
+
+    /// A board by itself, after waiting for its copper areas and 3D shapes, but for 45 seconds at most (A528).
+    pub fn loaded_board_scene(&self, board: BoardId) -> Result<Vec<SceneBody>, SessionError> {
+        let solid = || {
+            let refused = |reason| SessionError::new(ErrorCode::InvalidArgs, reason);
+            self.board_in_space(board)?.map_err(refused)
+        };
+        // Whether it has a body at all. The question also has its 3D shapes loaded, so there is something to wait for.
+        solid()?;
+        let until = self.deadline();
+        self.settle_while(board, &|| Instant::now() < until)?;
+        let is_waiting = || solid().is_ok_and(|solid| is_loading(&solid));
+        self.after_shapes(until, &is_waiting, || {
+            let solid = solid()?;
+            Ok(scene::of_board(None, &solid, &Transform::IDENTITY))
+        })
+    }
+
+    /// The components of a board by itself that a box stands in for.
+    pub fn boxes_on_board(&self, board: BoardId) -> Result<Vec<BoxedComponent>, SessionError> {
+        let solid = self.board_in_space(board)?;
+        Ok(solid.map_or_else(|_| Vec::new(), |solid| boxes_on(&solid, None).collect()))
+    }
+
+    /// From now on the 3D shapes of this board are loaded.
+    fn board_in_space(&self, board: BoardId) -> Result<SolidOrReason, SessionError> {
+        let (model, Workshop { loader, in_space, .. }) = (self.model(), &self.session.workshop);
+        model.board_version(board)?;
         loader.look_at(board);
-        let solid = solid(board, version, loader.shapes(), &model.built.solids);
-        Ok(solid.map_or_else(|_| Vec::new(), |solid| scene::of_board(None, &solid, &Transform::IDENTITY)))
+        in_space.of(model, board, loader.shapes())
     }
 
     /// Components whose 3D shapes are still loading are boxes, and `ShapesLoaded` says when to look again.

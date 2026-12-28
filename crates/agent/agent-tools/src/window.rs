@@ -3,6 +3,7 @@
 use allsmith_doc_model::{FeatureId, InstanceId, PageId, ShapeRef};
 use allsmith_electronics_model::Layer;
 use allsmith_session::ChangedItem;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use ts_rs::TS;
@@ -52,6 +53,19 @@ pub struct ShownPane {
     pub document: Option<ChangedItem>,
     /// Of a circuit in the active pane.
     pub page: Option<PageId>,
+    /// Of a board.
+    pub view: Option<BoardLook>,
+}
+
+/// How the window shows a board.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[ts(export)]
+pub enum BoardLook {
+    #[default]
+    #[serde(rename = "2d")]
+    Flat,
+    #[serde(rename = "3d")]
+    InSpace,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -93,8 +107,10 @@ pub struct ToShow {
     pub revision: u64,
     pub document: ChangedItem,
     pub page: Option<PageId>,
+    /// Of a board.
+    pub view: Option<BoardLook>,
     pub feature: Option<FeatureId>,
-    /// Selected together with the place.
+    /// To be selected.
     pub items: Vec<String>,
     /// Comes to lie on top of all others.
     pub layer: Option<Layer>,

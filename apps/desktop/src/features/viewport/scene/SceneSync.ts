@@ -9,6 +9,8 @@ export interface SyncResult {
   /** A different model is shown now, so the camera should frame it. */
   isNewModel: boolean;
   bodyCount: number;
+  /** Why a board by itself has no body, if it has none. */
+  withoutBody: string | null;
 }
 
 /** Keeps the renderer's bodies equal to the session's, fetching only what differs. */
@@ -51,7 +53,8 @@ export class SceneSync {
       const beginnings = header.ways.map(({ beginning }) => beginning);
       this.target.setWays(beginnings, new Float32Array(header.ways.flatMap(({ way }) => way)));
     }
-    return { revision: header.revision, isNewModel, bodyCount: header.bodies.length };
+    const { revision, bodies: present, without_body: withoutBody } = header;
+    return { revision, isNewModel, bodyCount: present.length, withoutBody };
   }
 
   /**

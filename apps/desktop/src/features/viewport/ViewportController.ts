@@ -7,6 +7,17 @@ import { SceneSync, type SyncResult } from "./scene/SceneSync";
 /** How much of the window something fills when the camera frames it. */
 const FILL = 0.6;
 
+/** From where a model is seen. */
+export interface Standpoint {
+  camera: Float64Array;
+  projection: Projection;
+}
+
+export interface StandpointMemory {
+  last: Standpoint | undefined;
+  keep(standpoint: Standpoint): void;
+}
+
 /**
  * Owns one renderer: draws only after something changed and tells overlays about the camera.
  * Once disposed it ignores every call, because a freed renderer must not be touched again.
@@ -17,6 +28,10 @@ export class ViewportController {
   private readonly drawer: FrameDrawer;
   private size = { width: 1, height: 1 };
   private camera: Camera;
+  private projection: Projection = "orthographic";
+  private memory: StandpointMemory | undefined;
+  /** From where the first picture is to be seen, instead of framing the model. */
+  private start: Standpoint | undefined;
   private isEmpty = true;
   /** How far apart the parts of the model are to be shown. Nothing while it is to be put together. */
   private exploded: number | undefined;
@@ -43,6 +58,9 @@ export class ViewportController {
 
   readonly getCamera = (): Camera => this.camera;
 
+  /** Whoever listens to the camera hears of it. */
+  readonly getProjection = (): Projection => this.projection;
+
   /** Whether the parts are on their ways. Whoever listens to the camera hears of it. */
   readonly getIsApart = (): boolean => this.isApart;
 
@@ -50,6 +68,12 @@ export class ViewportController {
     this.cameraListeners.add(listener);
     return () => this.cameraListeners.delete(listener);
   };
+
+  /** The first picture is seen from where the last one was left, which is told again as soon as this one is. */
+  resume(memory: StandpointMemory): void {
+    this.memory = memory;
+    this.start = memory.last;
+  }
 
   async show(model: ShownModel): Promise<SyncResult> {
     const hasWays = this.exploded !== undefined;
@@ -59,9 +83,11 @@ export class ViewportController {
     });
     this.hasFailed = false;
     this.revisions.picture = result.revision;
+    // A board has no body until it has an edge. A part is drawn step by step, so its picture must not jump.
+    const appears = model.type === "board" && this.isEmpty && result.bodyCount > 0;
     this.isEmpty = result.bodyCount === 0;
     const exploded = hasWays ? this.exploded : undefined;
-    if (result.isNewModel || this.isApart !== (exploded !== undefined)) this.frame(exploded);
+    if (result.isNewModel || appears || this.isApart !== (exploded !== undefined)) this.frame(exploded);
     this.cameraChanged();
     return result;
   }
@@ -136,6 +162,7 @@ export class ViewportController {
 
   setProjection(projection: Projection): void {
     this.renderer?.setProjection(projection);
+    this.projection = projection;
     this.cameraChanged();
   }
 
@@ -163,6 +190,7 @@ export class ViewportController {
   dispose(): void {
     this.drawer.stop();
     this.cameraListeners.clear();
+    if (this.renderer && !this.isEmpty) this.memory?.keep({ camera: this.renderer.camera(), projection: this.projection });
     this.renderer?.free();
     this.renderer = undefined;
   }
@@ -171,7 +199,12 @@ export class ViewportController {
   private frame(exploded: number | undefined): void {
     this.isApart = exploded !== undefined;
     this.renderer?.explode(this.isApart ? 1 : 0);
-    this.renderer?.fit();
+    const { start } = this;
+    this.start = undefined;
+    if (start) {
+      this.renderer?.setCamera(start.camera);
+      this.projection = start.projection;
+    } else this.renderer?.fit();
     if (exploded !== undefined) this.renderer?.explode(exploded);
   }
 

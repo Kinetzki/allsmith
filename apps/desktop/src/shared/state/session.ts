@@ -73,6 +73,20 @@ function tellChanged(changed: ChangedItem[], revision: number): void {
   for (const listener of [...changedListeners]) listener(changed, revision);
 }
 
+/**
+ * Tells when another project is open than before, or none any more, so that nothing is kept that was about the one before.
+ * It comes with the first snapshot. By then the views of the project before are gone and have told where they were left.
+ */
+export function onOtherProject(listener: () => void): void {
+  let folder: string | undefined;
+  session.subscribe(() => {
+    const { project, snapshot } = session.get();
+    if (project?.folder === folder || (project && !snapshot)) return;
+    folder = project?.folder;
+    listener();
+  });
+}
+
 type RefusedListener = (failure: Failure) => void;
 
 const refusedListeners = new Set<RefusedListener>();

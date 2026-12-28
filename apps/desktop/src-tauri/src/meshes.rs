@@ -38,6 +38,8 @@ pub struct SceneHeader {
     pub bodies: Vec<SceneEntry>,
     /// Of an assembly, when they are asked for.
     pub ways: Vec<SceneWay>,
+    /// Why a board by itself has no body, if it has none.
+    pub without_body: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -71,12 +73,17 @@ pub fn scene_update(
     exploded: bool,
 ) -> Result<SceneUpdate, SessionError> {
     let view = session.view();
+    let mut without_body = None;
     let scene = match model {
         ShownModel::Part(part) => view.part_scene(part)?,
         ShownModel::Assembly(assembly) => view.assembly_scene(assembly)?,
-        ShownModel::Board(board) => view.board_scene(board)?,
+        ShownModel::Board(board) => view.board_scene(board)?.unwrap_or_else(|reason| {
+            without_body = Some(reason);
+            Vec::new()
+        }),
     };
     let mut update = changed_since(view.revision(), scene, known);
+    update.header.without_body = without_body;
     if let ShownModel::Assembly(assembly) = model
         && exploded
     {
@@ -99,7 +106,8 @@ pub fn changed_since(revision: u64, scene: Vec<SceneBody>, known: &HashMap<Strin
         }
     }
     let known_shapes = known.values().filter_map(|hash| hash.split_once(BETWEEN)?.0.parse().ok()).collect();
-    SceneUpdate { header: SceneHeader { revision, bodies, ways: Vec::new() }, changed, known_shapes }
+    let header = SceneHeader { revision, bodies, ways: Vec::new(), without_body: None };
+    SceneUpdate { header, changed, known_shapes }
 }
 
 /// Between the key of the shape and the hash of place and colour.

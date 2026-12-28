@@ -8,6 +8,7 @@ import { type BoardTool, chooseTool, openSettings, SELECT, stepBack, useEditor }
 import { GridChoice } from "./GridChoice";
 import { IntoAssembly } from "./intoAssembly/IntoAssembly";
 import { TopLayer } from "./layers/TopLayer";
+import { RESTS, useIsInSpace } from "./look/look";
 import { movable } from "./model/handling";
 import { areLocked } from "./model/locking";
 import { SuggestTool } from "./placement/SuggestButtons";
@@ -59,11 +60,13 @@ export function BoardToolbar({ project, board }: { project: Project; board: Boar
   const isLocked = areLocked(board, movable(project, board, selected)) ?? false;
   const isRouted = useRoutedBoard({ type: "board", id: board.id }) !== undefined;
   const stage = useRouterStage(board.id);
+  const isInSpace = useIsInSpace(board.id);
+  const rest = isInSpace && { disabled: true, title: RESTS };
 
   useShortcuts({
     // What a key means to the open tool comes first, such as another layer for a track that is being drawn.
     ...Object.fromEntries(
-      TOOLS.flatMap(({ key, choose }) => (key ? [[key, () => (isRouted || keys?.[key] ? false : choose())]] : [])),
+      TOOLS.flatMap(({ key, choose }) => (key ? [[key, () => (isRouted || isInSpace || keys?.[key] ? false : choose())]] : [])),
     ),
     // A tool puts away first what it has in hand.
     Escape: () => (keys?.Escape ? false : stepBack()),
@@ -86,6 +89,7 @@ export function BoardToolbar({ project, board }: { project: Project; board: Boar
           shortcut={key?.toUpperCase()}
           active={active.type === type}
           disabled={isRouted}
+          {...rest}
           onClick={choose}
         />
       ))}
@@ -96,6 +100,7 @@ export function BoardToolbar({ project, board }: { project: Project; board: Boar
           {...button}
           {...(key === "l" && isLocked && UNLOCK)}
           disabled={!keys?.[key]}
+          {...rest}
           onClick={() => void keys?.[key]?.(undefined)}
         />
       ))}
@@ -106,11 +111,12 @@ export function BoardToolbar({ project, board }: { project: Project; board: Boar
         label="Route…"
         active={stage === "preparing" || stage === "working"}
         disabled={isRouted}
+        {...rest}
         onClick={stage === "preparing" ? closeRoute : prepareRoute}
       />
       <span className="ui-toolbar-divider" />
-      <TopLayer open={open} />
-      <GridChoice open={open} />
+      <TopLayer open={open} rest={rest} />
+      <GridChoice open={open} rest={rest} />
       <span className="ui-toolbar-divider" />
       <ToolButton icon="settings" label="Board setup" onClick={() => openSettings("edge")} />
       <IntoAssembly key={board.id} project={project} board={board} />

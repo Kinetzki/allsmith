@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { toFailure } from "../ipc/failure";
 import { CanvasFrame } from "../renderer/CanvasFrame";
-import { OVER_PICTURE } from "../renderer/overPicture";
 import type { Pointing } from "../renderer/useCanvasNavigation";
 import { useRenderer } from "../renderer/useRenderer";
 import { createWasmFlatRenderer } from "../renderer/wasm";
@@ -66,18 +65,12 @@ export function PicturePane({ picture, label, view, marked, onPick, options }: P
 
   return (
     <CanvasFrame
-      {...{ pane, canvas, rendering, failure }}
+      {...{ pane, canvas, rendering, options, failure }}
       className="fl-pane"
       name="The picture"
       aria-label={label}
       controls={null}
       {...navigation}
-    >
-      {options && (
-        <div className="fl-options" {...OVER_PICTURE}>
-          {options}
-        </div>
-      )}
-    </CanvasFrame>
+    />
   );
 }

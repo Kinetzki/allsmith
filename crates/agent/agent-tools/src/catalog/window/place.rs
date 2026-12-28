@@ -21,6 +21,7 @@ pub struct OnCircuit {
     pub place: Option<ShownPlace>,
 }
 
+#[derive(Default)]
 pub struct OnBoard {
     pub items: Vec<String>,
     /// The only one that all of them lie on.
@@ -100,6 +101,30 @@ pub fn on_board(project: &ProjectView<'_>, board: BoardId, names: &[String], at:
     }
     found.place = found.place.or(extent.map(around));
     found.layer = layers.pop_first().flatten().filter(|_| layers.is_empty());
+    Ok(found)
+}
+
+/// In 3D there are only components to select, and no place to turn to (A529).
+pub fn in_space(project: &ProjectView<'_>, board: BoardId, names: &[String], at: Option<Point>) -> Outcome<OnBoard> {
+    let state = project.board(board)?;
+    if at.is_some() {
+        return Err(errors::invalid("at: in 3d the view cannot turn to a place. Name components in `items` instead"));
+    }
+    let is_there = |owner| state.footprints.iter().any(|footprint| footprint.owner == owner && footprint.is_placed);
+    let mut found = OnBoard::default();
+    for name in names {
+        for item in called(&state, name)? {
+            let BoardItem::Footprint(owner) = item else {
+                return Err(errors::invalid(format!(
+                    "items: only components can be selected in 3d, and {name} is none"
+                )));
+            };
+            if !is_there(owner) {
+                return Err(not_drawn(name, "on this board"));
+            }
+            found.items.push(item.to_string());
+        }
+    }
     Ok(found)
 }
 

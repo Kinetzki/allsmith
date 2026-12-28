@@ -3,8 +3,8 @@ import { render } from "@testing-library/react";
 import { IDS } from "../../src/dev/sample";
 import { AssemblyToolbar } from "../../src/features/panels/assembly/AssemblyToolbar";
 import { AssemblyTree } from "../../src/features/panels/assembly/AssemblyTree";
-import { BoxesLine } from "../../src/features/panels/assembly/Boxes";
 import { AssemblyTaskPanel } from "../../src/features/panels/TaskPanel";
+import { BoxesLine } from "../../src/shared/boxes/Boxes";
 import type { FrameRef, Joint, Project } from "../../src/shared/contract";
 import { useSession } from "../../src/shared/state/session";
 import { openDocument } from "../../src/shared/state/workspace";
@@ -23,7 +23,7 @@ function Panels() {
     <>
       <AssemblyToolbar {...common} />
       <AssemblyTree {...common} />
-      <BoxesLine assembly={assembly.id} />
+      <BoxesLine model={{ type: "assembly", id: assembly.id }} />
       <AssemblyTaskPanel {...common} onShowOnBoard={nowhere} />
     </>
   );

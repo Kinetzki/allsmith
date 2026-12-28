@@ -159,16 +159,18 @@ fn shown_name(component: &ComponentName) -> &str {
 
 /// Those of one instance with the same reason together, because hundreds can have the same.
 pub fn boxed(components: &[BoxedComponent]) -> Vec<Value> {
-    let mut groups: Vec<((InstanceId, &str), Vec<&str>)> = Vec::new();
-    for BoxedComponent { instance, component, reason, .. } in components {
-        let key = (*instance, reason.as_str());
-        match groups.iter_mut().find(|(known, _)| *known == key) {
-            Some((_, names)) => names.push(shown_name(component)),
-            None => groups.push((key, vec![shown_name(component)])),
+    let mut groups: Vec<(&BoxedComponent, Vec<&str>)> = Vec::new();
+    for found in components {
+        let name = shown_name(&found.component);
+        match groups.iter_mut().find(|(first, _)| first.instance == found.instance && first.reason == found.reason) {
+            Some((_, names)) => names.push(name),
+            None => groups.push((found, vec![name])),
         }
     }
-    let shown = |((instance, reason), names)| json!({ "instance": instance, "reason": reason, "components": names });
-    groups.into_iter().map(shown).collect()
+    groups
+        .iter()
+        .map(|(first, names)| json!({ "instance": first.instance, "reason": first.reason, "components": names }))
+        .collect()
 }
 
 fn get_bom(view: &ProjectView<'_>, arguments: AssemblyQuery) -> Outcome {

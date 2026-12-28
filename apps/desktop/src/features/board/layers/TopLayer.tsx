@@ -1,12 +1,12 @@
 import { layerColors } from "../../../shared/contract";
 import type { OpenBoard } from "../model/open";
-import { ToolbarSelect } from "../ToolbarSelect";
+import { type Rest, ToolbarSelect } from "../ToolbarSelect";
 import { bringToTop } from "./choice";
 import { plainName } from "./names";
 import { copperOf } from "./stack";
 
 /** The layer on top, which is the one that is worked on. All copper can be chosen here, and the rest in the list. */
-export function TopLayer({ open: { board, view } }: { open: OpenBoard }) {
+export function TopLayer({ open: { board, view }, rest }: { open: OpenBoard; rest: Rest }) {
   const copper = copperOf(board);
   const top = view.top ?? copper[0] ?? "";
   const layers = copper.includes(top) ? copper : [...copper, top];
@@ -18,6 +18,7 @@ export function TopLayer({ open: { board, view } }: { open: OpenBoard }) {
       options={layers.map((layer) => ({ value: layer, label: plainName(layer) }))}
       onChange={(layer) => bringToTop(board.id, layer)}
       mark={<span className="bd-color" style={{ background: layerColors[top] }} />}
+      {...rest}
     />
   );
 }

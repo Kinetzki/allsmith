@@ -1,4 +1,8 @@
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::{
+    sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError},
+    thread,
+    time::Duration,
+};
 
 use allsmith_copper_filler::{Ground, fill};
 use allsmith_copper_geometry::Copper;
@@ -9,6 +13,9 @@ use crate::{
     board::Fresh,
     outline::{Curves, Drawn},
 };
+
+/// How often somebody who waits for the work of another one makes sure that the result is still wanted.
+const LOOK: Duration = Duration::from_millis(5);
 
 /// A board in one version of the project. What takes longer is worked out later, by whoever asks for it first.
 #[derive(Debug)]
@@ -66,13 +73,24 @@ impl BoardVersion {
     /// With the areas and problems that belong to this version. Waits for anyone who already works on them. `None` as
     /// soon as the result is no longer wanted.
     pub fn settle(&self, is_wanted: &(dyn Fn() -> bool + Sync)) -> Option<&Arc<BoardState>> {
-        // Whoever panicked at it has left nothing half done.
-        let _at_work = self.at_work.lock().unwrap_or_else(PoisonError::into_inner);
+        let _at_work = self.turn(is_wanted)?;
         if self.settled.get().is_none() {
             let settled = Arc::new(self.worked_out(is_wanted)?);
             return Some(self.settled.get_or_init(|| settled));
         }
         self.settled.get()
+    }
+
+    fn turn(&self, is_wanted: &dyn Fn() -> bool) -> Option<MutexGuard<'_, ()>> {
+        loop {
+            match self.at_work.try_lock() {
+                Ok(turn) => return Some(turn),
+                // Whoever panicked at it has left nothing half done.
+                Err(TryLockError::Poisoned(turn)) => return Some(turn.into_inner()),
+                Err(TryLockError::WouldBlock) if is_wanted() => thread::sleep(LOOK),
+                Err(TryLockError::WouldBlock) => return None,
+            }
+        }
     }
 
     fn worked_out(&self, is_wanted: &(dyn Fn() -> bool + Sync)) -> Option<BoardState> {

@@ -111,13 +111,67 @@ fn t_tools_38_only_an_assembly_is_pulled_apart_and_no_further_than_fully() {
         (&assembly, -0.1, "exploded must be between 0"),
         (&assembly, 1.1, "exploded must be between 0"),
         (&part, 0.5, "exploded: only an assembly"),
-        (&board, 0.5, "unknown variant `board`, expected `part` or `assembly`"),
+        (&board, 0.5, "exploded: only an assembly"),
     ] {
         let error = bench.call("render_view", json!({ "model": model, "exploded": exploded })).unwrap_err();
         assert_eq!((&*error.code, error.message.contains(reason)), ("INVALID_ARGS", true), "{model}: {error}");
     }
     assert!(bench.renderer.drawn.lock().unwrap().is_empty());
     assert_eq!(picture(&bench.tools, json!({ "model": part, "exploded": 0 })), FAKE_PNG, "as if it were left out");
+}
+
+/// A board with R1 on its front at the left and R2 on its back at the right.
+fn board_with_two_sides(bench: &Bench) -> Value {
+    let board = two_resistors(bench).board;
+    put(bench, &board, "R1", "front", 10);
+    put(bench, &board, "R2", "back", 40);
+    board
+}
+
+fn put(bench: &Bench, board: &Value, component: &str, side: &str, x: i32) {
+    let edit = json!({ "type": "place", "component": component, "at": [x, 15], "side": side });
+    bench.change("edit_board", json!({ "board": board, "edits": [edit] }));
+}
+
+#[test]
+fn t_tools_58_a_board_is_drawn_with_its_components_in_every_host() {
+    for host in [HostMode::App, HostMode::Headless] {
+        let bench = Bench::hosted_by(host);
+        let board = board_with_two_sides(&bench);
+        let before = bench.state();
+        let draw = |mut arguments: Value| {
+            arguments["model"] = json!({ "type": "board", "id": board });
+            assert_eq!(picture(&bench.tools, arguments), FAKE_PNG);
+            bench.renderer.drawn.lock().unwrap().pop().unwrap()
+        };
+        let drawn = draw(json!({}));
+        let circuit = &bench.snapshot().project.circuits[0];
+        let component = |reference| format!("component:{}:0", circuit.by_reference(reference).unwrap().id);
+        let expected = [format!("{}:0", board.as_str().unwrap()), component("R1"), component("R2")];
+        assert_eq!(drawn.scene.iter().map(|body| &body.id).collect::<Vec<_>>(), expected.iter().collect::<Vec<_>>());
+        assert_eq!(drawn.scene[0].transform[12..15], [0.0; 3], "it lies where it does in 2D");
+
+        let projection = Projection::Orthographic;
+        assert_eq!(drawn.view, ViewSpec::Fit { from: StandardView::Isometric, projection });
+        let below = draw(json!({ "from": "bottom", "width": 64, "height": 32 }));
+        assert_eq!((below.view, below.size), (ViewSpec::Fit { from: StandardView::Bottom, projection }, (64, 32)));
+        let close = draw(json!({ "camera": { "eye": [10, -30, 20], "target": [10, 15, 1.6] } }));
+        let (eye, target) = ([10.0, -30.0, 20.0], [10.0, 15.0, 1.6]);
+        assert_eq!(close.view, ViewSpec::Look { eye, target, up: [0.0, 0.0, 1.0], projection });
+        assert_eq!(bench.state(), before);
+    }
+}
+
+#[test]
+fn t_tools_58_a_board_that_cannot_be_drawn_is_refused_with_the_reason() {
+    let bench = Bench::new();
+    let bare = bench.change("add_board", json!({ "name": "Bare" }))["board"].clone();
+    let missing = json!("00000000-0000-0000-0000-00000000dead");
+    for (board, code, reason) in [(bare, "INVALID_ARGS", "no outline"), (missing, "NOT_FOUND", "board")] {
+        let error = bench.call("render_view", json!({ "model": { "type": "board", "id": board } })).unwrap_err();
+        assert_eq!((&*error.code, error.message.contains(reason)), (code, true), "{error}");
+    }
+    assert!(bench.renderer.drawn.lock().unwrap().is_empty());
 }
 
 #[test]
@@ -183,6 +237,27 @@ fn t_seam_72_the_real_renderer_shows_background_between_parts_that_are_apart() {
         bands(&picture(&tools, size))
     };
     assert_eq!([0.0, 1.0].map(bands_at), [1, 2]);
+}
+
+#[test]
+fn t_seam_92_the_real_renderer_shows_each_side_of_a_board_with_its_components() {
+    let bench = Bench::new();
+    let (board, tools) = (board_with_two_sides(&bench), really_drawing(&bench));
+    let both_sides = || {
+        ["top", "bottom"].map(|from| {
+            let model = json!({ "type": "board", "id": board });
+            let png = picture(&tools, json!({ "model": model, "from": from, "width": 200, "height": 150 }));
+            assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+            png
+        })
+    };
+    let differ = |before: &[Vec<u8>; 2], after: &[Vec<u8>; 2]| [0, 1].map(|side| before[side] != after[side]);
+    let first = both_sides();
+    put(&bench, &board, "R1", "front", 20);
+    let second = both_sides();
+    assert_eq!(differ(&first, &second), [true, false], "R1 can be seen from above only");
+    put(&bench, &board, "R2", "back", 30);
+    assert_eq!(differ(&second, &both_sides()), [false, true], "R2 can be seen from below only");
 }
 
 #[test]

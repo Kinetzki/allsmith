@@ -19,7 +19,7 @@ use crate::{
     workshop::MayGoOn,
 };
 
-/// How long a question waits for shapes that are still loading (A180).
+/// How long a question waits for shapes that are still loading (A180), together with copper areas for a picture (A528).
 const LONGEST_WAIT: Duration = Duration::from_secs(45);
 /// How often a question that waits makes sure that somebody still wants the answer.
 const LOOK: Duration = Duration::from_millis(100);
@@ -125,9 +125,18 @@ impl ShapeLoader {
         self.count(|state| &mut state.own_questions)
     }
 
-    /// Waits until `is_enough`, but no longer than there is something left to load, and at most for 45 seconds.
-    pub fn wait(&self, is_enough: &dyn Fn() -> bool, may_go_on: MayGoOn<'_>) -> Result<(), SessionError> {
-        let until = Instant::now() + self.desk.state().longest_wait;
+    /// Until when a question waits that is asked now.
+    pub fn deadline(&self) -> Instant {
+        Instant::now() + self.desk.state().longest_wait
+    }
+
+    /// Waits until `is_enough`, but no longer than there is something left to load, and at most until then.
+    pub fn wait(
+        &self,
+        until: Instant,
+        is_enough: &dyn Fn() -> bool,
+        may_go_on: MayGoOn<'_>,
+    ) -> Result<(), SessionError> {
         loop {
             // Looked up first. Otherwise the last shape could come in between, unseen.
             let is_idle = self.desk.state().is_idle();

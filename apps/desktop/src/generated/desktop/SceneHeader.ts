@@ -10,4 +10,8 @@ bodies: Array<SceneEntry>,
 /**
  * Of an assembly, when they are asked for.
  */
-ways: Array<SceneWay>, };
+ways: Array<SceneWay>, 
+/**
+ * Why a board by itself has no body, if it has none.
+ */
+without_body: string | null, };

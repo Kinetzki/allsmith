@@ -10,7 +10,7 @@ mod shapes;
 mod sheets;
 mod tracks;
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use allsmith_doc_model::{AssemblyId, BoardId};
 pub use lifting::{Lifted, LooseLine};
@@ -89,8 +89,18 @@ impl ProjectView<'_> {
 
     /// Waits until the copper areas of the board belong to this version.
     fn settle(&self, board: BoardId) -> Result<(), SessionError> {
-        self.model().settle(board, &|| self.check_may_go_on().is_ok())?;
+        self.settle_while(board, &|| true)
+    }
+
+    /// Goes on with the areas from before as soon as nobody wants to wait any longer.
+    fn settle_while(&self, board: BoardId, is_wanted: &(dyn Fn() -> bool + Sync)) -> Result<(), SessionError> {
+        self.model().settle(board, &|| is_wanted() && self.check_may_go_on().is_ok())?;
         self.check_may_go_on()
+    }
+
+    /// Until when a question waits that is asked now.
+    fn deadline(&self) -> Instant {
+        self.session.workshop.loader.deadline()
     }
 
     /// With the 3D shapes that are loaded by now.
@@ -104,18 +114,28 @@ impl ProjectView<'_> {
         assemblies: &[AssemblyId],
         answer: impl FnOnce(&Model) -> Result<R, SessionError>,
     ) -> Result<R, SessionError> {
+        let is_waiting = || {
+            let model = self.shown_model();
+            assemblies.iter().any(|assembly| model.is_waiting_for_shapes(*assembly))
+        };
+        self.after_shapes(self.deadline(), &is_waiting, || answer(&self.shown_model()))
+    }
+
+    /// Answers as soon as nothing waits for 3D shapes any longer, but no later than then.
+    fn after_shapes<R>(
+        &self,
+        until: Instant,
+        is_waiting: &dyn Fn() -> bool,
+        answer: impl FnOnce() -> Result<R, SessionError>,
+    ) -> Result<R, SessionError> {
         self.check_may_go_on()?;
         let _question = self.own_question();
-        let is_enough = || {
-            let model = self.shown_model();
-            !assemblies.iter().any(|assembly| model.is_waiting_for_shapes(*assembly))
-        };
         let may_go_on = || match &self.version {
             Version::Published(_) => self.session.admission().check(Actor::User),
             Version::Uncommitted(transaction) => transaction.check_may_go_on(),
         };
-        self.session.workshop.loader.wait(&is_enough, &may_go_on)?;
-        answer(&self.shown_model())
+        self.session.workshop.loader.wait(until, &|| !is_waiting(), &may_go_on)?;
+        answer()
     }
 
     /// The geometry worker, which builds again whatever it has lost of the model.

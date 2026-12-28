@@ -85,7 +85,7 @@ function Document() {
       <BoardPane
         project={project}
         board={board}
-        inSpace={(controls) => <ViewportPane document={{ type: "board", id: board.id }} controls={controls} />}
+        inSpace={(over) => <ViewportPane document={{ type: "board", id: board.id }} {...over} />}
       />
       <BoardPanel project={project} board={board} />
       <LibraryWindow onLeftOut={() => undefined} />

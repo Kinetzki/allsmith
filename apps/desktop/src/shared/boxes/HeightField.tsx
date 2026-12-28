@@ -1,8 +1,10 @@
+import "./boxes.css";
+
 import { useEffect, useRef } from "react";
 
-import type { Footprint, Project } from "../../../shared/contract";
-import { usersOf } from "../../../shared/model/usage";
-import { Button, ErrorNote, OptionalLengthProperty } from "../../../shared/ui";
+import type { Footprint, Project } from "../contract";
+import { usersOf } from "../model/usage";
+import { Button, ErrorNote, OptionalLengthProperty } from "../ui";
 import { forgetLostRefusal, setHeight, useLostRefusal } from "./heights";
 
 /** How far a component stands out from its board, which can be entered wherever a box stands in for it. */
@@ -30,11 +32,9 @@ export function LostRefusal() {
   const refusal = useLostRefusal();
   if (refusal === null) return null;
   return (
-    <div className="pn-form">
+    <div className="bx-lost">
       <ErrorNote>{refusal}</ErrorNote>
-      <div className="pn-buttons">
-        <Button onClick={forgetLostRefusal}>Dismiss</Button>
-      </div>
+      <Button onClick={forgetLostRefusal}>Dismiss</Button>
     </div>
   );
 }

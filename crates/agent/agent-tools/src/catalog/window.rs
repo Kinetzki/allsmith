@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::library::{self, Origin};
 use crate::{
-    AgentTools, ToShow, ToolError, ToolOutput, Window, WindowError, WindowState, errors, pages,
+    AgentTools, BoardLook, ToShow, ToolError, ToolOutput, Window, WindowError, WindowState, errors, pages,
     tool::{Outcome, Tool},
 };
 
@@ -27,10 +27,12 @@ USER_BUSY. Then say in words what you mean instead of trying again at once.
 - part: `feature` selects one of its steps.
 - circuit, board: `items` takes references such as `R1`, and `item` names of get_circuit, get_board and get_problems. In \
 a circuit they have to be on one page. `at` turns to a place in millimetres instead.
+- board: `view: \"3d\"` shows it in 3D, where `items` takes only components and there is no `at`.
 - symbol, footprint: the project's own copy, named as get_circuit and get_board show it.
 - assembly, drawing: only opened.
 
 Examples: show_in_app {document: {type: \"board\", id: \"<uuid>\", items: [\"R1\"]}}
+show_in_app {document: {type: \"board\", id: \"<uuid>\", view: \"3d\"}}
 show_in_app {document: {type: \"circuit\", id: \"<uuid>\", items: [\"R1\", \"R2\"]}}
 show_in_app {document: {type: \"part\", id: \"<uuid>\"}}";
 
@@ -68,6 +70,9 @@ enum Document {
     },
     Board {
         id: BoardId,
+        /// 2d when left out.
+        #[serde(default)]
+        view: BoardLook,
         #[serde(default)]
         items: Vec<String>,
         at: Option<Point>,
@@ -149,6 +154,7 @@ fn to_show(project: &ProjectView<'_>, document: Document) -> Outcome<ToShow> {
         revision: snapshot.revision,
         document,
         page: None,
+        view: None,
         feature: None,
         items: Vec::new(),
         layer: None,
@@ -175,9 +181,12 @@ fn to_show(project: &ProjectView<'_>, document: Document) -> Outcome<ToShow> {
             let (page, items, place) = (found.page, found.items, found.place);
             ToShow { page, items, place, ..opened(ChangedItem::Circuit(id)) }
         }
-        Document::Board { id, items, at } => {
-            let place::OnBoard { items, layer, place } = place::on_board(project, id, &items, at)?;
-            ToShow { items, layer, place, ..opened(ChangedItem::Board(id)) }
+        Document::Board { id, view, items, at } => {
+            let place::OnBoard { items, layer, place } = match view {
+                BoardLook::Flat => place::on_board(project, id, &items, at)?,
+                BoardLook::InSpace => place::in_space(project, id, &items, at)?,
+            };
+            ToShow { view: Some(view), items, layer, place, ..opened(ChangedItem::Board(id)) }
         }
         Document::Symbol { name } => opened(ChangedItem::Symbol(library::symbol(project, &name, Origin::Project)?.id)),
         Document::Footprint { name } => {

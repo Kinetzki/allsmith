@@ -39,6 +39,10 @@ export interface Renderer extends CanvasRenderer {
   orbit(dx: number, dy: number): void;
   setStandardView(name: StandardView): void;
   setProjection(projection: Projection): void;
+  /** Where the viewer stands. Only `setCamera` knows what the numbers mean. */
+  camera(): Float64Array;
+  /** Goes back to where a view stood when it was asked for its `camera`. */
+  setCamera(camera: Float64Array): void;
   lookAtPlane(origin: Float32Array, normal: Float32Array, up: Float32Array): void;
   pick(x: number, y: number): Pick | undefined;
   setHighlight(hover: Highlight | undefined, selected: Highlight[]): void;

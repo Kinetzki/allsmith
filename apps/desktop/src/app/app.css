@@ -109,7 +109,7 @@
 }
 
 /* What the open tool has to be told takes the upper corner. */
-.ap-main:has(.fl-options) .ap-banners {
+.ap-main:has(.cv-options) .ap-banners {
   top: auto;
   bottom: 40px;
 }

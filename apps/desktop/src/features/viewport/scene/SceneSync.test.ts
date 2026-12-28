@@ -21,7 +21,7 @@ function answer(...scenes: Hashes[]) {
     latest = scenes.shift() ?? latest;
     const bodies = Object.entries(latest).map(([id, hash]) => ({ id, hash }));
     const sent = bodies.filter(({ id, hash }) => known[id] !== hash).map(({ id }) => id);
-    const header = { revision: 1, bodies, ways: exploded ? [WAY] : [] };
+    const header = { revision: 1, bodies, ways: exploded ? [WAY] : [], without_body: null };
     return Promise.resolve({ header, bodies: new TextEncoder().encode(sent.join()) });
   });
   return asked;

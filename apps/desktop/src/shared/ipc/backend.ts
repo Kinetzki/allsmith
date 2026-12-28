@@ -137,8 +137,8 @@ export const backend = {
     topology: (of: Member) => call<ShownTopology>("query_topology", { of }),
     /** Can take up to a minute with a large board. */
     interference: (assembly: AssemblyId) => call<InterferenceReport>("query_interference", { assembly }),
-    /** The components on boards that a box stands in for, because their 3D shapes are missing. */
-    boxedComponents: (assembly: AssemblyId) => call<BoxedComponent[]>("query_boxed_components", { assembly }),
+    /** The components on a board, or on those of an assembly, that a box stands in for, because their 3D shapes are missing. */
+    boxedComponents: (model: ShownModel) => call<BoxedComponent[]>("query_boxed_components", { model }),
     billOfMaterials: (assembly: AssemblyId) => call<BomRow[]>("query_bill_of_materials", { assembly }),
     /** For every circuit and board of the project. */
     problemCounts: () => call<ProblemCounts[]>("query_problem_counts"),

@@ -4,6 +4,7 @@ import { Button, Facts } from "../../../shared/ui";
 import { change } from "../changes";
 import type { OpenBoard } from "../model/open";
 import { takeUp } from "../subjects";
+import { BoxInSpace } from "./BoxInSpace";
 import { PadNets } from "./PadNets";
 import { StandFields } from "./StandFields";
 
@@ -22,6 +23,7 @@ export function ComponentDetails({ open, component, placement }: ComponentDetail
   return (
     <div className="fl-form">
       <Facts facts={[...componentFacts(open.project, component), ...statusFact(!fitted && "not fitted", !placement && "no place yet")]} />
+      <BoxInSpace open={open} item={item} footprint={footprint} />
       {placement ? (
         <>
           <StandFields open={open} standings={{ placements: [placement], loose: [] }} />

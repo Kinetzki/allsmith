@@ -4,6 +4,7 @@ import { itemSelection } from "../../shared/state/itemSelection";
 import { reshape } from "./areas";
 import { change, move } from "./changes";
 import { editor } from "./editor";
+import { turnFlat } from "./look/look";
 import { ringsOf } from "./model/areas";
 import { connectedCopper } from "./model/connected";
 import { itemsIn, meantAt } from "./model/extent";
@@ -70,8 +71,9 @@ export const onlyToSelect = (subjects: BoardSubjects): BoardSubjects => ({
   shaped: undefined,
 });
 
-/** Selects something and lets it follow the pointer, wherever it lies. */
+/** Selects something and lets it follow the pointer over the flat picture, wherever it lies. */
 export function takeUp(open: OpenBoard, item: string): void {
+  turnFlat(open.board.id);
   itemSelection.set({ selected: [item], sought: null, origin: null });
   subjectsOf(open).reach({ items: [item], from: undefined, hold: UPRIGHT, isDragged: false });
 }

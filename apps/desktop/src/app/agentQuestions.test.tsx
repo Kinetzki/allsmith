@@ -1,11 +1,13 @@
 import { emit } from "@tauri-apps/api/event";
-import { act } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { answer, callsOf, choose, start, startWithFlatView } from "../../test/support/app";
 import { AT_R1, layOut, R1, shownView } from "../../test/support/boardPage";
 import { BOARD, CIRCUIT, electronics, ITEMS } from "../../test/support/electronics";
+import { lendRenderer } from "../../test/support/flat";
 import { press, submit, turnTo } from "../../test/support/form";
+import { lendSpaces, litIn } from "../../test/support/inSpace";
 import { changeAs, settle } from "../../test/support/open";
 import type { FakeBackend } from "../dev/fakeBackend";
 import { id, IDS } from "../dev/sample";
@@ -46,6 +48,7 @@ const wanted = (fake: FakeBackend, document: ToShow["document"], content: Partia
   revision: fake.revision,
   document,
   page: null,
+  view: null,
   feature: null,
   items: [],
   layer: null,
@@ -64,8 +67,8 @@ describe("T-PANEL-21 an agent asks what is open", () => {
     act(() => showItems([`unit:${ITEMS.r1}:1`], "everything"));
     expect(await stateOf(fake)).toEqual({
       panes: [
-        { document: CIRCUIT, page: ITEMS.mainPage },
-        { document: PART, page: null },
+        { document: CIRCUIT, page: ITEMS.mainPage, view: null },
+        { document: PART, page: null, view: null },
       ],
       selected: { items: [`unit:${ITEMS.r1}:1`], feature: null, shapes: [], component: null },
       busy_with: null,
@@ -119,7 +122,7 @@ describe("T-PANEL-21 an agent shows something", () => {
   it("T-PANEL-21 turns to the page of a circuit", async () => {
     const fake = await start({ prepare: withElectronics });
     expect(await show(fake, CIRCUIT, { page: ITEMS.powerPage })).toEqual({ type: "shown" });
-    expect((await stateOf(fake)).panes).toEqual([{ document: CIRCUIT, page: ITEMS.powerPage }]);
+    expect((await stateOf(fake)).panes).toEqual([{ document: CIRCUIT, page: ITEMS.powerPage, view: null }]);
   });
 
   it("T-PANEL-21 leaves the selection alone when the document is open already and nothing in it was named", async () => {
@@ -145,6 +148,65 @@ describe("T-PANEL-21 an agent shows something", () => {
     await changeAs(fake, "agent", [{ type: "add_part", id: made.id, name: "Lid" }]);
     expect(answers(fake)).toEqual([{ number: NUMBER, answer: { type: "shown" } }]);
     expect(workspace.get().document).toEqual(made);
+  });
+});
+
+describe("T-SHELL-48 an agent shows a board in 3D", () => {
+  const AT = { at: [...AT_R1] as [number, number], radius: 4, is_close: true };
+  const pictures = () => screen.getAllByRole("application").map((picture) => picture.getAttribute("aria-label"));
+  const views = async (fake: FakeBackend) => (await stateOf(fake)).panes.map(({ view }) => view);
+
+  it("T-SHELL-48 selects a component there, says what is shown, and turns to its place in 2D", async () => {
+    const spaces = lendSpaces();
+    const { fake, renderer } = await startWithFlatView(withElectronics);
+    expect(await show(fake, BOARD, { view: "3d", items: [R1] })).toEqual({ type: "shown" });
+    await settle();
+    expect(pictures()).toEqual(["3D view"]);
+    expect(litIn(spaces.at(-1)!)).toEqual([`${R1}:0`]);
+    expect(await stateOf(fake)).toMatchObject({ panes: [{ document: BOARD, view: "3d" }], selected: { items: [R1] } });
+
+    expect(await show(fake, BOARD, { view: "2d", items: [R1], layer: "F.Cu", place: AT })).toEqual({ type: "shown" });
+    await settle();
+    expect(pictures()).toEqual(["Board Blinker board"]);
+    expect(renderer.last("show")).toEqual([...AT_R1, 4, true]);
+    expect(await views(fake)).toEqual(["2d"]);
+  });
+
+  it("T-SHELL-48 leaves the selection and the place in 2D alone when nothing was named", async () => {
+    lendSpaces();
+    const { fake } = await startWithFlatView(withElectronics);
+    await show(fake, BOARD, { view: "2d", items: [R1], layer: "F.Cu", place: AT });
+    await settle();
+    await show(fake, BOARD, { view: "3d" });
+    await settle();
+    const flat = lendRenderer();
+    await show(fake, BOARD, { view: "2d" });
+    await settle();
+    expect([pictures(), itemSelection.get().selected]).toEqual([["Board Blinker board"], [R1]]);
+    expect(flat.count("update")).toBeGreaterThan(0);
+    expect(flat.calls).not.toContainEqual({ name: "show", args: [...AT_R1, 4, true] });
+  });
+
+  it("T-SHELL-48 leaves the other pane as it is, and says of each what it shows", async () => {
+    lendSpaces();
+    const { fake } = await startWithFlatView(withElectronics);
+    await show(fake, BOARD, { view: "2d" });
+    await submit("Split the view to the right");
+    await show(fake, BOARD, { view: "3d" });
+    await settle();
+    expect(pictures()).toEqual(["Board Blinker board", "3D view"]);
+    expect(await views(fake)).toEqual(["3d", "2d"]);
+    await show(fake, PIN);
+    expect(await views(fake)).toEqual([null, "2d"]);
+  });
+
+  it("T-SHELL-48 does nothing while the user is busy", async () => {
+    const { fake } = await startWithFlatView(withElectronics);
+    await show(fake, BOARD, { view: "2d" });
+    press("Track");
+    await settle();
+    expect(await show(fake, BOARD, { view: "3d", items: [R1] })).toMatchObject({ type: "busy" });
+    expect([pictures(), await views(fake)]).toEqual([["Board Blinker board"], ["2d"]]);
   });
 });
 

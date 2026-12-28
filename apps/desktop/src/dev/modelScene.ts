@@ -1,6 +1,6 @@
-import type { Project, SceneWay, ShownModel } from "../shared/contract";
+import type { Project, SceneHeader, SceneWay, ShownModel } from "../shared/contract";
 import { bodiesIn, wayOf } from "./assemblyBodies";
-import { bodiesOfBoard } from "./boardBodies";
+import { bodiesOfBoard, obstacleOf } from "./boardBodies";
 import { encodeSceneChanges, type PlacedSolid } from "./encodeScene";
 import { find } from "./lists";
 import { solidsOf } from "./solids";
@@ -19,7 +19,12 @@ export function modelScene(
 ): ArrayBuffer {
   const scene = bodiesOf(project, model, loading).map((body) => ({ ...body, hash: hashOf(body) }));
   const bodies = scene.map(({ id, hash }) => ({ id, hash }));
-  const header = { revision, bodies, ways: isExploded ? waysOf(project, model) : [] };
+  const header: SceneHeader = {
+    revision,
+    bodies,
+    ways: isExploded ? waysOf(project, model) : [],
+    without_body: (model.type === "board" && obstacleOf(project, find(project.boards, model.id))) || null,
+  };
   return encodeSceneChanges(header, scene.filter(({ id, hash }) => known[id] !== hash));
 }
 

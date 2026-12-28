@@ -46,26 +46,19 @@ impl Model {
 
     /// The components of its boards that a box stands in for.
     pub fn boxed_components(&self, assembly: AssemblyId) -> Result<Vec<BoxedComponent>, SessionError> {
-        let mut boxed = Vec::new();
-        for placed in self.placed(self.assembly(assembly)?) {
-            let Shown::Board(board) = placed.shown else { continue };
-            let stand_ins = board.components.iter().filter_map(|component| {
-                Some(boxed_component(placed.instance.id, component, component.stand_in.as_ref()?))
-            });
-            boxed.extend(stand_ins);
-        }
-        Ok(boxed)
+        let boards = self.placed(self.assembly(assembly)?).filter_map(|placed| match placed.shown {
+            Shown::Part(_) => None,
+            Shown::Board(board) => Some((placed.instance.id, board)),
+        });
+        Ok(boards.flat_map(|(instance, board)| boxes_on(board, Some(instance))).collect())
     }
 
     /// Whether a box stands in for some of its components only because their 3D shapes are not loaded yet.
     pub fn is_waiting_for_shapes(&self, assembly: AssemblyId) -> bool {
         let Some(assembly) = self.project.assembly(assembly) else { return false };
-        let is_loading = |component: &ComponentSolid| {
-            component.stand_in.as_ref().is_some_and(|stand_in| stand_in.reason == Reason::Loading)
-        };
         self.placed(assembly).any(|placed| match placed.shown {
             Shown::Part(_) => false,
-            Shown::Board(board) => board.components.iter().any(|component| is_loading(component)),
+            Shown::Board(board) => is_loading(board),
         })
     }
 }
@@ -78,7 +71,7 @@ impl AssemblyBodies {
         self.bodies.push(AssemblyBody { instance, component: None, placed: plate });
         for component in &board.components {
             if let Some(stand_in) = &component.stand_in {
-                let boxed = || boxed_component(instance, component, stand_in);
+                let boxed = || boxed_component(Some(instance), component, stand_in);
                 if !stand_in.is_height_known {
                     self.unknown_heights.push(boxed());
                     continue;
@@ -97,7 +90,19 @@ impl AssemblyBodies {
     }
 }
 
-fn boxed_component(instance: InstanceId, component: &ComponentSolid, stand_in: &StandIn) -> BoxedComponent {
+/// Whether a box stands in for some of its components only because their 3D shapes are not loaded yet.
+pub(crate) fn is_loading(board: &BoardSolid) -> bool {
+    let mut stand_ins = board.components.iter().filter_map(|component| component.stand_in.as_ref());
+    stand_ins.any(|stand_in| stand_in.reason == Reason::Loading)
+}
+
+/// The components that a box stands in for.
+pub(crate) fn boxes_on(board: &BoardSolid, instance: Option<InstanceId>) -> impl Iterator<Item = BoxedComponent> {
+    let components = board.components.iter();
+    components.filter_map(move |component| Some(boxed_component(instance, component, component.stand_in.as_ref()?)))
+}
+
+fn boxed_component(instance: Option<InstanceId>, component: &ComponentSolid, stand_in: &StandIn) -> BoxedComponent {
     let reason = match &stand_in.reason {
         Reason::NoShape => "its footprint has no 3D shape".to_owned(),
         Reason::Loading => "its 3D shape is still loading".to_owned(),

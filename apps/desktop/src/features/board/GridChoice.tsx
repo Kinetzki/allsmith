@@ -1,14 +1,14 @@
 import { useState } from "react";
 
 import { Button, Dialog, LengthInput } from "../../shared/ui";
-import { ToolbarSelect } from "./ToolbarSelect";
+import { type Rest, ToolbarSelect } from "./ToolbarSelect";
 import { chooseGrid, GRIDS, LARGEST_GRID, SMALLEST_GRID } from "./model/grid";
 import type { OpenBoard } from "./model/open";
 
 const OTHER = "other";
 
 /** Distance of the points on which everything new is put. Always in millimetres, as board makers give it. */
-export function GridChoice({ open: { project, board, grid } }: { open: OpenBoard }) {
+export function GridChoice({ open: { project, board, grid }, rest }: { open: OpenBoard; rest: Rest }) {
   const [isAsking, setAsking] = useState(false);
   const steps = GRIDS.includes(grid) ? GRIDS : [...GRIDS, grid].toSorted((a, b) => b - a);
   return (
@@ -18,6 +18,7 @@ export function GridChoice({ open: { project, board, grid } }: { open: OpenBoard
         value={String(grid)}
         options={[...steps.map((step) => ({ value: String(step), label: `${step} mm` })), { value: OTHER, label: "Other…" }]}
         onChange={(value) => (value === OTHER ? setAsking(true) : chooseGrid(board.id, Number(value)))}
+        {...rest}
       />
       {isAsking && (
         <GridDialog

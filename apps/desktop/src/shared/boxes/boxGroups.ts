@@ -1,10 +1,12 @@
-import type { Assembly, BoxedComponent, Footprint, Project } from "../../../shared/contract";
-import { compareNames } from "../../../shared/flat/listing";
-import { componentIn, nameOnBoard } from "../../../shared/model/boardComponents";
-import { instanceName } from "../../../shared/model/lookup";
-import type { PickedComponent } from "../../../shared/state/selection";
+import type { BoxedComponent, Footprint, InstanceId, Project, ShownModel } from "../contract";
+import { compareNames } from "../flat/listing";
+import { componentOf, nameOnBoard } from "../model/boardComponents";
+import { assemblyOf, instanceName } from "../model/lookup";
 
-export interface NamedBox extends PickedComponent {
+export interface NamedBox {
+  instance: InstanceId | null;
+  /** The name that pictures give it. */
+  item: string;
   name: string;
 }
 
@@ -22,12 +24,14 @@ interface SameReason {
 }
 
 /** The boxes by what keeps their 3D shapes away. Those that only wait for them come last. */
-export function groupBoxes(project: Project, assembly: Assembly, boxes: BoxedComponent[]): SameReason[] {
+export function groupBoxes(project: Project, model: ShownModel, boxes: BoxedComponent[]): SameReason[] {
+  const assembly = assemblyOf(project, model);
   const areOnSeveral = new Set(boxes.map(({ instance }) => instance)).size > 1;
-  const named = boxes.map(({ instance, component: { item, reference }, reason }) => {
-    const component = componentIn(project, assembly, { instance, item })?.component;
+  const named = boxes.map((box) => {
+    const { instance, component: { item, reference }, reason } = box;
+    const component = componentOf(project, model, box);
     const name = component ? nameOnBoard(component) : reference;
-    const place = areOnSeveral ? ` on ${instanceName(project, assembly, instance)}` : "";
+    const place = assembly && instance && areOnSeveral ? ` on ${instanceName(project, assembly, instance)}` : "";
     return { instance, item, reason, footprint: component?.footprint, name: `${name}${place}` };
   });
   const reasons = boxes.toSorted((a, b) => Number(a.is_loading) - Number(b.is_loading)).map(({ reason }) => reason);

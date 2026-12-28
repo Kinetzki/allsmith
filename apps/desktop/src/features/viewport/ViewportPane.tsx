@@ -4,7 +4,9 @@ import { type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from
 
 import type { ShownModel } from "../../shared/contract";
 import type { Camera, Focus } from "../../shared/geometry/camera";
+import { whyNoBody } from "../../shared/model/boxes";
 import { CanvasFrame } from "../../shared/renderer/CanvasFrame";
+import { OVER_PICTURE } from "../../shared/renderer/overPicture";
 import type { CreateRenderer } from "../../shared/renderer/types";
 import { useRenderer } from "../../shared/renderer/useRenderer";
 import { createWasmRenderer } from "../../shared/renderer/wasm";
@@ -12,6 +14,8 @@ import { useSelection } from "../../shared/state/selection";
 import { ExplodedSlider, ExplodedSwitch } from "./exploded/ExplodedControls";
 import { PointedName, usePointedName } from "./exploded/pointedName";
 import { useExplodedView } from "./exploded/setting";
+import { useStandpoint } from "./standpoints";
+import { useComponentPicking } from "./useComponentPicking";
 import { useNavigation } from "./useNavigation";
 import { usePicking } from "./usePicking";
 import { useScene } from "./useScene";
@@ -22,12 +26,14 @@ interface ViewportPaneProps {
   document: ShownModel | null;
   /** Above the controls that every view has, in the upper right corner. */
   controls?: ReactNode;
+  /** In the upper left corner. */
+  options?: ReactNode;
   /** Drawn on top of the model, in step with the camera. */
   scenery?: ((camera: Camera) => ReactNode) | undefined;
   /** Like `scenery`, but takes the pointer, so that the model below cannot be picked. */
   overlay?: ((camera: Camera) => ReactNode) | undefined;
-  /** What to do next, while there is nothing to see. */
-  emptyHint?: string;
+  /** What to do next, while there is nothing to see. Without it, the view says why a board has no body. */
+  emptyHint?: ReactNode;
   /** The camera turns to this whenever it becomes a different object. */
   focus?: Focus | undefined;
   createRenderer?: CreateRenderer;
@@ -36,6 +42,7 @@ interface ViewportPaneProps {
 export function ViewportPane({
   document,
   controls,
+  options,
   scenery,
   overlay,
   emptyHint,
@@ -51,14 +58,21 @@ export function ViewportPane({
   const model = useMemo<ShownModel | null>(() => (type && id ? { type, id } : null), [type, id]);
   const exploded = useExplodedView(model);
   const share = exploded?.share;
-  const { failure, isEmpty, updates } = useScene(controller, model, share);
-  // A board by itself can only be looked at.
-  const pickable = type === "board" ? null : model;
-  const picking = usePicking({ controller, document: pickable, updates, isCovered: overlay !== undefined });
+  const board = type === "board" ? id : undefined;
+  const standpoint = useStandpoint(board);
+  // Comes before the first picture, which is seen from there.
+  useEffect(() => {
+    if (standpoint) controller?.resume(standpoint);
+  }, [controller]);
+  const { failure, isEmpty, withoutBody, updates } = useScene(controller, model, share);
+  const shapes = usePicking({ controller, document: board ? null : model, updates, isCovered: overlay !== undefined });
+  const components = useComponentPicking({ controller, board, updates });
+  const picking = board ? components : shapes;
   const { pointed, naming } = usePointedName(controller, share === undefined ? null : model);
   const pointing = naming(picking);
   const navigation = useNavigation(pane, controller, pointing);
   const prompt = useSelection((state) => state.request?.prompt);
+  const hint = emptyHint ?? (withoutBody && whyNoBody(withoutBody));
 
   useEffect(() => {
     if (controller && focus) controller.lookAt(focus);
@@ -78,12 +92,17 @@ export function ViewportPane({
           {prompt && <p className="vp-prompt">{prompt}</p>}
         </>
       }
+      options={options}
       failure={failure ? `The model could not be refreshed. ${failure.message}` : undefined}
       {...navigation}
     >
       {controller && scenery && <CameraOverlay controller={controller} draw={scenery} />}
       {controller && overlay && <CameraOverlay controller={controller} draw={overlay} />}
-      {controller && isEmpty && !overlay && !failure && emptyHint && <p className="vp-empty">{emptyHint}</p>}
+      {controller && isEmpty && !overlay && !failure && hint && (
+        <p className="vp-empty" {...OVER_PICTURE}>
+          {hint}
+        </p>
+      )}
       {controller && exploded && share !== undefined && (
         <ExplodedSlider
           {...{ controller, share }}

@@ -27,6 +27,8 @@ export const onScreen = (x: number, y: number) => ({
 export class FakeRenderer extends CallRecorder implements Renderer {
   /** What lies under the pointer. */
   under: Pick | undefined;
+  /** What it says when it is asked for its camera. */
+  standpoint = new Float64Array([1, 2, 3]);
 
   setScene = this.record("setScene");
   updateBodies = this.record("updateBodies");
@@ -39,6 +41,7 @@ export class FakeRenderer extends CallRecorder implements Renderer {
   zoom = this.record("zoom");
   setStandardView = this.record("setStandardView");
   setProjection = this.record("setProjection");
+  setCamera = this.record("setCamera");
   fit = this.record("fit");
   lookAtPlane = this.record("lookAtPlane");
   setHighlight = this.record("setHighlight");
@@ -46,6 +49,11 @@ export class FakeRenderer extends CallRecorder implements Renderer {
   pick(): Pick | undefined {
     this.check();
     return this.under;
+  }
+
+  camera(): Float64Array {
+    this.check();
+    return this.standpoint;
   }
 
   viewProjection(): Float32Array {

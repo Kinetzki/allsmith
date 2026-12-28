@@ -4,6 +4,7 @@ mod admission;
 mod api;
 mod arranging;
 mod assemblies;
+mod boards_in_space;
 mod bodies;
 mod drafting;
 mod drawings;

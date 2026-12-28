@@ -29,8 +29,8 @@ export const useItemSelection = <S>(select: (state: ItemSelection) => S): S =>
 
 export const clearItems = () => itemSelection.set(NOTHING);
 
-/** Selects what is listed elsewhere, and brings it into view. */
-export const showItems = (selected: string[], sought: Place | "everything") =>
+/** Selects what is listed elsewhere, and brings it into view. In 3D there is no place to turn to. */
+export const showItems = (selected: string[], sought: Place | "everything" | null) =>
   itemSelection.set({ selected, sought, origin: null });
 
 /** Remembers which entry led to the present selection, until something else is selected. */

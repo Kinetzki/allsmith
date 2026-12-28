@@ -3,6 +3,7 @@ import { nameIn, statusFact } from "../../../shared/flat/facts";
 import { CAPTIONS } from "../../../shared/model/captions";
 import { Facts } from "../../../shared/ui";
 import type { OpenBoard } from "../model/open";
+import { BoxInSpace } from "./BoxInSpace";
 import { CaptionProperty } from "./CaptionProperty";
 import { LoosePadNets } from "./PadNets";
 import { StandFields } from "./StandFields";
@@ -20,6 +21,7 @@ export function LooseDetails({ open, loose }: { open: OpenBoard; loose: LooseFoo
           ...statusFact(!loose.fitted && "not fitted"),
         ]}
       />
+      <BoxInSpace open={open} item={`loose:${loose.id}`} footprint={loose.footprint} />
       <StandFields open={open} standings={{ placements: [], loose: [loose] }} />
       <LoosePadNets open={open} loose={loose} />
     </div>

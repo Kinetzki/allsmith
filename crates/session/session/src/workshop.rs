@@ -12,6 +12,7 @@ use allsmith_rebuilder::{BuiltPart, Edit, ImportSource, RebuildError, Rebuilder}
 
 use crate::{
     ErrorCode, SessionError, assemblies,
+    boards_in_space::BoardsInSpace,
     exploded::LastWays,
     listeners::Listeners,
     model::{Built, Model},
@@ -30,6 +31,7 @@ pub(crate) struct Workshop {
     pub rebuilder: Rebuilder,
     pub views: ViewCache,
     pub ways: LastWays,
+    pub in_space: BoardsInSpace,
     pub loader: ShapeLoader,
 }
 
@@ -54,7 +56,8 @@ impl Workshop {
         let rebuilder = Rebuilder::new(Arc::clone(&kernel), Arc::new(StoredImports(Arc::clone(&repository))));
         let shapes = Shapes::new(Arc::clone(&kernel), Arc::new(ProjectShapes { repository, library }));
         let loader = ShapeLoader::new(shapes, listeners);
-        Self { kernel, rebuilder, views: ViewCache::default(), ways: LastWays::default(), loader }
+        let (views, ways, in_space) = Default::default();
+        Self { kernel, rebuilder, views, ways, in_space, loader }
     }
 
     /// Applies the commands in order. Any that is refused refuses them all.

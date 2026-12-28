@@ -1,48 +1,6 @@
-/* Above the view, directly below the tools. */
-.pn-boxes {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--gap-2);
-  min-height: 28px;
-  padding: 0 var(--gap-2) 0 var(--gap-3);
-  border-bottom: 1px solid var(--line-soft);
-  background: var(--surface-raised);
-}
-
-.pn-boxes p {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.pn-boxes .ui-button {
-  min-height: 22px;
-}
-
-.pn-boxed {
-  display: grid;
-  gap: 4px;
-  padding: 2px 8px var(--gap-2);
-}
-
-.pn-boxed + .pn-boxed {
-  padding-top: var(--gap-2);
-  border-top: 1px solid var(--line-soft);
-}
-
-.pn-boxed .pn-remark {
-  overflow-wrap: anywhere;
-}
-
-.pn-references {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin-left: -6px;
-}
-
-.pn-references button,
 .pn-overlap {
+  margin: 0 -6px;
+  padding: 2px 6px;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -50,23 +8,10 @@
   overflow-wrap: anywhere;
 }
 
-.pn-references button {
-  min-height: 22px;
-  padding: 0 6px;
-  font-weight: 600;
-}
-
-.pn-overlap {
-  margin: 0 -6px;
-  padding: 2px 6px;
-}
-
-.pn-references button:hover,
 .pn-overlap:hover {
   background: var(--surface-hover);
 }
 
-.pn-references [aria-current="true"],
 .pn-overlap[aria-current="true"] {
   background: var(--surface-active);
 }

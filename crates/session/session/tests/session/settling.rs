@@ -142,6 +142,29 @@ fn t_session_25_an_agents_reply_and_an_export_wait_for_the_areas() {
 }
 
 #[test]
+fn t_session_75_a_picture_in_3d_waits_for_the_areas() {
+    let settling = Settling::new();
+    let _held = settling.hold();
+    settling.cut(1);
+    let view = settling.rig.session.view();
+    let is_settled = || view.board(settling.board).unwrap().is_settled;
+    view.board_scene(settling.board).unwrap().unwrap();
+    assert!(!is_settled());
+    view.loaded_board_scene(settling.board).unwrap();
+    assert!(is_settled());
+}
+
+#[test]
+fn t_session_75_a_picture_does_without_areas_that_are_not_there_in_time() {
+    let settling = Settling::new();
+    let _held = settling.hold();
+    settling.cut(1);
+    settling.rig.session.wait_for_shapes_at_most(Duration::ZERO);
+    let picture = settling.rig.session.view().loaded_board_scene(settling.board).unwrap();
+    assert_eq!((picture.len(), settling.shown().is_settled), (3, false));
+}
+
+#[test]
 fn an_undone_change_shows_the_areas_from_before_at_once() {
     let settling = Settling::new();
     let before = settling.settled();
