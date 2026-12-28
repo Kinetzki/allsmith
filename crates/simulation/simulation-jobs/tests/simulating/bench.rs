@@ -6,8 +6,12 @@ use std::{
 
 use allsmith_doc_model::Command;
 use allsmith_electronics_model::{
-    Calculation, CircuitEdit, Measurand, Measurement, NetName, Place, Quantity, Reading, Signal, Source, Start,
-    Supplied, TestSetup, testing::Sample,
+    Calculation, CircuitEdit, ComponentSimulation, Measurand, Measurement, NetName, Place, Quantity, Reading, Signal,
+    SimulationModel, Source, Start, Supplied, TestSetup, matching_pins,
+    testing::{
+        Sample,
+        simulating::{double_op_amp, mosfet, regulator, transistor},
+    },
 };
 use allsmith_ids::{CircuitId, JobId};
 use allsmith_part_library::testing::MemoryLibrary;
@@ -123,6 +127,42 @@ pub fn sample() -> Sample {
         .connect("GND", &[("C1", "2"), ("U1", "2")]);
     for (component, value) in sample.circuit.components.iter_mut().zip(["1k", "1u", ""]) {
         Arc::make_mut(component).value = value.into();
+    }
+    sample
+}
+
+/// With its value or the name of its model, and the nets at its pins from 1 on.
+pub type Part<'a> = (&'a str, &'a str, &'a [&'a str]);
+
+pub fn circuit(models: Vec<SimulationModel>, parts: &[Part]) -> Sample {
+    let mut sample = Sample::new();
+    sample.symbols.extend([transistor(), mosfet(), double_op_amp(), regulator()].map(Arc::new));
+    sample.simulation_models = models.into_iter().map(Arc::new).collect();
+    for (reference, value, nets) in parts {
+        let symbol = match *value {
+            "bipolar transistor" => "BC847",
+            "mosfet" => "Q_NMOS",
+            "op amp" => "LM358",
+            // It has three pins of the same names.
+            "driver" => "AMS1117-3.3",
+            _ => &reference[..1],
+        };
+        sample = sample.with(symbol, &[reference]);
+        for (index, net) in nets.iter().enumerate().filter(|(_, net)| !net.is_empty()) {
+            sample = sample.connect(net, &[(reference, &(index + 1).to_string())]);
+        }
+        let model = sample.simulation_models.iter().find(|model| model.name == *value);
+        let simulation = model.map(|model| {
+            let mut copies = matching_pins(model, sample.symbol(symbol)).unwrap();
+            // The second half of an op-amp is not used.
+            copies.truncate(1);
+            ComponentSimulation::given(model.id, copies)
+        });
+        let component = Arc::make_mut(sample.circuit.components.last_mut().unwrap());
+        if simulation.is_none() {
+            component.value = (*value).into();
+        }
+        component.simulation = simulation;
     }
     sample
 }

@@ -43,7 +43,7 @@ npm run portable
 
 The first line downloads the geometry library [OCCT](https://dev.opencascade.org) into `.deps`, the second KiCad's [symbols](https://gitlab.com/kicad/libraries/kicad-symbols) and [footprints](https://gitlab.com/kicad/libraries/kicad-footprints), the third the router with the Java runtime that it needs. The fourth builds the simulator [ngspice](https://ngspice.sourceforge.io) from its source. The last line starts Allsmith, and nothing is installed.
 
-- **New version:** close Allsmith and your agents, then run `npm run portable` again. It updates the folder in place.
+- **New version:** close Allsmith and your agents, then run `npm run portable` again. It updates the folder in place. If `scripts\fetch-simulator.ps1` has changed, first delete `.deps\simulator` and run that script again.
 - **Installer:** `npm run bundle` puts one into `target\release\bundle\nsis`.
 - **Processor load:** a build uses all cores. `$env:CARGO_BUILD_JOBS = 4` limits it.
 

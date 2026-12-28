@@ -2,6 +2,7 @@
 
 mod at_rest;
 mod bench;
+mod currents;
 mod curves;
 mod jumps;
 mod less_exact;

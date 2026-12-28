@@ -8,11 +8,11 @@ Every ID means one thing across all three documents. Release 2 is still getting 
 
 **What will be built:** a user or an agent says what feeds a circuit and what to measure, and allsmith simulates it: voltages and currents at rest, over time and over frequency, also for swept values, temperatures and tolerances. The simulator is ngspice, which KiCad uses as well. It runs as a separate helper program, like the router.
 
-**Order:** first an agent simulates a small circuit without the window (B50). Then honest results (B51), models (B52), saved test setups (B53), the window (B54, B55), sweeps and tolerances (B56, B57), KiCad (B58), own library and installer (B59). Two more slices cure what the first large design showed (B60, B61).
+**Order:** first an agent simulates a small circuit without the window (B50). Then honest results (B51), models (B52), saved test setups (B53), the window (B54, B55), sweeps and tolerances (B56, B57), KiCad (B58), own library and installer (B59). Three more slices cure what the first large design showed (B60 to B62).
 
 **Decided:** D70 to D83, in three rounds of questions on 2026-12-27 (section 7).
 
-**Accepted defaults:** A300 to A458, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A300 to A460, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
 
 - A301: results are not saved in the project. They are gone when it is closed.
 - A306: a net that nothing holds at a voltage is tied to ground through 1 GΩ and marked, because the simulator would otherwise report a plausible but made-up number.
@@ -29,6 +29,7 @@ Every ID means one thing across all three documents. Release 2 is still getting 
 - A452: a symbol of the own library names its model file with the whole path on this computer, and KiCad copies that path into its schematic.
 - A456: a component that gets another value keeps its simulation model. The check of the circuit and every result say so, until it gets a model again.
 - A458: a MOSFET made from data sheet values also takes its charge between gate and drain. Without it, the model says what it lacks.
+- A459, A460: our build of ngspice also changes two of its rules. Before, half bridges that switch high currents often gave no result, and now and then a wrong current without a word.
 
 **Waiting for the owner:** the review after B54 ([section 9](#9-build-plan)), which is to simulate one of their own circuits in the window.
 
@@ -106,7 +107,8 @@ Rules of releases 1 and 2 that hold here too, and that the tests cite: a crash n
 | F69 | The ngspice 46 of KiCad 10 puts single points where no voltage can be. In a circuit of resistors, a transistor switches 12 V while its gate rises by 5 V in 10 µs. In 21 of 108 runs, one point of the drain was between −0.1 V and −5.8 V, and those beside it were right. With edges of 50 µs and 100 µs there was none in 60 runs. Our ngspice 47 had none in 171 runs of that circuit and 600 of others like it (measured) | T-SEAM-68 has edges of 50 µs. A spike that only KiCad shows for a saved project is no mistake of the export |
 | F70 | Transistors made of gallium nitride conduct like `log(1+exp(x))`, with an x of 100 and more. With the setting of F54, ngspice makes 16.83 of it for x = 30, 18.59 for 111.8 and 19.66 for 300. With `exp` written as in A351 it was 30.0, 83.49 and 85.40, so the transistor of KiCad's converter demo conducted a quarter too little, and the voltage at its exit came out as 248.10 V instead of 248.22 V. In 95 files with `exp`, a logarithm has it in one form only: a number plus `exp`. Written as in A455, nothing is lost in 60 random circuits around five real parts, and twelve of them take 19 s instead of 66 s (measured) | A455 |
 | F71 | A real capacitance between gate and drain gets smaller as the drain rises. In 38 models of Infineon for 30 V and 60 V, a gate held at 0 V had got 28 % of the gate-drain charge when the drain was at a quarter of the voltage of the data sheet, 43 % at half of it and 58 % at all of it (medians). A constant capacitance gives 25, 50 and 100 %: about right low down, too much rather than too little above. While the gate stays at its plateau, the first quarter already moves 62 % of the charge. So where the supply is far below that voltage, the supply is the better number to divide by: at 8 V and 12 V, switching on then takes 5 % and 7 % less heat than with TI's model of the CSD18510Q5B, instead of 21 % and 18 % less. How far a fast edge at the drain lifts the gate comes out only roughly. At 112 edges that lift it by more than 0.5 V inside 14 of these models, the constant capacitance gives 0.16 to 2.7 times as much (5 % to 95 %), 1.4 times in the middle. What makes it too little is the resistance inside the gate, which the model does not have: where the resistor at the gate was at least ten times as large, no answer was more than 10 % too low; where it was smaller than the resistance inside, 16 of 18 were. At the pin, a maker's model shows up to ten times as much as inside. That comes from the inductance of its leads and does not switch the transistor on (measured) | A458 |
-| F72 | ngspice asks for currents that are right to 1 pA or to a thousandth, whichever is more. Beside 50 A, rounding alone is larger, so the steps get shorter until it gives up, or it crawls. Of 11 runs of a half bridge with TI's model of the switch, 4 ended like that, and with a switch from data sheet values all 12. Two settings cure it, but cost too much. `abstol=1e-9` also steers the steps in time of every capacitor (`cktterr.c`): where the highest current after a jump is between 10 and 500 nA, the voltage is up to 4.0 % of the jump off instead of 0.9 %. `pivrel=1` keeps the accuracy, but then ngspice no longer looks for pivots that keep large circuits fast (`spfactor.c`): 100 op-amps take 10.6 s instead of 0.55 s. With 0.999999, 3 of 105 runs came through. A change in the source does without that price: a step that has not settled after 10 rounds then needs its currents only to 1 nA. All 78 runs of a small half bridge came to their end with it, instead of 68 within 15 s. 24 jumps and 12 large circuits gave the same numbers to the last bit, and so did 22 of 23 circuits with tiny currents (measured) | Open, [section 12](#12-open-questions-and-next-steps) |
+| F72 | ngspice asks for currents that are right to 1 pA or to a thousandth, whichever is more. Beside 50 A, rounding alone is larger, so the steps get shorter until it gives up, or it crawls. Of 11 runs of a half bridge with TI's model of the switch, 4 ended like that, and with a switch from data sheet values all 12. Two settings cure it, but cost too much. `abstol=1e-9` also steers the steps in time of every capacitor (`cktterr.c`): where the highest current after a jump is between 10 and 500 nA, the voltage is up to 4.0 % of the jump off instead of 0.9 %. `pivrel=1` keeps the accuracy, but then ngspice no longer looks for pivots that keep large circuits fast (`spfactor.c`): 100 op-amps take 10.6 s instead of 0.55 s. With 0.999999, 3 of 105 runs came through. A change in the source does without that price: a step that has not settled after 10 rounds then needs its currents only to 1 nA. All 78 runs of a small half bridge came to their end with it, instead of 68 within 15 s. 24 jumps and 12 large circuits gave the same numbers to the last bit, and so did 22 of 23 circuits with tiny currents (measured) | A459 |
+| F73 | ngspice chooses the order in which it solves its equations by comparing each number with the others in its column, but not with those in its row (`spfactor.c`). So the current of a source, also of each one that only measures a current, can be worked out at a net with a billion times the conductance, such as one with a large capacitor in a short step. What is left of it is rounding. Then the steps get too short, or the current is wrong, and nothing says so. In the finished program, 480 half bridges on batteries of 12 and 28 V with 0.1 to 47 mF had 3 s each. With the ngspice of 0.3.0, 297 came to their end, and 16 of those showed impossible currents, up to 128 A with a load of 1 A. With A459 alone it was 460, 22 of them less exact (A438). None of these was wrong, but in 1 of 48 more netlists a switch carried 1024 A instead of 51 A. With the numbers in the row compared as well, over time and by the same threshold, all 480 came to their end at the first try. In 720 netlists of this kind no current was off by more than 0.02 A from a run with complete pivoting. It takes hardly more time: 2 % with 300 inverters, none with 100 op-amps. At rest it could take much more: 60 comparators did not come to an end (measured) | A460 |
 
 **Findings in existing code**
 
@@ -277,7 +279,7 @@ In [circuit-simulation.components.md](circuit-simulation.components.md#key-flows
 
 ## 8. Assumptions
 
-None is open. The owner has accepted A300 to A458; they stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+None is open. The owner has accepted A300 to A460; they stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -302,6 +304,7 @@ None is open. The owner has accepted A300 to A458; they stand in [circuit-simula
 | B59 | Models in the own library, numbers as CSV, installer with licences and source, README and guide | PartLibrary (own), Session, AgentTools (export, own library), AppShell, SimulationUI (export), CircuitUI (own library) | B57, B58 | T-LIB-21, T-SESSION-43, T-TOOLS-25, T-SHELL-22, T-SIMUI-12, T-ARCH-10, T-E2E-24 |
 | B60 | A component with a new value is not simulated as the old part in silence | ElectronicsModel (mark), CircuitChecker (warning), DeckWriter (what it rests on), Session (own library), KicadFormat (list), AgentTools, CircuitUI, SimulationUI | B59 | T-ELEC-29, T-ERC-07, T-DECK-23, T-SESSION-48, T-KICAD-25, T-TOOLS-37, T-CIRCUITUI-14, T-SIMUI-14 |
 | B61 | A MOSFET from data sheet values switches like a real one, or says what it lacks | ElectronicsModel (values), ModelMaker, DeckWriter (what it rests on), AgentTools, CircuitUI (form), SimulationUI | B59 | T-ELEC-28, T-MAKEMODEL-06, T-DECK-22, T-TOOLS-36, T-SIMUI-13 |
+| B62 | A half bridge that switches high currents comes to its end, and its measured currents are right | SimulatorClient (its simulator) | B61 | T-SIMJOB-19, T-SIMJOB-20, T-DECK-25 |
 
 After every slice there is a portable build to try (D33). **Review after B54:** the owner simulates one of their own circuits in the window. If curves or results are hard to read, that is corrected before B55.
 
@@ -314,18 +317,18 @@ After every slice there is a portable build to try (D33). **Review after B54:** 
 | `M` is read as a thousandth, as in SPICE, instead of a million | allsmith reads values itself and writes plain numbers | T-ELEC-26, T-DECK-03 |
 | A model file runs commands or reads files | Three barriers, each tested without the others | T-READER-04, T-DECK-16, T-HELPER-03 |
 | Manufacturers' models use what ngspice cannot read, above all those of switching converters (F53) | P11 before B52; the refusal names the line; data sheet values as the other way | T-READER-05 |
-| The simulator reports a wrong value as a success (F54 to F57, F63) | What ngspice reads in another way is written anew, parts inside models have names of their own, and the state at rest is found in two ways | T-READER-09, T-READER-11, T-DECK-18, T-METER-09, T-SIMJOB-15, T-SEAM-69, T-E2E-28 |
-| A circuit finds no solution, usual with switching converters | Over time, up to two more tries that are less exact (A438). The error names net and time; "switched on" instead of "at rest" as the first advice | T-RAW-03, T-SIMJOB-18 |
+| The simulator reports a wrong value as a success (F54 to F57, F63, F73) | What ngspice reads in another way is written anew, parts inside models have names of their own, the state at rest is found in two ways, and over time the order of the equations keeps measured currents exact (A460) | T-READER-09, T-READER-11, T-DECK-18, T-METER-09, T-SIMJOB-15, T-SIMJOB-20, T-SEAM-69, T-E2E-28 |
+| A circuit finds no solution, usual with switching converters | Over time, up to two more tries that are less exact (A438), and beside high currents the simulator no longer waits for 1 pA (A459). The error names net and time; "switched on" instead of "at rest" as the first advice | T-RAW-03, T-SIMJOB-18, T-SIMJOB-19 |
 | Fast signals fall between the time steps | Steps follow the shortest period of the sources (A310) | T-DECK-15 |
 | Moving the supervision out of the router's crate breaks the router | Code is moved, not rewritten, and the router's tests stay as they are | T-ROUTER-10 |
 | Tolerance results are taken for a guarantee | Both say what they are (A316) | T-SIMUI-11 |
 | Licences of ngspice and its libraries | Own build, notices and source with the release; packing stops when one is missing | T-E2E-24 |
 
-**Rollout:** a portable build after each slice, release 0.3.0 after B59. Without test setups nothing changes for existing projects. B60 and B61 add fields to the files. The schema version stays 3, because no installer of 0.3.0 has been published: a build from before them refuses a project with such a field and names it. **Rollback:** 0.2.0, with projects that it has saved itself (A329).
+**Rollout:** a portable build after each slice, release 0.3.0 after B59. Without test setups nothing changes for existing projects. B60 and B61 add fields to the files. The schema version stays 3, because no installer of 0.3.0 has been published: a build from before them refuses a project with such a field and names it. B62 changes the simulator: whoever has built it before deletes `.deps/simulator` and runs `scripts/fetch-simulator.ps1` again, otherwise T-SIMJOB-19 and T-SIMJOB-20 fail. **Rollback:** 0.2.0, with projects that it has saved itself (A329).
 
 ## 11. Test plan and verification
 
-179 test cases, in the [test spec](circuit-simulation.tests.md): 115 unit, 50 integration, 6 contract, 8 e2e. By subsystem: Processes 5, Documents 13, Circuits 1, Library 31, Storage 2, Session 7, Simulation 66, Routing 1, Agent 10, Desktop 23, Cross-component 20. Structure is counted with cross-component.
+182 test cases, in the [test spec](circuit-simulation.tests.md): 115 unit, 53 integration, 6 contract, 8 e2e. By subsystem: Processes 5, Documents 13, Circuits 1, Library 31, Storage 2, Session 7, Simulation 69, Routing 1, Agent 10, Desktop 23, Cross-component 20. Structure is counted with cross-component.
 
 Commands stay those of release 2. Tests with the real ngspice take no time and run with the others: `scripts/fetch-simulator.ps1` belongs to what is set up once, like OCCT. The contract tests need KiCad 10.
 
@@ -343,14 +346,13 @@ Highest-risk cases:
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A300 to A455 on 2026-12-27, and A456 to A458 on 2026-12-28.
+The owner confirmed the design and A300 to A455 on 2026-12-27, and A456 to A460 on 2026-12-28.
 
-All slices are built, and every row of the test specification has a test. Four things are open:
+All slices are built, and every row of the test specification has a test. Three things are open:
 
 1. The review after B54 (section 9): the owner simulates one of their own circuits in the window.
 2. Makers of chips other than Texas Instruments are not covered by F53. A few of their models, downloaded by hand in a browser, would show whether the rules are wide enough for them.
-3. A half bridge that switches high currents often gives no result. One changed place in the source of the simulator cures that at no price that could be measured (F72). The owner wants it, so it is what comes next. Everybody who builds allsmith then has to build the simulator anew.
-4. A MOSFET made from data sheet values has no resistance inside its gate, so a fast edge at its drain can lift the gate more than the answer says where the resistor at the gate is small (F71). The data sheet names that resistance (Rg), and one more optional value could take it.
+3. A MOSFET made from data sheet values has no resistance inside its gate, so a fast edge at its drain can lift the gate more than the answer says where the resistor at the gate is small (F71). The data sheet names that resistance (Rg), and one more optional value could take it.
 
 **The three blockers for production use are cured.** Designing a racing drone with three circuit boards in version 0.3.0 showed them on 2026-12-27. In each one the output was wrong, and nothing said so.
 

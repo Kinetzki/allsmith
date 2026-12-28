@@ -78,6 +78,64 @@ Edit-Source 'visualc\src\include\ngspice\config.h' ([ordered]@{
 Edit-Source 'src\xspice\icm\analog\modpath.lst' ([ordered]@{ '(?m)^file_source\r?\n' = '' })
 Edit-Source 'visualc\xspice\analog.vcxproj' ([ordered]@{ '<ClCompile Include="icm\\analog\\file_source\\[^"]*" />' = '' })
 
+# Every current has to settle to 1 pA. Beside 50 A rounding alone is more, and then no step is short enough, so over time
+# 1 nA is enough after 10 rounds (F72). ngspice chooses the order of its equations by comparing numbers within a column
+# only, so a source's current may be worked out where a conductance is a billion times larger, and rounding is all that is
+# left of it. Over time, the numbers within a row are compared as well (F73). At rest they are not, because large circuits
+# that amplify would then take many times as long.
+Edit-Source 'src\maths\sparse\spfactor.c' ([ordered]@{
+    '(?m)^static int  FactorComplexMatrix\( MatrixPtr \);' = @'
+$0
+
+int spCompareRows = 0;
+
+static RealNumber
+LargestInRow( MatrixPtr Matrix, int Row, int Col, int Step )
+{
+    ElementPtr  pElement;
+    RealNumber  Largest = 0.0;
+
+    if (spCompareRows)
+        for (pElement = Matrix->FirstInRow[Row]; pElement != NULL; pElement = pElement->NextInRow)
+            if (pElement->Col >= Step && pElement->Col != Col)
+                Largest = MAX(Largest, ELEMENT_MAG(pElement));
+    return Largest;
+}
+'@
+    '(?m)^( +)LargestInCol = FindLargestInCol\(pPivot->NextInCol\);' = @'
+$0
+$1LargestInCol = MAX(LargestInCol, LargestInRow(Matrix, pPivot->Row, pPivot->Col, Step));
+'@
+    '(?m)^( +)\(Magnitude > Matrix->RelThreshold \* LargestInCol\) &&' = @'
+$0
+$1(Magnitude > Matrix->RelThreshold * LargestInRow(Matrix, pElement->Row, pElement->Col, Step)) &&
+'@
+    '(?m)^( +)else\r?\n +Largest = 0\.0;' = @'
+$0
+$1Largest = MAX(Largest, LargestInRow(Matrix, Row, Col, Step));
+'@
+})
+Edit-Source 'src\maths\ni\niiter.c' ([ordered]@{
+    '(?m)^#include "ngspice/smpdefs\.h"' = @'
+$0
+extern int spCompareRows;
+'@
+    '(?m)^( +)error = SMPreorder\([^;]*;' = @'
+$1spCompareRows = (ckt->CKTmode & MODETRAN) != 0;
+$0
+$1spCompareRows = 0;
+'@
+    '(?m)^( +)ckt->CKTnoncon = NIconvTest\(ckt\);' = @'
+$1{
+$1    double abstol = ckt->CKTabstol;
+$1    if (iterno > 10 && (ckt->CKTmode & MODETRAN))
+$1        ckt->CKTabstol = MAX(abstol, 1e-9);
+$1    ckt->CKTnoncon = NIconvTest(ckt);
+$1    ckt->CKTabstol = abstol;
+$1}
+'@
+})
+
 # Their messages would name folders of this computer.
 foreach ($name in 'alloc', 'eno2', 'eno3') { Edit-Source "src\xspice\icm\table\mada\$name.c" @{ '\b__FILE__\b' = "`"$name.c`"" } }
 
@@ -135,6 +193,8 @@ It is ngspice $version, built from its source by scripts/fetch-simulator.ps1 of 
 - without parallel computing, sound and models in the OSDI format
 - without the ways to start other programs and without the model filesource, which reads files
 - with four of its seven files of additional models: $($models -join ', ')
+- over time, a step that has not settled after 10 rounds needs its currents only to 1 nA, not to 1 pA
+- over time, the order of the equations is chosen by comparing numbers within a row as well, not only within a column
 
 It takes Microsoft's Visual C++ runtime from Windows.
 The source of ngspice is attached to each release of allsmith.

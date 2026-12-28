@@ -251,7 +251,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 |---|---|---|---|---|---|---|
 | T-LIBRARYUI-01 | the library window | the user searches, looks, places | results with a preview; the chosen part follows the pointer on the page | name with markup, shown as text | unit | R24 |
 | T-LIBRARYUI-02 | the table of pins and pads | a number is corrected | matching command; a refusal is shown at its field | | unit | D46 |
-| T-LIBRARYUI-03 | a part of the project | "Add to own library" | it is listed there; an existing file is replaced only after a question | a symbol; a footprint; a component, from its details | unit | D51, A148 |
+| T-LIBRARYUI-03 | a part of the project | "Add to own library" | it is listed there; an existing file is replaced only after a question | a symbol; a footprint; a component, from its details; a symbol whose simulation model goes along, or stays behind with the reason, because its components have different ones or it belongs to an older value | unit | D51, A148 |
 
 ## Session
 | ID | Given | When | Then | Probes | Level | Covers |

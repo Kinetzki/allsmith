@@ -4,62 +4,28 @@
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    Behavior, ComponentSimulation, DataSheet, SimulationModel, matching_pins,
-    testing::{
-        Sample,
-        simulating::{double_op_amp, models_from_values, mosfet, transistor},
-    },
+    Behavior, DataSheet,
+    testing::{Sample, simulating::models_from_values},
 };
 use allsmith_session::ErrorCode;
 use allsmith_simulation_jobs::JobState;
 use allsmith_simulation_state::{AtRest, Outcome};
 use allsmith_simulator_client::SimulatorProgram;
 
-use crate::bench::{Bench, at_rest};
+use crate::bench::{self, Bench, Part, at_rest};
 
-fn model(kind: &str) -> SimulationModel {
-    let mut model = models_from_values().into_iter().find(|model| model.name == kind).unwrap();
-    // Without one, nothing slows it down.
-    if let Behavior::DataSheet(DataSheet::Mosfet { input_capacitance, gate_drain_charge, drain_voltage, .. }) =
-        &mut model.behavior
-    {
-        (*input_capacitance, *gate_drain_charge, *drain_voltage) = (None, None, None);
-    }
-    model
-}
-
-/// Each part with its value or the kind of its model, and the nets at its pins from 1 on. 5 V are at `VIN`.
-fn circuit(parts: &[(&str, &str, &[&str])]) -> Sample {
-    let mut sample = Sample::new();
-    sample.symbols.extend([transistor(), mosfet(), double_op_amp()].map(Arc::new));
-    for (reference, value, nets) in parts {
-        let symbol = match *value {
-            "bipolar transistor" => "BC847",
-            "mosfet" => "Q_NMOS",
-            "op amp" => "LM358",
-            _ => &reference[..1],
-        };
-        sample = sample.with(symbol, &[reference]);
-        for (index, net) in nets.iter().enumerate().filter(|(_, net)| !net.is_empty()) {
-            sample = sample.connect(net, &[(reference, &(index + 1).to_string())]);
-        }
-        let known = sample.simulation_models.iter().find(|known| known.name == *value);
-        let model = known.cloned().or_else(|| (symbol != &reference[..1]).then(|| Arc::new(model(value))));
-        let component = sample.circuit.components.last_mut().unwrap();
-        let Some(model) = model else {
-            Arc::make_mut(component).value = (*value).into();
-            continue;
-        };
-        let symbol = sample.symbols.iter().find(|symbol| symbol.id == component.symbol).unwrap();
-        let mut copies = matching_pins(&model, symbol).unwrap();
-        // The second half of an op-amp is not used.
-        copies.truncate(1);
-        Arc::make_mut(component).simulation = Some(ComponentSimulation::given(model.id, copies));
-        if !sample.simulation_models.iter().any(|known| known.id == model.id) {
-            sample.simulation_models.push(model);
+/// 5 V are at `VIN`.
+fn circuit(parts: &[Part]) -> Sample {
+    let mut models = models_from_values();
+    for model in &mut models {
+        // Without a capacitance, nothing slows it down.
+        if let Behavior::DataSheet(DataSheet::Mosfet { input_capacitance, gate_drain_charge, drain_voltage, .. }) =
+            &mut model.behavior
+        {
+            (*input_capacitance, *gate_drain_charge, *drain_voltage) = (None, None, None);
         }
     }
-    sample
+    bench::circuit(models, parts)
 }
 
 /// The voltage at `OUT`, and how the simulator has found it.
