@@ -1,86 +1,39 @@
-import { useCallback, useEffect } from "react";
+import type { ReactNode } from "react";
 
 import type { Board, Project } from "../../shared/contract";
-import { FlatPane } from "../../shared/flat/FlatPane";
 import { useIsActivePane } from "../../shared/state/pane";
-import { useProblemCounts } from "../../shared/state/problemCounts";
-import { session } from "../../shared/state/session";
-import { Button } from "../../shared/ui";
-import { useConnectionsInSight } from "./connections";
-import { chooseTool, letGoOfLost, openSettings, resetEditor, SELECT, stepBack, useEditor } from "./editor";
-import { hasEdge } from "./model/edge";
-import { withParts } from "./model/handling";
-import { itemOf } from "./model/items";
-import { requestFor } from "./model/open";
-import { optionsOf, popupOf } from "./options";
-import { SuggestedNote } from "./placement/SuggestedNote";
-import { useSuggested } from "./placement/suggest";
-import { RouterPanel } from "./router/RouterPanel";
-import { useRouterStage } from "./router/stage";
+import { useShortcuts } from "../../shared/ui";
+import { useEditor } from "./editor";
+import { FlatBoard } from "./FlatBoard";
+import { useBoardLook } from "./look/look";
+import { LookSwitch } from "./look/LookSwitch";
 import { BoardSettings } from "./settings/BoardSettings";
-import { useBoardTool } from "./useBoardTool";
-import { useFootprintPicture } from "./useFootprintPicture";
 import { useOpenBoard } from "./useOpenBoard";
 
-/** A board with the layers that the user wants to see. */
-export function BoardPane({ project, board }: { project: Project; board: Board }) {
+interface BoardPaneProps {
+  project: Project;
+  board: Board;
+  /** The board in 3D, with these controls in the upper right corner. */
+  inSpace(controls: ReactNode): ReactNode;
+}
+
+/** A board, flat or in 3D. */
+export function BoardPane({ project, board, inSpace }: BoardPaneProps) {
   const isActive = useIsActivePane();
   const open = useOpenBoard(project, board);
-  const view = useConnectionsInSight(open.view);
-  const { tool: chosen, note, settings } = useEditor((state) => state);
-  const picture = useFootprintPicture(chosen.type === "footprint" ? chosen.doing.chosen?.name : undefined);
-  const tool = useBoardTool(open, picture);
-  const { Escape: putAway = stepBack } = tool.keys ?? {};
-  const stage = useRouterStage(board.id);
-  const options = stage ? (
-    <RouterPanel open={open} stage={stage} />
-  ) : (
-    optionsOf(chosen, open, () => void putAway(undefined))
-  );
-  const suggested = useSuggested();
-  const isSettled = useProblemCounts(board.id)?.is_settled ?? true;
-  const has = useCallback((item: string) => itemOf(project, board, item) !== undefined, [project, board]);
-  const marked = useCallback((items: string[]) => withParts(project, board, items), [project, board]);
+  const settings = useEditor((state) => state.settings);
+  const { look, place, turnTo } = useBoardLook(board.id);
+  const controls = <LookSwitch look={look} onChange={turnTo} />;
 
-  useEffect(() => {
-    if (isActive) letGoOfLost(has, session.get().snapshot?.revision ?? 0);
-  }, [has, isActive]);
-  useEffect(() => (isActive ? resetEditor : undefined), [board.id, isActive]);
-  useEffect(() => {
-    if (isActive && stage === "working") chooseTool(SELECT);
-  }, [stage, isActive]);
+  // KiCad opens its 3D viewer with this key. Held down, it switches only once.
+  useShortcuts({ "alt+3": ({ repeat }) => isActive && (repeat || turnTo(look === "2D" ? "3D" : "2D")) });
 
   return (
     <>
-      <FlatPane
-        request={requestFor({ board, view })}
-        label={`Board ${board.name}`}
-        has={has}
-        withParts={marked}
-        emptyHint={hasEdge(project, board) ? undefined : NO_EDGE}
-        isSettling={!isSettled}
-        tool={tool}
-        grid={open.grid}
-        note={note}
-        options={
-          suggested ? (
-            <>
-              {options}
-              <SuggestedNote open={open} suggested={suggested} />
-            </>
-          ) : (
-            options
-          )
-        }
-        popup={popupOf(chosen, open)}
-      />
+      <div className="bd-pane" ref={place}>
+        {look === "3D" ? inSpace(controls) : <FlatBoard open={open} controls={controls} />}
+      </div>
       {settings && <BoardSettings open={open} tab={settings} />}
     </>
   );
 }
-
-const NO_EDGE = (
-  <>
-    This board has no edge yet. <Button onClick={() => openSettings("edge")}>Set the edge…</Button>
-  </>
-);

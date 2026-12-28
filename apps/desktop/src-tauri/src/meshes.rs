@@ -10,14 +10,24 @@ use std::{
     sync::Arc,
 };
 
-use allsmith_doc_model::{ModelRef, Point3};
+use allsmith_doc_model::{AssemblyId, BoardId, PartId, Point3};
 use allsmith_mesh_data::{SceneBody, ShapeKey, encode_scene};
 use allsmith_session::{ErrorCode, Session, SessionError};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{State, ipc::Response};
 use ts_rs::TS;
 
 use crate::{background, state::Desktop};
+
+/// What the 3D view can show. `ModelRef` is only what also has drawings and exports, so it knows no board by itself.
+#[derive(Debug, Clone, Copy, Deserialize, TS)]
+#[serde(tag = "type", content = "id", rename_all = "snake_case")]
+#[ts(export, export_to = "desktop/")]
+pub enum ShownModel {
+    Part(PartId),
+    Assembly(AssemblyId),
+    Board(BoardId),
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "desktop/")]
@@ -56,17 +66,18 @@ pub struct SceneUpdate {
 
 pub fn scene_update(
     session: &Session,
-    model: ModelRef,
+    model: ShownModel,
     known: &HashMap<String, String>,
     exploded: bool,
 ) -> Result<SceneUpdate, SessionError> {
     let view = session.view();
     let scene = match model {
-        ModelRef::Part(part) => view.part_scene(part)?,
-        ModelRef::Assembly(assembly) => view.assembly_scene(assembly)?,
+        ShownModel::Part(part) => view.part_scene(part)?,
+        ShownModel::Assembly(assembly) => view.assembly_scene(assembly)?,
+        ShownModel::Board(board) => view.board_scene(board)?,
     };
     let mut update = changed_since(view.revision(), scene, known);
-    if let ModelRef::Assembly(assembly) = model
+    if let ShownModel::Assembly(assembly) = model
         && exploded
     {
         let ways = view.ways_apart(assembly)?;
@@ -118,7 +129,7 @@ impl SceneUpdate {
 #[tauri::command]
 pub async fn scene_changes(
     desktop: State<'_, Arc<Desktop>>,
-    model: ModelRef,
+    model: ShownModel,
     known: HashMap<String, String>,
     exploded: bool,
 ) -> Result<Response, SessionError> {

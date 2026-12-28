@@ -6,6 +6,7 @@ mod assemblies;
 mod board_bodies;
 mod board_joints;
 mod boards_in_assemblies;
+mod boards_in_space;
 mod changes;
 mod common;
 mod drawing_tools;

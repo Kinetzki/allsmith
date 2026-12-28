@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /** Keys such as `l`, `Escape`, `ctrl+z` or `ctrl+shift+z`. Returning `false` lets the key pass on. */
-export type Shortcuts = Record<string, () => unknown>;
+export type Shortcuts = Record<string, (event: KeyboardEvent) => unknown>;
 
 function shortcutOf(event: KeyboardEvent): string {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -24,7 +24,7 @@ export function useShortcuts(shortcuts: Shortcuts): void {
       if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
       if (isTyping(event.target) && !(event.ctrlKey && event.key.toLowerCase() === "s")) return;
       const run = latest.current[shortcutOf(event)];
-      if (run && run() !== false) event.preventDefault();
+      if (run && run(event) !== false) event.preventDefault();
     };
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);

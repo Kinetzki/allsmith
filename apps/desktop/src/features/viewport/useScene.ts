@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { Member, ModelRef, Project } from "../../shared/contract";
+import type { Member, Project, ShownModel } from "../../shared/contract";
 import { type Failure, toFailure } from "../../shared/ipc/failure";
 import { assemblyOf } from "../../shared/model/lookup";
 import { memberId } from "../../shared/model/members";
@@ -11,7 +11,7 @@ import { shownMembers } from "./scene/sceneBody";
 import type { ViewportController } from "./ViewportController";
 
 /** Whether a model looks different when one of these has changed: itself, or a part or board that stands in it. */
-function isMadeOf(ids: string[], model: ModelRef, project: Project | undefined): boolean {
+function isMadeOf(ids: string[], model: ShownModel, project: Project | undefined): boolean {
   const members = assemblyOf(project, model)?.instances.map(memberId) ?? [];
   return [model.id, ...members].some((id) => ids.includes(id));
 }
@@ -32,7 +32,7 @@ interface SceneState {
  */
 export function useScene(
   controller: ViewportController | undefined,
-  model: ModelRef | null,
+  model: ShownModel | null,
   exploded: number | undefined,
 ): SceneState {
   const [state, setState] = useState<SceneState>({ failure: null, isEmpty: false, updates: 0 });
@@ -48,7 +48,7 @@ export function useScene(
 
   useEffect(() => {
     if (!controller || !type || !id) return;
-    const shown: ModelRef = { type, id };
+    const shown: ShownModel = { type, id };
     let isCurrent = true;
     const run = async (work: () => Promise<void>) => {
       try {

@@ -6,7 +6,7 @@ Desktop CAD for Windows that AI agents drive over MCP: parametric parts, assembl
 
 ## Read before changing anything
 
-- [Design of release 1](docs/design/cad-foundation.md), [of release 2](docs/design/pcb-foundation.md) and [of release 3](docs/design/circuit-simulation.md): requirements, components and where they live, seams, decisions (D), build plan (B). Numbers go on from one to the other. After them comes the [exploded view](docs/design/exploded-view.md), with its [test spec](docs/design/exploded-view.tests.md).
+- [Design of release 1](docs/design/cad-foundation.md), [of release 2](docs/design/pcb-foundation.md) and [of release 3](docs/design/circuit-simulation.md): requirements, components and where they live, seams, decisions (D), build plan (B). Numbers go on from one to the other. After them come the [exploded view](docs/design/exploded-view.md), with its [test spec](docs/design/exploded-view.tests.md), and [boards in 3D](docs/design/board-3d-view.md), with [theirs](docs/design/board-3d-view.tests.md).
 - Before working on a component: its card, and the accepted assumptions (A), [of release 1](docs/design/cad-foundation.components.md), [of release 2](docs/design/pcb-foundation.components.md) and [of release 3](docs/design/circuit-simulation.components.md).
 - [Test spec of release 1](docs/design/cad-foundation.tests.md), [of release 2](docs/design/pcb-foundation.tests.md) and [of release 3](docs/design/circuit-simulation.tests.md): the cases each slice must pass.
 

@@ -16,6 +16,7 @@ const isSamePick = (a: Pick | undefined, b: Pick | undefined) =>
 
 interface PickingProps {
   controller: ViewportController | undefined;
+  /** Nothing for what can only be looked at. */
   document: DocumentRef | null;
   /** Rises whenever the picture, or what is known about it, may have changed. */
   updates: number;
@@ -32,7 +33,7 @@ export function usePicking({ controller, document, updates, isCovered }: Picking
   const request = useSelection((state) => state.request);
   const topologies = useStore(topology, (state) => state.known);
   const accepts = request?.accepts;
-  const isActive = !isCovered || request !== null;
+  const isActive = document !== null && (!isCovered || request !== null);
   const chosen = request?.chosen;
 
   useEffect(() => {

@@ -4,8 +4,9 @@ use std::{
 };
 
 use allsmith_doc_model::{AssemblyId, BoardId, Command, Instance, InstanceId, Member, Transform};
-use allsmith_electronics_model::{Board, BoardEdit, BoardOutline, Point, Shape};
+use allsmith_electronics_model::{Board, BoardEdit, BoardOutline, Placement, Point, Shape, testing::Sample};
 use allsmith_mesh_data::{SceneBody, SceneShape, ShapeKey, decode_scene};
+use allsmith_session::testing::samples::electronics;
 use serde_json::{Value, json};
 use tauri::ipc::InvokeResponseBody;
 
@@ -126,6 +127,46 @@ fn t_shell_26_the_ways_of_an_assembly_come_with_its_scene_when_they_are_asked_fo
     let (part, _) = scene(&json!({ "type": "part", "id": rig.sample.part }), true);
     assert_eq!(part["ways"], json!([]));
     let gone = json!({ "model": { "type": "assembly", "id": AssemblyId::new() }, "known": {}, "exploded": true });
+    assert_eq!(rig.window.refusal("scene_changes", gone)["code"], "NOT_FOUND");
+}
+
+#[test]
+fn t_shell_46_a_board_by_itself_comes_in_bodies_and_only_new_ones_are_sent() {
+    let rig = Rig::new();
+    let apply =
+        |commands: Vec<Command>| rig.window.call("change_apply", json!({ "commands": commands, "label": null }));
+    let sample = Sample::new().with("R", &["R1", "R2"]);
+    let board = sample.board();
+    let id = board.id;
+    let first_place = Placement::clone(&board.placements[0]);
+    apply(electronics(&sample, board));
+    let model = json!({ "type": "board", "id": id });
+    let (header, bodies) = ask(&rig, json!({ "model": model, "known": {}, "exploded": true }), &[]);
+    let [r1, r2] = ["R1", "R2"].map(|reference| format!("component:{}:0", sample.id_of(reference)));
+    let names = [format!("{id}:0"), r1.clone(), r2.clone()];
+    let ids = |bodies: &[SceneBody]| bodies.iter().map(|body| body.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&bodies), names);
+    assert_eq!((&header["revision"], &header["ways"]), (&rig.snapshot()["revision"], &json!([])));
+
+    let known = hashes(&header);
+    let place = BoardEdit::Place { placement: Placement { at: Point::um(12_000, 9_000), ..first_place } };
+    let outcome = apply(vec![Command::EditBoard { board: id, edits: vec![place] }]);
+    let (later, changed) = fetch(&rig, &model, &known, &bodies);
+    assert_eq!(later["revision"], outcome["revision"]);
+    assert_eq!(hashes(&later).len(), 3);
+    assert_eq!(ids(&changed), [r1]);
+
+    let (assembly, on_board) = (AssemblyId::new(), Instance { member: Member::Board(id), ..instance(&rig, [0.0; 3]) });
+    let beginning = format!("{}/", on_board.id);
+    apply(vec![
+        Command::AddAssembly { id: assembly, name: "Lamp".to_owned() },
+        Command::AddInstance { assembly, instance: on_board },
+    ]);
+    let (_, in_assembly) = fetch(&rig, &json!({ "type": "assembly", "id": assembly }), &known, &bodies);
+    assert_eq!(ids(&in_assembly), names.map(|name| format!("{beginning}{name}")));
+
+    apply(vec![Command::DeleteBoard { board: id }]);
+    let gone = json!({ "model": model, "known": known, "exploded": false });
     assert_eq!(rig.window.refusal("scene_changes", gone)["code"], "NOT_FOUND");
 }
 

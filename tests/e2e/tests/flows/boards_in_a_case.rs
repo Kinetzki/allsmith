@@ -13,7 +13,7 @@ use allsmith_doc_model::{
     AssemblyId, Command, FeatureKind, Instance, InstanceId, Member, ModelRef, PartId, ShapeKind, ShapeRef, Transform,
 };
 use allsmith_electronics_model::{
-    Angle, Board, ComponentModel, Footprint, FootprintId, Length, Ratio,
+    Angle, Board, ComponentModel, Footprint, FootprintId, Length, Ratio, Side,
     testing::{Sample, large},
 };
 use allsmith_kernel_client::KernelClient;
@@ -63,6 +63,34 @@ fn with_shapes(sample: &mut Sample, files: &[String]) {
     sample.footprints.extend(footprints);
 }
 
+struct ShapeFiles {
+    folder: tempfile::TempDir,
+    names: Vec<String>,
+}
+
+/// Blocks of 2 by 1 mm, each this many millimetres high, as the real kernel writes them.
+fn blocks(heights: &[f64]) -> ShapeFiles {
+    let [workshop, folder] = [(); 2].map(|()| tempfile::tempdir().unwrap());
+    let session = open(workshop.path(), HostMode::App);
+    let names = heights.iter().map(|height| {
+        let name = format!("Block{height}.step");
+        let block = box_part("Block", [2.0, 1.0, *height]);
+        user(&session, block.commands).unwrap();
+        let request = ExportRequest {
+            actor: Actor::User,
+            target: ExportTarget::Model(ModelRef::Part(block.part)),
+            format: ExportFormat::Step,
+            path: folder.path().join(&name),
+            overwrite: false,
+            despite_problems: false,
+        };
+        session.export(request).unwrap();
+        name
+    });
+    let names = names.collect();
+    ShapeFiles { folder, names }
+}
+
 fn kicad_files() -> Vec<String> {
     KICADS.map(|name| format!("{name}.step")).into()
 }
@@ -98,25 +126,11 @@ fn wait_until(what: &str, longest: Duration, is_done: impl Fn() -> bool) {
 
 #[test]
 fn t_seam_37_plate_and_shapes_are_shown_and_measured() {
-    let [folder, workshop, shapes] = [(); 3].map(|()| tempfile::tempdir().unwrap());
-    let block = box_part("Block", [2.0, 1.0, 3.0]);
-    {
-        let session = open(workshop.path(), HostMode::App);
-        user(&session, block.commands.clone()).unwrap();
-        let request = ExportRequest {
-            actor: Actor::User,
-            target: ExportTarget::Model(ModelRef::Part(block.part)),
-            format: ExportFormat::Step,
-            path: shapes.path().join("Block.step"),
-            overwrite: false,
-            despite_problems: false,
-        };
-        session.export(request).unwrap();
-    }
-    let library = KicadShapes::from_folder(shapes.path().to_owned());
+    let (folder, files) = (tempfile::tempdir().unwrap(), blocks(&[3.0]));
+    let library = KicadShapes::from_folder(files.folder.path().to_owned());
     let session = open_with(folder.path(), HostMode::App, Arc::new(real_kernel()), library);
     let mut sample = Sample::new().with("R", &["R1", "R2"]);
-    with_shapes(&mut sample, &["Block.step".to_owned()]);
+    with_shapes(&mut sample, &files.names);
     let cover = box_part("Cover", [50.0, 30.0, 2.0]);
     user(&session, cover.commands.clone()).unwrap();
     let board = sample.board();
@@ -143,6 +157,36 @@ fn t_seam_37_plate_and_shapes_are_shown_and_measured() {
         assert!((body.transform[12] - at.mm()[0] as f32).abs() < 1e-3 && (body.transform[14] - 1.65).abs() < 1e-3);
         assert_eq!(body.shape.mesh().faces.len(), 6);
     }
+}
+
+#[test]
+fn t_seam_91_shapes_appear_on_a_board_that_stands_in_no_assembly() {
+    let (folder, files) = (tempfile::tempdir().unwrap(), blocks(&[3.0, 5.0]));
+    let library = KicadShapes::from_folder(files.folder.path().to_owned());
+    let session = open_with(folder.path(), HostMode::App, Arc::new(real_kernel()), library);
+    let mut sample = Sample::new().with("R", &["R1", "R2"]);
+    with_shapes(&mut sample, &files.names);
+    let mut board = sample.board();
+    Arc::make_mut(&mut board.placements[1]).side = Side::Back;
+    let (id, at) = (board.id, [0, 1].map(|index| board.placements[index].at.mm()));
+    user(&session, electronics(&sample, board)).unwrap();
+
+    let components = || session.view().board_scene(id).unwrap().split_off(1);
+    let heights = || components().iter().map(|body| height(&body.shape.mesh().positions)).collect::<Vec<_>>();
+    assert_eq!(heights(), [1.0, 1.0], "a box stands in for each component until its shape is there");
+    wait_until("loading the shapes", Duration::from_secs(20), || heights() == [3.0, 5.0]);
+    for ((body, [x, y]), z) in components().iter().zip(at).zip([1.65, -0.05]) {
+        let place = [12, 13, 14].map(|index| body.transform[index]);
+        let is_there = place.iter().zip([x, y, z]).all(|(is, should)| (is - should as f32).abs() < 1e-3);
+        assert!(is_there, "{place:?} should be {:?}", [x, y, z]);
+        assert!((body.transform[10] - z.signum() as f32).abs() < 1e-3, "what lies on the back points down");
+    }
+}
+
+/// Of a shape before it is turned to its place on the board.
+fn height(positions: &[f32]) -> f32 {
+    let heights = || positions.as_chunks::<3>().0.iter().map(|at| at[2]);
+    heights().fold(f32::MIN, f32::max) - heights().fold(f32::MAX, f32::min)
 }
 
 #[test]
@@ -195,13 +239,8 @@ fn t_session_30_t_solid_05_a_large_board_can_be_used_before_its_shapes_are_there
 
 const FIRST_LINE: &str = "ISO-10303-21;";
 
-struct Copies {
-    folder: tempfile::TempDir,
-    names: Vec<String>,
-}
-
 /// So many different files with KiCad's shapes.
-fn numbered_copies(count: usize) -> Copies {
+fn numbered_copies(count: usize) -> ShapeFiles {
     let installed = kicad().join("share/kicad/3dmodels");
     let folder = tempfile::tempdir().unwrap();
     let originals =
@@ -215,7 +254,7 @@ fn numbered_copies(count: usize) -> Copies {
         name
     });
     let names = names.collect();
-    Copies { folder, names }
+    ShapeFiles { folder, names }
 }
 
 /// Remembers how long each comparison took.

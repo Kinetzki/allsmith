@@ -1,6 +1,6 @@
 //! Turns built bodies into what the renderer draws.
 
-use std::sync::Arc;
+use std::{fmt::Display, sync::Arc};
 
 use allsmith_board_solid::{BoardSolid, Body, ComponentSolid};
 use allsmith_doc_model::{InstanceId, Transform};
@@ -21,25 +21,27 @@ const GUESS: [f32; 4] = [0.85, 0.45, 0.10, 1.0];
 
 /// Its id is `<feature>:<index>`, in an assembly `<instance>/<feature>:<index>`.
 pub(super) fn of_part(instance: Option<InstanceId>, shown: &ShownBody, placement: &Transform) -> SceneBody {
-    let id = format!("{}:{}", shown.body.feature, shown.body.index);
-    let id = instance.map_or(id.clone(), |instance| format!("{instance}/{id}"));
-    body(id, &shown.shape, PART, placement)
+    body(id_of(instance, shown.body.feature, shown.body.index), &shown.shape, PART, placement)
 }
 
-/// Ids are `<instance>/<board>:0` for the plate, and like `<instance>/component:<id>:<index>` for the bodies of what
-/// lies on the board.
-pub(super) fn of_board(instance: InstanceId, board: &BoardSolid, placement: &Transform) -> Vec<SceneBody> {
+/// Ids are `<board>:0` for the plate, and like `component:<id>:<index>` for the bodies of what lies on the board. In an
+/// assembly `<instance>/` comes before them.
+pub(super) fn of_board(instance: Option<InstanceId>, board: &BoardSolid, placement: &Transform) -> Vec<SceneBody> {
     let plate = &board.plate;
-    let names =
-        plate.topology.bodies.iter().map(|body| format!("{instance}/{}:{}", body.body.feature, body.body.index));
+    let names = plate.topology.bodies.iter().map(|body| id_of(instance, body.body.feature, body.body.index));
     let mut bodies: Vec<SceneBody> = names.map(|id| body(id, &plate.solid.shape, PLATE, placement)).collect();
     for component in &board.components {
         for (index, Body { solid, transform }) in component.bodies().iter().enumerate() {
-            let id = format!("{instance}/{}:{index}", component.owner);
+            let id = id_of(instance, component.owner, index);
             bodies.push(body(id, &solid.shape, color(component), &within(placement, transform)));
         }
     }
     bodies
+}
+
+fn id_of(instance: Option<InstanceId>, item: impl Display, index: impl Display) -> String {
+    let id = format!("{item}:{index}");
+    instance.map_or(id.clone(), |instance| format!("{instance}/{id}"))
 }
 
 fn color(component: &ComponentSolid) -> [f32; 4] {

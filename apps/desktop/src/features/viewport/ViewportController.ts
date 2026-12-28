@@ -1,4 +1,4 @@
-import type { ModelRef } from "../../shared/contract";
+import type { ShownModel } from "../../shared/contract";
 import { type Camera, type Focus, projectToScreen } from "../../shared/geometry/camera";
 import { FrameDrawer } from "../../shared/renderer/FrameDrawer";
 import type { Highlight, Pick, Projection, Renderer, StandardView } from "../../shared/renderer/types";
@@ -51,7 +51,7 @@ export class ViewportController {
     return () => this.cameraListeners.delete(listener);
   };
 
-  async show(model: ModelRef): Promise<SyncResult> {
+  async show(model: ShownModel): Promise<SyncResult> {
     const hasWays = this.exploded !== undefined;
     const result = await this.scene.sync(model, hasWays).catch((cause: unknown) => {
       this.hasFailed = true;

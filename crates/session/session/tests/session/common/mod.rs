@@ -1,7 +1,11 @@
 //! A session on in-memory stand-ins, with shortcuts for the usual changes.
 #![allow(dead_code)]
 
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{Arc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
 
 use allsmith_doc_model::{Command, FeatureId, FeatureKind, PartId, PlaneRef, ShapeKind, ShapeRef};
 use allsmith_electronics_model::testing::Sample;
@@ -115,6 +119,16 @@ pub fn cap(extrude: FeatureId, end: &str) -> ShapeRef {
 #[track_caller]
 pub fn code<T: std::fmt::Debug>(result: Result<T, SessionError>) -> ErrorCode {
     result.unwrap_err().code
+}
+
+/// For what is done in the background.
+#[track_caller]
+pub fn wait_until(is_done: impl Fn() -> bool) {
+    let end = Instant::now() + Duration::from_secs(20);
+    while !is_done() {
+        assert!(Instant::now() < end, "it never comes");
+        thread::sleep(Duration::from_millis(2));
+    }
 }
 
 /// The top of the part's highest body.

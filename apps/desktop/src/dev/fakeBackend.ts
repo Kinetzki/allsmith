@@ -11,7 +11,6 @@ import type {
   ExportTarget,
   FolderKind,
   Member,
-  ModelRef,
   Motion,
   Project,
   ProjectInfo,
@@ -20,6 +19,7 @@ import type {
   SceneRequest,
   Settings,
   SessionError,
+  ShownModel,
   TrackRequest,
   Warning,
 } from "../shared/contract";
@@ -292,7 +292,7 @@ export class FakeBackend extends FakeSession {
       case "query_problems":
         return this.problemsOf(args.item as CheckedItem);
       case "scene_changes": {
-        const { model, known, exploded } = args as { model: ModelRef; known: Record<string, string>; exploded: boolean };
+        const { model, known, exploded } = args as { model: ShownModel; known: Record<string, string>; exploded: boolean };
         return modelScene(this.project, this.revision, model, known, this.loading, exploded);
       }
       case "flat_scene_changes":

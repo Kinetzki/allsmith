@@ -12,8 +12,8 @@ use allsmith_electronics_builder::{BoardVersion, ElectronicsState};
 /// Of a board that cannot have a body, why.
 pub(crate) type Solids = BTreeMap<BoardId, Result<Arc<BoardSolid>, String>>;
 
-/// Of the boards that stand in assemblies, because nobody sees any other in space. What did not change since `previous`
-/// stays the same `Arc`.
+/// Of the boards that stand in assemblies. Any other gets its body when somebody looks at it. What did not change since
+/// `previous` stays the same `Arc`.
 pub(crate) fn solids(project: &Project, electronics: &ElectronicsState, shapes: &Shapes, previous: &Solids) -> Solids {
     let instances = project.assemblies.iter().flat_map(|assembly| &assembly.instances);
     let boards: BTreeSet<BoardId> = instances
@@ -22,23 +22,21 @@ pub(crate) fn solids(project: &Project, electronics: &ElectronicsState, shapes: 
             Member::Part(_) => None,
         })
         .collect();
-    let solid = |id: BoardId| {
-        let version = electronics.boards.get(&id)?;
-        let known = previous.get(&id).and_then(|known| known.as_ref().ok());
-        Some((id, solid(id, version, shapes, known)))
-    };
+    let solid = |id: BoardId| Some((id, solid(id, electronics.boards.get(&id)?, shapes, previous)));
     boards.into_iter().filter_map(solid).collect()
 }
 
-fn solid(
+/// Of one board, wherever it stands.
+pub(crate) fn solid(
     id: BoardId,
     version: &BoardVersion,
     shapes: &Shapes,
-    previous: Option<&Arc<BoardSolid>>,
+    previous: &Solids,
 ) -> Result<Arc<BoardSolid>, String> {
     let state = version.state();
     let outline = version.edge().as_ref().map_err(Clone::clone)?;
     let source = Source { board: id, outline, thickness: state.board.thickness, footprints: &state.footprints };
+    let previous = previous.get(&id).and_then(|known| known.as_ref().ok());
     let solid = BoardSolid::new(source, shapes, previous.map(AsRef::as_ref)).map_err(|error| error.to_string())?;
     Ok(match previous {
         Some(previous) if is_same(previous, &solid) => Arc::clone(previous),

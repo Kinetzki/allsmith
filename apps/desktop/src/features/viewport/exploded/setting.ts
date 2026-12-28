@@ -1,4 +1,4 @@
-import type { ModelRef } from "../../../shared/contract";
+import type { ShownModel } from "../../../shared/contract";
 import { countSeen } from "../../../shared/model/members";
 import { createDocumentMemory } from "../../../shared/state/documentMemory";
 import { useSession } from "../../../shared/state/session";
@@ -23,7 +23,7 @@ const AT_FIRST: Setting = { isOn: false, share: 1 };
 const kept = createDocumentMemory<Setting>();
 
 /** How the pane shows an assembly. Nothing else can be pulled apart. */
-export function useExplodedView(model: ModelRef | null): ExplodedView | undefined {
+export function useExplodedView(model: ShownModel | null): ExplodedView | undefined {
   const assembly = model?.type === "assembly" ? model.id : undefined;
   const { isOn, share } = kept.useValue(assembly ?? "") ?? AT_FIRST;
   const keep = kept.useSet();

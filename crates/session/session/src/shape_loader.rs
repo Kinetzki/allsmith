@@ -2,6 +2,7 @@
 //! (A179).
 
 use std::{
+    collections::BTreeSet,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     thread::{self, JoinHandle},
@@ -9,8 +10,14 @@ use std::{
 };
 
 use allsmith_board_solid::{Loading, Shapes};
+use allsmith_doc_model::BoardId;
 
-use crate::{SessionError, SessionEvent, listeners::Listeners, model::Model, workshop::MayGoOn};
+use crate::{
+    SessionError, SessionEvent,
+    listeners::Listeners,
+    model::{Built, Model},
+    workshop::MayGoOn,
+};
 
 /// How long a question waits for shapes that are still loading (A180).
 const LONGEST_WAIT: Duration = Duration::from_secs(45);
@@ -32,6 +39,10 @@ struct Desk {
 }
 
 struct State {
+    /// Of the version whose shapes are wanted.
+    built: Built,
+    /// Boards that somebody has looked at by themselves. Some of them may be gone since.
+    looked_at: BTreeSet<BoardId>,
     /// Changes of the project that run or wait for their turn.
     changes: usize,
     /// Questions of a running change itself, which cannot wait until it is over.
@@ -69,8 +80,16 @@ impl Drop for Counted<'_> {
 
 impl ShapeLoader {
     pub fn new(shapes: Shapes, listeners: Arc<Listeners>) -> Self {
-        let state =
-            State { changes: 0, own_questions: 0, orders: 0, done: 0, longest_wait: LONGEST_WAIT, is_closed: false };
+        let state = State {
+            built: Built::default(),
+            looked_at: BTreeSet::new(),
+            changes: 0,
+            own_questions: 0,
+            orders: 0,
+            done: 0,
+            longest_wait: LONGEST_WAIT,
+            is_closed: false,
+        };
         let desk = Arc::new(Desk { shapes, state: Mutex::new(state), changed: Condvar::new() });
         let own = Arc::clone(&desk);
         Self { desk, thread: Some(thread::spawn(move || own.work(&listeners))) }
@@ -80,15 +99,20 @@ impl ShapeLoader {
         &self.desk.shapes
     }
 
-    /// From now on, only shapes of the boards that stand in assemblies of this model are loaded.
+    /// From now on, only shapes of this version are loaded: those of the boards that stand in its assemblies, and of
+    /// those that somebody has looked at.
     pub fn want(&self, model: &Model) {
-        let boards = model.built.solids.keys().filter_map(|id| {
-            let version = model.built.electronics.boards.get(id)?;
-            Some((*id, version.state().footprints.as_slice()))
-        });
-        self.desk.shapes.want(boards);
-        self.desk.state().orders += 1;
-        self.desk.changed.notify_all();
+        let mut state = self.desk.state();
+        state.built = model.built.clone();
+        self.desk.order(&mut state);
+    }
+
+    /// From now on, the shapes of this board are loaded as well, also when it stands in no assembly (A517).
+    pub fn look_at(&self, board: BoardId) {
+        let mut state = self.desk.state();
+        if state.looked_at.insert(board) {
+            self.desk.order(&mut state);
+        }
     }
 
     /// Has to be held from before a change waits for its turn until it is over.
@@ -149,6 +173,19 @@ impl Drop for ShapeLoader {
 impl Desk {
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// First come the boards that somebody has looked at. The state stays locked, so that nobody who has seen less gets
+    /// the last word.
+    fn order(&self, state: &mut State) {
+        let State { built, looked_at, orders, .. } = state;
+        let in_assemblies = built.solids.keys().filter(|id| !looked_at.contains(id));
+        self.shapes.want(looked_at.iter().chain(in_assemblies).filter_map(|id| {
+            let version = built.electronics.boards.get(id)?;
+            Some((*id, version.state().footprints.as_slice()))
+        }));
+        *orders += 1;
+        self.changed.notify_all();
     }
 
     fn work(&self, listeners: &Listeners) {

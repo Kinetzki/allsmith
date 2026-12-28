@@ -1,8 +1,8 @@
-//! Parts and assemblies in space.
+//! Parts, boards and assemblies in space.
 
 use std::sync::Arc;
 
-use allsmith_doc_model::{AssemblyId, Command, Member, PartId, Transform, apply};
+use allsmith_doc_model::{AssemblyId, BoardId, Command, Member, PartId, Transform, apply};
 use allsmith_kernel_proto::Topology;
 use allsmith_mesh_data::SceneBody;
 use allsmith_rebuilder::{BuiltPart, Edit, ShownBody, solve_sketch};
@@ -12,6 +12,7 @@ use crate::{
     BomRow, BoxedComponent, ErrorCode, PartState, SessionError, WaysApart,
     exploded::check_share,
     model::{Model, Placed, Shown, part_state},
+    solids::solid,
     workshop::placed_by,
 };
 
@@ -29,6 +30,15 @@ impl ProjectView<'_> {
     pub fn part_scene(&self, part: PartId) -> Result<Vec<SceneBody>, SessionError> {
         let bodies = self.bodies(part)?;
         Ok(bodies.iter().map(|body| scene::of_part(None, body, &Transform::IDENTITY)).collect())
+    }
+
+    /// A board by itself, at the origin. Nothing if it cannot have a body. From now on its 3D shapes are loaded.
+    pub fn board_scene(&self, board: BoardId) -> Result<Vec<SceneBody>, SessionError> {
+        let (model, loader) = (self.model(), &self.session.workshop.loader);
+        let version = model.board_version(board)?;
+        loader.look_at(board);
+        let solid = solid(board, version, loader.shapes(), &model.built.solids);
+        Ok(solid.map_or_else(|_| Vec::new(), |solid| scene::of_board(None, &solid, &Transform::IDENTITY)))
     }
 
     /// Components whose 3D shapes are still loading are boxes, and `ShapesLoaded` says when to look again.
@@ -102,7 +112,7 @@ fn bodies_of<'a>(assembly: impl Iterator<Item = Placed<'a>>) -> Vec<SceneBody> {
             Shown::Part(built) => {
                 scene.extend(built.bodies.iter().map(|body| scene::of_part(Some(instance.id), body, &transform)));
             }
-            Shown::Board(board) => scene.extend(scene::of_board(instance.id, board, &transform)),
+            Shown::Board(board) => scene.extend(scene::of_board(Some(instance.id), board, &transform)),
         }
     }
     scene

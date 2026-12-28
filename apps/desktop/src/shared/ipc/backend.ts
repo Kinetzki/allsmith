@@ -31,7 +31,6 @@ import type {
   LibraryRef,
   Lifted,
   Member,
-  ModelRef,
   ModelSource,
   Motion,
   NetName,
@@ -54,6 +53,7 @@ import type {
   SessionEvent,
   Settings,
   ShownCurves,
+  ShownModel,
   ShownTopology,
   SimulatedPart,
   SimulationReport,
@@ -144,7 +144,7 @@ export const backend = {
     problemCounts: () => call<ProblemCounts[]>("query_problem_counts"),
     problems: (item: CheckedItem) => call<Problems>("query_problems", { item }),
     /** `exploded` also asks where the parts of an assembly go when it is pulled apart. */
-    sceneChanges: async (model: ModelRef, known: Record<string, string>, exploded: boolean) => {
+    sceneChanges: async (model: ShownModel, known: Record<string, string>, exploded: boolean) => {
       const buffer = await call<ArrayBuffer>("scene_changes", { model, known, exploded });
       return understand(() => decodeSceneChanges(buffer));
     },

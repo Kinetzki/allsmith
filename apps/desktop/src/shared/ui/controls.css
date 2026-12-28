@@ -33,7 +33,8 @@
   background: var(--surface-hover);
 }
 
-.ui-button[aria-pressed="true"] {
+.ui-button[aria-pressed="true"],
+.ui-button[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--surface-active);
 }
 

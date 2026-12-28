@@ -1,4 +1,4 @@
-import type { ModelRef, SceneHeader } from "../../../shared/contract";
+import type { SceneHeader, ShownModel } from "../../../shared/contract";
 import { backend } from "../../../shared/ipc/backend";
 import type { Renderer } from "../../../shared/renderer/types";
 
@@ -23,7 +23,7 @@ export class SceneSync {
    * Calls run one after the other, because each depends on what the previous one left. `isExploded` is for an assembly
    * that is to be pulled apart. Where its parts go comes with the bodies, so that both are of the same version.
    */
-  sync(model: ModelRef, isExploded = false): Promise<SyncResult> {
+  sync(model: ShownModel, isExploded = false): Promise<SyncResult> {
     const result = this.queue.then(() => this.update(model, isExploded));
     this.queue = result.catch(() => undefined);
     return result;
@@ -34,7 +34,7 @@ export class SceneSync {
     return Object.keys(this.known).filter((id) => id.startsWith(start));
   }
 
-  private async update(model: ModelRef, isExploded: boolean): Promise<SyncResult> {
+  private async update(model: ShownModel, isExploded: boolean): Promise<SyncResult> {
     const key = `${model.type}/${model.id}`;
     const isNewModel = key !== this.shown;
     const known = isNewModel ? {} : this.known;

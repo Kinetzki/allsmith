@@ -95,7 +95,7 @@ export function onModelsLeftOut(listener: LeftOutListener): () => void {
 
 const shapesListeners = new Set<ShapesListener>();
 
-/** Tells when 3D shapes of components are ready, so that assemblies with these boards look different now. */
+/** Tells when 3D shapes of components are ready, so that these boards look different in 3D now, also in assemblies. */
 export function onShapesLoaded(listener: ShapesListener): () => void {
   shapesListeners.add(listener);
   return () => shapesListeners.delete(listener);

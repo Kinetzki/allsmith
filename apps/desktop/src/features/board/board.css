@@ -21,6 +21,24 @@
   }
 }
 
+.bd-pane {
+  container: bd-pane / inline-size;
+  height: 100%;
+}
+
+/* The switch to 3D stands in the other corner. */
+.bd-pane .fl-options {
+  max-width: calc(100% - 108px);
+}
+
+/* Too narrow for both beside each other. Below the switch there is only a small button. */
+@container bd-pane (max-width: 410px) {
+  .bd-pane .fl-options {
+    top: 46px;
+    max-width: calc(100% - 54px);
+  }
+}
+
 /* A board can have dozens of layers, and what is selected should stay in sight below them. */
 .bd-layers {
   overflow: hidden auto;
@@ -106,6 +124,7 @@
   display: grid;
   gap: var(--gap-2);
   width: 220px;
+  max-width: 100%;
   padding: var(--gap-2) var(--gap-3);
 }
 

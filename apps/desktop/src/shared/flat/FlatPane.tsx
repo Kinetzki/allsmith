@@ -33,6 +33,8 @@ interface FlatPaneProps extends Shown {
   grid?: number;
   /** What became of the last thing that was tried, such as why it was refused. */
   note?: string | undefined;
+  /** Above the button of the view itself, in the upper right corner. */
+  controls?: ReactNode;
   /** What the open tool has to be told, such as a name. In the upper left corner. */
   options?: ReactNode;
   /** Something to choose from right where it matters. */
@@ -41,7 +43,7 @@ interface FlatPaneProps extends Shown {
 
 /** Shows a page or a board. */
 export function FlatPane(props: FlatPaneProps) {
-  const { request: wanted, label, has, withParts, emptyHint, isSettling, grid, note, options, popup } = props;
+  const { request: wanted, label, has, withParts, emptyHint, isSettling, grid, note, controls, options, popup } = props;
   // The tools reach for the selection themselves, which is that of another pane while this one is only watched.
   const tool = useIsActivePane() && props.tool ? props.tool : LOOKING;
   const request = useSteady(wanted);
@@ -69,6 +71,7 @@ export function FlatPane(props: FlatPaneProps) {
       aria-label={label}
       controls={
         <>
+          {controls}
           {controller && (
             <div className="cv-controls">
               <IconButton

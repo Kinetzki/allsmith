@@ -2,14 +2,13 @@ import "./viewport.css";
 
 import { type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
-import type { ModelRef } from "../../shared/contract";
+import type { ShownModel } from "../../shared/contract";
 import type { Camera, Focus } from "../../shared/geometry/camera";
 import { CanvasFrame } from "../../shared/renderer/CanvasFrame";
 import type { CreateRenderer } from "../../shared/renderer/types";
 import { useRenderer } from "../../shared/renderer/useRenderer";
 import { createWasmRenderer } from "../../shared/renderer/wasm";
 import { useSelection } from "../../shared/state/selection";
-import type { DocumentRef } from "../../shared/state/workspace";
 import { ExplodedSlider, ExplodedSwitch } from "./exploded/ExplodedControls";
 import { PointedName, usePointedName } from "./exploded/pointedName";
 import { useExplodedView } from "./exploded/setting";
@@ -20,7 +19,9 @@ import { ViewControls } from "./ViewControls";
 import { ViewportController } from "./ViewportController";
 
 interface ViewportPaneProps {
-  document: Extract<DocumentRef, { type: "part" | "assembly" }> | null;
+  document: ShownModel | null;
+  /** Above the controls that every view has, in the upper right corner. */
+  controls?: ReactNode;
   /** Drawn on top of the model, in step with the camera. */
   scenery?: ((camera: Camera) => ReactNode) | undefined;
   /** Like `scenery`, but takes the pointer, so that the model below cannot be picked. */
@@ -34,6 +35,7 @@ interface ViewportPaneProps {
 
 export function ViewportPane({
   document,
+  controls,
   scenery,
   overlay,
   emptyHint,
@@ -46,11 +48,13 @@ export function ViewportPane({
   const { controller } = rendering;
   const type = document?.type;
   const id = document?.id;
-  const model = useMemo<ModelRef | null>(() => (type && id ? { type, id } : null), [type, id]);
+  const model = useMemo<ShownModel | null>(() => (type && id ? { type, id } : null), [type, id]);
   const exploded = useExplodedView(model);
   const share = exploded?.share;
   const { failure, isEmpty, updates } = useScene(controller, model, share);
-  const picking = usePicking({ controller, document: model, updates, isCovered: overlay !== undefined });
+  // A board by itself can only be looked at.
+  const pickable = type === "board" ? null : model;
+  const picking = usePicking({ controller, document: pickable, updates, isCovered: overlay !== undefined });
   const { pointed, naming } = usePointedName(controller, share === undefined ? null : model);
   const pointing = naming(picking);
   const navigation = useNavigation(pane, controller, pointing);
@@ -68,6 +72,7 @@ export function ViewportPane({
       aria-label="3D view"
       controls={
         <>
+          {controls}
           {controller && <ViewControls controller={controller} />}
           {controller && exploded && <ExplodedSwitch view={exploded} />}
           {prompt && <p className="vp-prompt">{prompt}</p>}

@@ -386,7 +386,7 @@ pub enum SessionEvent {
         revision: u64,
         board: BoardId,
     },
-    /// Assemblies with these boards look different now. That is no change of the project.
+    /// These boards look different in 3D now, by themselves and in assemblies. That is no change of the project.
     ShapesLoaded {
         boards: Vec<BoardId>,
     },

@@ -1,6 +1,6 @@
 # allsmith: boards in 3D (design)
 
-**Status:** Agreed, being built: B72 is written, the others begin after B67 · **Last updated:** 2026-12-28 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md), [exploded view](exploded-view.md) · **Test spec:** [board-3d-view.tests.md](board-3d-view.tests.md)
+**Status:** Agreed, being built: B71 and B72 are written, the others begin after B67 · **Last updated:** 2026-12-29 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md), [exploded view](exploded-view.md) · **Test spec:** [board-3d-view.tests.md](board-3d-view.tests.md)
 
 Numbers begin where the [exploded view](exploded-view.md) leaves room for its own (R71, Q31, F91, D101, A501, S141, P14, B71), so every ID means one thing in all documents. What the earlier designs say still holds unless this document changes it.
 
@@ -15,7 +15,7 @@ Numbers begin where the [exploded view](exploded-view.md) leaves room for its ow
 - D102: the switch is in the picture, so each pane has its own, and a split view can show 2D and 3D side by side.
 - D103: in 3D the user looks and selects. Drawing and moving stay in 2D.
 - D104: boards get into an assembly by a button of their own, and from the Boards tab.
-- D106: the exploded view is built first, all of this after it. Only B72 is built beside it.
+- D106: the exploded view is built first. Only B71 and B72 are built beside it.
 
 **Defaults that weigh most** (all in [section 8](#8-assumptions)):
 - A505: what can be typed on the right, such as the position of a component, takes effect in 3D, too.
@@ -28,7 +28,7 @@ Numbers begin where the [exploded view](exploded-view.md) leaves room for its ow
 **Top risks:**
 - 3D shows something other than what the factory makes. Both 2D and 3D take what lies on a board from the same place (T-FLAT-06).
 - The real look slows down large boards. It is worked out in the background when somebody looks, never inside a change, and P15 measured it on four real boards.
-- The exploded view changes some of the same places. It is built first, and this design starts from its finished state.
+- The exploded view changes some of the same places. B71 begins when its part of the 3D view is finished (B65), the slices after it when all of it is.
 
 ## 1. Requirements
 
@@ -185,11 +185,13 @@ apps/desktop/
   src/features/board/look/                          new: switch, memory of 2D or 3D, Alt+3
   src/features/board/intoAssembly/                  new: "Put into an assembly…"
   src/features/board/board.css                      room for it in a narrow window
+  src/features/board/FlatBoard.tsx                  new: the flat picture and its tools, taken out of BoardPane
   src/features/board/BoardPane.tsx, BoardToolbar.tsx, BoardTree.tsx, details/ComponentDetails.tsx
   src/features/viewport/ViewportPane.tsx, useScene.ts, usePicking.ts, scene/sceneBody.ts
   src/features/panels/assembly/insertions.ts        new: what can be inserted, and why not
   src/features/panels/assembly/AssemblyToolbar.tsx, AssemblyTree.tsx, InstanceForms.tsx
   src/shared/model/members.ts                       a new occurrence of a part or board, for both ways into an assembly
+  src/shared/flat/FlatPane.tsx                      room for the switch in its corner
   src/dev/encodeScene.ts, modelScene.ts, boardBodies.ts
 ```
 
@@ -204,7 +206,7 @@ apps/desktop/
 
 ### Shared with the exploded view
 
-Both designs change some of the same places. The exploded view is built first (D106), so what it adds is there when B71 begins.
+Both designs change some of the same places. What the exploded view adds to them is there when the slice that needs it begins (D106): `scene_changes` and `ViewportPane` since B65, `render_view` with B66.
 
 | Place | What the exploded view leaves | What this design does with it |
 |---|---|---|
@@ -357,7 +359,7 @@ The most important failure: the board loses its edge while it is shown, for exam
 | D103 | What can be done in 3D? | Look and select: turn, zoom, click a component for its details and its height. What is selected stays selected when switching. Editing stays in 2D | One selection for both views; tools rest in 3D | 1 | user |
 | D104 | How does a board get into an assembly? | With a button of its own, "Insert board", beside "Insert part" and above the list on the left. And from the Boards tab, with "Put into an assembly" | PanelsUI and BoardUI | 1 | user |
 | D105 | Can the components be hidden, or the colour of the board be chosen? | Neither | Boards are always green, with everything on them | 2 | user |
-| D106 | In which order are this design and the exploded view built? | The exploded view first, all of this after it. On 2026-12-28 the owner had B72 brought forward, because it changes no file that the exploded view changes | B71 begins with what B67 leaves, B72 is built beside it | 2 | user |
+| D106 | In which order are this design and the exploded view built? | The exploded view first, all of this after it. The owner had two slices brought forward: on 2026-12-28 B72, because it changes no file that the exploded view changes, and on 2026-12-29 B71, because B66 and B67 change other places than it does | B71 begins with what B65 leaves, B72 is built beside it, the others begin with what B67 leaves | 2 | user |
 
 ## 8. Assumptions
 
@@ -367,12 +369,12 @@ The owner confirmed all of them on 2026-12-28.
 |---|---|---|
 | A501 | A board opens in 2D. Each pane remembers for each board whether it showed 2D or 3D, as long as the project is open, and a new pane starts like the one it was split from | One value |
 | A502 | Both views come back as they were left in their pane: the flat one with its place and zoom, the 3D one from the same angle. The first time, 3D shows the whole board from the corner above, like a part. A new pane does so, too (A266) | The view jumps each time |
-| A503 | The switch is two buttons, "2D" and "3D", before "View" and "Fit". Alt+3 goes to the other view, as KiCad's key for its 3D viewer | Another key |
+| A503 | The switch is two buttons, "2D" and "3D", above "View" and "Fit", so that it has the same place in both views and a double click does not go back or hit something else. Alt+3 goes to the other view, as KiCad's key for its 3D viewer | Another key |
 | A504 | In 3D the tools for drawing, moving, suggesting and routing are grey and say "Switch to 2D to draw". Their keys do nothing, so F fits and 1 to 7 turn the view, as in every 3D view. Switching puts away what is in the hand. "Board setup" and "Put into an assembly…" work in both | Tools that switch to 2D by themselves |
 | A505 | The lists on the left and the details on the right are the same in both views. What can be typed or switched there takes effect in 3D, too, such as the position of a component or "Locked". D103 is about working in the picture | Fields that are grey in 3D |
 | A506 | A click selects a component as in 2D, with Ctrl or Shift several. The plate, printing and copper cannot be selected in 3D, and a click on them or beside the board clears the selection. A track or text that was selected in 2D stays selected and has its details on the right, but nothing is lit | More bodies to click |
 | A507 | In 3D, the details of a component that a box stands in for say why, and take its height, which holds for all with this footprint (A227). Above the view stands how many components are boxes, with a list, as in an assembly. 2D shows neither | The height only through an assembly or the footprint |
-| A508 | What needs a place in the flat picture leads to 2D: a click on a problem, and "Show on the board" in an assembly. A component that is chosen in the list on the left stays in 3D and is lit, and the camera stays | 3D would have to turn to a place |
+| A508 | What needs a place in the flat picture leads to 2D: a click on a problem, "Show on the board" in an assembly, and "Draw the edge" in the setup of the board. A component that is chosen in the list on the left stays in 3D and is lit, and the camera stays | 3D would have to turn to a place |
 | A509 | Without an edge, 3D shows the same hint and button as 2D. When a board cannot be a body for another reason, the view says which | An empty view |
 | A510 | The list of layers is left out in 3D, because it would change nothing there. Components of both sides are always shown | A list without effect |
 | A511 | While the router works, or an agent works on the board, 3D can be looked at. Progress and "Stop" are where 2D has them | 3D is closed during that time |
@@ -413,7 +415,7 @@ The owner confirmed all of them on 2026-12-28.
 | B74 | Agents get pictures of boards in 3D and show them in the window | Session (loaded_board_scene), AgentTools (render_view, show_in_app, app_info), AppShell (questions to the window) | B73 | T-SESSION-75, T-TOOLS-58, T-TOOLS-59, T-TOOLS-60, T-SHELL-48, T-SEAM-92, T-E2E-52 |
 | B75 | The real look, in both tabs and for agents. README and guide | BoardSurface, FlatView (outside), BoardSolid (colours), Renderer (runs of colours), Session (painted plates), ViewportUI (areas that catch up) | B74 | T-SURFACE-01, T-SURFACE-02, T-SURFACE-03, T-SURFACE-04, T-SURFACE-05, T-SURFACE-06, T-SURFACE-07, T-FLAT-06, T-FLAT-07, T-SOLID-07, T-SESSION-76, T-SESSION-77, T-SESSION-78, T-RENDER-32, T-RENDER-33, T-RENDER-34, T-VIEW-30, T-SEAM-93, T-E2E-51 |
 
-**All of them but B72 come after B67** of the [exploded view](exploded-view.md) (D106). After every slice there is a portable build to try (D33), except as long as the owner wants none: since 2026-12-28, until the work of all sessions is together. Tests in the real window, such as T-E2E-50, run with the next one. Until then T-E2E-50 has run in the demo only.
+**B73, B74 and B75 come after B67** of the [exploded view](exploded-view.md) (D106). After every slice there is a portable build to try (D33), except as long as the owner wants none: since 2026-12-28, until the work of all sessions is together. Tests in the real window run with the next one. Until then T-E2E-49 and T-E2E-50 have run with the debug version of the app, which takes its window from a development server.
 
 **Review after B75:** the owner looks at their own boards in both tabs and says whether they look right. Colours are one file (A518). If the whole look is not wanted, BoardSurface is not called and the plate is as in B74.
 
@@ -428,7 +430,7 @@ The owner confirmed all of them on 2026-12-28.
 | Clicks, joints and highlights go wrong on painted plates | low | high | The paint belongs to the faces that are there today | T-SURFACE-04, T-RENDER-32, T-SESSION-77 |
 | An assembly with several painted boards gets slow | low | medium | Fewer triangles than the flat layers have; measured with six boards | T-RENDER-33 |
 | A key does something to the board that cannot be seen in 3D | medium | medium | The keys of the tools rest in 3D | T-BOARDUI-11 |
-| Changes that this design meets in code that is being built | medium | medium | Begins after B67, and the table of shared places | T-SHELL-46, T-VIEW-25 |
+| Changes that this design meets in code that is being built | medium | medium | B71 begins after B65, the slices after it when B67 is finished, and the table of shared places | T-SHELL-46, T-VIEW-25 |
 
 **Rollout:** a portable build after each slice. A board opens in 2D as today, so nobody has to use the new view. B71 also names this design in `CLAUDE.md`, and B75 marks A139 and A163 of release 2 as changed by D101. **Migration:** none, no file changes. **Rollback:** any slice can be taken back without touching a project.
 

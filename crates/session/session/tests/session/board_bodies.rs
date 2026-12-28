@@ -1,10 +1,6 @@
 //! What stands in an assembly for a board: its plate, and each component as a 3D shape or as a box.
 
-use std::{
-    sync::Arc,
-    thread,
-    time::{Duration, Instant},
-};
+use std::{sync::Arc, thread, time::Duration};
 
 use allsmith_doc_model::{
     AssemblyId, Command, DrawingId, DrawingView, Instance, InstanceId, Member, ModelRef, Sheet, Transform,
@@ -21,7 +17,7 @@ use allsmith_session::{
 };
 use allsmith_sheet_model::ViewOutcome;
 
-use crate::common::{Rig, code, resize};
+use crate::common::{Rig, code, resize, wait_until};
 
 const RESISTOR: &str = "Resistors.3dshapes/R_0603.step";
 const HEADER: &str = "Pins.3dshapes/Pins_1x02.step";
@@ -152,14 +148,6 @@ fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 /// How much of a resistor's box is in the lid.
 fn box_in_lid(depth: f64) -> f64 {
     (1.6 * 0.824 * depth * 1e6).round() / 1e6
-}
-
-fn wait_until(is_done: impl Fn() -> bool) {
-    let end = Instant::now() + Duration::from_secs(20);
-    while !is_done() {
-        assert!(Instant::now() < end, "it never comes");
-        thread::sleep(Duration::from_millis(2));
-    }
 }
 
 #[test]

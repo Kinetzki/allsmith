@@ -24,7 +24,7 @@
   display: grid;
   justify-items: end;
   gap: var(--gap-2);
-  max-width: min(420px, 60%);
+  max-width: clamp(100px, 60%, 420px);
   color: var(--text);
 }
 

@@ -26,6 +26,14 @@ export function CanvasFrame(props: CanvasFrameProps) {
     <div className={`cv-pane ${className}`} ref={pane} role="application" tabIndex={0} {...rest}>
       <canvas key={attempt} ref={canvas} className="cv-canvas" />
       {children}
+      {state.type === "unavailable" && (
+        <div className="cv-message" role="alert">
+          <h2>{name} is not available</h2>
+          <p>It needs WebGPU or WebGL2. Updating the graphics driver usually helps. The panels keep working.</p>
+          <p className="cv-reason">{state.reason}</p>
+          <Button onClick={retry}>Try again</Button>
+        </div>
+      )}
       <div className="cv-chrome" {...OVER_PICTURE}>
         {controls}
         {failure && <ErrorNote>{failure}</ErrorNote>}
@@ -38,14 +46,6 @@ export function CanvasFrame(props: CanvasFrameProps) {
           </>
         )}
       </div>
-      {state.type === "unavailable" && (
-        <div className="cv-message" role="alert">
-          <h2>{name} is not available</h2>
-          <p>It needs WebGPU or WebGL2. Updating the graphics driver usually helps. The panels keep working.</p>
-          <p className="cv-reason">{state.reason}</p>
-          <Button onClick={retry}>Try again</Button>
-        </div>
-      )}
     </div>
   );
 }

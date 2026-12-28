@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { piecesBeside, piecesOf } from "../../../test/support/boardPage";
@@ -325,12 +325,11 @@ describe("the components on a board", () => {
 describe("a board without an edge", () => {
   it("says so and offers to set it, whether it has a circuit or not", async () => {
     const { fake } = await open(BOARD, ({ boards }) => (boards[0] = board(ITEMS.board, "Empty")));
-    expect(picture().textContent).toBe("This board has no edge yet. Set the edge…");
+    expect(picture().textContent).toContain("This board has no edge yet. Set the edge…");
     expect(screen.getByText("There are no components yet.")).toBeDefined();
     await changeAs(fake, "agent", [
       { type: "edit_board", board: ITEMS.board, edits: [{ type: "set_outline", outline: { type: "own", shapes: [EDGE] } }] },
     ]);
-    fireEvent.pointerLeave(picture());
-    expect(picture().textContent).toBe("");
+    expect(picture().textContent).not.toContain("edge");
   });
 });

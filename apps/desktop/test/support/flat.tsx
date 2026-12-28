@@ -5,6 +5,7 @@ import type { FakeBackend } from "../../src/dev/fakeBackend";
 import { BoardPane, BoardPanel, BoardToolbar, BoardTree } from "../../src/features/board";
 import { CircuitPane, CircuitPanel, CircuitToolbar, CircuitTree } from "../../src/features/circuit";
 import { LibraryWindow } from "../../src/features/library";
+import { ViewportPane } from "../../src/features/viewport";
 import type { Project, ProjectPart } from "../../src/shared/contract";
 import { boardOf, circuitOf } from "../../src/shared/model/lookup";
 import { createWasmFlatRenderer } from "../../src/shared/renderer/wasm";
@@ -81,7 +82,11 @@ function Document() {
     <>
       <BoardToolbar project={project} board={board} />
       <BoardTree project={project} board={board} />
-      <BoardPane project={project} board={board} />
+      <BoardPane
+        project={project}
+        board={board}
+        inSpace={(controls) => <ViewportPane document={{ type: "board", id: board.id }} controls={controls} />}
+      />
       <BoardPanel project={project} board={board} />
       <LibraryWindow onLeftOut={() => undefined} />
     </>
