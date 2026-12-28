@@ -120,6 +120,29 @@ export function PercentInput(props: QuantityInputProps) {
   return <QuantityInput {...props} suffix="%" format={(part) => trimmed(part * 100, 4)} parse={parsePercent} />;
 }
 
+/** A share of something, from nothing to all of it, in steps of 1 %. */
+export function Slider({ label, value, onChange, error, hint }: InputProps<number>) {
+  const percent = `${Math.round(value * 100)} %`;
+  return (
+    <Field label={label} error={error} hint={hint}>
+      {(ids) => (
+        <span className="ui-slider">
+          <input
+            {...ids}
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(value * 100)}
+            aria-valuetext={percent}
+            onChange={({ currentTarget }) => onChange(currentTarget.valueAsNumber / 100)}
+          />
+          <span>{percent}</span>
+        </span>
+      )}
+    </Field>
+  );
+}
+
 export interface TextInputProps extends InputProps<string> {
   maxLength?: number;
   /** In place of a value, as long as there is none. */

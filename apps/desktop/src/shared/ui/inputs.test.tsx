@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { AngleInput, CountInput, LengthInput, PercentInput, Select } from ".";
+import { AngleInput, CountInput, LengthInput, PercentInput, Select, Slider, TextInput, useShortcuts } from ".";
 
 const HUGE = "9".repeat(400);
 
@@ -79,5 +79,35 @@ describe("a field with choices", () => {
     expect(shown).toEqual([["Parts", "Plate", "Pin"], ["Boards", "Main board"], "Nothing"]);
     fireEvent.change(list(), { target: { value: "b" } });
     expect(report.mock.calls).toEqual([["b"]]);
+  });
+});
+
+describe("a slider for a share", () => {
+  it("shows it in percent and reports every step", () => {
+    const report = vi.fn();
+    render(<Slider label="Amount" value={0.07} onChange={report} />);
+    const slider = screen.getByRole<HTMLInputElement>("slider", { name: "Amount" });
+    expect([slider.value, slider.min, slider.max]).toEqual(["7", "0", "100"]);
+    expect(screen.getByText("7 %")).toBeDefined();
+    fireEvent.change(slider, { target: { value: "29" } });
+    expect(report.mock.calls).toEqual([[0.29]]);
+  });
+
+  it("leaves shortcuts alone, unlike a field for text", () => {
+    const undo = vi.fn();
+    function Fields() {
+      useShortcuts({ "ctrl+z": undo });
+      return (
+        <>
+          <Slider label="Amount" value={0} onChange={() => undefined} />
+          <TextInput label="Name" value="" onChange={() => undefined} />
+        </>
+      );
+    }
+    render(<Fields />);
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "z", ctrlKey: true });
+    expect(undo).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByLabelText("Amount"), { key: "z", ctrlKey: true });
+    expect(undo).toHaveBeenCalledOnce();
   });
 });

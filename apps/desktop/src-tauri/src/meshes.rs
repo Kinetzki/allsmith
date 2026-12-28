@@ -10,7 +10,7 @@ use std::{
     sync::Arc,
 };
 
-use allsmith_doc_model::ModelRef;
+use allsmith_doc_model::{ModelRef, Point3};
 use allsmith_mesh_data::{SceneBody, ShapeKey, encode_scene};
 use allsmith_session::{ErrorCode, Session, SessionError};
 use serde::Serialize;
@@ -26,6 +26,8 @@ pub struct SceneHeader {
     pub revision: u64,
     /// Every body of the scene. Anything else the web view still holds is gone.
     pub bodies: Vec<SceneEntry>,
+    /// Of an assembly, when they are asked for.
+    pub ways: Vec<SceneWay>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -34,6 +36,15 @@ pub struct SceneEntry {
     pub id: String,
     /// Compared for equality only, and only while the app runs.
     pub hash: String,
+}
+
+/// Where all bodies go whose ids begin like this, until the assembly is fully apart.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "desktop/")]
+pub struct SceneWay {
+    pub beginning: String,
+    /// In millimetres.
+    pub way: Point3,
 }
 
 pub struct SceneUpdate {
@@ -47,13 +58,22 @@ pub fn scene_update(
     session: &Session,
     model: ModelRef,
     known: &HashMap<String, String>,
+    exploded: bool,
 ) -> Result<SceneUpdate, SessionError> {
     let view = session.view();
     let scene = match model {
         ModelRef::Part(part) => view.part_scene(part)?,
         ModelRef::Assembly(assembly) => view.assembly_scene(assembly)?,
     };
-    Ok(changed_since(view.revision(), scene, known))
+    let mut update = changed_since(view.revision(), scene, known);
+    if let ModelRef::Assembly(assembly) = model
+        && exploded
+    {
+        let ways = view.ways_apart(assembly)?;
+        let ways = ways.iter().map(|(instance, way)| SceneWay { beginning: format!("{instance}/"), way: *way });
+        update.header.ways = ways.collect();
+    }
+    Ok(update)
 }
 
 pub fn changed_since(revision: u64, scene: Vec<SceneBody>, known: &HashMap<String, String>) -> SceneUpdate {
@@ -68,7 +88,7 @@ pub fn changed_since(revision: u64, scene: Vec<SceneBody>, known: &HashMap<Strin
         }
     }
     let known_shapes = known.values().filter_map(|hash| hash.split_once(BETWEEN)?.0.parse().ok()).collect();
-    SceneUpdate { header: SceneHeader { revision, bodies }, changed, known_shapes }
+    SceneUpdate { header: SceneHeader { revision, bodies, ways: Vec::new() }, changed, known_shapes }
 }
 
 /// Between the key of the shape and the hash of place and colour.
@@ -100,7 +120,8 @@ pub async fn scene_changes(
     desktop: State<'_, Arc<Desktop>>,
     model: ModelRef,
     known: HashMap<String, String>,
+    exploded: bool,
 ) -> Result<Response, SessionError> {
     let session = desktop.projects.session()?;
-    background::run(move || scene_update(&session, model, &known)?.encode().map(Response::new)).await
+    background::run(move || scene_update(&session, model, &known, exploded)?.encode().map(Response::new)).await
 }

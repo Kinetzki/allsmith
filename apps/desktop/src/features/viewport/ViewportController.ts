@@ -18,6 +18,12 @@ export class ViewportController {
   private size = { width: 1, height: 1 };
   private camera: Camera;
   private isEmpty = true;
+  /** How far apart the parts of the model are to be shown. Nothing while it is to be put together. */
+  private exploded: number | undefined;
+  /** Whether they are, which takes an answer of the app first. */
+  private isApart = false;
+  /** Whether the app has last refused to say what is to be shown. */
+  private hasFailed = false;
   private renderer: Renderer | undefined;
   /** Revisions of the bodies on screen, of the last change to their model and of the last change to anything. */
   private revisions = { picture: -1, model: 0, project: 0 };
@@ -30,11 +36,15 @@ export class ViewportController {
       setScene: (bytes) => this.renderer?.setScene(bytes),
       updateBodies: (bytes) => this.renderer?.updateBodies(bytes),
       removeBody: (id) => this.renderer?.removeBody(id),
+      setWays: (beginnings, ways) => this.renderer?.setWays(beginnings, ways),
     });
     this.camera = { ...this.size, viewProjection: renderer.viewProjection() };
   }
 
   readonly getCamera = (): Camera => this.camera;
+
+  /** Whether the parts are on their ways. Whoever listens to the camera hears of it. */
+  readonly getIsApart = (): boolean => this.isApart;
 
   readonly onCamera = (listener: () => void): (() => void) => {
     this.cameraListeners.add(listener);
@@ -42,12 +52,33 @@ export class ViewportController {
   };
 
   async show(model: ModelRef): Promise<SyncResult> {
-    const result = await this.scene.sync(model);
+    const hasWays = this.exploded !== undefined;
+    const result = await this.scene.sync(model, hasWays).catch((cause: unknown) => {
+      this.hasFailed = true;
+      throw cause;
+    });
+    this.hasFailed = false;
     this.revisions.picture = result.revision;
     this.isEmpty = result.bodyCount === 0;
-    if (result.isNewModel) this.renderer?.fit();
+    const exploded = hasWays ? this.exploded : undefined;
+    if (result.isNewModel || this.isApart !== (exploded !== undefined)) this.frame(exploded);
     this.cameraChanged();
     return result;
+  }
+
+  /**
+   * How far apart the parts are to be shown from now on, from 0 to 1, or nothing to put them together. Says whether
+   * `show` has to be called for that: only the app knows where the parts go, and a question that is on its way already
+   * does not ask for it. Putting them together takes back a question that has failed.
+   */
+  explode(exploded: number | undefined): boolean {
+    const isSwitched = (this.exploded === undefined) !== (exploded === undefined);
+    this.exploded = exploded;
+    if (!this.isApart) return isSwitched && (exploded !== undefined || this.hasFailed);
+    if (exploded === undefined) this.frame(undefined);
+    else this.renderer?.explode(exploded);
+    this.cameraChanged();
+    return isSwitched && this.hasFailed;
   }
 
   /** The ids of all bodies in the picture that start like this. */
@@ -134,6 +165,14 @@ export class ViewportController {
     this.cameraListeners.clear();
     this.renderer?.free();
     this.renderer = undefined;
+  }
+
+  /** Shows the whole model. An exploded one is framed as large as it is when it is fully apart. */
+  private frame(exploded: number | undefined): void {
+    this.isApart = exploded !== undefined;
+    this.renderer?.explode(this.isApart ? 1 : 0);
+    this.renderer?.fit();
+    if (exploded !== undefined) this.renderer?.explode(exploded);
   }
 
   private bringIntoView(points: Focus["around"]): void {

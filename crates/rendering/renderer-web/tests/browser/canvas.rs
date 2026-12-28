@@ -74,6 +74,28 @@ fn t_seam_24_bodies_are_drawn_with_webgl2() {
     bodies_are_drawn("webgl2");
 }
 
+/// The right cube goes 40 mm up. Halfway there its lower side is where its upper side was.
+fn a_scene_is_pulled_apart(backend: &str) {
+    let result = run_case("pullsApart", backend, two_cubes());
+    let right = json!({ "body": "right", "kind": "face", "index": 0 });
+    assert_eq!(result["picks"], json!({ "together": { "inside": right }, "halfway": { "above": right } }));
+    let is_cube = |name: &str| color(&result, name) == color(&result, "left");
+    assert_eq!(["inside", "above"].map(is_cube), [false, true], "{result}");
+    assert_eq!(result["refusal"], "every beginning needs a way of 3 numbers");
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_seam_73_a_scene_is_pulled_apart_with_webgpu() {
+    a_scene_is_pulled_apart("webgpu");
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_seam_73_a_scene_is_pulled_apart_with_webgl2() {
+    a_scene_is_pulled_apart("webgl2");
+}
+
 fn a_lost_device_is_replaced(backend: &str) {
     let result = run_case("recovers", backend, two_cubes());
     assert_eq!(result["isAsked"], true, "{result}");
@@ -209,13 +231,26 @@ fn t_render_08_a_shape_is_in_graphics_memory_once_and_as_long_as_a_body_has_it()
     assert_eq!(count("empty"), 0, "{result}");
 }
 
-/// Counts a frame from the camera move until the GPU has finished it.
-fn orbits_at_60_fps(backend: &str, bodies: &[SceneBody]) {
+/// Counts a frame from the change that the case makes until the GPU has finished it.
+fn runs_at_60_fps(case: &str, backend: &str, bodies: &[SceneBody], more: Option<Scene>) {
     let one = moved(bodies[1].clone(), [1.0, 0.0, 0.0]);
-    let result = run_with("orbits", backend, &[whole("bodies", bodies), without_shape("moved", one)]);
+    let scenes: Vec<Scene> = [whole("bodies", bodies), without_shape("moved", one)].into_iter().chain(more).collect();
+    let result = run_with(case, backend, &scenes);
     println!("{result:#}");
     let frame = result["finished"]["p95"].as_f64().expect("a frame time");
     assert!(frame < 1000.0 / 60.0, "95 % of the frames take up to {frame} ms");
+}
+
+fn orbits_at_60_fps(backend: &str, bodies: &[SceneBody]) {
+    runs_at_60_fps("orbits", backend, bodies, None);
+}
+
+fn is_pulled_apart_at_60_fps(backend: &str) {
+    let named = |body: SceneBody| SceneBody { id: format!("{}/0", body.id), ..body };
+    let bodies: Vec<SceneBody> = large_assembly().into_iter().map(named).collect();
+    let beginnings: Vec<&str> = bodies.iter().map(|body| body.id.trim_end_matches('0')).collect();
+    let beginnings = serde_json::to_vec(&beginnings).unwrap();
+    runs_at_60_fps("explodes", backend, &bodies, Some(("beginnings", beginnings)));
 }
 
 #[test]
@@ -228,6 +263,18 @@ fn t_render_03_a_large_assembly_orbits_at_60_fps_with_webgpu() {
 #[ignore = "needs a browser"]
 fn t_render_03_a_large_assembly_orbits_at_60_fps_with_webgl2() {
     orbits_at_60_fps("webgl2", &large_assembly());
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_render_14_a_large_assembly_is_pulled_apart_at_60_fps_with_webgpu() {
+    is_pulled_apart_at_60_fps("webgpu");
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_render_14_a_large_assembly_is_pulled_apart_at_60_fps_with_webgl2() {
+    is_pulled_apart_at_60_fps("webgl2");
 }
 
 #[test]

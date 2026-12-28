@@ -10,7 +10,8 @@ function shortcutOf(event: KeyboardEvent): string {
 }
 
 export const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement && target.closest("input:not([type=checkbox]), select, textarea") !== null;
+  target instanceof HTMLElement &&
+  target.closest("input:not([type=checkbox], [type=range]), select, textarea") !== null;
 
 /** Listens in the whole window while mounted, but not while the user types or a dialog is open. */
 export function useShortcuts(shortcuts: Shortcuts): void {

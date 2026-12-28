@@ -8,14 +8,15 @@ pub(crate) use shape::Shape;
 
 use std::{
     collections::{BTreeMap, HashMap, hash_map::Entry},
+    ops::Bound,
     sync::Arc,
 };
 
 use allsmith_mesh_data::{SceneBody, ShapeKey};
-use glam::DVec3;
+use glam::{DVec3, Vec3};
 
 use crate::RenderError;
-use check::check_placement;
+use check::{check_finite, check_placement};
 
 /// The bodies on screen, by id. Kept in memory for picking and to refill a recreated device.
 #[derive(Default)]
@@ -23,6 +24,10 @@ pub(crate) struct Scene {
     bodies: BTreeMap<String, Body>,
     /// Those that the bodies have, and no others.
     shapes: HashMap<ShapeKey, Arc<Shape>>,
+    /// Where the bodies go whose names begin like this.
+    ways: BTreeMap<String, DVec3>,
+    /// How much of their ways they have gone, from 0 to 1.
+    exploded: f64,
 }
 
 impl Scene {
@@ -39,6 +44,21 @@ impl Scene {
     pub fn remove(&mut self, id: &str) {
         self.bodies.remove(id);
         self.drop_unused_shapes();
+    }
+
+    /// Replaces all ways, or none when one is damaged.
+    pub fn set_ways(&mut self, ways: BTreeMap<String, [f32; 3]>) -> Result<(), RenderError> {
+        for (beginning, way) in &ways {
+            check_finite("way", way).map_err(|reason| RenderError::BadMesh { body: beginning.clone(), reason })?;
+        }
+        self.ways = ways.into_iter().map(|(name, way)| (name, Vec3::from_array(way).as_dvec3())).collect();
+        self.move_bodies();
+        Ok(())
+    }
+
+    pub fn explode(&mut self, share: f64) {
+        self.exploded = share;
+        self.move_bodies();
     }
 
     pub fn get(&self, id: &str) -> Option<&Body> {
@@ -66,7 +86,17 @@ impl Scene {
         let checked: Result<_, _> = bodies.into_iter().map(|body| self.checked(body)).collect();
         let result = checked.map(|bodies| apply(&mut self.bodies, bodies));
         self.drop_unused_shapes();
+        self.move_bodies();
         result
+    }
+
+    /// Puts every body where its way has led it so far.
+    fn move_bodies(&mut self) {
+        for (id, body) in &mut self.bodies {
+            let nearest = self.ways.range::<str, _>((Bound::Unbounded, Bound::Included(id.as_str()))).next_back();
+            let way = nearest.filter(|(beginning, _)| id.starts_with(*beginning)).map(|(_, way)| *way);
+            body.move_by(way.unwrap_or_default() * self.exploded);
+        }
     }
 
     fn checked(&mut self, body: SceneBody) -> Result<(String, Body), RenderError> {

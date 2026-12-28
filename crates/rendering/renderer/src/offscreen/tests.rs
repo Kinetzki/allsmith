@@ -1,4 +1,7 @@
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
+};
 
 use wgpu::{BufferUsages, PollType, TextureView};
 
@@ -150,7 +153,8 @@ fn t_render_08_a_shape_is_in_graphics_memory_once_and_as_long_as_a_body_has_it()
     assert_eq!(held(&viewport), [0; 5]);
 }
 
-fn orbits_at_60_fps(bodies: Vec<SceneBody>) {
+/// `turn` changes the picture from one frame to the next. It is told which part of the way through it is, from 0 to 1.
+fn runs_at_60_fps(bodies: Vec<SceneBody>, turn: impl Fn(&mut Viewport, f64)) {
     const FRAMES: u32 = 60;
     let mut stage = Stage::new((1920, 1080));
     let triangles: usize = bodies.iter().map(|body| body.shape.mesh().indices.len() / 3).sum();
@@ -170,8 +174,8 @@ fn orbits_at_60_fps(bodies: Vec<SceneBody>) {
     let moved = start.elapsed();
 
     let start = Instant::now();
-    for _ in 0..FRAMES {
-        viewport.orbit(3.0, 0.5);
+    for frame in 0..FRAMES {
+        turn(&mut viewport, f64::from(frame) / f64::from(FRAMES));
         stage.draw(&viewport);
     }
     let frame = start.elapsed() / FRAMES;
@@ -179,10 +183,30 @@ fn orbits_at_60_fps(bodies: Vec<SceneBody>) {
     assert!(frame < Duration::from_secs(1) / 60, "{frame:?} per frame");
 }
 
+fn orbits_at_60_fps(bodies: Vec<SceneBody>) {
+    runs_at_60_fps(bodies, |viewport, _| viewport.orbit(3.0, 0.5));
+}
+
 #[test]
 #[ignore = "slow"]
 fn t_render_03_a_large_assembly_orbits_at_60_fps() {
     orbits_at_60_fps(shapes::large_assembly());
+}
+
+#[test]
+#[ignore = "slow"]
+fn t_render_14_a_large_assembly_is_pulled_apart_at_60_fps() {
+    let named = |body: SceneBody| SceneBody { id: format!("{}/0", body.id), ..body };
+    let bodies: Vec<SceneBody> = shapes::large_assembly().into_iter().map(named).collect();
+    let way = |(index, body): (usize, &SceneBody)| (body.id.trim_end_matches('0').to_owned(), [0.0, 0.0, index as f32]);
+    let ways: BTreeMap<_, _> = bodies.iter().enumerate().map(way).collect();
+    assert_eq!(ways.len(), bodies.len());
+    runs_at_60_fps(bodies, |viewport, done| {
+        if done == 0.0 {
+            viewport.set_ways(ways.clone()).unwrap();
+        }
+        viewport.explode(done);
+    });
 }
 
 #[test]

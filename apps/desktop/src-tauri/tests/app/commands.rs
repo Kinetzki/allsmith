@@ -34,7 +34,7 @@ fn t_shell_01_refusals_carry_their_code_and_change_nothing() {
         ("query_topology", json!({ "of": { "part": nobody } }), "NOT_FOUND"),
         ("query_bill_of_materials", json!({ "assembly": nobody }), "NOT_FOUND"),
         ("drawing_render", json!({ "drawing": nobody }), "NOT_FOUND"),
-        ("scene_changes", json!({ "model": missing, "known": {} }), "NOT_FOUND"),
+        ("scene_changes", json!({ "model": missing, "known": {}, "exploded": false }), "NOT_FOUND"),
         (
             "exchange_export",
             json!({ "target": { "type": "model", "id": missing }, "format": "step", "despiteProblems": false }),

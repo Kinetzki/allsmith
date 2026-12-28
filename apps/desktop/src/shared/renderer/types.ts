@@ -29,6 +29,13 @@ export interface Renderer extends CanvasRenderer {
   setScene(bytes: Uint8Array): void;
   updateBodies(bytes: Uint8Array): void;
   removeBody(id: string): void;
+  /**
+   * Where bodies go until everything is fully apart: three millimetres for each beginning of their names. Holds for
+   * bodies that come later, too.
+   */
+  setWays(beginnings: string[], ways: Float32Array): void;
+  /** How much of their ways the bodies have gone, from 0 to 1. Leaves the camera alone. */
+  explode(share: number): void;
   orbit(dx: number, dy: number): void;
   setStandardView(name: StandardView): void;
   setProjection(projection: Projection): void;

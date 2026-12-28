@@ -119,6 +119,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-assembly-exploder"
+version = "0.3.0"
+dependencies = [
+ "allsmith-doc-model",
+ "allsmith-mesh-data",
+ "glam",
+]
+
+[[package]]
 name = "allsmith-assembly-solver"
 version = "0.3.0"
 dependencies = [
@@ -770,6 +779,7 @@ dependencies = [
 name = "allsmith-session"
 version = "0.3.0"
 dependencies = [
+ "allsmith-assembly-exploder",
  "allsmith-assembly-solver",
  "allsmith-board-solid",
  "allsmith-circuit-drafter",

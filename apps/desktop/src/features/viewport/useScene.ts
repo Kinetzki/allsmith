@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Member, ModelRef, Project } from "../../shared/contract";
 import { type Failure, toFailure } from "../../shared/ipc/failure";
@@ -26,12 +26,25 @@ interface SceneState {
   updates: number;
 }
 
-/** Shows a model and follows its changes. After a failure the last good picture stays. */
-export function useScene(controller: ViewportController | undefined, model: ModelRef | null): SceneState {
+/**
+ * Shows a model and follows its changes. After a failure the last good picture stays. `exploded` is how far apart its
+ * parts are shown, or nothing while it is put together.
+ */
+export function useScene(
+  controller: ViewportController | undefined,
+  model: ModelRef | null,
+  exploded: number | undefined,
+): SceneState {
   const [state, setState] = useState<SceneState>({ failure: null, isEmpty: false, updates: 0 });
   const epoch = useSession(({ epoch }) => epoch);
+  const askAgain = useRef<() => void>(undefined);
   const type = model?.type;
   const id = model?.id;
+
+  // Comes before the effect that asks for the model, because the question depends on it.
+  useEffect(() => {
+    if (controller?.explode(exploded)) askAgain.current?.();
+  }, [controller, exploded]);
 
   useEffect(() => {
     if (!controller || !type || !id) return;
@@ -54,6 +67,8 @@ export function useScene(controller: ViewportController | undefined, model: Mode
       }),
     );
     const loadTopologies = (members: Member[]) => run(async () => void (await Promise.all(members.map(loadTopology))));
+
+    askAgain.current = () => void showScene();
 
     const { snapshot } = session.get();
     let noted = snapshot?.revision;

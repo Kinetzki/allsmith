@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_mesh_data::{SceneBody, SceneShape, ShapeKey};
 use glam::{DVec2, DVec3};
@@ -65,6 +65,20 @@ impl Viewport {
     pub fn remove_body(&mut self, id: &str) {
         self.scene.remove(id);
         self.forget_highlight(id);
+    }
+
+    /// Replaces where bodies go until the scene is fully exploded, in millimetres. A way holds for all bodies whose
+    /// names begin like that, also for those that come later. No name in it may begin like another one. A damaged way
+    /// leaves the old ones in place.
+    pub fn set_ways(&mut self, ways: BTreeMap<String, [f32; 3]>) -> Result<(), RenderError> {
+        self.scene.set_ways(ways)
+    }
+
+    /// Shows how much of their ways the bodies have gone: 0 is put together, 1 is fully apart.
+    pub fn explode(&mut self, share: f64) {
+        if !share.is_nan() {
+            self.scene.explode(share.clamp(0.0, 1.0));
+        }
     }
 
     fn forget_highlight(&mut self, id: &str) {

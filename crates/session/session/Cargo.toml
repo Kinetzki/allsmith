@@ -19,6 +19,7 @@ testing = [
 ]
 
 [dependencies]
+allsmith-assembly-exploder.workspace = true
 allsmith-assembly-solver.workspace = true
 allsmith-board-solid.workspace = true
 allsmith-circuit-drafter.workspace = true

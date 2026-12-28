@@ -12,6 +12,8 @@ use allsmith_doc_model::{Assembly, InstanceId, JointId, Member, Transform};
 use allsmith_kernel_proto::Topology;
 use thiserror::Error;
 
+pub use frame::axis;
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SolvedAssembly {
     pub placements: BTreeMap<InstanceId, Transform>,

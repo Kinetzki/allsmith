@@ -188,6 +188,29 @@
   pointer-events: none;
 }
 
+.ui-slider {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+}
+
+.ui-slider input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* As wide as "100 %", so that the slider keeps its length. The label stands on the baseline of this text, because a
+   slider has none. */
+.ui-slider span {
+  align-self: baseline;
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--control-height);
+  text-align: right;
+}
+
 .ui-checkbox {
   display: flex;
   align-items: center;

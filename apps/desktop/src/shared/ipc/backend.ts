@@ -143,8 +143,9 @@ export const backend = {
     /** For every circuit and board of the project. */
     problemCounts: () => call<ProblemCounts[]>("query_problem_counts"),
     problems: (item: CheckedItem) => call<Problems>("query_problems", { item }),
-    sceneChanges: async (model: ModelRef, known: Record<string, string>) => {
-      const buffer = await call<ArrayBuffer>("scene_changes", { model, known });
+    /** `exploded` also asks where the parts of an assembly go when it is pulled apart. */
+    sceneChanges: async (model: ModelRef, known: Record<string, string>, exploded: boolean) => {
+      const buffer = await call<ArrayBuffer>("scene_changes", { model, known, exploded });
       return understand(() => decodeSceneChanges(buffer));
     },
     /** What the flat renderer needs to get from the pieces it has, by their marks, to the page or board. */

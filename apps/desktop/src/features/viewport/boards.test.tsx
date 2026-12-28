@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -14,28 +14,19 @@ import {
   withBoardInAssembly,
 } from "../../../test/support/boardInAssembly";
 import { ITEMS } from "../../../test/support/electronics";
-import { FakeRenderer } from "../../../test/support/fakeRenderer";
 import { changeAs, openSample, settle } from "../../../test/support/open";
+import { showPane } from "../../../test/support/viewportPane";
 import { IDS } from "../../dev/sample";
 import type { Command } from "../../shared/contract";
 import { requestPicks, selectComponent, selection } from "../../shared/state/selection";
-import { ViewportPane } from "./ViewportPane";
 
 const PLATE = `${PLACE}/${ITEMS.board}:0`;
 const R1 = { instance: PLACE, item: ON_BOARD.r1 };
 const bodyOf = (item: string, index = 0) => `${PLACE}/${item}:${index}`;
 
 async function show() {
-  vi.spyOn(window, "requestAnimationFrame").mockImplementation((draw) => {
-    queueMicrotask(() => draw(0));
-    return 1;
-  });
   const fake = await openSample(withBoardInAssembly);
-  const renderer = new FakeRenderer();
-  render(<ViewportPane document={ASSEMBLY} createRenderer={() => Promise.resolve(renderer)} />);
-  await settle();
-  await settle();
-  const pane = screen.getByRole("application", { name: "3D view" });
+  const { renderer, pane } = await showPane(ASSEMBLY);
   const click = async (body: string | undefined, kind: "face" | "edge" = "face", index = 1) => {
     renderer.under = body === undefined ? undefined : { body, kind, index };
     fireEvent.pointerDown(pane, { button: 0, clientX: 100, clientY: 100 });

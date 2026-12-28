@@ -59,6 +59,7 @@ export const ICON_PATHS = {
   section_view: "M2.5 3.5h11v9h-11zM5 12.5l6-9M2.5 9l3.5-5.5M10 12.5l3.5-5.5",
   fit: "M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3M5.5 5.5h5v5h-5z",
   home: "M2 8l6-5 6 5M4 6.5v7h8v-7",
+  exploded: "M3.5 6.5h9v3h-9zM8 5V1.5M6 3.3l2-1.8 2 1.8M8 11v3.5M6 12.7l2 1.8 2-1.8",
   perspective: "M2 3.5 14 5.5v5L2 12.5zM8 4.5v7",
   orthographic: "M2.5 4h11v8h-11zM8 4v8",
   edit: "M3 13l.7-2.8L11 3l2 2-7.2 7.3z",

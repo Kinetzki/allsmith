@@ -200,7 +200,8 @@ export class FakeBackend extends FakeSession {
     return prepared ? prepared(args) : this.usual(command, args);
   }
 
-  private usual(command: string, args: Args): unknown {
+  /** What it answers unless `on` says something else. */
+  usual(command: string, args: Args): unknown {
     if (!this.info && FOR_THE_SESSION.test(command)) throw refusal("NOT_FOUND", "no project is open");
     if (command.startsWith("library_")) return this.library.answer(command, args);
     const { parts, assemblies, drawings, units } = this.project;
@@ -290,8 +291,10 @@ export class FakeBackend extends FakeSession {
         return this.problemCounts();
       case "query_problems":
         return this.problemsOf(args.item as CheckedItem);
-      case "scene_changes":
-        return modelScene(this.project, this.revision, args.model as ModelRef, args.known as Record<string, string>, this.loading);
+      case "scene_changes": {
+        const { model, known, exploded } = args as { model: ModelRef; known: Record<string, string>; exploded: boolean };
+        return modelScene(this.project, this.revision, model, known, this.loading, exploded);
+      }
       case "flat_scene_changes":
         return this.flatScene(args.request as SceneRequest);
       case "routing_start":

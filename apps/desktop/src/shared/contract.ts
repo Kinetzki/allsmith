@@ -250,6 +250,7 @@ export type { RecoveryAnswer } from "../generated/desktop/RecoveryAnswer";
 export type { Runs } from "../generated/simulation/Runs";
 export type { SceneEntry } from "../generated/desktop/SceneEntry";
 export type { SceneHeader } from "../generated/desktop/SceneHeader";
+export type { SceneWay } from "../generated/desktop/SceneWay";
 export type { Series } from "../generated/simulation/Series";
 export type { ShownTopology } from "../generated/desktop/ShownTopology";
 export type { SnapshotUpdate } from "../generated/desktop/SnapshotUpdate";

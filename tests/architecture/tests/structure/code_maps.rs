@@ -6,8 +6,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const DESIGNS: [&str; 3] =
-    ["docs/design/cad-foundation.md", "docs/design/pcb-foundation.md", "docs/design/circuit-simulation.md"];
+const DESIGNS: [&str; 4] = [
+    "docs/design/cad-foundation.md",
+    "docs/design/pcb-foundation.md",
+    "docs/design/circuit-simulation.md",
+    "docs/design/exploded-view.md",
+];
 const FEATURES: &str = "apps/desktop/src/features";
 
 fn root() -> PathBuf {

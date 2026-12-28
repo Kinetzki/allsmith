@@ -10,6 +10,9 @@ import { useRenderer } from "../../shared/renderer/useRenderer";
 import { createWasmRenderer } from "../../shared/renderer/wasm";
 import { useSelection } from "../../shared/state/selection";
 import type { DocumentRef } from "../../shared/state/workspace";
+import { ExplodedSlider, ExplodedSwitch } from "./exploded/ExplodedControls";
+import { PointedName, usePointedName } from "./exploded/pointedName";
+import { useExplodedView } from "./exploded/setting";
 import { useNavigation } from "./useNavigation";
 import { usePicking } from "./usePicking";
 import { useScene } from "./useScene";
@@ -44,9 +47,13 @@ export function ViewportPane({
   const type = document?.type;
   const id = document?.id;
   const model = useMemo<ModelRef | null>(() => (type && id ? { type, id } : null), [type, id]);
-  const { failure, isEmpty, updates } = useScene(controller, model);
+  const exploded = useExplodedView(model);
+  const share = exploded?.share;
+  const { failure, isEmpty, updates } = useScene(controller, model, share);
   const picking = usePicking({ controller, document: model, updates, isCovered: overlay !== undefined });
-  const navigation = useNavigation(pane, controller, picking);
+  const { pointed, naming } = usePointedName(controller, share === undefined ? null : model);
+  const pointing = naming(picking);
+  const navigation = useNavigation(pane, controller, pointing);
   const prompt = useSelection((state) => state.request?.prompt);
 
   useEffect(() => {
@@ -62,6 +69,7 @@ export function ViewportPane({
       controls={
         <>
           {controller && <ViewControls controller={controller} />}
+          {controller && exploded && <ExplodedSwitch view={exploded} />}
           {prompt && <p className="vp-prompt">{prompt}</p>}
         </>
       }
@@ -71,6 +79,15 @@ export function ViewportPane({
       {controller && scenery && <CameraOverlay controller={controller} draw={scenery} />}
       {controller && overlay && <CameraOverlay controller={controller} draw={overlay} />}
       {controller && isEmpty && !overlay && !failure && emptyHint && <p className="vp-empty">{emptyHint}</p>}
+      {controller && exploded && share !== undefined && (
+        <ExplodedSlider
+          {...{ controller, share }}
+          onChange={exploded.pullTo}
+          hasFailed={failure !== null}
+          onPointerEnter={pointing.clearHover}
+        />
+      )}
+      {controller && pointed && <PointedName pointed={pointed} camera={controller.getCamera()} />}
     </CanvasFrame>
   );
 }

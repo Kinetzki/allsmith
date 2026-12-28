@@ -55,7 +55,7 @@ describe("the stand-in for the app refuses what the app refuses", () => {
     ["part to preview", () => backend.change.preview(MISSING, [])],
     ["assembly", () => backend.query.interference(MISSING)],
     ["assembly to list", () => backend.query.billOfMaterials(MISSING)],
-    ["model", () => backend.query.sceneChanges({ type: "part", id: MISSING }, {})],
+    ["model", () => backend.query.sceneChanges({ type: "part", id: MISSING }, {}, false)],
     ["drawing", () => backend.query.drawing(MISSING)],
   ])("finds no %s that is not there", async (_, ask) => {
     open();

@@ -70,7 +70,7 @@ fn state_of(project: &Project, assembly: &Assembly, built: &Built) -> AssemblySt
     AssemblyState { placements, broken_joints, missing_parts, without_body: without_body.collect() }
 }
 
-fn shape_of(built: &Built, member: Member) -> Result<&Topology, String> {
+pub(crate) fn shape_of(built: &Built, member: Member) -> Result<&Topology, String> {
     match member {
         Member::Part(part) => match built.parts.get(&part) {
             Some(built) => Ok(&built.topology),

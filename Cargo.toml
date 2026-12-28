@@ -55,6 +55,7 @@ allsmith-part-maker = { path = "crates/library/part-maker" }
 allsmith-flat-view = { path = "crates/rendering/flat-view" }
 allsmith-sketch-outline = { path = "crates/geometry/sketch-outline" }
 allsmith-sketch-solver = { path = "crates/modeling/sketch-solver" }
+allsmith-assembly-exploder = { path = "crates/modeling/assembly-exploder" }
 allsmith-assembly-solver = { path = "crates/modeling/assembly-solver" }
 allsmith-rebuilder = { path = "crates/modeling/rebuilder" }
 allsmith-session = { path = "crates/session/session" }
@@ -95,6 +96,8 @@ debug = "line-tables-only"
 
 # Tests and the app in development work through whole boards. That takes minutes if the code that does it is not
 # optimized. The other crates gain seconds and would take three times as long to compile.
+[profile.dev.package.allsmith-assembly-exploder]
+opt-level = 2
 [profile.dev.package.allsmith-board-checker]
 opt-level = 1
 [profile.dev.package.allsmith-copper-filler]

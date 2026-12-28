@@ -58,7 +58,7 @@ pub(super) fn check_placement(body: &SceneBody) -> Result<(), String> {
     Ok(())
 }
 
-fn check_finite(name: &str, values: &[f32]) -> Result<(), String> {
+pub(super) fn check_finite(name: &str, values: &[f32]) -> Result<(), String> {
     let is_finite = values.iter().all(|value| value.is_finite());
     if is_finite { Ok(()) } else { Err(format!("{name} contain a value that is not finite")) }
 }

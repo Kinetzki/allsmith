@@ -1,4 +1,4 @@
-import type { Assembly, AssemblyState, Board, Instance, InstanceId, Member, Part, Project, Transform } from "../contract";
+import type { Assembly, AssemblyId, AssemblyState, Board, Instance, InstanceId, Member, Part, Project, Snapshot, Transform } from "../contract";
 import { newId } from "./ids";
 
 export const AT_ORIGIN: Transform = { translation: [0, 0, 0], rotation: [0, 0, 0, 1] };
@@ -36,3 +36,10 @@ export function memberName(project: Project, member: Member): string {
 /** Whether there is anything to see at a place in an assembly. Nothing is left of a deleted part or board. */
 export const hasBody = (instance: InstanceId, state: AssemblyState | undefined): boolean =>
   !state || !(state.missing_parts.includes(instance) || instance in state.without_body);
+
+/** How many parts and boards of an assembly can be seen. A part without a body is not among them. */
+export function countSeen({ project, parts, assemblies }: Snapshot, assembly: AssemblyId): number {
+  const isSeen = (instance: Instance) =>
+    hasBody(instance.id, assemblies[assembly]) && !("part" in instance && parts[instance.part]?.bodies.length === 0);
+  return project.assemblies.find(({ id }) => id === assembly)?.instances.filter(isSeen).length ?? 0;
+}

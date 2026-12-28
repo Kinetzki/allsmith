@@ -1,5 +1,6 @@
 mod common;
 
+use allsmith_assembly_solver::axis;
 use allsmith_doc_model::{FrameRef, JointMotion, Member, PartId, Point3, Transform};
 use common::{Fixture, QUARTER_TURN_Z, apply, assert_near, moved, on_edge, on_face};
 
@@ -166,6 +167,30 @@ fn t_joint_04_a_deleted_part_breaks_only_joints_on_its_shapes() {
     let solved = fixture.solve().unwrap();
     assert_eq!(solved.broken_joints[&broken], "child side: the part was deleted");
     assert_eq!(solved.placements[&ghost], moved([5.0, 0.0, 0.0]));
+}
+
+#[test]
+fn t_joint_06_the_axis_of_a_joint_is_the_direction_along_which_its_sides_meet() {
+    let fixture = Fixture::new();
+    let cases = [
+        ("a flat face", on_face("bottom"), Some([0.0, 0.0, -1.0])),
+        ("a round face", on_face("hole"), Some([0.0, 1.0, 0.0])),
+        ("a straight edge", on_edge("side"), Some([1.0, 0.0, 0.0])),
+        ("a round edge", on_edge("rim"), Some([0.0, 1.0, 0.0])),
+        ("the origin", FrameRef::Origin, Some([0.0, 0.0, 1.0])),
+        ("a face that is gone", on_face("gone"), None),
+        ("an edge that is gone", on_edge("gone"), None),
+        ("one of two faces with this name", on_face("twin"), None),
+        ("a ball", on_face("ball"), None),
+        ("a curve", on_edge("spline"), None),
+    ];
+    for (case, at, expected) in cases {
+        match (axis(&at, || Ok(&fixture.topology)), expected) {
+            (Some(found), Some(expected)) => assert_near(found, expected, case),
+            (found, expected) => assert_eq!(found, expected, "{case}"),
+        }
+    }
+    assert_eq!(axis(&on_face("top"), || Err("the part was deleted".to_owned())), None);
 }
 
 #[test]

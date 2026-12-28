@@ -77,11 +77,13 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ),
     ("sketch-outline", &["doc-model", "electronics-model"]),
     ("sketch-solver", &["doc-model"]),
+    ("assembly-exploder", &["doc-model", "mesh-data"]),
     ("assembly-solver", &["doc-model", "kernel-proto", "shape-refs"]),
     ("rebuilder", &["doc-model", "kernel-proto", "mesh-data", "sketch-solver"]),
     (
         "session",
         &[
+            "assembly-exploder",
             "assembly-solver",
             "board-solid",
             "circuit-drafter",

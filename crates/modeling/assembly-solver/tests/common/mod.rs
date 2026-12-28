@@ -28,6 +28,7 @@ impl Fixture {
         ];
         let edges = vec![
             edge("rim", CurveKind::Circle, [5.0, 10.0, 5.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+            edge("side", CurveKind::Line, [0.0, 10.0, 10.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
             edge("spline", CurveKind::Other, [0.0; 3], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
         ];
         let body = BodyTopology {

@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useCallback, useContext } from "react";
 
 import type { PaneId } from "../model/paneLayout";
 import { PaneContext } from "./pane";
@@ -11,12 +11,19 @@ interface DocumentMemory<T> {
   get(document: string): T | undefined;
   useValue(document: string): T | undefined;
   set(document: string, value: T): void;
+  /** Like `set`, but for the pane that the component stands in, which the keyboard can reach without activating it. */
+  useSet(): (document: string, value: T) => void;
 }
 
 interface Kept<T> {
   /** What was set last, in whichever pane. */
   latest: T;
   panes: Record<PaneId, T>;
+}
+
+function usePaneHere(): PaneId {
+  const active = useActivePane();
+  return useContext(PaneContext)?.id ?? active;
 }
 
 /**
@@ -51,10 +58,13 @@ export function createDocumentMemory<T>(): DocumentMemory<T> {
   return {
     get: (document) => store.get().kept[document]?.panes[workspace.get().active],
     useValue: (document) => {
-      const active = useActivePane();
-      const pane = useContext(PaneContext)?.id ?? active;
+      const pane = usePaneHere();
       return useStore(store, ({ kept }) => kept[document]?.panes[pane]);
     },
     set: (document, value) => keep(document, workspace.get().active, value),
+    useSet: () => {
+      const pane = usePaneHere();
+      return useCallback((document, value) => keep(document, pane, value), [pane]);
+    },
   };
 }

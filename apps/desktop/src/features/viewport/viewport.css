@@ -19,3 +19,34 @@
   text-align: center;
   pointer-events: none;
 }
+
+.vp-exploded {
+  position: absolute;
+  /* The axis cross stands in the lower left corner. In a narrow view the slider keeps 200 px for as long as it can. */
+  inset: auto clamp(var(--gap-2), 100% - 310px, 110px) var(--gap-3) min(110px, 25%);
+  max-width: 360px;
+  margin-inline: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface-panel);
+  color: var(--text);
+}
+
+.vp-exploded .ui-field {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.vp-pointed {
+  position: absolute;
+  max-width: 50%;
+  overflow: hidden;
+  padding: 2px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface-panel);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}

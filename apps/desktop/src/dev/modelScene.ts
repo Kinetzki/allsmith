@@ -1,12 +1,15 @@
-import type { ModelRef, Project } from "../shared/contract";
+import type { ModelRef, Project, SceneWay } from "../shared/contract";
 import { bodiesIn } from "./assemblyBodies";
 import { encodeSceneChanges, type PlacedSolid } from "./encodeScene";
 import { find } from "./lists";
 import { solidsOf } from "./solids";
 
+/** In millimetres, between one instance and the next one. */
+const APART = 30;
+
 /**
  * The bodies of a part or assembly that are not known yet, as the app sends them to the 3D view. `loading` are the
- * footprints whose 3D shapes are not read yet.
+ * footprints whose 3D shapes are not read yet. An `isExploded` assembly comes with the ways of its instances.
  */
 export function modelScene(
   project: Project,
@@ -14,10 +17,19 @@ export function modelScene(
   model: ModelRef,
   known: Record<string, string>,
   loading: ReadonlySet<string>,
+  isExploded: boolean,
 ): ArrayBuffer {
   const scene = bodiesOf(project, model, loading).map((body) => ({ ...body, hash: hashOf(body) }));
-  const header = { revision, bodies: scene.map(({ id, hash }) => ({ id, hash })) };
+  const bodies = scene.map(({ id, hash }) => ({ id, hash }));
+  const header = { revision, bodies, ways: isExploded ? waysOf(project, model) : [] };
   return encodeSceneChanges(header, scene.filter(({ id, hash }) => known[id] !== hash));
+}
+
+/** One above the other, as they are listed. The app itself looks at how they lie on each other. */
+function waysOf(project: Project, model: ModelRef): SceneWay[] {
+  if (model.type !== "assembly") return [];
+  const { instances } = find(project.assemblies, model.id);
+  return instances.map(({ id }, index) => ({ beginning: `${id}/`, way: [0, 0, index * APART] }));
 }
 
 function bodiesOf(project: Project, model: ModelRef, loading: ReadonlySet<string>): PlacedSolid[] {

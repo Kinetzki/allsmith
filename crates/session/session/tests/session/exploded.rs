@@ -1,0 +1,295 @@
+//! Assemblies that are pulled apart.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    f64::consts::FRAC_1_SQRT_2,
+    sync::{
+        Arc, Barrier,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+};
+
+use allsmith_doc_model::{
+    AssemblyId, BodyOperation, Command, DrawingId, FrameRef, Instance, InstanceId, Joint, JointFrame, JointId,
+    JointMotion, Member, PartId, PlaneRef, Point3, ShapeKind, ShapeRef, Transform,
+};
+use allsmith_kernel_proto::SurfaceKind;
+use allsmith_session::{
+    Actor, ErrorCode,
+    testing::samples::{BoxPart, electronics, extrude, sketch},
+};
+
+use crate::{
+    board_bodies::sample,
+    common::{Rig, add, cap, code, resize},
+};
+
+struct Bench {
+    rig: Rig,
+    assembly: AssemblyId,
+}
+
+impl Bench {
+    fn new() -> Self {
+        let (rig, assembly) = (Rig::app(), AssemblyId::new());
+        rig.user(vec![Command::AddAssembly { id: assembly, name: "Box".into() }]).unwrap();
+        Self { rig, assembly }
+    }
+
+    /// Both 100 by 60 mm, the base 10 mm high and the lid 5 mm.
+    fn base_and_lid(&self) -> [BoxPart; 2] {
+        [("Base", 10.0), ("Lid", 5.0)].map(|(name, height)| self.rig.add_box(name, [100.0, 60.0, height]))
+    }
+
+    /// The first one that is put in is the one that stays.
+    fn put(&self, member: impl Into<Member>, placement: Transform) -> InstanceId {
+        let id = InstanceId::new();
+        let grounded = self.rig.session.snapshot().project.assembly(self.assembly).unwrap().instances.is_empty();
+        let instance = Instance { id, name: String::new(), member: member.into(), grounded, placement };
+        self.rig.user(vec![Command::AddInstance { assembly: self.assembly, instance }]).unwrap();
+        id
+    }
+
+    /// Turns the child so that both sides look at each other.
+    fn join(&self, parent: (InstanceId, ShapeRef), child: (InstanceId, ShapeRef)) -> JointId {
+        let id = JointId::new();
+        let side = |(instance, shape)| JointFrame { instance, at: FrameRef::Shape { shape } };
+        let (name, motion) = (String::new(), JointMotion::Rigid);
+        let joint = Joint { id, name, parent: side(parent), child: side(child), flip: true, motion };
+        self.rig.user(vec![Command::AddJoint { assembly: self.assembly, joint }]).unwrap();
+        id
+    }
+
+    fn joint(&self, id: JointId) -> Joint {
+        let project = &self.rig.session.snapshot().project;
+        project.assembly(self.assembly).unwrap().joints.iter().find(|joint| joint.id == id).unwrap().clone()
+    }
+
+    /// To within a micrometre.
+    fn ways(&self) -> BTreeMap<InstanceId, Point3> {
+        let ways = self.rig.session.view().ways_apart(self.assembly).unwrap();
+        ways.iter().map(|(id, way)| (*id, way.map(|along| (along * 1e3).round() / 1e3))).collect()
+    }
+}
+
+fn at(translation: Point3) -> Transform {
+    Transform { translation, ..Transform::IDENTITY }
+}
+
+#[test]
+fn t_session_49_every_instance_has_a_way_in_the_version_that_was_asked() {
+    let bench = Bench::new();
+    assert!(bench.ways().is_empty());
+    let [base, lid] = bench.base_and_lid();
+    let (base, lid) = (bench.put(base.part, at([0.0; 3])), bench.put(lid.part, at([0.0, 0.0, 10.0])));
+    let expected = BTreeMap::from([(base, [0.0; 3]), (lid, [0.0, 0.0, 5.0])]);
+    assert_eq!(bench.ways(), expected);
+
+    let view = bench.rig.session.view();
+    bench.rig.user(vec![Command::DeleteInstance { assembly: bench.assembly, instance: lid }]).unwrap();
+    assert_eq!(*view.ways_apart(bench.assembly).unwrap(), expected);
+    assert_eq!(bench.ways(), BTreeMap::from([(base, [0.0; 3])]));
+    assert_eq!(code(bench.rig.session.view().ways_apart(AssemblyId::new())), ErrorCode::NotFound);
+}
+
+#[test]
+fn t_session_50_the_direction_follows_the_joints_as_the_parts_lie() {
+    let bench = Bench::new();
+    let [base, lid] = bench.base_and_lid();
+    let upright = Transform { rotation: [0.0, FRAC_1_SQRT_2, 0.0, FRAC_1_SQRT_2], ..Transform::IDENTITY };
+    let (stands, joined) = (bench.put(base.part, upright), bench.put(lid.part, Transform::IDENTITY));
+    bench.join((stands, cap(base.extrude, "end")), (joined, cap(lid.extrude, "start")));
+    assert_eq!(bench.ways(), BTreeMap::from([(stands, [0.0; 3]), (joined, [5.0, 0.0, 0.0])]));
+}
+
+#[test]
+fn t_session_50_a_joint_at_a_hole_of_a_board_counts_for_the_direction() {
+    let bench = Bench::new();
+    let (sample, board) = sample(None, None);
+    let id = board.id;
+    bench.rig.user(electronics(&sample, board)).unwrap();
+    let upright = Transform { rotation: [FRAC_1_SQRT_2, 0.0, 0.0, FRAC_1_SQRT_2], ..Transform::IDENTITY };
+    let board = bench.put(id, upright);
+    let behind = bench.rig.add_box("Cover", [40.0, 2.0, 30.0]);
+    let behind = bench.put(behind.part, at([0.0; 3]));
+    let nowhere = BTreeMap::from([(board, [0.0; 3]), (behind, [0.0; 3])]);
+    assert_eq!(bench.ways(), nowhere, "it only stands beside the board");
+
+    let topology = bench.rig.session.view().topology(id).unwrap();
+    let hole = topology.bodies[0].faces.iter().find(|face| face.surface == SurfaceKind::Cylinder).unwrap();
+    let pin = bench.rig.add_box("Pin", [1.0, 1.0, 10.0]);
+    let joined = bench.put(pin.part, Transform::IDENTITY);
+    bench.join((board, hole.reference.clone()), (joined, cap(pin.extrude, "start")));
+    let ways = bench.ways();
+    let [x, y, z] = ways[&joined];
+    assert!(x == 0.0 && y != 0.0 && z == 0.0, "{ways:?}");
+    let [x, y, z] = ways[&behind];
+    assert!(x == 0.0 && y > 0.0 && z == 0.0, "{ways:?}");
+}
+
+#[test]
+fn t_session_50_a_joint_with_a_lost_reference_still_links_its_parts() {
+    // The first sign is the largest joined part, so its joint says where all go. The second one leaves along it alone.
+    for (is_lost_on_child, size) in [(false, [40.0; 3]), (true, [40.0, 20.0, 20.0])] {
+        let bench = Bench::new();
+        let [base, lid] = bench.base_and_lid();
+        let sign = bench.rig.add_box("Sign", size);
+        let with_tower = if is_lost_on_child { &sign } else { &lid };
+        let (_, tower) = bench.rig.stack(with_tower);
+        let (below, above) = (bench.put(base.part, at([0.0; 3])), bench.put(lid.part, at([0.0; 3])));
+        let far = bench.put(sign.part, at([300.0, 0.0, 10.0]));
+        bench.join((below, cap(base.extrude, "end")), (above, cap(lid.extrude, "start")));
+        let side = |feature| ShapeRef { kind: ShapeKind::Face, name: format!("{feature}/side/2"), neighbors: vec![] };
+        let (of_parent, of_child) = if is_lost_on_child {
+            (side(lid.extrude), cap(tower, "end"))
+        } else {
+            (side(tower), cap(sign.extrude, "start"))
+        };
+        let joint = bench.join((above, of_parent), (far, of_child));
+        assert!(bench.ways()[&far][0] > 0.0, "lost on the child: {is_lost_on_child}");
+
+        bench.rig.user(vec![Command::DeleteFeature { part: with_tower.part, feature: tower }]).unwrap();
+        let broken = &bench.rig.session.snapshot().assemblies[&bench.assembly].broken_joints;
+        assert_eq!(broken.keys().collect::<Vec<_>>(), [&joint]);
+        let expected = BTreeMap::from([(below, [0.0; 3]), (above, [0.0, 0.0, 17.0]), (far, [0.0, 0.0, 17.0])]);
+        assert_eq!(bench.ways(), expected, "lost on the child: {is_lost_on_child}");
+    }
+}
+
+/// A floor of 200 x 60 x 4 mm and two walls, 30 mm high and 22 mm apart, each a body of its own.
+fn channel(rig: &Rig) -> PartId {
+    let part = rig.add_box("Channel", [200.0, 60.0, 4.0]).part;
+    for offset in [0.0, 26.0] {
+        let outline = sketch(PlaneRef::Yz { offset }, 60.0, 30.0);
+        let wall = extrude(outline.id, 4.0, BodyOperation::NewBody);
+        rig.user(vec![add(part, outline), add(part, wall)]).unwrap();
+    }
+    part
+}
+
+#[test]
+fn t_session_51_all_bodies_of_a_part_count_and_equal_parts_leave_as_one() {
+    let bench = Bench::new();
+    let channel = bench.put(channel(&bench.rig), at([0.0; 3]));
+    let block = bench.rig.add_box("Block", [10.0, 10.0, 8.0]);
+    let between_walls = bench.put(block.part, at([10.0, 25.0, 4.0]));
+    let others = [50.0, 100.0, 150.0].map(|x| bench.put(block.part, at([x, 25.0, 4.0])));
+    let empty = PartId::new();
+    bench.rig.user(vec![Command::AddPart { id: empty, name: "Empty".into() }]).unwrap();
+    bench.put(empty, at([0.0; 3]));
+    let blocks = [between_walls].into_iter().chain(others).map(|block| (block, [0.0, 0.0, 36.0]));
+    assert_eq!(bench.ways(), blocks.chain([(channel, [0.0; 3])]).collect());
+}
+
+#[test]
+fn t_session_52_ways_are_worked_out_anew_only_when_something_they_depend_on_has_changed() {
+    let bench = Bench::new();
+    let [base, lid] = bench.base_and_lid();
+    let (below, above) = (bench.put(base.part, at([0.0; 3])), bench.put(lid.part, at([0.0, 0.0, 10.0])));
+    let joint = bench.join((below, cap(base.extrude, "end")), (above, cap(lid.extrude, "start")));
+    let assembly = bench.assembly;
+    let ask = || bench.rig.session.view().ways_apart(assembly).unwrap();
+    let first = ask();
+    assert!(Arc::ptr_eq(&first, &ask()), "the same version");
+
+    let (drawing, other) = (DrawingId::new(), AssemblyId::new());
+    let of_no_concern = [
+        Command::AddDrawing { id: drawing, name: "Sheet".into(), sheet: Default::default() },
+        Command::RenameDrawing { drawing, name: "Case".into() },
+        Command::RenamePart { part: lid.part, name: "Cover".into() },
+        Command::AddAssembly { id: other, name: "Other".into() },
+    ];
+    for command in of_no_concern {
+        bench.rig.user(vec![command.clone()]).unwrap();
+        assert!(Arc::ptr_eq(&first, &ask()), "{command:?}");
+    }
+    assert!(bench.rig.session.view().ways_apart(other).unwrap().is_empty());
+    assert!(Arc::ptr_eq(&first, &ask()), "each assembly has its own");
+
+    let turned = |angle| Joint { motion: JointMotion::Revolute { angle }, ..bench.joint(joint) };
+    let place =
+        |grounded| Command::PlaceInstance { assembly, instance: above, placement: Transform::IDENTITY, grounded };
+    let changes = [
+        Command::EditJoint { assembly, joint: turned(90.0) },
+        resize(&lid, 7.0),
+        place(true),
+        Command::DeleteJoint { assembly, joint },
+        // It stays where it is, and is only not grounded any more.
+        place(false),
+        Command::DeleteInstance { assembly, instance: above },
+    ];
+    for command in changes {
+        let before = ask();
+        bench.rig.user(vec![command.clone()]).unwrap();
+        assert!(!Arc::ptr_eq(&before, &ask()), "{command:?}");
+    }
+}
+
+#[test]
+fn t_session_52_two_that_ask_at_once_get_one_answer() {
+    let bench = Bench::new();
+    let [base, lid] = bench.base_and_lid();
+    bench.put(base.part, at([0.0; 3]));
+    bench.put(lid.part, at([0.0, 0.0, 10.0]));
+    let start = Barrier::new(4);
+    let ask = || {
+        let view = bench.rig.session.view();
+        start.wait();
+        view.ways_apart(bench.assembly).unwrap()
+    };
+    let answers: Vec<_> = thread::scope(|scope| {
+        let asked: Vec<_> = (0..4).map(|_| scope.spawn(ask)).collect();
+        asked.into_iter().map(|asked| asked.join().unwrap()).collect()
+    });
+    assert!(answers.iter().all(|ways| Arc::ptr_eq(ways, &answers[0])));
+}
+
+#[test]
+fn t_session_53_asking_for_ways_changes_nothing() {
+    let bench = Bench::new();
+    let [base, lid] = bench.base_and_lid();
+    bench.put(base.part, at([0.0; 3]));
+    bench.put(lid.part, at([0.0, 0.0, 10.0]));
+    bench.rig.session.save().unwrap();
+    let before = bench.rig.fingerprint();
+    assert!(!bench.ways().is_empty());
+    assert_eq!(bench.rig.fingerprint(), before);
+    assert!(!bench.rig.session.has_unsaved_work());
+}
+
+#[test]
+#[ignore = "slow"]
+fn t_session_53_changes_go_on_while_ways_are_worked_out() {
+    let bench = Bench::new();
+    let (assembly, block) = (bench.assembly, bench.rig.add_box("Block", [10.0; 3]));
+    let blocks: Vec<InstanceId> = (0..320).map(|_| InstanceId::new()).collect();
+    let put = |(at, id): (usize, &InstanceId)| {
+        let translation = [at % 4, at / 4 % 4, at / 16].map(|steps| steps as f64 * 10.0);
+        let placement = Transform { translation, ..Transform::IDENTITY };
+        let instance =
+            Instance { id: *id, name: String::new(), member: block.part.into(), grounded: at == 0, placement };
+        Command::AddInstance { assembly, instance }
+    };
+    bench.rig.user(blocks.iter().enumerate().map(put).collect()).unwrap();
+
+    let (start, is_answered) = (Barrier::new(2), AtomicBool::new(false));
+    let delete = |at: usize| vec![Command::DeleteInstance { assembly, instance: blocks[at] }];
+    let ways = thread::scope(|scope| {
+        let asked = scope.spawn(|| {
+            let view = bench.rig.session.view();
+            start.wait();
+            let ways = view.ways_apart(assembly).unwrap();
+            is_answered.store(true, Ordering::Release);
+            ways
+        });
+        start.wait();
+        bench.rig.user(delete(1)).unwrap();
+        bench.rig.agent(bench.rig.base(), delete(2)).unwrap();
+        bench.rig.session.undo(Actor::User, None).unwrap();
+        assert!(!is_answered.load(Ordering::Acquire), "the changes had to wait for the answer");
+        asked.join().unwrap()
+    });
+    assert_eq!(ways.keys().copied().collect::<BTreeSet<_>>(), blocks.iter().copied().collect());
+    assert_eq!(bench.ways().len(), 319);
+}

@@ -81,6 +81,20 @@ async function showCubes({ viewport }) {
   viewport.render();
 }
 
+/** Looks at the place of the right cube and at the one above it, before and while the cube goes up. */
+export async function pullsApart(opened) {
+  const { viewport } = opened;
+  await showCubes(opened);
+  const [inside, above] = [[1200, 450], [1200, 80]];
+  const pick = () => ({ inside: viewport.pick(...inside), above: viewport.pick(...above) });
+  viewport.setWays(["right"], new Float32Array([0, 0, 40]));
+  const together = pick();
+  viewport.explode(0.5);
+  const pixels = look(opened, { left: [400, 450], inside, above });
+  const halfway = pick();
+  return { pixels, picks: { together, halfway }, refusal: refusal(() => viewport.setWays(["right"], new Float32Array(2))) };
+}
+
 /** Measures the graphics memory in use before and after the window changed its size and bodies were replaced. */
 export async function releases({ viewport, graphics }) {
   const memory = countMemory();
@@ -155,8 +169,17 @@ export async function sharesShapes({ viewport }) {
   return { shown, sentForMoved, moved, oneLeft, noneLeft, empty: held() };
 }
 
-/** Orbits a scene, first one finished frame at a time, then paced by the display. */
-export async function orbits({ viewport, graphics }) {
+export const orbits = (opened) => runs(opened, (viewport, frame) => viewport.orbit(3, frame % 60 < 30 ? 1 : -1));
+
+/** Pulls a scene apart and puts it together again, each body on a way of its own. */
+export async function explodes(opened) {
+  const beginnings = JSON.parse(new TextDecoder().decode(await fetchScene("beginnings")));
+  opened.viewport.setWays(beginnings, new Float32Array(beginnings.flatMap((_, index) => [index % 7, index % 11, index])));
+  return runs(opened, (viewport, frame) => viewport.explode(Math.abs((frame % 120) - 60) / 60));
+}
+
+/** Changes the picture with `turn`, first one finished frame at a time, then paced by the display. */
+async function runs({ viewport, graphics }, turn) {
   const bytes = await fetchScene("bodies");
   const loadStart = performance.now();
   viewport.setScene(bytes);
@@ -179,7 +202,7 @@ export async function orbits({ viewport, graphics }) {
   const submitting = [];
   for (let frame = 0; frame < 120; frame += 1) {
     const start = performance.now();
-    viewport.orbit(3, frame % 60 < 30 ? 1 : -1);
+    turn(viewport, frame);
     viewport.render();
     submitting.push(performance.now() - start);
     await gpuFinished(graphics);
@@ -190,7 +213,7 @@ export async function orbits({ viewport, graphics }) {
   await nextFrame();
   let last = await nextFrame();
   for (let frame = 0; frame < 240; frame += 1) {
-    viewport.orbit(3, 0);
+    turn(viewport, frame);
     viewport.render();
     const now = await nextFrame();
     intervals.push(now - last);

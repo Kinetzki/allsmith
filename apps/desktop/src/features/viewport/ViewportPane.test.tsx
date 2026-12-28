@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { FakeRenderer } from "../../../test/support/fakeRenderer";
 import { openSample, settle } from "../../../test/support/open";
+import { showPane as show } from "../../../test/support/viewportPane";
 import { IDS } from "../../dev/sample";
 import type { Command } from "../../shared/contract";
 import { backend } from "../../shared/ipc/backend";
@@ -29,26 +30,6 @@ const LENGTHEN_PIN: Command = {
   kind: { type: "extrude", sketch: IDS.pinOutline, distance: 45, direction: "normal", operation: { type: "new_body" } },
 };
 const remove = (instance: string): Command => ({ type: "delete_instance", assembly: IDS.assembly, instance });
-
-/** Frames run at once, so that a test sees what was drawn. */
-function drawAtOnce() {
-  vi.spyOn(window, "requestAnimationFrame").mockImplementation((draw) => {
-    queueMicrotask(() => draw(0));
-    return 1;
-  });
-}
-
-async function show(
-  document: Shown,
-  renderer = new FakeRenderer(),
-  create: CreateRenderer = () => Promise.resolve(renderer),
-) {
-  drawAtOnce();
-  const view = render(<ViewportPane document={document} createRenderer={create} />);
-  await settle();
-  await settle();
-  return { renderer, view, pane: screen.getByRole("application", { name: "3D view" }) };
-}
 
 /** Lets the next answer to a query arrive only when the returned function is called. */
 function holdBack(query: "sceneChanges" | "topology"): () => void {

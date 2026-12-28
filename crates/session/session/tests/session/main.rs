@@ -12,6 +12,7 @@ mod drawing_tools;
 mod electronics;
 mod ending;
 mod exchange;
+mod exploded;
 mod following;
 mod history;
 mod kicad;

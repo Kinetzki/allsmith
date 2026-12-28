@@ -128,20 +128,31 @@ export class ShippedApp {
     await this.send("Input.dispatchMouseEvent", { ...at, type: "mouseReleased" });
   }
 
+  /** To another place at the same height, with the button held. */
+  async drag(from: { x: number; y: number }, x: number): Promise<void> {
+    const button = { y: from.y, button: "left", clickCount: 1 };
+    await this.point(from.x, from.y);
+    await this.send("Input.dispatchMouseEvent", { ...button, x: from.x, type: "mousePressed" });
+    await this.send("Input.dispatchMouseEvent", { ...button, x, type: "mouseMoved", buttons: 1 });
+    await this.send("Input.dispatchMouseEvent", { ...button, x, type: "mouseReleased" });
+  }
+
   async point(x: number, y: number): Promise<void> {
     await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   }
 
   /** A letter, alone or together with the control key. */
   async press(letter: string, withControl = false): Promise<void> {
-    const key = {
+    await this.strike({
       key: letter,
       code: `Key${letter.toUpperCase()}`,
       windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0),
       ...(withControl ? { modifiers: 2 } : { text: letter }),
-    };
-    await this.send("Input.dispatchKeyEvent", { ...key, type: "keyDown" });
-    await this.send("Input.dispatchKeyEvent", { ...key, type: "keyUp" });
+    });
+  }
+
+  async pressArrow(side: "Left" | "Right"): Promise<void> {
+    await this.strike({ key: `Arrow${side}`, code: `Arrow${side}`, windowsVirtualKeyCode: side === "Left" ? 37 : 39 });
   }
 
   /** Takes the place of what is selected in the field that has the focus. */
@@ -153,6 +164,11 @@ export class ShippedApp {
   async picture(clip: Clip): Promise<string> {
     const { data } = await this.send("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: 1 } });
     return data as string;
+  }
+
+  private async strike(key: Record<string, unknown>): Promise<void> {
+    await this.send("Input.dispatchKeyEvent", { ...key, type: "keyDown" });
+    await this.send("Input.dispatchKeyEvent", { ...key, type: "keyUp" });
   }
 
   private send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {

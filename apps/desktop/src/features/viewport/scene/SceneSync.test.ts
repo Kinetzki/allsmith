@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ModelRef } from "../../../shared/contract";
+import type { ModelRef, SceneWay } from "../../../shared/contract";
 import { backend } from "../../../shared/ipc/backend";
 import { SceneSync } from "./SceneSync";
 
@@ -9,16 +9,20 @@ const OTHER: ModelRef = { type: "part", id: "lid" };
 
 type Hashes = Record<string, string>;
 
+/** Of everything whose name begins like that. */
+const WAY: SceneWay = { beginning: "a", way: [0, 0, 5] };
+
 /** Answers with these bodies, whose bytes are the ids of those that the window did not know. */
 function answer(...scenes: Hashes[]) {
   const asked: Hashes[] = [];
   let latest: Hashes = {};
-  vi.spyOn(backend.query, "sceneChanges").mockImplementation((_, known) => {
+  vi.spyOn(backend.query, "sceneChanges").mockImplementation((_, known, exploded) => {
     asked.push(known);
     latest = scenes.shift() ?? latest;
     const bodies = Object.entries(latest).map(([id, hash]) => ({ id, hash }));
     const sent = bodies.filter(({ id, hash }) => known[id] !== hash).map(({ id }) => id);
-    return Promise.resolve({ header: { revision: 1, bodies }, bodies: new TextEncoder().encode(sent.join()) });
+    const header = { revision: 1, bodies, ways: exploded ? [WAY] : [] };
+    return Promise.resolve({ header, bodies: new TextEncoder().encode(sent.join()) });
   });
   return asked;
 }
@@ -30,6 +34,7 @@ const target = {
   setScene: told("set"),
   updateBodies: told("update"),
   removeBody: (id: string) => void steps.push(`remove ${id}`),
+  setWays: (beginnings: string[], ways: Float32Array) => void steps.push(`ways ${beginnings} ${ways}`),
 };
 
 beforeEach(() => void steps.splice(0));
@@ -50,9 +55,9 @@ describe("SceneSync", () => {
     });
     const sync = new SceneSync({ ...target, updateBodies });
     await sync.sync(MODEL);
-    const { isNewModel } = await sync.sync(MODEL);
+    const { isNewModel } = await sync.sync(MODEL, true);
     expect(asked).toEqual([{}, { a: "1", b: "1" }, {}]);
-    expect(steps).toEqual(["set a,b", "set a"]);
+    expect(steps).toEqual(["set a,b", "set a", "ways a 0,0,5"]);
     // Otherwise the camera would jump.
     expect(isNewModel).toBe(false);
     await sync.sync(MODEL);
@@ -82,6 +87,13 @@ describe("SceneSync", () => {
     await sync.sync(MODEL);
     await sync.sync(MODEL);
     expect(steps).toEqual(["set a,b", "remove b"]);
+  });
+
+  it("says where the parts go right after the bodies, and only when that is asked for", async () => {
+    answer({ a: "1" }, { a: "2", b: "1" }, { a: "2" });
+    const sync = new SceneSync(target);
+    for (const isExploded of [false, true, false]) await sync.sync(MODEL, isExploded);
+    expect(steps).toEqual(["set a", "update a,b", "ways a 0,0,5", "remove b"]);
   });
 
   it("begins anew with another model", async () => {

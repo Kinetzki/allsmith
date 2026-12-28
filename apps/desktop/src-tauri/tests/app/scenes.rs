@@ -13,7 +13,11 @@ use crate::support::Rig;
 
 /// `held` are the bodies that the window has, one of which can have a shape that is not sent again.
 fn fetch(rig: &Rig, model: &Value, known: &HashMap<String, String>, held: &[SceneBody]) -> (Value, Vec<SceneBody>) {
-    let answer = rig.window.answer("scene_changes", json!({ "model": model, "known": known })).unwrap();
+    ask(rig, json!({ "model": model, "known": known, "exploded": false }), held)
+}
+
+fn ask(rig: &Rig, question: Value, held: &[SceneBody]) -> (Value, Vec<SceneBody>) {
+    let answer = rig.window.answer("scene_changes", question).unwrap();
     let InvokeResponseBody::Raw(bytes) = answer else { panic!("meshes must not travel as JSON") };
     let (length, rest) = bytes.split_first_chunk().unwrap();
     let (header, scene) = rest.split_at(u32::from_le_bytes(*length) as usize);
@@ -21,6 +25,16 @@ fn fetch(rig: &Rig, model: &Value, known: &HashMap<String, String>, held: &[Scen
         held.iter().find(|body| body.shape.key() == key).map(|body| Arc::clone(&body.shape))
     };
     (serde_json::from_slice(header).unwrap(), decode_scene(scene, shape).unwrap())
+}
+
+fn instance(rig: &Rig, translation: [f64; 3]) -> Instance {
+    Instance {
+        id: InstanceId::new(),
+        name: String::new(),
+        member: Member::Part(rig.sample.part),
+        placement: Transform { translation, ..Transform::IDENTITY },
+        grounded: false,
+    }
 }
 
 fn hashes(header: &Value) -> HashMap<String, String> {
@@ -44,14 +58,7 @@ fn t_seam_23_meshes_arrive_as_the_bytes_the_session_holds() {
 fn t_seam_23_only_what_the_window_does_not_have_yet_is_sent() {
     let rig = Rig::new();
     let assembly = AssemblyId::new();
-    let place = |x: f64| Instance {
-        id: InstanceId::new(),
-        name: format!("at {x}"),
-        member: Member::Part(rig.sample.part),
-        placement: Transform { translation: [x, 0.0, 0.0], ..Transform::IDENTITY },
-        grounded: false,
-    };
-    let (still, moving) = (place(0.0), place(50.0));
+    let (still, moving) = (instance(&rig, [0.0; 3]), instance(&rig, [50.0, 0.0, 0.0]));
     let (still_id, moving_id) = (still.id, moving.id);
     let commands = vec![
         Command::AddAssembly { id: assembly, name: "Pair".to_owned() },
@@ -81,6 +88,45 @@ fn t_seam_23_only_what_the_window_does_not_have_yet_is_sent() {
     rig.window.call("change_apply", json!({ "commands": [remove], "label": null }));
     let (left, _) = fetch(&rig, &model, &known, &bodies);
     assert_eq!(hashes(&left).into_keys().collect::<Vec<_>>(), ids);
+}
+
+/// Two boxes of 30 x 20 x 10 mm on each other, so that the gap between them is 5 % of 30 mm.
+#[test]
+fn t_shell_26_the_ways_of_an_assembly_come_with_its_scene_when_they_are_asked_for() {
+    let rig = Rig::new();
+    let assembly = AssemblyId::new();
+    let (below, above) = (instance(&rig, [0.0; 3]), instance(&rig, [0.0, 0.0, 10.0]));
+    let ids = [below.id, above.id];
+    let commands = vec![
+        Command::AddAssembly { id: assembly, name: "Stack".to_owned() },
+        Command::AddInstance { assembly, instance: below },
+        Command::AddInstance { assembly, instance: above },
+    ];
+    rig.window.call("change_apply", json!({ "commands": commands, "label": null }));
+    let scene =
+        |model: &Value, exploded: bool| ask(&rig, json!({ "model": model, "known": {}, "exploded": exploded }), &[]);
+
+    let model = json!({ "type": "assembly", "id": assembly });
+    let (plain, bodies) = scene(&model, false);
+    assert_eq!(plain["ways"], json!([]));
+    let (header, same) = scene(&model, true);
+    assert_eq!((&header["revision"], &header["bodies"], same), (&plain["revision"], &plain["bodies"], bodies.clone()));
+    let ways: BTreeMap<String, Value> = header["ways"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|way| (way["beginning"].as_str().unwrap().to_owned(), way["way"].clone()))
+        .collect();
+    let expected = [json!([0.0, 0.0, 0.0]), json!([0.0, 0.0, 1.5])];
+    assert_eq!(ways, ids.iter().map(|id| format!("{id}/")).zip(expected).collect());
+    for beginning in ways.keys() {
+        assert_eq!(bodies.iter().filter(|body| body.id.starts_with(beginning)).count(), 1);
+    }
+
+    let (part, _) = scene(&json!({ "type": "part", "id": rig.sample.part }), true);
+    assert_eq!(part["ways"], json!([]));
+    let gone = json!({ "model": { "type": "assembly", "id": AssemblyId::new() }, "known": {}, "exploded": true });
+    assert_eq!(rig.window.refusal("scene_changes", gone)["code"], "NOT_FOUND");
 }
 
 #[test]

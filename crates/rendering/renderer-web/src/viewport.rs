@@ -54,6 +54,23 @@ impl Viewport {
         self.host.borrow_mut().viewport.remove_body(id);
     }
 
+    /// Says where bodies go when the scene is pulled apart, in place of what was said before. A way has three numbers
+    /// in `ways` and holds for every body whose id begins like its beginning.
+    #[wasm_bindgen(js_name = setWays)]
+    pub fn set_ways(&self, beginnings: Vec<String>, ways: &[f32]) -> Result<(), JsError> {
+        let (ways, rest) = ways.as_chunks::<3>();
+        if !rest.is_empty() || ways.len() != beginnings.len() {
+            return Err(JsError::new("every beginning needs a way of 3 numbers"));
+        }
+        let ways = beginnings.into_iter().zip(ways.iter().copied()).collect();
+        Ok(self.host.borrow_mut().viewport.set_ways(ways)?)
+    }
+
+    /// Shows the bodies this far along their ways, from 0 for put together to 1 for fully apart.
+    pub fn explode(&self, share: f64) {
+        self.host.borrow_mut().viewport.explode(share);
+    }
+
     pub fn resize(
         &self,
         #[wasm_bindgen(js_name = cssWidth)] css_width: f64,

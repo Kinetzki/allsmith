@@ -31,6 +31,8 @@ export class FakeRenderer extends CallRecorder implements Renderer {
   setScene = this.record("setScene");
   updateBodies = this.record("updateBodies");
   removeBody = this.record("removeBody");
+  setWays = this.record("setWays");
+  explode = this.record("explode");
   resize = this.record("resize");
   orbit = this.record("orbit");
   pan = this.record("pan");

@@ -44,7 +44,7 @@ fn shape(file: &str) -> ComponentModel {
 }
 
 /// A resistor's footprint with this shape, and pins with that one.
-fn sample(resistor: Option<&str>, header: Option<&str>) -> (Sample, Board) {
+pub fn sample(resistor: Option<&str>, header: Option<&str>) -> (Sample, Board) {
     let mut sample = Sample::new().with("R", &["R1", "R2", "J1"]);
     for (name, file) in [("R_0603", resistor), ("Pins_1x02", header)] {
         let footprint = sample.footprints.iter_mut().find(|footprint| footprint.name == name).unwrap();
@@ -336,6 +336,38 @@ fn t_session_34_an_edit_goes_between_two_portions_of_a_comparison() {
         edit.join().unwrap();
         assert_eq!(comparison.join().unwrap(), expected, "it is about the project as it was asked about");
     });
+}
+
+#[test]
+fn t_session_51_a_board_that_is_pulled_apart_counts_with_the_boxes_of_its_components() {
+    let way_of_lid = |bench: &Bench| {
+        let ways = bench.rig.session.view().ways_apart(bench.assembly).unwrap();
+        assert_eq!((ways.len(), ways[&bench.board_instance]), (2, [0.0; 3]));
+        let [x, y, z] = ways[&bench.lid_instance].map(|along| (along * 1e3).round() / 1e3);
+        assert_eq!([x, y], [0.0; 2]);
+        z
+    };
+    let bench = Bench::apart(sample(Some(RESISTOR), None));
+    let held = bench.rig.kernel.hold_next_shape();
+    bench.put_together();
+    held.wait();
+    let over_the_pins = 1.6 + 1.0 - 1.8 + 2.5;
+    assert_eq!(way_of_lid(&bench), over_the_pins, "the box of the pins is the highest while the resistors load");
+    held.release();
+    wait_until(|| bench.boxes().len() == 1);
+    let over_a_shape = 1.6 + 0.05 + 10.0 - 1.8 + 2.5;
+    assert_eq!(way_of_lid(&bench), over_a_shape, "a cube of 10 mm, which begins 0.05 mm above the plate");
+
+    let missing = Bench::apart(sample(Some("Nowhere.3dshapes/Gone.step"), None));
+    missing.put_together();
+    assert_eq!(way_of_lid(&missing), over_the_pins);
+    let to_the_side = |instance, z| {
+        let placement = Transform { translation: [200.0, 0.0, z], ..Transform::IDENTITY };
+        Command::PlaceInstance { assembly: missing.assembly, instance, placement, grounded: true }
+    };
+    let moved = [to_the_side(missing.lid_instance, 1.8), to_the_side(missing.board_instance, 0.0)];
+    missing.rig.user(moved.to_vec()).unwrap();
+    assert_eq!(way_of_lid(&missing), over_the_pins, "the boxes go along with their board");
 }
 
 #[test]

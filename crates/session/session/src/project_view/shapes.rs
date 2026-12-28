@@ -9,7 +9,7 @@ use allsmith_rebuilder::{BuiltPart, Edit, ShownBody, solve_sketch};
 
 use super::{ProjectView, scene};
 use crate::{
-    BomRow, BoxedComponent, ErrorCode, PartState, SessionError,
+    BomRow, BoxedComponent, ErrorCode, PartState, SessionError, WaysApart,
     model::{Model, Shown, part_state},
     workshop::placed_by,
 };
@@ -38,6 +38,11 @@ impl ProjectView<'_> {
     /// The same after waiting for 3D shapes, but for 45 seconds at most.
     pub fn loaded_assembly_scene(&self, assembly: AssemblyId) -> Result<Vec<SceneBody>, SessionError> {
         self.with_shapes(&[assembly], |model| assembly_scene(model, assembly))
+    }
+
+    /// The last answer, as long as nothing has changed that it depends on.
+    pub fn ways_apart(&self, assembly: AssemblyId) -> Result<Arc<WaysApart>, SessionError> {
+        self.session.workshop.ways.of(&self.shown_model(), assembly)
     }
 
     /// The components of its boards that a box stands in for.

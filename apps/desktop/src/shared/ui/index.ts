@@ -11,6 +11,7 @@ export {
   type Option,
   PercentInput,
   Select,
+  Slider,
   TextInput,
   type TextInputProps,
 } from "./inputs";

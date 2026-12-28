@@ -1,4 +1,5 @@
 mod components;
+mod exploded;
 mod flat_grid;
 mod flat_layers;
 mod flat_offscreen;
