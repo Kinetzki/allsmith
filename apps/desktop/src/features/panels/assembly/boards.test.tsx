@@ -12,13 +12,11 @@ import {
   onlyBoard,
   PLACE,
   REMOVE_EDGE,
-  withBoard,
   withBoardInAssembly,
 } from "../../../../test/support/boardInAssembly";
 import { enter, reasons } from "../../../../test/support/details";
 import { ITEMS } from "../../../../test/support/electronics";
 import { fill, holdBack, pickOn, press, submit } from "../../../../test/support/form";
-import { readable } from "../../../../test/support/ids";
 import { changeAs, settle } from "../../../../test/support/open";
 import { IDS } from "../../../dev/sample";
 import type { InterferenceReport } from "../../../shared/contract";
@@ -48,38 +46,6 @@ async function check() {
 }
 
 describe("T-PANEL-06 a board in an assembly", () => {
-  it("T-PANEL-06 offers boards below parts and puts one in", async () => {
-    const fake = await open(withBoard);
-    act(() => startTask({ type: "insert_part" }));
-    const groups = [...screen.getByLabelText("Part or board").querySelectorAll("optgroup")];
-    expect(groups.map(({ label, children }) => [label, ...[...children].map(({ textContent }) => textContent)])).toEqual([
-      ["Parts", "Bracket plate", "Pin block"],
-      ["Boards", "Blinker board"],
-    ]);
-    fill("Part or board", "Blinker board");
-    await submit("Insert");
-    expect(readable(fake.applied[0]?.commands)).toEqual([
-      {
-        type: "add_instance",
-        assembly: ASSEMBLY,
-        instance: { ...onlyBoard(), id: "#1", placement: { translation: [0, 0, 0], rotation: [0, 0, 0, 1] } },
-      },
-    ]);
-    // It has no name of its own, so it goes by that of the board.
-    expect(row("Blinker board")).toBeDefined();
-  });
-
-  it("T-PANEL-06 can start an assembly with a board when there are no parts", async () => {
-    const fake = await open((project) => {
-      withBoard(project);
-      project.parts = [];
-      for (const assembly of project.assemblies) assembly.instances = [];
-    });
-    act(() => startTask({ type: "insert_part" }));
-    await submit("Insert");
-    expect(fake.applied[0]?.commands[0]).toMatchObject({ instance: { board: ITEMS.board, grounded: true } });
-  });
-
   it("T-PANEL-06 places a board like a part", async () => {
     const fake = await open(withBoardInAssembly);
     fireEvent.click(screen.getByRole("button", { name: "Blinker board" }));

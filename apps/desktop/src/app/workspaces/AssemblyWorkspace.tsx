@@ -22,7 +22,7 @@ export function assemblyContents(snapshot: Snapshot, assembly: Assembly): Conten
         <BoxesLine assembly={assembly.id} />
         <ViewportPane
           document={{ type: "assembly", id: assembly.id }}
-          emptyHint={assembly.instances.length === 0 ? "Insert a part to start." : undefined}
+          emptyHint={assembly.instances.length === 0 ? "Insert a part or a board to start." : undefined}
         />
       </div>
     ),

@@ -70,3 +70,7 @@
 .pn-overlap[aria-current="true"] {
   background: var(--surface-active);
 }
+
+.pn-insertions {
+  display: flex;
+}

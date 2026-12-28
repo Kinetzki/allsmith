@@ -14,20 +14,35 @@ const OF_PARTS = [0.62, 0.68, 0.74, 1];
 export function encodeSceneChanges(header: SceneHeader, bodies: PlacedSolid[]): ArrayBuffer {
   const out = new Writer();
   out.text(JSON.stringify(header), false);
-  out.raw(new TextEncoder().encode("ASM1"));
-  out.u32(bodies.length);
-  for (const { id, solid, placement, color = OF_PARTS } of bodies) {
+  out.raw(new TextEncoder().encode("ASM2"));
+  const shown = bodies.map(({ solid, ...body }) => ({ ...body, shape: shapeOf(solid) }));
+  out.u32(shown.length);
+  for (const { shape } of shown) {
+    out.key(shape);
+    out.raw(shape);
+  }
+  out.u32(shown.length);
+  for (const { id, placement, shape, color = OF_PARTS } of shown) {
     out.text(id, true);
     for (const value of [...matrixOf(placement), ...color]) out.f32(value);
-    out.floats(solid.positions);
-    out.floats(solid.normals);
-    out.u32(solid.positions.length / 3);
-    for (let index = 0; index < solid.positions.length / 3; index += 1) out.u32(index);
-    out.ranges(solid.faces);
-    out.floats(solid.edgePoints);
-    out.ranges(solid.edges);
+    out.key(shape);
   }
   return out.finish();
+}
+
+function shapeOf({ positions, normals, faces, edgePoints, edges }: Solid): Uint8Array {
+  const out = new Writer();
+  const corners = positions.length / 3;
+  out.floats(positions);
+  out.floats(normals);
+  out.u32(corners);
+  for (let index = 0; index < corners; index += 1) out.u32(index);
+  out.ranges(faces);
+  out.floats(edgePoints);
+  out.ranges(edges);
+  // Without colours of their own, all faces have that of the body.
+  out.u32(0);
+  return new Uint8Array(out.finish());
 }
 
 function matrixOf(placement: Transform | undefined): number[] {
@@ -74,6 +89,12 @@ class Writer {
     this.u32(bytes.length);
     this.raw(bytes);
     if (isPadded) this.raw(new Uint8Array((4 - (bytes.length % 4)) % 4));
+  }
+
+  /** What the renderer knows a shape by, so it depends on every byte. */
+  key(shape: Uint8Array): void {
+    this.u32(shape.reduce((hash, byte) => Math.imul(hash ^ byte, 0x01000193), 0x811c9dc5));
+    this.u32(shape.length);
   }
 
   finish(): ArrayBuffer {

@@ -1,5 +1,12 @@
-/* With all names, the tools would not fit beside each other. The tooltip still says what they are called. */
-@media (max-width: 1200px) {
+/* With all names, the tools would not fit beside each other. The longest one gives way first. The tooltip still says
+   what they are called. */
+@media (max-width: 1340px) {
+  .bd-toolbar > .ui-tool-button:last-of-type > span {
+    display: none;
+  }
+}
+
+@media (max-width: 1270px) {
   .bd-toolbar .ui-tool-button {
     position: relative;
     min-width: 34px;

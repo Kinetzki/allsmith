@@ -5,17 +5,20 @@ import type { IconName } from "../../../shared/icons/paths";
 import { sentence } from "../../../shared/ipc/failure";
 import { whyNoBody } from "../../../shared/model/boxes";
 import { instanceName } from "../../../shared/model/lookup";
+import { AT_ORIGIN } from "../../../shared/model/members";
 import { openDocument, startTask, useTask } from "../../../shared/state/workspace";
 import { Button, ErrorNote, IconButton, Section } from "../../../shared/ui";
 import { Row } from "../project/Row";
 import { useEdits } from "../project/useEdits";
-import { AT_ORIGIN } from "./InstanceForms";
+import { insertions } from "./insertions";
 
 interface AssemblyTreeProps {
   project: Project;
   assembly: Assembly;
   state: AssemblyState | undefined;
 }
+
+const MEMBERS = "Parts and boards in this assembly";
 
 const MOTION_NAMES = {
   rigid: "Rigid",
@@ -51,11 +54,24 @@ export function AssemblyTree({ project, assembly, state }: AssemblyTreeProps) {
   return (
     <>
       <Section
-        title="Parts in this assembly"
-        actions={<IconButton icon="insert" label="Insert part" onClick={() => startTask({ type: "insert_part" })} />}
+        title={MEMBERS}
+        actions={
+          <div className="pn-insertions">
+            {insertions(project).map(({ label, missing, task: begun, ...button }) => (
+              <IconButton
+                key={label}
+                {...button}
+                label={label}
+                title={missing ? `${label}: ${missing}` : label}
+                disabled={missing !== false}
+                onClick={() => startTask(begun)}
+              />
+            ))}
+          </div>
+        }
       >
-        {assembly.instances.length === 0 && <p className="ui-empty">Insert a part to start.</p>}
-        <ul className="pn-list" aria-label="Parts in this assembly">
+        {assembly.instances.length === 0 && <p className="ui-empty">Insert a part or a board to start.</p>}
+        <ul className="pn-list" aria-label={MEMBERS}>
           {assembly.instances.map((instance) => {
             const { id, grounded, placement } = instance;
             const isMissing = state?.missing_parts.includes(id) ?? false;

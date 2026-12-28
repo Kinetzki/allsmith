@@ -54,6 +54,7 @@ const WORK: Partial<Record<Task["type"], string>> = {
   add_feature: "a step of a part",
   edit_feature: "a step of a part",
   insert_part: "an instance in an assembly",
+  insert_board: "an instance in an assembly",
   place_instance: "an instance in an assembly",
   add_joint: "a joint",
   edit_joint: "a joint",

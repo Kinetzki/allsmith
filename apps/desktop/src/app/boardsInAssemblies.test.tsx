@@ -1,14 +1,16 @@
 import { act, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { choose, start, text } from "../../test/support/app";
 import { ASSEMBLY, boxed, COIL, heightOf, ON_BOARD, PLACE, REMOVE_PLACE, withBoardInAssembly } from "../../test/support/boardInAssembly";
 import { ITEMS } from "../../test/support/electronics";
+import { FakeRenderer } from "../../test/support/fakeRenderer";
 import { facts, lendRenderer } from "../../test/support/flat";
 import { press, submit } from "../../test/support/form";
 import { changeAs, settle } from "../../test/support/open";
 import { IDS } from "../dev/sample";
 import type { BoxedComponent } from "../shared/contract";
+import { createWasmRenderer } from "../shared/renderer/wasm";
 import { selectComponent } from "../shared/state/selection";
 import { openDocument, workspace } from "../shared/state/workspace";
 
@@ -16,8 +18,8 @@ const PATH = "C:\\Projects\\Bracket\\case.step";
 const [J1, L1, L2] = [boxed(ON_BOARD.j1, "J1", true), boxed(ON_BOARD.l1, "L1", false), boxed(ON_BOARD.l2, "L2", false)];
 const PART = { type: "part", id: IDS.bracket } as const;
 
-async function startInAssembly() {
-  const fake = await start({ prepare: withBoardInAssembly });
+async function startInAssembly(prepare = withBoardInAssembly) {
+  const fake = await start({ prepare });
   act(() => openDocument(ASSEMBLY));
   await settle();
   return fake;
@@ -63,6 +65,15 @@ describe("T-PANEL-06 exporting an assembly with a board", () => {
   it("T-PANEL-06 says only where the file is when everything has a 3D shape", async () => {
     await exportWith([], []);
     expect(document.querySelector(".ap-notice")?.textContent).toBe(`Exported to ${PATH}`);
+  });
+});
+
+describe("T-PANEL-44 an assembly without anything", () => {
+  it("T-PANEL-44 says in the view and beside it what to begin with", async () => {
+    vi.mocked(createWasmRenderer).mockImplementation(async () => new FakeRenderer());
+    await startInAssembly(({ assemblies }) => assemblies.forEach((assembly) => (assembly.instances = [])));
+    await settle();
+    expect(screen.getAllByText("Insert a part or a board to start.")).toHaveLength(2);
   });
 });
 

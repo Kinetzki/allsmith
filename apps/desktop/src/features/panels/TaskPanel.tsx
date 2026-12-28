@@ -5,7 +5,7 @@ import { BoxesPanel } from "./assembly/Boxes";
 import { BillOfMaterialsPanel } from "./assembly/Checks";
 import { ComponentInfo, type ShowOnBoard } from "./assembly/ComponentInfo";
 import { LostRefusal } from "./assembly/HeightField";
-import { InsertPartForm, PlacementForm } from "./assembly/InstanceForms";
+import { InsertForm, PlacementForm } from "./assembly/InstanceForms";
 import { InterferencePanel } from "./assembly/Interference";
 import { JointForm } from "./assembly/JointForm";
 import { hasForm } from "./forms/definitions";
@@ -45,7 +45,9 @@ function AssemblyTask({ project, assembly, state, onShowOnBoard }: AssemblyTaskP
   const common = { project, assembly };
   switch (task.type) {
     case "insert_part":
-      return <InsertPartForm {...common} />;
+      return <InsertForm key="part" {...common} type="part" />;
+    case "insert_board":
+      return <InsertForm key="board" {...common} type="board" />;
     case "place_instance": {
       const instance = assembly.instances.find(({ id }) => id === task.instance);
       return instance ? <PlacementForm key={instance.id} {...common} state={state} instance={instance} /> : null;

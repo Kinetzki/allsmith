@@ -6,6 +6,7 @@ import { ToolButton, useShortcuts } from "../../shared/ui";
 import { placeFootprint } from "./choosing";
 import { type BoardTool, chooseTool, openSettings, SELECT, stepBack, useEditor } from "./editor";
 import { GridChoice } from "./GridChoice";
+import { IntoAssembly } from "./intoAssembly/IntoAssembly";
 import { TopLayer } from "./layers/TopLayer";
 import { movable } from "./model/handling";
 import { areLocked } from "./model/locking";
@@ -112,6 +113,7 @@ export function BoardToolbar({ project, board }: { project: Project; board: Boar
       <GridChoice open={open} />
       <span className="ui-toolbar-divider" />
       <ToolButton icon="settings" label="Board setup" onClick={() => openSettings("edge")} />
+      <IntoAssembly key={board.id} project={project} board={board} />
     </div>
   );
 }

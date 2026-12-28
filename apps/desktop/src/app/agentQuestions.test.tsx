@@ -160,6 +160,7 @@ describe("T-PANEL-21 a user who is busy is left alone", () => {
   it.each<[string, Task]>([
     ["a sketch", { type: "sketch", feature: IDS.outline }],
     ["a step of a part", { type: "edit_feature", feature: IDS.plate }],
+    ["an instance in an assembly", { type: "insert_board" }],
   ])("T-PANEL-21 with %s", async (name, task) => {
     const fake = await start();
     act(() => startTask(task));

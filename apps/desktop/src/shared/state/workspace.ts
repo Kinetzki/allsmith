@@ -26,6 +26,7 @@ export type Task =
   | { type: "edit_feature"; feature: FeatureId }
   | { type: "sketch"; feature: FeatureId }
   | { type: "insert_part" }
+  | { type: "insert_board" }
   | { type: "place_instance"; instance: InstanceId }
   | { type: "add_joint" }
   | { type: "edit_joint"; joint: JointId }

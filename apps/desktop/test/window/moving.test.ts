@@ -1,13 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vitest";
 
+import { openBlinker } from "./blinker";
 import { type Clip, ShippedApp } from "./shippedApp";
 
-/** Documents as the app itself writes them, by the tests of its other half. */
-const SAMPLE = join(import.meta.dirname, "../../src/generated/samples/electronics.json");
 const COMPONENT = "U1";
 /** From the old place to the new one, in pixels. */
 const WAY = 160;
@@ -28,18 +27,7 @@ afterAll(async () => {
 });
 
 it("T-E2E-15: the picture follows when a component is moved and when that is undone", async () => {
-  await app.click(await app.find("section[aria-label='Recent projects'] li button", "Blinker project"));
-  await app.find("[aria-label='Modes'] button", "Boards");
-  const { circuits, boards, symbols, footprints } = JSON.parse(readFileSync(SAMPLE, "utf8"));
-  const commands = [
-    ...symbols.map((symbol: object) => ({ type: "add_symbol", symbol })),
-    ...footprints.map((footprint: object) => ({ type: "add_footprint", footprint })),
-    ...circuits.map((circuit: object) => ({ type: "add_circuit", circuit })),
-    ...boards.map((board: object) => ({ type: "add_board", board })),
-  ];
-  await app.call("change_apply", { commands, label: "Add the sample" });
-  await app.click(await app.find("[aria-label='Modes'] button", "Boards"));
-  await app.find("[aria-label='Boards'] [aria-current='true']", boards[0].name);
+  await openBlinker(app, "Blinker project");
   const canvas = await app.find("main canvas");
   await app.click(await app.find("aside button", COMPONENT));
 

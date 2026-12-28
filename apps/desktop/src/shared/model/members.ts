@@ -1,4 +1,16 @@
-import type { Assembly, AssemblyState, Board, InstanceId, Member, Part, Project } from "../contract";
+import type { Assembly, AssemblyState, Board, Instance, InstanceId, Member, Part, Project, Transform } from "../contract";
+import { newId } from "./ids";
+
+export const AT_ORIGIN: Transform = { translation: [0, 0, 0], rotation: [0, 0, 0, 1] };
+
+/** One more occurrence of a part or board. Without a name of its own it goes by that of the part or board. */
+export const newInstance = (member: Member, grounded: boolean): Instance => ({
+  id: newId(),
+  name: "",
+  ...member,
+  grounded,
+  placement: AT_ORIGIN,
+});
 
 /** Tells one part or board from all others. */
 export const memberId = (member: Member): string => ("part" in member ? member.part : member.board);

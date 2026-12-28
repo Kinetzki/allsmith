@@ -1,33 +1,32 @@
 import { useState } from "react";
 
-import type { Assembly, AssemblyState, BoardId, Instance, PartId, Project, Transform } from "../../../shared/contract";
-import { newId } from "../../../shared/model/ids";
+import type { Assembly, AssemblyState, Instance, Project, Transform } from "../../../shared/contract";
 import { instanceName } from "../../../shared/model/lookup";
+import { newInstance } from "../../../shared/model/members";
+import { itemsOf } from "../../../shared/model/projectItems";
 import { apply } from "../../../shared/state/session";
 import { endTask, finishTask, workspace } from "../../../shared/state/workspace";
-import { AngleInput, Button, Checkbox, ErrorNote, LengthInput, type Option, Section, Select, useAction } from "../../../shared/ui";
+import { AngleInput, Button, Checkbox, ErrorNote, LengthInput, Section, Select, useAction } from "../../../shared/ui";
 import { isPositionedByJoint } from "./positioning";
 import { toQuaternion, type Turns, toTurns } from "./rotation";
 
 const AXES = ["X", "Y", "Z"] as const;
-export const AT_ORIGIN: Transform = { translation: [0, 0, 0], rotation: [0, 0, 0, 1] };
 
 /** Adds one more occurrence of a part or board. The first one stays in place, so others can join it. */
-export function InsertPartForm({ project, assembly }: { project: Project; assembly: Assembly }) {
-  const { parts, boards } = project;
-  const [chosen, choose] = useState<PartId | BoardId>((parts[0] ?? boards[0])?.id ?? "");
+export function InsertForm({ project, assembly, type }: { project: Project; assembly: Assembly; type: "part" | "board" }) {
+  const items = itemsOf(project, type);
+  const [chosen, choose] = useState(items[0]?.id ?? "");
   const [grounded, setGrounded] = useState(assembly.instances.length === 0);
   const { busy, failure, run } = useAction();
   const insert = () =>
     run(async () => {
       const { task } = workspace.get();
-      const member = boards.some(({ id }) => id === chosen) ? { board: chosen } : { part: chosen };
-      const instance: Instance = { id: newId(), name: "", ...member, grounded, placement: AT_ORIGIN };
+      const instance = newInstance(type === "part" ? { part: chosen } : { board: chosen }, grounded);
       await apply([{ type: "add_instance", assembly: assembly.id, instance }]);
       finishTask(task);
     });
   return (
-    <Section title="Insert part">
+    <Section title={`Insert ${type}`}>
       <form
         className="pn-form"
         onSubmit={(event) => {
@@ -36,9 +35,9 @@ export function InsertPartForm({ project, assembly }: { project: Project; assemb
         }}
       >
         <Select
-          label={boards.length > 0 ? "Part or board" : "Part"}
+          label={type === "part" ? "Part" : "Board"}
           value={chosen}
-          options={boards.length > 0 ? [...offered(parts, "Parts"), ...offered(boards, "Boards")] : offered(parts)}
+          options={items.map(({ id, name }) => ({ value: id, label: name }))}
           onChange={choose}
         />
         <Checkbox label="Fixed in place" value={grounded} onChange={setGrounded} />
@@ -53,9 +52,6 @@ export function InsertPartForm({ project, assembly }: { project: Project; assemb
     </Section>
   );
 }
-
-const offered = (items: { id: string; name: string }[], group?: string): Option<string>[] =>
-  items.map(({ id, name }) => ({ value: id, label: name, ...(group ? { group } : {}) }));
 
 interface PlacementFormProps {
   project: Project;
