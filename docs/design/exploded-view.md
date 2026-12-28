@@ -1,6 +1,6 @@
 # allsmith: exploded view of an assembly (design)
 
-**Status:** Agreed and built, B63 to B67. The owner has yet to judge the order of the parts · **Last updated:** 2026-12-29 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md) · **Test spec:** [exploded-view.tests.md](exploded-view.tests.md)
+**Status:** Agreed and built, B63 to B67 · **Last updated:** 2026-12-29 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md) · **Test spec:** [exploded-view.tests.md](exploded-view.tests.md)
 
 Numbers go on from those of [release 3](circuit-simulation.md) (R51, Q25, F74, D84, A461, S119, P12, B63), so every ID means one thing in all documents. What the three releases say still holds unless this document changes it.
 
@@ -26,7 +26,7 @@ Numbers go on from those of [release 3](circuit-simulation.md) (R51, Q25, F74, D
 **Build or buy:** build. Nothing on offer fits, see [section 2](#2-verified-facts-and-findings).
 
 **Top risks:**
-- The order looks wrong in an assembly unlike the two that were tried. The owner has yet to judge it. Whatever is corrected then holds for the window, pictures and drawings alike, because they take it from one place.
+- The order looks wrong in an assembly unlike the two that were tried. For these two the owner has found it good. Whatever is corrected later holds for the window, pictures and drawings alike, because they take it from one place.
 - Somebody takes a distance in the exploded view for a real one. Such a dimension has no value (D94).
 - The plan for the 3D view of boards changes the same places in the code. This design is built first. Of that one, only slices that change other places are built beside it (D106 there).
 
@@ -407,7 +407,7 @@ The owner confirmed all of them on 2026-12-28.
 | B66 | Agents get pictures of the exploded view | Session (exploded_scene), AgentTools (render_view) | B64 | T-SESSION-54, T-TOOLS-38, T-SEAM-72 |
 | B67 | Exploded views on drawings, README and guide | DocModel, Session (parts for drawings), DrawingEngine, DrawingUI, AgentTools (edit_drawing) | B66 | T-DOC-24, T-DOC-25, T-SESSION-55, T-DRAW-08, T-DRAW-09, T-DRAWUI-03, T-DRAWUI-04, T-DRAWUI-05, T-TOOLS-39, T-SEAM-71, T-E2E-31 |
 
-After every slice there is a portable build to try (D33), except as long as the owner wants none, which is so since 2026-12-28. So far T-E2E-29 and T-E2E-30 have run in the real window only with a debug version of the app. **Review after B64:** the owner pulls the racing drone and the keyboard apart and says whether the order reads like an assembly manual. If not, the rules are corrected before B66 and B67 rest on them. On 2026-12-29 the owner had B66 and B67 begin and has not said anything about the order yet. Pictures and drawings take over whatever is corrected later, because the ways come from AssemblyExploder alone.
+After every slice there is a portable build to try (D33), except as long as the owner wants none, which is so since 2026-12-28. So far T-E2E-29 and T-E2E-30 have run in the real window only with a debug version of the app. **Review after B64:** the owner pulls the racing drone and the keyboard apart and says whether the order reads like an assembly manual. If not, the rules are corrected before B66 and B67 rest on them. On 2026-12-29, after B67, the owner found the order good in both. Pictures and drawings take over whatever is corrected later, because the ways come from AssemblyExploder alone.
 
 **Beside the 3D view of boards:** both change `scene_changes`, `ViewportPane` and `render_view`. B71 begins with what B65 leaves of them, B73 and the slices after it begin when B67 is done (D106 of that plan).
 
@@ -415,7 +415,7 @@ After every slice there is a portable build to try (D33), except as long as the 
 
 | Risk | Likelihood | Impact | Mitigation | Test |
 |---|---|---|---|---|
-| The order looks wrong in an assembly unlike the two that were tried | medium | medium | All rules are in one component that is tested without the app; the owner judges after B64 | T-EXPLODE-15 |
+| The order looks wrong in an assembly unlike the two that were tried | medium | medium | All rules are in one component that is tested without the app; the owner has judged both projects | T-EXPLODE-15 |
 | A distance between parts that were moved apart is taken for a real one | medium | high | It has no value on drawings, and checks and exports use the assembly put together | T-DRAW-09, T-SESSION-55 |
 | A part stays hidden in another one | medium | medium | Walls, caught parts, and a last check of each part | T-EXPLODE-04, T-EXPLODE-05, T-EXPLODE-15 |
 | The slider stutters | low | medium | No question to the program behind the window; one small write for each body | T-VIEW-06, T-RENDER-14 |
