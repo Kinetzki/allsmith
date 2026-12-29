@@ -6,7 +6,7 @@ use allsmith_doc_model::{BoardId, CircuitId};
 use allsmith_electronics_builder::BoardVersion;
 use allsmith_electronics_model::{Board, CopperThickness};
 use allsmith_electronics_state::{BoardState, CircuitState, Outline};
-use allsmith_fabrication_writer::{FabricationError, JlcpcbCopper, JlcpcbOrder, Weight};
+use allsmith_fabrication_writer::{FabricationError, JlcpcbCopper, JlcpcbKind, JlcpcbOrder, Weight};
 
 use crate::{
     ChangedItem, CopperToOrder, OrderedCopper, Problem, SessionError, TooFine,
@@ -53,14 +53,20 @@ impl Model {
         Ok(allsmith_fabrication_writer::jlcpcb(board, circuit)?)
     }
 
-    /// The same with what the user has to know about them.
+    /// The parts that the user can leave out of these files (D125).
+    pub fn jlcpcb_kinds(&self, id: BoardId, despite_problems: bool) -> Result<Vec<JlcpcbKind>, SessionError> {
+        let (board, circuit) = self.board_to_make(id, despite_problems)?;
+        Ok(allsmith_fabrication_writer::jlcpcb_kinds(board, circuit))
+    }
+
+    /// The files with what the user has to know about them.
     pub fn for_jlcpcb(&self, id: BoardId, despite_problems: bool) -> Result<Contents, SessionError> {
-        let JlcpcbOrder { files, without_number, copper } = self.jlcpcb_order(id, despite_problems)?;
+        let JlcpcbOrder { files, without_number, by_hand, copper } = self.jlcpcb_order(id, despite_problems)?;
         let version = self.board_version(id)?;
         let found = version.finer_than(&|layer| copper.least_on(layer));
         let too_fine = TooFine { total: found.total, worst: found.worst.iter().map(Problem::from).collect() };
         let copper = Some(to_order(&version.state().board, Some(copper)));
-        Ok(Contents { data: Data::Folder(files), without_number, copper, too_fine, ..Contents::default() })
+        Ok(Contents { data: Data::Folder(files), without_number, by_hand, copper, too_fine, ..Contents::default() })
     }
 
     /// The board and its circuit, unless something speaks against making them.

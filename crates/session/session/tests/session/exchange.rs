@@ -8,7 +8,8 @@ use allsmith_doc_model::{
     ViewKind,
 };
 use allsmith_electronics_model::{
-    Board, BoardEdit, BoardOutline, CopperThickness, Length, Point, Track, TrackId, testing::Sample,
+    Board, BoardEdit, BoardOutline, CircuitEdit, CopperThickness, Details, Length, Point, Presence, Track, TrackId,
+    testing::Sample,
 };
 use allsmith_electronics_state::Severity;
 use allsmith_kernel_proto::KernelError;
@@ -141,6 +142,26 @@ impl Order {
         self.rig.session.export(ExportRequest { actor, target, format, path: path.into(), overwrite, despite_problems })
     }
 
+    /// Whether these are in the placement list from now on.
+    fn set_in_placement(&self, references: &[&str], in_placement: bool) {
+        let circuit = Arc::clone(&self.rig.session.snapshot().project.circuits[0]);
+        let named = circuit.components.iter().filter(|component| references.contains(&&*component.reference));
+        let edits = named.map(|component| {
+            let before = component.details();
+            let presence = Presence { in_placement, ..before.presence };
+            CircuitEdit::SetDetails { component: component.id, details: Details { presence, ..before } }
+        });
+        self.rig.user(vec![Command::EditCircuit { circuit: circuit.id, edits: edits.collect() }]).unwrap();
+    }
+
+    /// The parts that JLCPCB can solder, and whether it does.
+    fn choice(&self) -> Vec<(String, bool)> {
+        let before = self.rig.fingerprint();
+        let kinds = self.rig.session.view().jlcpcb_kinds(self.board, true).unwrap();
+        assert_eq!(self.rig.fingerprint(), before, "nothing changes by asking");
+        kinds.into_iter().flat_map(|kind| kind.parts).map(|part| (part.reference, part.is_soldered)).collect()
+    }
+
     fn is_written(&self, folder: &str) -> bool {
         let names = ["gerbers.zip", "bom.csv", "cpl.csv"];
         let found = names.map(|name| self.rig.repository.export(format!("{folder}/{name}")).is_some());
@@ -258,6 +279,38 @@ fn t_session_89_a_turn_that_is_no_angle_is_refused_with_its_component() {
         assert!(refused.message.contains("\"left\""), "{refused}");
     }
     assert!(!order.is_written("order"));
+}
+
+#[test]
+fn t_session_91_parts_that_the_user_solders_are_asked_for_and_named() {
+    let order = Order::new("");
+    let choice = |r1, r2| vec![("R1".to_owned(), r1), ("R2".to_owned(), r2)];
+    assert_eq!(order.choice(), choice(true, true));
+    assert_eq!(order.export("all", false, true).unwrap().by_hand, [""; 0]);
+
+    order.set_in_placement(&["R2"], false);
+    assert_eq!(order.choice(), choice(true, false));
+    let exported = order.export("some", false, true).unwrap();
+    assert_eq!(exported.by_hand, ["R2"]);
+    assert_eq!(exported.without_number, [""; 0], "the user finds R2 elsewhere");
+
+    order.set_in_placement(&["R1"], false);
+    assert_eq!(order.export("none", false, true).unwrap().by_hand, ["R1", "R2"]);
+    assert!(order.is_written("none"), "JLCPCB still makes the board");
+    order.set_in_placement(&["R1", "R2"], true);
+    assert_eq!(order.choice(), choice(true, true));
+}
+
+#[test]
+fn t_session_91_nobody_chooses_parts_of_a_board_that_cannot_be_made() {
+    let order = Order::new("left");
+    let ask = |board, despite_problems| order.rig.session.view().jlcpcb_kinds(board, despite_problems);
+    assert_eq!(code(ask(order.board, false)), ErrorCode::BoardHasProblems);
+    assert_eq!(order.choice().len(), 2, "the user may leave out the one whose turn is no angle");
+    assert_eq!(code(ask(BoardId::new(), true)), ErrorCode::NotFound);
+    let edits = vec![BoardEdit::SetOutline { outline: BoardOutline::None }];
+    order.rig.user(vec![Command::EditBoard { board: order.board, edits }]).unwrap();
+    assert_eq!(code(ask(order.board, true)), ErrorCode::NoOutline);
 }
 
 #[test]

@@ -41,6 +41,7 @@ describe("T-BOARDUI-18 the copper to order with the factory files", () => {
       boxes: [],
       left_out: [],
       without_number: [],
+      by_hand: [],
       copper,
       too_fine: { total: 0, worst: [] },
     };

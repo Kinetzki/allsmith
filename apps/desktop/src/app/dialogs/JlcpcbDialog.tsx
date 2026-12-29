@@ -8,12 +8,14 @@ import { closeQuestion, type Question } from "../shell";
 
 /** So few that they are read before the order (A544). */
 const MOST_SHOWN = 5;
+/** So many parts are named in full for the user to buy (A548). */
+const MOST_NAMED = 20;
 /** In oz/ft². JLCPCB makes no finer tracks in copper that is lighter than this (F112). */
 const FINEST_FROM = 1;
 
 /** Only JLCPCB's own picture shows whether every part lies as it should, so the user has to look at it (A535). */
 export function JlcpcbDialog({ question }: { question: Extract<Question, { type: "files_for_jlcpcb" }> }) {
-  const { path, without_number, copper, too_fine } = question;
+  const { path, without_number, by_hand, copper, too_fine } = question;
   const isOne = without_number.length === 1;
   const sides = copper ? sidesOf(copper) : [];
   return (
@@ -37,6 +39,12 @@ export function JlcpcbDialog({ question }: { question: Extract<Question, { type:
             Choose {isOne ? "its part" : "their parts"} on JLCPCB&apos;s page. Or give {isOne ? "it" : "them"} the field{" "}
             <strong>LCSC Part #</strong> with a number such as C25804, and export again.
           </p>
+        </>
+      )}
+      {by_hand.length > 0 && (
+        <>
+          <h3>You buy and solder yourself</h3>
+          <p>{namesInWords(by_hand, MOST_NAMED)}</p>
         </>
       )}
       <h3>Before you pay</h3>

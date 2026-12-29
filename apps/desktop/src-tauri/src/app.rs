@@ -60,6 +60,7 @@ pub fn build<R: Runtime>(
             queries::query_bill_of_materials,
             queries::query_boxed_components,
             queries::query_interference,
+            queries::query_jlcpcb_kinds,
             queries::query_lifted,
             queries::query_nets,
             queries::query_problem_counts,

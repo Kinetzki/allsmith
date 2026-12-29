@@ -1,20 +1,26 @@
-import type { CopperToOrder, Exported, ExportFormat, ExportTarget } from "../shared/contract";
+import type { CopperToOrder, Exported, ExportFormat, ExportTarget, JlcpcbKind, Project } from "../shared/contract";
+import { compareNames } from "../shared/flat/listing";
 import { copperOf } from "../shared/model/copper";
 import { boxesIn, standInsIn } from "./assemblyBodies";
 import type { FakeSession } from "./fakeSession";
 import { find } from "./lists";
+import { standingOn } from "./standing";
 
 /** What the app writes when the user keeps the name that the dialog proposes, more or less. */
 export function exportedInto(folder: string, session: FakeSession, target: ExportTarget, format: ExportFormat): Exported {
   const { project, loading } = session;
   const model = target.type === "model" ? target.id : undefined;
   const boxes = model?.type === "assembly" ? boxesIn(project, find(project.assemblies, model.id), loading) : [];
+  const kinds = format === "jlcpcb" ? jlcpcbKinds(project, target.id as string) : [];
+  const references = (of: JlcpcbKind[], isSoldered: boolean) =>
+    of.flatMap(({ parts }) => parts.filter(({ is_soldered }) => is_soldered === isSoldered).map(({ reference }) => reference));
   return {
     path: `${folder}\\${nameFor(target, format)}`,
     unknown_heights: boxes.filter(({ is_height_known }) => !is_height_known),
     boxes: standInsIn(boxes),
     left_out: [],
-    without_number: format === "jlcpcb" ? withoutNumber(session, target) : [],
+    without_number: references(kinds.filter(({ number }) => number === null), true).toSorted(compareNames),
+    by_hand: references(kinds, false).toSorted(compareNames),
     copper: format === "jlcpcb" || format === "fabrication" ? copperToOrder(session, target, format) : null,
     too_fine: { total: 0, worst: [] },
   };
@@ -34,9 +40,20 @@ function copperToOrder({ project }: FakeSession, { id }: ExportTarget, format: E
   return { outer: ordered(outer), inner: board.copper_layers > 2 ? ordered(inner) : null };
 }
 
-function withoutNumber({ project }: FakeSession, { id }: ExportTarget): string[] {
-  const circuit = project.circuits.find((one) => one.id === project.boards.find((board) => board.id === id)?.circuit);
-  return (circuit?.components ?? []).filter(({ fields }) => !fields["LCSC Part #"]).map(({ reference }) => reference);
+/** The app also finds the order number in fields with other names. */
+export function jlcpcbKinds(project: Project, board: string): JlcpcbKind[] {
+  const kinds = new Map<string, JlcpcbKind>();
+  const standing = standingOn(project, find(project.boards, board));
+  for (const { name, owner, footprint } of standing.toSorted((a, b) => compareNames(a.owner.reference, b.owner.reference))) {
+    const { reference, value, fitted, presence, fields } = owner;
+    if (!footprint || !fitted || !presence.in_bill || reference === "" || reference.includes("**")) continue;
+    const number = fields?.["LCSC Part #"] ?? null;
+    const key = JSON.stringify([value, footprint.name, number]);
+    const kind = kinds.get(key) ?? { value, package: footprint.name, number, parts: [] };
+    kind.parts.push({ item: name, reference, is_soldered: presence.in_placement });
+    kinds.set(key, kind);
+  }
+  return [...kinds.values()];
 }
 
 function nameFor({ type }: ExportTarget, format: ExportFormat): string {

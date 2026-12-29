@@ -476,8 +476,10 @@ dependencies = [
  "flate2",
  "gerber_parser",
  "i_overlay",
+ "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "ts-rs",
  "zip",
 ]
 

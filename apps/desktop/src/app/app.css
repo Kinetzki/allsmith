@@ -329,6 +329,36 @@
   color: var(--danger);
 }
 
+/* The whole of a line can be clicked, and all lines share their columns. */
+.ap-kinds {
+  display: grid;
+  grid-template-columns: repeat(4, auto) 1fr;
+  column-gap: var(--gap-3);
+  max-height: min(420px, 50vh);
+  overflow: auto;
+  background: var(--surface-input);
+}
+
+.ap-kinds li,
+.ap-kinds .ui-checkbox {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+.ap-kinds li:hover {
+  background: var(--surface-hover);
+}
+
+.ap-kinds .ui-checkbox {
+  gap: 0 var(--gap-3);
+  padding: 0 var(--gap-2);
+}
+
+.ap-kinds span:last-child {
+  white-space: nowrap;
+}
+
 .ap-broken {
   display: grid;
   align-content: center;

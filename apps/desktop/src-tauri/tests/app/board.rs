@@ -84,6 +84,18 @@ fn the_nets_of_several_things_come_in_their_order() {
 }
 
 #[test]
+fn the_window_learns_what_jlcpcb_can_solder() {
+    let layout = Layout::new();
+    let window = &layout.rig.window;
+    let ask = |despite_problems: bool| json!({ "board": layout.board, "despiteProblems": despite_problems });
+    let kinds = window.call("query_jlcpcb_kinds", ask(true));
+    let part = json!({ "item": layout.r2, "reference": "R2", "is_soldered": true });
+    assert_eq!((kinds.as_array().unwrap().len(), &kinds[0]["parts"][1]), (1, &part), "{kinds}");
+    let refused = window.refusal("query_jlcpcb_kinds", ask(false));
+    assert_eq!(refused["code"], "BOARD_HAS_PROBLEMS", "two pins of the circuit are open");
+}
+
+#[test]
 fn the_track_tool_answers_the_window() {
     let layout = Layout::new();
     let ask = |start: Value, pointer: Value| {

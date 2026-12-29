@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
 
 interface DialogProps {
   title: string;
@@ -25,6 +25,14 @@ export function Dialog({ title, children, actions, onCancel, width }: DialogProp
     element.showModal();
     focusDefault();
   };
+  const isNew = useRef(true);
+  // A double click can begin on what was there before. Its second half is not meant for this dialog.
+  const dropRestOfDoubleClick = (event: MouseEvent) => {
+    if (event.detail < 2) isNew.current = false;
+    if (!isNew.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
   // The browser gives the focus back only as long as the dialog is still in the document when it closes.
   useLayoutEffect(() => {
     show();
@@ -40,6 +48,7 @@ export function Dialog({ title, children, actions, onCancel, width }: DialogProp
       ref={dialog}
       className={width ? `ui-dialog ui-dialog-${width}` : "ui-dialog"}
       aria-labelledby={titleId}
+      onClickCapture={dropRestOfDoubleClick}
       onCancel={(event) => {
         event.preventDefault();
         onCancel?.();

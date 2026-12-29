@@ -26,6 +26,12 @@ async function openBoard(ofBoard: Problem[] = []): Promise<FakeBackend> {
   return fake;
 }
 
+/** Goes on with the list of parts as it is. */
+async function exportAll(): Promise<void> {
+  await choose(EXPORT);
+  await answer("Export…");
+}
+
 const ONE_OUNCE: CopperToOrder = { outer: { thickness: 0.035, ounces: 1 }, inner: null };
 
 function finishWith(fake: FakeBackend, content: Partial<Exported>): void {
@@ -35,6 +41,7 @@ function finishWith(fake: FakeBackend, content: Partial<Exported>): void {
     boxes: [],
     left_out: [],
     without_number: [],
+    by_hand: [],
     copper: ONE_OUNCE,
     too_fine: { total: 0, worst: [] },
     ...content,
@@ -59,7 +66,7 @@ describe("T-BOARDUI-09 exporting for JLCPCB", () => {
   it("T-BOARDUI-09 says where the files are, what has no order number, and what to check", async () => {
     const fake = await openBoard();
     finishWith(fake, { without_number: ["C7", "R1", "R2", "R10"] });
-    await choose(EXPORT);
+    await exportAll();
     expect(exported(fake)).toEqual([ASKED]);
     expect(title()).toBe("The files for JLCPCB are ready");
     expect(headings()).toEqual(["Copper", "Without an order number: C7, R1 and 2 more", "Before you pay"]);
@@ -75,7 +82,7 @@ describe("T-BOARDUI-09 exporting for JLCPCB", () => {
   it("T-BOARDUI-09 speaks of one component as of one", async () => {
     const fake = await openBoard();
     finishWith(fake, { without_number: ["U1"] });
-    await choose(EXPORT);
+    await exportAll();
     expect(headings()[1]).toBe("Without an order number: U1");
     expect(dialog().textContent).toContain("Choose its part on JLCPCB's page. Or give it the field");
   });
@@ -83,7 +90,7 @@ describe("T-BOARDUI-09 exporting for JLCPCB", () => {
   it("T-BOARDUI-09 says nothing of order numbers when all are there", async () => {
     const fake = await openBoard();
     finishWith(fake, {});
-    await choose(EXPORT);
+    await exportAll();
     expect(headings()).toEqual(["Copper", "Before you pay"]);
     expect(dialog().textContent).not.toContain("LCSC");
   });
@@ -93,7 +100,8 @@ describe("T-BOARDUI-09 exporting for JLCPCB", () => {
     await choose(EXPORT);
     expect(title()).toBe("This board has 1 error");
     await answer("Export anyway");
-    expect(exported(fake)).toEqual([ASKED, ANYWAY]);
+    await answer("Export…");
+    expect(exported(fake)).toEqual([ANYWAY]);
     expect(title()).toBe("The files for JLCPCB are ready");
   });
 
@@ -102,11 +110,12 @@ describe("T-BOARDUI-09 exporting for JLCPCB", () => {
     await choose(EXPORT);
     fake.refuse("exchange_export", { code: "FILE_EXISTS", message: `${FOLDER} exists already` });
     await answer("Export anyway");
+    await answer("Export…");
     expect(title()).toBe("The files for JLCPCB are not saved yet");
     expect(within(dialog()).getByRole("alert").textContent).toBe(`${FOLDER} exists already.`);
     fake.off("exchange_export");
     await answer("Choose another folder…");
-    expect(exported(fake)).toEqual([ASKED, ANYWAY, ANYWAY]);
+    expect(exported(fake)).toEqual([ANYWAY, ANYWAY]);
     expect(title()).toBe("The files for JLCPCB are ready");
   });
 
@@ -114,7 +123,7 @@ describe("T-BOARDUI-09 exporting for JLCPCB", () => {
     const fake = await openBoard();
     const message = 'U1 has the JLCPCB turn "left", which is not an angle in degrees';
     fake.refuse("exchange_export", { code: "INVALID_ARGS", message, details: { reference: "U1" } });
-    await choose(EXPORT);
+    await exportAll();
     expect(question()).toBeNull();
     expect(text("alert")).toContain(`${message}.`);
   });
@@ -123,9 +132,35 @@ describe("T-BOARDUI-09 exporting for JLCPCB", () => {
     const fake = await openBoard();
     fake.on("exchange_export", () => null);
     const before = [text("status"), text("alert")];
-    await choose(EXPORT);
+    await exportAll();
     expect(question()).toBeNull();
     expect([text("status"), text("alert")]).toEqual(before);
+  });
+});
+
+describe("T-BOARDUI-20 the parts that the user solders", () => {
+  const names = (amount: number) => Array.from({ length: amount }, (_, index) => `R${index + 1}`);
+
+  it.each<[string, string[], string | null]>([
+    ["none", [], null],
+    ["one", ["C24"], "C24"],
+    ["three", ["C24", "J1", "J2"], "C24, J1 and J2"],
+    ["20", names(20), `${names(19).join(", ")} and R20`],
+    ["21", names(21), `${names(19).join(", ")} and 2 more`],
+  ])("T-BOARDUI-20 are named for the user to buy: %s", async (_, by_hand, said) => {
+    finishWith(await openBoard(), { by_hand });
+    await exportAll();
+    const heading = within(dialog()).queryByRole("heading", { name: "You buy and solder yourself" });
+    expect(heading?.nextElementSibling?.textContent ?? null).toBe(said);
+  });
+
+  it("T-BOARDUI-20 are not asked for again with another folder", async () => {
+    const fake = await openBoard();
+    fake.refuse("exchange_export", { code: "FILE_EXISTS", message: `${FOLDER} exists already` });
+    await exportAll();
+    fake.off("exchange_export");
+    await answer("Choose another folder…");
+    expect(title()).toBe("The files for JLCPCB are ready");
   });
 });
 
@@ -137,7 +172,7 @@ describe("T-BOARDUI-18 the copper of a board for JLCPCB", () => {
 
   async function exportWith(content: Partial<Exported>): Promise<void> {
     finishWith(await openBoard(), content);
-    await choose(EXPORT);
+    await exportAll();
   }
 
   const outer = { thickness: 0.035, ounces: 1 };

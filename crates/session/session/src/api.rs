@@ -357,6 +357,8 @@ pub struct Exported {
     pub left_out: Vec<LeftOut>,
     /// References of the components whose part has to be chosen at JLCPCB, because they have no order number.
     pub without_number: Vec<String>,
+    /// Of the parts in files for JLCPCB that the user buys and solders, because they are not in the placement list.
+    pub by_hand: Vec<String>,
     /// Of a board in files for a manufacturer.
     pub copper: Option<CopperToOrder>,
     /// On a board in files for JLCPCB.

@@ -17,5 +17,5 @@ mod placements;
 mod references;
 mod zip;
 
-pub use jlcpcb::{JlcpcbCopper, JlcpcbOrder, Weight, jlcpcb};
+pub use jlcpcb::{JlcpcbCopper, JlcpcbKind, JlcpcbOrder, JlcpcbPart, Weight, jlcpcb, jlcpcb_kinds};
 pub use package::{FabricationError, package};

@@ -38,6 +38,7 @@ pub(crate) struct Contents {
     pub boxes: Vec<BoxedComponent>,
     pub left_out: Vec<LeftOut>,
     pub without_number: Vec<String>,
+    pub by_hand: Vec<String>,
     pub copper: Option<CopperToOrder>,
     pub too_fine: TooFine,
 }
@@ -81,13 +82,13 @@ impl Session {
             }
         };
         self.admission().check(actor)?;
-        let Contents { data, unknown_heights, boxes, left_out, without_number, copper, too_fine } = contents;
+        let Contents { data, unknown_heights, boxes, left_out, without_number, by_hand, copper, too_fine } = contents;
         let path = match data {
             Data::File(bytes) => self.repository.write_export(&path, &bytes, overwrite, scope(actor)),
             Data::Folder(files) => self.repository.write_export_folder(&path, &files, overwrite, scope(actor)),
         };
         let path = path.map_err(while_writing)?;
-        Ok(Exported { path, unknown_heights, boxes, left_out, without_number, copper, too_fine })
+        Ok(Exported { path, unknown_heights, boxes, left_out, without_number, by_hand, copper, too_fine })
     }
 
     /// Numbers that a circuit has led to, as CSV.

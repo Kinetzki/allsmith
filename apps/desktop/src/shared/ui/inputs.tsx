@@ -1,4 +1,4 @@
-import { memo, useId, useState } from "react";
+import { memo, type ReactNode, useId, useState } from "react";
 
 import type { DisplayUnits } from "../contract";
 import { formatAngle, parseAngle } from "../units/angle";
@@ -230,12 +230,14 @@ export function Select<T extends string>({ label, value, onChange, error, hint, 
 
 const isFirst = <T,>(item: T, index: number, items: T[]): boolean => items.indexOf(item) === index;
 
-interface CheckboxProps extends Pick<InputProps<boolean>, "label" | "onChange"> {
+interface CheckboxProps extends Pick<InputProps<boolean>, "onChange"> {
+  label: ReactNode;
   /** Nothing when several things differ in it. */
   value: boolean | undefined;
+  disabled?: boolean;
 }
 
-export function Checkbox({ label, value, onChange }: CheckboxProps) {
+export function Checkbox({ label, value, disabled, onChange }: CheckboxProps) {
   return (
     <label className="ui-checkbox">
       <input
@@ -244,6 +246,7 @@ export function Checkbox({ label, value, onChange }: CheckboxProps) {
           if (input) input.indeterminate = value === undefined;
         }}
         checked={value ?? false}
+        disabled={disabled}
         onChange={(event) => onChange(event.currentTarget.checked)}
       />
       {label}

@@ -8,6 +8,7 @@ mod holes;
 mod hostile;
 mod jlcpcb;
 mod jlcpcb_copper;
+mod jlcpcb_kinds;
 mod job;
 mod layers;
 mod lists;

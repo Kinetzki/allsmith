@@ -7,7 +7,7 @@ export type Stand = Pick<Placement, "at" | "angle" | "side">;
 /** Something with a footprint and a place on a board, by the name it has in the picture. */
 export interface Standing {
   name: string;
-  owner: { reference: string; fitted: boolean; presence: Component["presence"] };
+  owner: Pick<Component, "reference" | "value" | "fitted" | "presence"> & { fields?: Component["fields"] };
   stand: Stand;
   /** Missing when the project has lost it. */
   footprint: Footprint | undefined;

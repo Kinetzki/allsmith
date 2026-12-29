@@ -6,7 +6,7 @@ use allsmith_doc_model::{AssemblyId, BoardId, Member};
 use allsmith_electronics_model::NetName;
 use allsmith_kernel_proto::Topology;
 use allsmith_session::{
-    BomRow, BoxedComponent, CheckedItem, InterferenceReport, Lifted, ProblemCounts, Problems, SceneRequest,
+    BomRow, BoxedComponent, CheckedItem, InterferenceReport, JlcpcbKind, Lifted, ProblemCounts, Problems, SceneRequest,
     SessionError, TrackPreview, TrackRequest,
 };
 use serde::Serialize;
@@ -64,6 +64,17 @@ pub async fn query_bill_of_materials(
 ) -> Result<Vec<BomRow>, SessionError> {
     let session = desktop.projects.session()?;
     background::run(move || session.view().bill_of_materials(assembly)).await
+}
+
+/// What JLCPCB can solder on a board. One with errors is refused, unless the user wants its files `despite_problems`.
+#[tauri::command]
+pub async fn query_jlcpcb_kinds(
+    desktop: State<'_, Arc<Desktop>>,
+    board: BoardId,
+    despite_problems: bool,
+) -> Result<Vec<JlcpcbKind>, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || session.view().jlcpcb_kinds(board, despite_problems)).await
 }
 
 /// The nets of what a scene shows under these names, in their order. Null for what belongs to none.

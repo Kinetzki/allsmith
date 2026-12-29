@@ -26,7 +26,7 @@ import type {
 import { isPort, portStatus } from "./agentPort";
 import { boxesOf, interferenceIn } from "./assemblyBodies";
 import { applyCommand } from "./commands";
-import { exportedInto } from "./exporting";
+import { exportedInto, jlcpcbKinds } from "./exporting";
 import { FakeSession } from "./fakeSession";
 import { find } from "./lists";
 import { billOf, topologyOf } from "./members";
@@ -277,6 +277,11 @@ export class FakeBackend extends FakeSession {
         return { revision: this.revision, topology: { bodies: topologyOf(this.project, args.of as Member, this.loading) } };
       case "query_interference":
         return interferenceIn(this.project, find(assemblies, args.assembly as string), this.loading);
+      case "query_jlcpcb_kinds": {
+        const { board, despiteProblems } = args as { board: string; despiteProblems: boolean };
+        this.checkCanBeMade({ type: "board", id: board }, despiteProblems);
+        return jlcpcbKinds(this.project, board);
+      }
       case "query_boxed_components":
         return boxesOf(this.project, args.model as ShownModel, this.loading);
       case "query_bill_of_materials":

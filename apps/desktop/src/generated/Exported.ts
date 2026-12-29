@@ -22,6 +22,10 @@ left_out: Array<LeftOut>,
  */
 without_number: Array<string>, 
 /**
+ * Of the parts in files for JLCPCB that the user buys and solders, because they are not in the placement list.
+ */
+by_hand: Array<string>, 
+/**
  * Of a board in files for a manufacturer.
  */
 copper: CopperToOrder | null, 

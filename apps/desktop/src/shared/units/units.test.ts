@@ -77,6 +77,13 @@ describe("names", () => {
   ])("says %j in words", (names, words) => {
     expect(namesInWords(names)).toBe(words);
   });
+
+  it.each([
+    [["U3", "C7", "R1", "R2", "R3"], "U3, C7, R1, R2 and R3"],
+    [["U3", "C7", "R1", "R2", "R3", "R4"], "U3, C7, R1, R2 and 2 more"],
+  ])("names up to five of %j when there is room for them", (names, words) => {
+    expect(namesInWords(names, 5)).toBe(words);
+  });
 });
 
 describe("angles", () => {

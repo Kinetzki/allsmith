@@ -26,6 +26,7 @@ import type {
   GivenModel,
   ImportedParts,
   InterferenceReport,
+  JlcpcbKind,
   JobId,
   LibraryItem,
   LibraryRef,
@@ -140,6 +141,11 @@ export const backend = {
     /** The components on a board, or on those of an assembly, that a box stands in for, because their 3D shapes are missing. */
     boxedComponents: (model: ShownModel) => call<BoxedComponent[]>("query_boxed_components", { model }),
     billOfMaterials: (assembly: AssemblyId) => call<BomRow[]>("query_bill_of_materials", { assembly }),
+    /**
+     * What JLCPCB can solder on a board. One with errors is refused, unless its files are wanted `despiteProblems`.
+     */
+    jlcpcbKinds: (board: BoardId, despiteProblems: boolean) =>
+      call<JlcpcbKind[]>("query_jlcpcb_kinds", { board, despiteProblems }),
     /** For every circuit and board of the project. */
     problemCounts: () => call<ProblemCounts[]>("query_problem_counts"),
     problems: (item: CheckedItem) => call<Problems>("query_problems", { item }),

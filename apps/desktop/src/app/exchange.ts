@@ -142,18 +142,28 @@ function informToOrder({ path, copper }: Exported): void {
   inform(`Exported to ${path}. Order the board with ${toOrder}.`);
 }
 
-/** The same for JLCPCB, which solders the parts as well. */
+/** The same for JLCPCB, which solders the parts as well. The user chooses first which ones (D125). */
 export const exportForJlcpcb = (board: BoardId, despiteProblems = false): Promise<void> =>
   attempt(() =>
     askAboutErrors(board, () => exportForJlcpcb(board, true), async () => {
+      const kinds = await backend.query.jlcpcbKinds(board, despiteProblems);
+      const goOn = () => writeForJlcpcb(board, despiteProblems);
+      if (kinds.length === 0) return goOn();
+      ask({ type: "parts_for_jlcpcb", board, kinds, goOn });
+    }),
+  );
+
+const writeForJlcpcb = (board: BoardId, despiteProblems: boolean): Promise<void> =>
+  attempt(() =>
+    askAboutErrors(board, () => writeForJlcpcb(board, true), async () => {
       const exported = await exportFolder(
         "The files for JLCPCB are not saved yet",
-        () => exportForJlcpcb(board, despiteProblems),
+        () => writeForJlcpcb(board, despiteProblems),
         () => backend.exchange.exportTo({ type: "board", id: board }, "jlcpcb", despiteProblems),
       );
       if (!exported) return;
-      const { path, without_number, copper, too_fine } = exported;
-      ask({ type: "files_for_jlcpcb", path, without_number, copper, too_fine });
+      const { path, without_number, by_hand, copper, too_fine } = exported;
+      ask({ type: "files_for_jlcpcb", path, without_number, by_hand, copper, too_fine });
     }),
   );
 

@@ -11,7 +11,8 @@ use allsmith_part_library::PartSource;
 
 use super::ProjectView;
 use crate::{
-    ElectronicParts, PartPicture, ProjectPart, SceneRequest, SessionError, model::not_found, own_library::component_of,
+    ElectronicParts, JlcpcbKind, PartPicture, ProjectPart, SceneRequest, SessionError, model::not_found,
+    own_library::component_of,
 };
 
 impl<'a> ProjectView<'a> {
@@ -38,6 +39,12 @@ impl<'a> ProjectView<'a> {
     /// The same for the files for JLCPCB, which a component can keep back, too (A534).
     pub fn check_files_for_jlcpcb(&self, board: BoardId, despite_problems: bool) -> Result<(), SessionError> {
         self.model().jlcpcb_order(board, despite_problems).map(drop)
+    }
+
+    /// What JLCPCB can solder, for the user to choose from (D125). A board that cannot be made is refused as in an
+    /// export, so that nobody chooses in vain.
+    pub fn jlcpcb_kinds(&self, board: BoardId, despite_problems: bool) -> Result<Vec<JlcpcbKind>, SessionError> {
+        self.model().jlcpcb_kinds(board, despite_problems)
     }
 
     /// Of the library and of the project itself.

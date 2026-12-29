@@ -44,6 +44,7 @@ mod writer;
 pub use allsmith_circuit_drafter::{
     CircuitStep, ComponentChange, ItemName, NewComponent, NewLabel, NewSupply, NewText, PinName,
 };
+pub use allsmith_fabrication_writer::{JlcpcbKind, JlcpcbPart};
 pub use allsmith_flat_view::BoardView;
 pub use allsmith_part_library::{LibraryError, PartSource};
 pub use allsmith_track_tool::{Bend, TrackRequest};

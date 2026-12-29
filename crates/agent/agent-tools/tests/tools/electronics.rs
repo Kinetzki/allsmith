@@ -241,6 +241,32 @@ fn t_tools_78_an_export_for_jlcpcb_names_the_components_without_an_order_number(
 }
 
 #[test]
+fn t_tools_80_an_export_for_jlcpcb_names_the_parts_that_the_user_solders() {
+    let bench = Bench::new();
+    let TwoResistors { circuit, board } = two_resistors(&bench);
+    let edits = json!([place("R1", [10.0, 15.0]), place("R2", [20.0, 15.0])]);
+    bench.change("edit_board", json!({ "board": board, "edits": edits }));
+    let set = |reference: &str, what: &str, value: bool| {
+        let edit = json!({ "type": "change_component", "component": reference, what: value });
+        bench.change("edit_circuit", json!({ "circuit": circuit, "edits": [edit] }));
+    };
+    let by_hand = |path: &str| {
+        let item = json!({ "type": "board", "id": board });
+        let arguments = json!({ "item": item, "format": "jlcpcb", "path": path, "despite_problems": true });
+        bench.call("export_file", arguments).unwrap().get("by_hand").cloned()
+    };
+    assert_eq!(by_hand("all"), None);
+    set("R2", "in_placement", false);
+    assert_eq!(by_hand("one"), Some(json!({ "total": 1, "first": ["R2"] })));
+    set("R1", "in_placement", false);
+    assert_eq!(by_hand("both"), Some(json!({ "total": 2, "first": ["R1", "R2"] })));
+    set("R1", "fitted", false);
+    assert_eq!(by_hand("nobody solders the other"), Some(json!({ "total": 1, "first": ["R2"] })));
+    set("R2", "in_placement", true);
+    assert_eq!(by_hand("back again"), None);
+}
+
+#[test]
 fn placing_again_keeps_what_is_left_out() {
     let bench = Bench::new();
     let TwoResistors { board, .. } = two_resistors(&bench);

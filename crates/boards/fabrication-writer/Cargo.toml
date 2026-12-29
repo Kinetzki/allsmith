@@ -16,8 +16,10 @@ allsmith-electronics-state.workspace = true
 crc32fast = "1.5"
 flate2 = "1.1"
 i_overlay = "9.4"
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+ts-rs.workspace = true
 
 [dev-dependencies]
 allsmith-electronics-model = { workspace = true, features = ["testing"] }

@@ -217,20 +217,20 @@ export const apply = (commands: Command[], label?: string, onAccepted?: Accepted
 const MOST_ATTEMPTS = 10;
 
 /**
- * Sends a command that is made from the project as all changes before have left it. If somebody else has changed it by
- * the time the command arrives, such as an agent whose script had to end first, the command is made once more. What it
- * replaces as a whole would otherwise take their work back. Without a command nothing is sent.
+ * Sends a command, or several as one step, made from the project as all changes before have left it. If somebody else
+ * has changed it by the time they arrive, such as an agent whose script had to end first, they are made once more. What
+ * they replace as a whole would otherwise take that work back. Without a command nothing is sent.
  */
-export const applyToLatest = (make: () => Command | undefined, label: string): Promise<void> =>
+export const applyToLatest = (make: () => Command | Command[] | undefined, label: string): Promise<void> =>
   userChange(() =>
     inTurn(async () => {
       for (let attempt = 1; ; attempt += 1) {
         await refresh();
         const madeFrom = session.get().snapshot?.revision;
-        const command = make();
-        if (!command) return;
+        const commands = [make() ?? []].flat();
+        if (commands.length === 0) return;
         try {
-          return void (await backend.change.apply([command], label, madeFrom));
+          return void (await backend.change.apply(commands, label, madeFrom));
         } catch (cause) {
           if (toFailure(cause).code !== "STALE_REVISION" || attempt === MOST_ATTEMPTS) throw cause;
         }

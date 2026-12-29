@@ -36,6 +36,16 @@ it.each([
   expect(document.activeElement).toBe(opener);
 });
 
+it("a double click that has opened a dialog presses nothing in it", () => {
+  render(<Asking />);
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }), { detail: 1 });
+  const close = screen.getByRole("button", { name: "Close" });
+  fireEvent.click(close, { detail: 2 });
+  expect(screen.getByRole<HTMLDialogElement>("dialog").open).toBe(true);
+  fireEvent.click(close, { detail: 1 });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 it("a dialog stays open after Escape when whoever asks wants an answer", () => {
   const onCancel = vi.fn();
   render(<Asking onCancel={onCancel} />);

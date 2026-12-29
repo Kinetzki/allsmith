@@ -1,5 +1,14 @@
 import type { KicadRemarks } from "../features/panels";
-import type { AgentStatus, BoardId, Exported, ExportTarget, LeftOut, Problem, Settings } from "../shared/contract";
+import type {
+  AgentStatus,
+  BoardId,
+  Exported,
+  ExportTarget,
+  JlcpcbKind,
+  LeftOut,
+  Problem,
+  Settings,
+} from "../shared/contract";
 import { type Failure, toFailure } from "../shared/ipc/failure";
 import { createStore, useStore } from "../shared/state/store";
 
@@ -22,7 +31,9 @@ export type Question =
   | { type: "folder_refused"; title: string; failure: Failure; retry(): Promise<void> }
   /** Files to make the board were refused. `problems` are the first of all errors of the board and its circuit. */
   | { type: "board_problems"; board: BoardId; total: number; problems: Problem[]; exportAnyway(): Promise<void> }
-  | ({ type: "files_for_jlcpcb" } & Pick<Exported, "path" | "without_number" | "copper" | "too_fine">)
+  /** Which parts JLCPCB solders. `goOn` writes the files. */
+  | { type: "parts_for_jlcpcb"; board: BoardId; kinds: JlcpcbKind[]; goOn(): Promise<void> }
+  | ({ type: "files_for_jlcpcb" } & Pick<Exported, "path" | "without_number" | "by_hand" | "copper" | "too_fine">)
   | { type: "settings" };
 
 /** What KiCad has files for, too. */

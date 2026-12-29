@@ -49,29 +49,30 @@ Example: import_kicad {base_revision, path: \"vendor/blinker/blinker.kicad_pro\"
 
 const EXPORT_FILE: &str = "\
 Writes a file inside the project folder and returns its `path`. Formats: step and stl for a part or assembly, pdf for \
-a drawing or circuit, dxf for a drawing, fabrication for a board: one zip file with all that a manufacturer needs. The \
-file name has to end in .step or .stp, .stl, .pdf, .dxf, .zip or .csv to match. An existing file is only replaced with \
+a drawing or circuit, dxf for a drawing, fabrication for a board: one zip file with all a manufacturer needs. The file \
+name must end in .step or .stp, .stl, .pdf, .dxf, .zip or .csv to match. An existing file is only replaced with \
 `overwrite` true. This does not save the project.
 
-Format csv writes the numbers of a simulation, whose `job` is the id of the item: a line for each point that was \
-calculated and a column for each curve. `curves` picks some of them, or a part.
+Format csv writes the numbers of a simulation, whose `job` is the id of the item: a line per calculated point, a \
+column per curve. `curves` picks some of them, or a part.
 
-Format kicad writes a circuit and its board, whichever of them you name, as a project of KiCad 10. `path` names its new \
-folder and files. `left_out` lists what KiCad has no place for. A folder with files that allsmith did not write is \
-never replaced.
+Format kicad writes a circuit and its board, whichever you name, as a project of KiCad 10. `path` names its new folder \
+and files. `left_out` lists what KiCad has no place for. A folder with files that allsmith did not write is never \
+replaced.
 
-Format jlcpcb writes a board for JLCPCB, which also solders the parts. `path` names its new folder, with gerbers.zip \
-for the board, bom.csv with the parts to buy and cpl.csv with their places. The user uploads them. Give components \
-JLCPCB's order number in the field `LCSC Part #`, such as C25804. `without_number` lists those without one. Some parts \
-may still be turned: tell the user to check in JLCPCB's preview, before paying, that each lies on its pads, with pin 1 \
-and plus at their marks. The field `JLCPCB turn` corrects a component: 0, 90, 180 or 270 degrees counterclockwise, \
-instead of 270 for most chips, 180 for most SOT packages and 0 for the rest.
+Format jlcpcb writes a board for JLCPCB, which also solders the parts. `path` names its new folder. The user uploads \
+gerbers.zip for the board, bom.csv with the parts to buy, cpl.csv with their places. Parts with `in_placement` false \
+(edit_circuit) are in neither list: the user buys and solders them, see `by_hand`. Put JLCPCB's order number, such as \
+C25804, in the field `LCSC Part #`. `without_number` lists components without one. Tell the user to check in JLCPCB's \
+preview, before paying, that each part lies on its pads, with pin 1 and plus at their marks. The field `JLCPCB turn` \
+corrects one: 0, 90, 180 or 270 degrees counterclockwise, instead of 270 for most chips, 180 for most SOT packages, \
+else 0.
 
 Tell the user which copper to order: `outer_copper` and `inner_copper` in mm, at JLCPCB in `ounces`, null if it has \
 none as thick. `too_fine` lists what JLCPCB cannot make in it.
 
-BOARD_HAS_PROBLEMS: a board or its schematic with errors gives no files for making it. Correct them, get_problems \
-lists all. Set `despite_problems` only when the user wants the files anyway.
+BOARD_HAS_PROBLEMS: a board or schematic with errors gives no files for making it. Correct them (get_problems). Set \
+`despite_problems` only when the user wants the files anyway.
 
 Example: export_file {item: {type: \"part\", id: \"<uuid>\"}, format: \"step\", path: \"exports/bracket.step\"}";
 
@@ -226,6 +227,9 @@ fn export_file(tools: &AgentTools, arguments: ExportFile) -> Outcome<ToolOutput>
     }
     if !written.without_number.is_empty() {
         value["without_number"] = pages::first_of(&written.without_number)?;
+    }
+    if !written.by_hand.is_empty() {
+        value["by_hand"] = pages::first_of(&written.by_hand)?;
     }
     if let Some(CopperToOrder { outer, inner }) = written.copper {
         value["outer_copper"] = json!(outer.thickness);

@@ -97,6 +97,8 @@ export type { InstanceId } from "../generated/InstanceId";
 export type { Interference } from "../generated/Interference";
 export type { InterferenceReport } from "../generated/InterferenceReport";
 export type { Islands } from "../generated/Islands";
+export type { JlcpcbKind } from "../generated/JlcpcbKind";
+export type { JlcpcbPart } from "../generated/JlcpcbPart";
 export type { JobId } from "../generated/JobId";
 export type { Joint } from "../generated/Joint";
 export type { JointFrame } from "../generated/JointFrame";

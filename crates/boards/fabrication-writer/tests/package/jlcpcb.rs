@@ -14,14 +14,15 @@ use crate::{
     reader::Package,
 };
 
-struct Order {
+pub struct Order {
     gerbers: Package,
-    to_buy: Vec<String>,
-    places: Vec<String>,
+    pub to_buy: Vec<String>,
+    pub places: Vec<String>,
     without_number: Vec<String>,
+    pub by_hand: Vec<String>,
 }
 
-fn order(bench: &Bench, sample: Option<&Sample>) -> Result<Order, FabricationError> {
+pub fn order(bench: &Bench, sample: Option<&Sample>) -> Result<Order, FabricationError> {
     let order = jlcpcb(&bench.state(), sample.map(circuit_of).as_ref())?;
     let names: Vec<_> = order.files.keys().collect();
     assert_eq!(names, ["bom.csv", "cpl.csv", "gerbers.zip"]);
@@ -35,6 +36,7 @@ fn order(bench: &Bench, sample: Option<&Sample>) -> Result<Order, FabricationErr
         to_buy: rows("bom.csv"),
         places: rows("cpl.csv"),
         without_number: order.without_number,
+        by_hand: order.by_hand,
     })
 }
 
@@ -45,7 +47,7 @@ fn place(bench: &Bench) -> [f64; 2] {
     [cells[1], cells[2]].map(|cell| cell.parse().unwrap())
 }
 
-fn with_fields(sample: &mut Sample, index: usize, value: &str, fields: &[(&str, &str)]) {
+pub fn with_fields(sample: &mut Sample, index: usize, value: &str, fields: &[(&str, &str)]) {
     let component = Arc::make_mut(&mut sample.circuit.components[index]);
     component.value = value.into();
     component.fields = fields.iter().map(|(name, text)| ((*name).to_owned(), (*text).to_owned())).collect();

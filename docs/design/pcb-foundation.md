@@ -8,11 +8,11 @@ Numbers continue those of release 1 (R15, Q6, D34, A115, F9, S29, B12, P4), so e
 
 **What was built:** schematics and circuit boards in the same project, the same app and the same agent access as parts, from the circuit idea to the files a manufacturer needs. The board can be put into its case, and KiCad projects can be opened and saved.
 
-**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), four (B30 to B33) close the gaps that were left after building (D57), B34 lets programs reach the running app at an address (D58), B35 gives each mode a tab (D59), B36 splits the view (D60), and B37 moves the lists of layers, components and views to the left panel (D59). B38 to B41 let agents see and control what they could not reach before (D61, D62). B81 adds an export for JLCPCB (D121), and B82 says how thick the copper of a board is (D122).
+**Order:** four throwaway prototypes (P4 to P7), then 13 slices (B12 to B24). After a thin first slice come KiCad boards in the case (D54). Five more slices (B25 to B29) then make the structure easier to keep up (D56), four (B30 to B33) close the gaps that were left after building (D57), B34 lets programs reach the running app at an address (D58), B35 gives each mode a tab (D59), B36 splits the view (D60), and B37 moves the lists of layers, components and views to the left panel (D59). B38 to B41 let agents see and control what they could not reach before (D61, D62). B81 adds an export for JLCPCB (D121), B82 says how thick the copper of a board is (D122), and B84 lets the user choose which parts JLCPCB solders (D125).
 
-**Decided:** D34 to D54 in three rounds of questions, D55 to D63 and D121 to D124 after building (section 7).
+**Decided:** D34 to D54 in three rounds of questions, D55 to D63 and D121 to D125 after building (section 7).
 
-**Accepted defaults:** A115 to A279, A531 to A535 and A539 to A544, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A115 to A279, A531 to A535 and A539 to A549, listed in the [details](pcb-foundation.components.md#accepted-defaults). These weigh most:
 
 - A118: a change that would join two named nets is refused until it says which name stays.
 - A125: new boards have 2 or 4 copper layers. KiCad boards with up to 32 layers open, too.
@@ -101,6 +101,7 @@ Rules of release 1 that hold for the new documents too, and that the tests cite:
 | F112 | JLCPCB sells boards by the weight of the finished copper ([copper weight](https://jlcpcb.com/help/article/jlcpcb-copper-weight), [capabilities](https://jlcpcb.com/capabilities/pcb-capabilities), read on 2026-12-30): outside 1, 2, 2.5, 3.5 or 4.5 oz with two layers and 1 or 2 oz with more, inside 0.5 (the usual one), 1 or 2 oz. 1 oz is 35 µm. The thicker the copper, the wider its finest tracks and gaps: up to 1 oz 0.10 mm with two layers and 0.09 mm (3.5 mil, so 0.0889 mm counts) with more, then 0.16, 0.20, 0.25 and 0.30 mm. For 2 oz with more than two layers one page says 0.15 and the other 0.16 mm. Two exceptions with more than two layers: 0.10 mm between a track and a pad, except at a BGA, and tracks of 3 mil between the pads of a BGA. Neither page says that JLCPCB takes the weight from a file | It is chosen on the order page, so the user has to be told (D123, A543) |
 | F113 | A [Gerber job file](https://www.ucamco.com/en/gerber/downloads) (revision 2020.08) says what pictures cannot: size, number of layers, thickness, and all layers from front to back with the thickness of each. What it leaves out is undefined, there are no defaults. KiCad writes one with every export | A542 |
 | F114 | KiCad keeps the thickness of each layer in the "stackup" of a board. For a board without one it assumes 35 µm of copper on every layer, also inside, and divides the rest evenly among the insulation (measured with 13 boards). Of its 19 demo boards 15 have one, and in 2 of them the inner layers are not all equally thick | A541 |
+| F115 | JLCPCB cuts its stencil only for the parts that it solders: "Pads for components not selected for placement will not have stencil openings" ([stencil data](https://jlcpcb.com/help/article/smt-stencil-data-prepared-for-smt-orders), read on 2026-12-30). A name that stands in only one of the two lists is reported as unmatched ([matching](https://jlcpcb.com/help/article/common-bom-and-cpl-matching-issues-and-explanations)) | The pads of the other parts come clean, ready for soldering by hand. Both lists have to leave out the same parts (A532) |
 
 **Build vs. buy:** D2 settled this for the product: own app and data model, exchange with KiCad. Bought in are KiCad's libraries, Freerouting as router, and polygon operations.
 
@@ -281,7 +282,7 @@ flowchart LR
 | S49 | Session → Placer | call | suggest(state, components) | those without room are named | T-SEAM-43 |
 | S51 | Session → BoardSolid | call | bodies(board), loadNext | box with the reason | T-SEAM-37 |
 | S52 | BoardSolid → KernelClient | call | build, prepare, load | KERNEL error becomes a box or a broken board | T-SEAM-37 |
-| S53 | Session → FabricationWriter | call | package(state) to bytes, jlcpcb(state) to three files | error, nothing written | T-SEAM-34 |
+| S53 | Session → FabricationWriter | call | package(state) to bytes, jlcpcb(state) to three files, jlcpcbKinds(state) to the parts to choose from | error, nothing written | T-SEAM-34 |
 | S54 | FabricationWriter → manufacturer | files | Gerber X2, Excellon, CSV | file refused by the factory | T-FAB-03, T-FAB-05, T-FAB-09 |
 | S55 | Session → FlatView | call | page, board, pdf | none | T-SEAM-32 |
 | S56 | RoutingJobs → Session | call | reserve, change, release | ROUTER_BUSY; a refused result ends the job | T-SEAM-41 |
@@ -396,10 +397,11 @@ In [pcb-foundation.components.md](pcb-foundation.components.md#key-flows): an ag
 | D122 | A board says how thick its copper is, with one value for both outer layers and one for all inner ones, as manufacturers sell it | B82. When the outer or the inner layers of a KiCad board differ among themselves, the thinnest counts, and the list of what was left out says so |
 | D123 | A board that says nothing has the usual copper, 35 µm outside and 17.5 µm inside. The settings show it, and after every export of factory files the app says what to order | No question comes before the export. All boards from before B82 are such boards |
 | D124 | After the export for JLCPCB the app says which tracks and gaps are too fine for copper as thick as the board's. The files are written anyway | These are JLCPCB's numbers and no rules of the board, so its check does not know them |
+| D125 | Before every export for JLCPCB the user ticks in a list which parts it solders, with one line for each kind. The choice is the tick "In the placement list" that every part has. After the export the app names the parts that the user buys and solders | B84. The choice stays in the project, Undo takes it back, and agents and KiCad see it. The placement list of the factory files leaves the same parts out. The folder still holds exactly the three files that JLCPCB asks for |
 
 ## 8. Assumptions
 
-None is open. The owner has accepted A115 to A279, A531 to A535 and A539 to A544; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+None is open. The owner has accepted A115 to A279, A531 to A535 and A539 to A549; they stand in [pcb-foundation.components.md](pcb-foundation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -448,6 +450,7 @@ None is open. The owner has accepted A115 to A279, A531 to A535 and A539 to A544
 | B43 | The circuit view and the library go on working in newer web views | CircuitUI (tabs of the pages), LibraryUI (results) | B42 | T-CIRCUITUI-05 |
 | B81 | Files for JLCPCB | FabricationWriter (jlcpcb), Session (export), AgentTools (export_file), AppShell (choosing the folder), BoardUI (menu, messages) | B43 | T-FAB-08, T-FAB-09, T-FAB-10, T-FAB-11, T-SESSION-89, T-TOOLS-78, T-BOARDUI-09 |
 | B82 | How thick the copper is, from the settings to whoever makes the board | ElectronicsModel (copper thickness), KicadFormat (stackup), FabricationWriter (job file, jlcpcb), BoardChecker (too fine), ElectronicsBuilder (too fine), Session (export), AgentTools (set_layers, get_board, export_file), BoardUI (settings, messages) | B81 | T-ELEC-30, T-DOC-26, T-KICAD-26, T-KICAD-27, T-FAB-12, T-FAB-13, T-FAB-14, T-DRC-11, T-SESSION-90, T-TOOLS-79, T-BOARDUI-17, T-BOARDUI-18 |
+| B84 | Choosing which parts JLCPCB solders | FabricationWriter (jlcpcb, jlcpcbKinds), Session (jlcpcbKinds, export), AgentTools (export_file), AppShell (question for the list), BoardUI (list, messages) | B82 | T-FAB-15, T-SESSION-91, T-TOOLS-80, T-BOARDUI-19, T-BOARDUI-20 |
 
 After every slice there is a portable build to try (D33). It brings the library along from B12 and the router from B21, each with its notice.
 
@@ -459,6 +462,7 @@ After every slice there is a portable build to try (D33). It brings the library 
 | Parts turned wrongly in the placement list, above all on the back | Compared with KiCad's list | T-FAB-05 |
 | JLCPCB solders a part turned, because its drawing of the part differs from ours | The usual turn of each kind of package, a field that corrects it, and the advice to check every part in JLCPCB's preview | T-FAB-11, T-BOARDUI-09 |
 | A board is made with thinner copper than it was designed for, and gets hot | The app says after every export what to order; job file and KiCad project say it as well | T-FAB-12, T-KICAD-27, T-BOARDUI-18 |
+| A part is missing on the finished boards, because its tick was off and nobody noticed | The list comes before every export for JLCPCB, and the message after it names the parts that the user solders | T-BOARDUI-19, T-BOARDUI-20 |
 | JLCPCB changes what it sells or how fine it can etch | Its numbers stand in one place, with the day on which they were read (F112) | T-FAB-14 |
 | A net joined or lost without anyone noticing | Joining is refused; every pin of all demo projects is compared with KiCad's netlist | T-SESSION-21, T-KICAD-01 |
 | Something of a KiCad project is lost | Everything left out is listed; saving never writes over the original | T-KICAD-03, T-STORE-11 |
@@ -475,7 +479,7 @@ After every slice there is a portable build to try (D33). It brings the library 
 
 ## 11. Test plan and verification
 
-297 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 201 unit, 72 integration, 14 contract, 10 end to end. All 166 of release 1 keep passing.
+302 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 206 unit, 72 integration, 14 contract, 10 end to end. All 166 of release 1 keep passing.
 
 - `cargo test --tests -p <crate>` while working on one crate: nothing that depends on it is compiled.
 - `cargo quick` when the crate is finished: it takes less than a minute, and nothing else has to be installed.
@@ -498,6 +502,6 @@ Contract tests need KiCad 10 on the computer. Its demo projects are the test mat
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, A258 to A278 on 2026-12-27, and A279 and A531 to A535 on 2026-12-28. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
+The owner confirmed the design and A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, among them the router with a small Java runtime (A243), A253 to A257 on 2026-12-26, A258 to A278 on 2026-12-27, A279 and A531 to A535 on 2026-12-28, and A539 to A549 on 2026-12-30. Until version 0.2.0 is out, fields are only added to the files, so projects saved by one portable build open in the next.
 
-All slices are built, and every row of the test specification has a test. B42 came after the first large design had shown that a hole under a component on the other side was not found, one of three blockers for production use ([section 12 of release 3](circuit-simulation.md#12-open-questions-and-next-steps)). B43 keeps the window working in web views from version 150 on (F30). B81 writes the files for JLCPCB. They agree with KiCad's own export and, for one keyboard, with JLCPCB's drawings of its parts, but nothing has been uploaded there yet. B82 says how thick the copper of a board is, and what to order. Whether a track is wide enough for its current is a step of its own, which comes later.
+All slices are built, and every row of the test specification has a test. B42 came after the first large design had shown that a hole under a component on the other side was not found, one of three blockers for production use ([section 12 of release 3](circuit-simulation.md#12-open-questions-and-next-steps)). B43 keeps the window working in web views from version 150 on (F30). B81 writes the files for JLCPCB. They agree with KiCad's own export and, for one keyboard, with JLCPCB's drawings of its parts, but nothing has been uploaded there yet. B82 says how thick the copper of a board is, and what to order. B84 lets the user choose before the export for JLCPCB which parts it solders. Whether a track is wide enough for its current is a step of its own, which comes later.
