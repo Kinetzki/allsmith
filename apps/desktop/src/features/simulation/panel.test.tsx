@@ -226,6 +226,39 @@ describe("SimulationPanel", () => {
     expect(says("Running")).toBe(true);
   });
 
+  it.each<[string, (fake: FakeBackend) => Promise<void>]>([
+    ["the user", () => submit("Run")],
+    ["an agent", (fake) => startAsAgent(fake, SETUP)],
+  ])("T-SIMUI-15: ends what %s simulates with a test setup that is deleted", async (_, begin) => {
+    const fake = await open(savedSetup(), savedSetup({ id: OTHER_SETUP, name: "Ripple" }));
+    await begin(fake);
+    const { job } = fake.simulator.latest!;
+    await submit("Delete the test setup");
+    await settle();
+    expect(called(fake, "simulation_stop")).toEqual([{ job }]);
+    await submit("Run");
+    expect([says("Running"), says("Waiting for its turn")]).toEqual([true, false]);
+  });
+
+  it("T-SIMUI-15: ends neither the simulation of another test setup nor one that is over", async () => {
+    const fake = await open(savedSetup(), savedSetup({ id: OTHER_SETUP, name: "Ripple" }));
+    await runToTheEnd(fake);
+    await startAsAgent(fake, OTHER_SETUP);
+    await submit("Delete the test setup");
+    await settle();
+    expect([called(fake, "simulation_stop"), says("Started by an agent, running")]).toEqual([[], true]);
+  });
+
+  it("T-SIMUI-15: goes on when the test setup cannot be deleted", async () => {
+    const fake = await open(savedSetup());
+    await submit("Run");
+    fake.refuse("change_apply", { code: "INVALID_ARGS", message: "The app does not want it." });
+    await submit("Delete the test setup");
+    await settle();
+    expect(screen.getByRole("alert").textContent).toBe("The app does not want it.");
+    expect([called(fake, "simulation_stop"), says("Running")]).toEqual([[], true]);
+  });
+
   it("T-SIMUI-01: shows the same for what an agent runs, with who it was", async () => {
     const fake = await open(savedSetup());
     await startAsAgent(fake, SETUP);

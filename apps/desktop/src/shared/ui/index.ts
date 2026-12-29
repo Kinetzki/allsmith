@@ -1,4 +1,4 @@
-export { Button, ErrorNote, IconButton, Section, ToolButton } from "./controls";
+export { Button, DeleteButton, ErrorNote, IconButton, Section, ToolButton } from "./controls";
 export { Dialog } from "./Dialog";
 export { type Fact, Facts } from "./Facts";
 export { Field, type FieldIds } from "./Field";

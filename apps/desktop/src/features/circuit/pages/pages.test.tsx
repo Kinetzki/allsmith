@@ -17,7 +17,15 @@ const nav = () => screen.getByRole("navigation", { name: "Pages" });
 const tabs = () => within(nav()).getAllByRole("button").map(({ textContent }) => textContent);
 const tab = (name: string) => within(nav()).getByRole("button", { name });
 const openTab = () => nav().querySelector("[aria-current=page]")?.textContent;
-const menu = (of = "Main") => screen.getByRole("button", { name: new RegExp(`^${of}: `) });
+const menu = () => screen.getByRole("button", { name: /^Main: / });
+const trash = () => screen.getByRole<HTMLButtonElement>("button", { name: "Delete page" });
+
+/** The first click of a double click counts 1, the second one 2. */
+async function clickTrash(count = 1): Promise<void> {
+  fireEvent.click(trash(), { detail: count });
+  await settle();
+  await settle();
+}
 
 /** The entries of the menu, or only those with a mark. */
 function entries(isMarked = false): (string | null)[] {
@@ -25,8 +33,8 @@ function entries(isMarked = false): (string | null)[] {
   return all.filter((entry) => !isMarked || entry.getAttribute("aria-checked") === "true").map((entry) => entry.textContent);
 }
 
-async function choose(entry: string, of?: string): Promise<void> {
-  fireEvent.click(menu(of));
+async function choose(entry: string): Promise<void> {
+  fireEvent.click(menu());
   fireEvent.click(within(screen.getByRole("menu")).getByText(entry));
   await settle();
   await settle();
@@ -158,7 +166,7 @@ describe("T-CIRCUITUI-01: the size of a page", () => {
     fireEvent.click(menu());
     expect(entries(true)).toEqual(marked);
     const papers = ["A5", "A4", "A3", "A2", "A1", "A0", "Letter", "Own size…"];
-    expect(entries()).toEqual([...papers, "Upright", "Wide", "Rename", "Delete page"]);
+    expect(entries()).toEqual([...papers, "Upright", "Wide", "Rename"]);
   });
 
   it.each<[string, Size, Size]>([
@@ -238,14 +246,15 @@ describe("T-CIRCUITUI-01: deleting a page", () => {
     ["all but those with units elsewhere", withUnitElsewhere, "1 component goes with it.", ["R10", "R2"]],
   ])("asks first, and takes %s along", async (_, prepare, question, left) => {
     const { fake } = await open(CIRCUIT, prepare);
-    await choose("Delete page");
+    await clickTrash();
     const dialog = screen.getByRole("dialog", { name: 'Delete "Main"?' });
     expect(dialog.querySelector("p")?.textContent).toBe(question);
     expect(document.activeElement?.textContent).toBe("Cancel");
     await submit("Cancel");
     expect([tabs(), sentSteps(fake)]).toEqual([["Main", "Power"], []]);
-    await choose("Delete page");
-    await submit("Delete page");
+    await clickTrash();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete page" }));
+    await settle();
     await settle();
     expect(sentSteps(fake)).toEqual([[step(ITEMS.mainPage)]]);
     expect(sentLabels(fake)).toEqual(["Delete page"]);
@@ -258,7 +267,7 @@ describe("T-CIRCUITUI-01: deleting a page", () => {
     await open(CIRCUIT, ({ circuits }) => {
       for (const { units } of circuits[0]?.components ?? []) units.push(onPage(ITEMS.powerPage, 10, 10, 2));
     });
-    await choose("Delete page");
+    await clickTrash();
     expect(screen.getByRole("dialog").querySelector("p")?.textContent).toBe(
       "All components on it have units on other pages as well, and stay there.",
     );
@@ -267,18 +276,30 @@ describe("T-CIRCUITUI-01: deleting a page", () => {
   it("asks nothing when there are no components on it", async () => {
     const extra = page(id(503), "Extra", { texts: [] });
     const { fake } = await open(CIRCUIT, ({ circuits }) => circuits[0]?.pages.unshift(extra));
-    await choose("Delete page", "Extra");
+    await clickTrash();
     expect(sentSteps(fake)).toEqual([[step(extra.id)]]);
     expect(tabs()).toEqual(["Main", "Power"]);
   });
+});
 
-  it("cannot take the only one", async () => {
+describe("T-CIRCUITUI-15: the trash beside the paper size", () => {
+  it("is locked for the only page, and says why", async () => {
     const { fake } = await open(CIRCUIT, pages(page(ITEMS.mainPage, "Main")));
-    fireEvent.click(menu());
-    const entry = within(screen.getByRole("menu")).getByRole<HTMLButtonElement>("menuitem", { name: "Delete page" });
-    expect(entry.disabled).toBe(true);
-    fireEvent.click(entry);
-    await settle();
+    expect([trash().disabled, trash().title]).toEqual([true, "The only page cannot be deleted"]);
+    await clickTrash();
     expect(sentSteps(fake)).toEqual([]);
+    await submit("New page");
+    await settle();
+    expect([trash().disabled, trash().title]).toEqual([false, "Delete page"]);
+  });
+
+  it("deletes one page at a double click, although the next one is open by then", async () => {
+    const empty = [503, 504].map((number) => page(id(number), `Empty ${number}`));
+    const { fake } = await open(CIRCUIT, ({ circuits }) => circuits[0]?.pages.unshift(...empty));
+    await clickTrash(1);
+    expect([tabs(), openTab()]).toEqual([["Empty 504", "Main", "Power"], "Empty 504"]);
+    await clickTrash(2);
+    expect(tabs()).toEqual(["Empty 504", "Main", "Power"]);
+    expect(sentSteps(fake)).toHaveLength(1);
   });
 });

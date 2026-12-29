@@ -20,9 +20,8 @@
   background: var(--surface-panel);
 }
 
-.ci-pages > .ui-menu {
+.ci-pages .ui-menu {
   flex: none;
-  margin-left: auto;
 }
 
 .ci-tabs {

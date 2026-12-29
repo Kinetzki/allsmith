@@ -53,6 +53,13 @@ async function point(place: Place): Promise<void> {
   await settle();
 }
 
+/** Clicks the trash of the test setup. The first click of a double click counts 1, the second one 2. */
+async function clickTrash(count = 1): Promise<void> {
+  fireEvent.click(screen.getByRole("button", { name: "Delete the test setup" }), { detail: count });
+  await settle();
+  await settle();
+}
+
 /** Types into a field and presses Enter, or chooses an option. */
 async function enter(label: string, value: string): Promise<void> {
   fill(label, value);
@@ -178,7 +185,7 @@ describe("a test setup made by mouse", () => {
     expect(field("Name").value).toBe("Step 2");
     await enter("Name", "Slow step");
     expect(setupsIn(fake).map(({ name }) => name)).toEqual(["Step", "Other", "Slow step"]);
-    await choose("Delete this one");
+    await clickTrash();
     expect(setupsIn(fake).map(({ name }) => name)).toEqual(["Step", "Other"]);
     expect(field("Name").value).toBe("Step");
     await choose("New test setup");
@@ -196,6 +203,33 @@ describe("a test setup made by mouse", () => {
     await point({ net: "LED" });
     expect(fake.applied.map(({ label }) => label)).toEqual(["Change source", "Change source"]);
     expect(setupIn(fake)).toEqual(testSetup());
+  });
+
+  it("T-SIMUI-15: is deleted without a question, and undo brings it back", async () => {
+    const fake = await open(savedSetup());
+    const asked = lookAt(fake);
+    await clickTrash();
+    expect([setupsIn(fake), asked()]).toEqual([[], ["Delete test setup"]]);
+    expect(says(/has no test setup yet/)).toBe(true);
+    await act(undo);
+    expect(setupsIn(fake)).toEqual([savedSetup()]);
+    expect(field("Name").value).toBe("Step");
+  });
+
+  it("T-SIMUI-15: goes alone at a double click, although the next one is shown by then", async () => {
+    const fake = await open(savedSetup(), savedSetup({ id: OTHER_SETUP, name: "Other" }));
+    await clickTrash(1);
+    expect(field("Name").value).toBe("Other");
+    await clickTrash(2);
+    expect(setupsIn(fake).map(({ name }) => name)).toEqual(["Other"]);
+  });
+
+  it("T-SIMUI-15: stays when the app refuses, which says why", async () => {
+    const fake = await open(savedSetup());
+    fake.refuse("change_apply", { code: "INVALID_ARGS", message: "The app does not want it." });
+    await clickTrash();
+    expect(screen.getByRole("alert").textContent).toBe("The app does not want it.");
+    expect(setupsIn(fake)).toHaveLength(1);
   });
 });
 
@@ -640,11 +674,13 @@ describe("a test setup that others change as well", () => {
     });
   });
 
-  it("T-SIMUI-06: loses only one item at a double click", async () => {
+  it("T-SIMUI-06: loses only one item at a double click, also when the next one has moved up by then", async () => {
     const fake = await open(savedSetup({ setup: testSetup({ sources: sources("a", "b", "c") }) }));
     const button = screen.getByRole("button", { name: "Delete a" });
     fireEvent.click(button);
     fireEvent.click(button);
+    for (let step = 0; step < 4; step += 1) await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Delete b" }), { detail: 2 });
     for (let step = 0; step < 4; step += 1) await settle();
     expect(setupIn(fake).sources.map(({ name }) => name)).toEqual(["b", "c"]);
     expect(fake.applied).toHaveLength(1);

@@ -243,6 +243,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-SIMUI-12 | a result | "export as CSV" is chosen | the matching call; without a result it cannot be chosen | | unit | R47, A326 |
 | T-SIMUI-13 | a result that rests on a model that lacks something | shown | the component stands among the doubts with what its model lacks, and a click leads to it | | unit | R43, A458 |
 | T-SIMUI-14 | a result that rests on a model of an older value | shown | the component stands among the doubts with its model and both values, and a click leads to it | | unit | R43, A456 |
+| T-SIMUI-15 | a circuit with two test setups | the trash of the chosen one is clicked | it is gone without a question, and the other one is shown; its simulation is stopped; undo brings it back | a double click: only one; the last one: a new one is offered; an agent has started the simulation; the other one is simulated: that goes on; refused: the reason is shown, and test setup and simulation stay | unit | R41, A390, A550, A551, A552 |
 
 ## CircuitUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -252,6 +253,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | T-CIRCUITUI-12 | a model whose pins do not match | the table of pins is filled in | it can be confirmed only when complete; clear pairs are filled in already | | unit | R42, A320 |
 | T-CIRCUITUI-13 | a part of the library whose model cannot be used | placed in the schematic | it is there without the model; the message bar says so, and "Show why" lists the reason, the file and the line | placed twice: said twice | unit | R42, R43, A415 |
 | T-CIRCUITUI-14 | a component whose model belongs to an older value | its details are opened | they say for which value the model was chosen, and a click keeps it for the new one | as long as that is open, the model is not offered to others of the same value | unit | R42, R43, A456 |
+| T-CIRCUITUI-15 | a circuit with several pages | the trash beside the size of the page is clicked | the open page is gone, after a question when components stand on it | a double click: only one; the only page: locked, with the reason | unit | R15, A203, A235, A550, A551 |
 
 ## PanelsUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -293,7 +295,7 @@ Which tests cover which requirement, without the `T-` in front.
 | | Processes | Documents | Library | Storage | Session | Simulation | Routing | Agent | Desktop | Cross-component |
 |---|---|---|---|---|---|---|---|---|---|---|
 | R40 | HELPER-01 | ELEC-26 |  |  |  | DECK-01, 03, 15, PLAN-01, RAW-01, 03, SIM-01, 02, SIMJOB-01, 02 |  |  | SHELL-20, SIMUI-01 | SEAM-60, 62, 65, 66, E2E-20, 21, 24 |
-| R41 |  | ELEC-20, 21, 22, 23, DOC-23 |  |  |  | DECK-01, 02, 10, 11, 17, 20 |  | TOOLS-24 | SIMUI-06, 08 | E2E-21 |
+| R41 |  | ELEC-20, 21, 22, 23, DOC-23 |  |  |  | DECK-01, 02, 10, 11, 17, 20 |  | TOOLS-24 | SIMUI-06, 08, 15 | E2E-21 |
 | R42 |  | ELEC-24, 25, DOC-21, 22 | READER-01, 02, 03, 05, 06, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, MAKEMODEL-01, 02, 03, 04, 05, KICAD-20, LIB-20 | STORE-20 | SESSION-40, 41, 42, 45 | DECK-07, 08, 09, 18 |  | TOOLS-23 | CIRCUITUI-10, 12, 13, PANEL-20 | SEAM-61, 63, E2E-21, 28 |
 | R43 |  |  | LIB-20 |  |  | DECK-04, 05, 06, 14, RAW-04, METER-06, 09, SIMJOB-01, 06, 15 |  | TOOLS-20 | SIMUI-02, 09, CIRCUITUI-10, 13 | SEAM-69, E2E-28 |
 | R44 |  | ELEC-23 |  |  |  | METER-01, 02, 03, 04, 05 |  |  | SIMUI-06, 07 |  |

@@ -62,6 +62,12 @@ export async function stopSimulation(job: JobId): Promise<void> {
   }
 }
 
+/** For a test setup that is gone. Nobody would see its simulation any more, and the next one would wait for it. */
+export async function stopSimulationsOf(setup: TestSetupId): Promise<void> {
+  const own = simulations.get().jobs.filter(({ report }) => report.test_setup === setup && !isOver(report));
+  await Promise.all(own.map(({ report }) => stopSimulation(report.job)));
+}
+
 const mark = (id: JobId, isStopping: boolean) =>
   simulations.set(({ jobs }) => ({ jobs: jobs.map((job) => (job.report.job === id ? { ...job, isStopping } : job)) }));
 

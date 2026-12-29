@@ -39,6 +39,15 @@ export function IconButton({ icon, label, shortcut, active, className = "", ...r
   );
 }
 
+interface DeleteButtonProps extends Omit<IconButtonProps, "icon" | "onClick"> {
+  onDelete(): void;
+}
+
+/** Deletes one of several. The next one takes its place at once, and a double click must not delete that as well. */
+export const DeleteButton = ({ onDelete, ...rest }: DeleteButtonProps) => (
+  <IconButton icon="delete" {...rest} onClick={({ detail }) => detail < 2 && onDelete()} />
+);
+
 /** An icon with its name below, for the main toolbar. */
 export function ToolButton({ icon, label, shortcut, active, ...rest }: IconButtonProps) {
   return (

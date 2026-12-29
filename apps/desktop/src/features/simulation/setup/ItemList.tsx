@@ -2,7 +2,7 @@ import { type ReactNode, useContext, useRef, useState } from "react";
 
 import type { Circuit, TestSetup } from "../../../shared/contract";
 import { Icon } from "../../../shared/icons/Icon";
-import { ErrorNote, IconButton, LateRefusals, Section, type Send } from "../../../shared/ui";
+import { DeleteButton, ErrorNote, IconButton, LateRefusals, Section, type Send } from "../../../shared/ui";
 import type { Correct } from "./corrections";
 import { type Item, type ListName, nameOf, namesIn, type Opened, placeNow, useKeys } from "./items";
 
@@ -101,7 +101,7 @@ export function ItemList<L extends ListName>(props: ItemListProps<L>) {
                 ) : (
                   <span className="sm-item-name">{name}</span>
                 )}
-                <IconButton icon="delete" label={`Delete ${name}`} onClick={() => void remove(item)} />
+                <DeleteButton label={`Delete ${name}`} onDelete={() => void remove(item)} />
               </div>
               {isOpen && children && (
                 <LateRefusals value={(reason) => tellLate(`${name}, ${reason}`)}>

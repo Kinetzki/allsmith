@@ -2,7 +2,8 @@ import type { Circuit, CircuitEdit, CircuitId, Command, SavedSetup, TestSetupId 
 import { Icon } from "../../../shared/icons/Icon";
 import { circuitOf } from "../../../shared/model/lookup";
 import { apply, applyToLatest, session } from "../../../shared/state/session";
-import { Button, ErrorNote, Menu, type MenuEntry, useAction } from "../../../shared/ui";
+import { stopSimulationsOf } from "../../../shared/state/simulation";
+import { Button, DeleteButton, ErrorNote, Menu, type MenuEntry, useAction } from "../../../shared/ui";
 import { copyOf, newSetup } from "./beginnings";
 import { chooseSetup, showForm } from "./chosen";
 
@@ -38,7 +39,6 @@ export function SetupChoice({ circuit, chosen }: { circuit: Circuit; chosen: Sav
     }),
   );
   const create = (make: (latest: Circuit) => SavedSetup | undefined) => void run(() => add(circuit.id, make));
-  const deletion = editOf(circuit.id, { type: "delete_test_setup", test_setup: chosen.id });
   return (
     <>
       <Menu
@@ -55,14 +55,24 @@ export function SetupChoice({ circuit, chosen }: { circuit: Circuit; chosen: Sav
           { type: "separator" },
           { type: "item", label: "New test setup", run: () => create(newSetup) },
           { type: "item", label: "Copy this one", run: () => create((latest) => copyIn(latest, chosen.id)) },
-          {
-            type: "item",
-            label: "Delete this one",
-            run: () => void run(() => apply([deletion], "Delete test setup")),
-          },
         ]}
         opens="up"
       />
+      {failure && <ErrorNote>{failure.message}</ErrorNote>}
+    </>
+  );
+}
+
+/** Does not ask, because undo brings it back (A390). */
+export function DeleteSetup({ circuit, saved }: { circuit: Circuit; saved: SavedSetup }) {
+  const { failure, run } = useAction();
+  const remove = async () => {
+    await apply([editOf(circuit.id, { type: "delete_test_setup", test_setup: saved.id })], "Delete test setup");
+    await stopSimulationsOf(saved.id);
+  };
+  return (
+    <>
+      <DeleteButton label="Delete the test setup" onDelete={() => void run(remove)} />
       {failure && <ErrorNote>{failure.message}</ErrorNote>}
     </>
   );

@@ -1,6 +1,6 @@
 # allsmith: circuit simulation, release 3 (design)
 
-**Status:** Agreed, built as version 0.3.0 · **Last updated:** 2026-12-28 · **Builds on:** [release 1](cad-foundation.md) and [release 2](pcb-foundation.md) · **Details:** [circuit-simulation.components.md](circuit-simulation.components.md) · **Test spec:** [circuit-simulation.tests.md](circuit-simulation.tests.md)
+**Status:** Agreed, built as version 0.3.0 · **Last updated:** 2026-12-30 · **Builds on:** [release 1](cad-foundation.md) and [release 2](pcb-foundation.md) · **Details:** [circuit-simulation.components.md](circuit-simulation.components.md) · **Test spec:** [circuit-simulation.tests.md](circuit-simulation.tests.md)
 
 Every ID means one thing across all three documents. Release 2 is still getting new entries, so the numbers here leave a gap and begin at R40, Q20, F40, D70, A300, S100, P10 and B50. What releases 1 and 2 say still holds unless this document changes it.
 
@@ -8,11 +8,11 @@ Every ID means one thing across all three documents. Release 2 is still getting 
 
 **What will be built:** a user or an agent says what feeds a circuit and what to measure, and allsmith simulates it: voltages and currents at rest, over time and over frequency, also for swept values, temperatures and tolerances. The simulator is ngspice, which KiCad uses as well. It runs as a separate helper program, like the router.
 
-**Order:** first an agent simulates a small circuit without the window (B50). Then honest results (B51), models (B52), saved test setups (B53), the window (B54, B55), sweeps and tolerances (B56, B57), KiCad (B58), own library and installer (B59). Three more slices cure what the first large design showed (B60 to B62).
+**Order:** first an agent simulates a small circuit without the window (B50). Then honest results (B51), models (B52), saved test setups (B53), the window (B54, B55), sweeps and tolerances (B56, B57), KiCad (B58), own library and installer (B59). Three more slices cure what the first large design showed (B60 to B62), and B83 puts the deletion of pages and test setups in sight.
 
 **Decided:** D70 to D83, in three rounds of questions on 2026-12-27 (section 7).
 
-**Accepted defaults:** A300 to A460, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
+**Accepted defaults:** A300 to A460 and A550 to A552, listed in the [details](circuit-simulation.components.md#accepted-defaults). These weigh most:
 
 - A301: results are not saved in the project. They are gone when it is closed.
 - A306: a net that nothing holds at a voltage is tied to ground through 1 GΩ and marked, because the simulator would otherwise report a plausible but made-up number.
@@ -55,7 +55,7 @@ An engineer wants to know whether a circuit works before a batch of boards is or
 | R49 | A user can keep the model of a part in the own library |
 | R50 | An agent can do all of this through typed tools, attached or headless. It can add new parts to the own library, but replace none (D51, D62) |
 
-Rules of releases 1 and 2 that hold here too, and that the tests cite: a crash never loses work (Q1), a failed save never damages a project (Q5), KiCad's projects open and save (R25), projects are text files that are upgraded when opened (R9, D19, A24), broken items are kept and marked (R3, D14), every change can be undone (R10), stale agent edits are refused (R14, D20), scripts reach only their tools (D15), agents stay in the project folder (A19), nothing is overwritten without asking (A13), text for spreadsheets is made harmless (A157), licences are shipped (A97), what KiCad has and we lack is listed (D48), the structure is checked by tests (D56).
+Rules of releases 1 and 2 that hold here too, and that the tests cite: a crash never loses work (Q1), a failed save never damages a project (Q5), KiCad's projects open and save (R25), projects are text files that are upgraded when opened (R9, D19, A24), broken items are kept and marked (R3, D14), every change can be undone (R10), stale agent edits are refused (R14, D20), scripts reach only their tools (D15), agents stay in the project folder (A19), nothing is overwritten without asking (A13), text for spreadsheets is made harmless (A157), licences are shipped (A97), what KiCad has and we lack is listed (D48), a schematic has one or more pages (R15), of which the only one cannot be deleted (A203) and one with components only after a question (A235), the structure is checked by tests (D56).
 
 | ID | Quality attribute |
 |---|---|
@@ -279,7 +279,7 @@ In [circuit-simulation.components.md](circuit-simulation.components.md#key-flows
 
 ## 8. Assumptions
 
-None is open. The owner has accepted A300 to A460; they stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
+None is open. The owner has accepted A300 to A460 and A550 to A552; they stand in [circuit-simulation.components.md](circuit-simulation.components.md#accepted-defaults), and the brief names those that weigh most. A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -305,6 +305,7 @@ None is open. The owner has accepted A300 to A460; they stand in [circuit-simula
 | B60 | A component with a new value is not simulated as the old part in silence | ElectronicsModel (mark), CircuitChecker (warning), DeckWriter (what it rests on), Session (own library), KicadFormat (list), AgentTools, CircuitUI, SimulationUI | B59 | T-ELEC-29, T-ERC-07, T-DECK-23, T-SESSION-48, T-KICAD-25, T-TOOLS-37, T-CIRCUITUI-14, T-SIMUI-14 |
 | B61 | A MOSFET from data sheet values switches like a real one, or says what it lacks | ElectronicsModel (values), ModelMaker, DeckWriter (what it rests on), AgentTools, CircuitUI (form), SimulationUI | B59 | T-ELEC-28, T-MAKEMODEL-06, T-DECK-22, T-TOOLS-36, T-SIMUI-13 |
 | B62 | A half bridge that switches high currents comes to its end, and its measured currents are right | SimulatorClient (its simulator) | B61 | T-SIMJOB-19, T-SIMJOB-20, T-DECK-25 |
+| B83 | The open page of a circuit and the chosen test setup have a trash button each, instead of an entry in a menu | CircuitUI (pages), SimulationUI (setups) | B55 | T-CIRCUITUI-15, T-SIMUI-15 |
 
 After every slice there is a portable build to try (D33). **Review after B54:** the owner simulates one of their own circuits in the window. If curves or results are hard to read, that is corrected before B55.
 
@@ -328,7 +329,7 @@ After every slice there is a portable build to try (D33). **Review after B54:** 
 
 ## 11. Test plan and verification
 
-182 test cases, in the [test spec](circuit-simulation.tests.md): 115 unit, 53 integration, 6 contract, 8 e2e. By subsystem: Processes 5, Documents 13, Circuits 1, Library 31, Storage 2, Session 7, Simulation 69, Routing 1, Agent 10, Desktop 23, Cross-component 20. Structure is counted with cross-component.
+184 test cases, in the [test spec](circuit-simulation.tests.md): 117 unit, 53 integration, 6 contract, 8 e2e. By subsystem: Processes 5, Documents 13, Circuits 1, Library 31, Storage 2, Session 7, Simulation 69, Routing 1, Agent 10, Desktop 25, Cross-component 20. Structure is counted with cross-component.
 
 Commands stay those of release 2. Tests with the real ngspice take no time and run with the others: `scripts/fetch-simulator.ps1` belongs to what is set up once, like OCCT. The contract tests need KiCad 10.
 
@@ -346,7 +347,7 @@ Highest-risk cases:
 
 ## 12. Open questions and next steps
 
-The owner confirmed the design and A300 to A455 on 2026-12-27, and A456 to A460 on 2026-12-28.
+The owner confirmed the design and A300 to A455 on 2026-12-27, A456 to A460 on 2026-12-28, and A550 to A552 on 2026-12-30.
 
 All slices are built, and every row of the test specification has a test. Three things are open:
 

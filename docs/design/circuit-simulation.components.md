@@ -198,14 +198,14 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Depends on: SimulationJobs
 
 ### SimulationUI (new) · Compact
-- **Interface:** below the schematic: choose, make and change a test setup; run and stop; curves with zoom, values at the pointer and the run before in grey; a table of measurements; what the result rests on, with a way to each component; export as CSV.
+- **Interface:** below the schematic: choose, make, change and delete a test setup; run and stop; curves with zoom, values at the pointer and the run before in grey; a table of measurements; what the result rests on, with a way to each component; export as CSV.
 - Its groups of files: `setup/`, `curves/`, `results/`. Other features use its `index.ts`.
 - **Failure behavior:** an error stands beside the field or the setup it is about, and the last result stays. It shows only what the jobs report.
 - **Security:** names of nets, components and models are shown as text, never as HTML.
 - Depends on: AppShell
 
 ### CircuitUI (modified) · Compact
-- The details of a component show its simulation model and where it comes from, and take one from a file, from values, or from the project; a table joins pins when they do not match. A model of an older value is marked there, and a click keeps it for the new one (A456). While simulation is open, a click on a net or pin adds its curve.
+- The details of a component show its simulation model and where it comes from, and take one from a file, from values, or from the project; a table joins pins when they do not match. A model of an older value is marked there, and a click keeps it for the new one (A456). While simulation is open, a click on a net or pin adds its curve. The open page has its trash beside its size (A550).
 - Depends on: SimulationUI
 
 ### PanelsUI (modified) · Compact
@@ -275,7 +275,7 @@ sequenceDiagram
 
 ## Accepted defaults
 
-The owner confirmed A300 to A455 on 2026-12-27, and A456 to A460, which came with B60 to B62, on 2026-12-28. A355 to A455 came up while building B52 to B59, and each of them can be changed later without touching saved projects: models of components (A355 to A366, A386 to A389, A399 to A401, A416, A417, A435 to A437, A454, A455), the state at rest (A367, A411, A412), results (A368 to A371, A398, A402, A403, A438 to A440), several runs (A372 to A379), the window (A380 to A385, A390 to A397, A404 to A409, A421 to A433), KiCad (A410, A413 to A415, A434, A441 to A449), the own library (A418 to A420, A450 to A453).
+The owner confirmed A300 to A455 on 2026-12-27, A456 to A460, which came with B60 to B62, on 2026-12-28, and A550 to A552, which came with B83, on 2026-12-30. A355 to A455 came up while building B52 to B59, and each of them can be changed later without touching saved projects: models of components (A355 to A366, A386 to A389, A399 to A401, A416, A417, A435 to A437, A454, A455), the state at rest (A367, A411, A412), results (A368 to A371, A398, A402, A403, A438 to A440), several runs (A372 to A379), the window (A380 to A385, A390 to A397, A404 to A409, A421 to A433), KiCad (A410, A413 to A415, A434, A441 to A449), the own library (A418 to A420, A450 to A453).
 
 | ID | Default |
 |---|---|
@@ -440,3 +440,6 @@ The owner confirmed A300 to A455 on 2026-12-27, and A456 to A460, which came wit
 | A458 | Goes on from A318 and A416. A MOSFET also takes the charge between gate and drain (Qgd) and the drain voltage with which that was measured: both or none, and only together with the input capacitance. The quotient of the two lies between gate and drain, the rest of the input capacitance between gate and source. A quotient that is not below the input capacitance is refused, naming the values. Tool and form ask for the supply of the circuit instead of the voltage of the data sheet, if the supply is lower (F71). So a fast edge at the drain lifts the gate, and switching takes the time that the charge asks for. Without these values the model says what it lacks: in the reply when it is made, in the window, and in every result that rests on it. That the diode of such a MOSFET stores no charge, that nothing lies between drain and source, that the resistance inside its gate is missing, and that the lift of its gate is therefore a rough estimate, stands only where the values are entered |
 | A459 | Goes on from A333 and A398. Over time, the currents of a step have to settle to 1 pA, as usual. After 10 rounds of calculation 1 nA is enough, because beside high currents rounding alone is more than 1 pA (F72). The limit of a thousandth, the voltages, the choice of the steps, and the calculations at rest and over frequency stay as they are. It is a change in the source of ngspice, made by `scripts/fetch-simulator.ps1` and named in the `README.txt` of the simulator |
 | A460 | Goes on from A333 and A459. Over time, the simulator chooses the order of its equations by comparing each number with those in its row as well, not only in its column. Otherwise the current of a source can get lost in rounding (F73). Both comparisons use the threshold of a thousandth that ngspice has for columns. The order stays as it was at rest, where large circuits could take many times as long, and over frequency. Like A459 it is a change in the source of ngspice, made by `scripts/fetch-simulator.ps1` and named in the `README.txt` of the simulator |
+| A550 | The open page of a circuit has a trash beside its size, below the schematic. The chosen test setup has one beside the pencil, in the header of the panel. Their menus no longer have an entry for it, because the owner did not find it there. Whether a question comes first stays as in A235 and A390. The trash of the only page is locked and says why (A203) |
+| A551 | A double click on the trash of a page or of a test setup deletes one and not two, although the next one takes its place at once. That is what the form does with its items (A430) |
+| A552 | Deleting a test setup in the window also stops its simulation, whoever has started it. Otherwise it would go on unseen for up to 10 minutes, and the next one would have to wait for it (A323). Undo brings back the test setup with what its finished runs had found (A378), but does not go on with the others |

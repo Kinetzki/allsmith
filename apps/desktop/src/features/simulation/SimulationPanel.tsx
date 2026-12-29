@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import type { Circuit } from "../../shared/contract";
 import { Icon } from "../../shared/icons/Icon";
@@ -11,7 +11,7 @@ import { useIsCurrent, useResults } from "./results/useResults";
 import { showForm, useChosenSetup, useIsFormOpen } from "./setup/chosen";
 import { useKeptRefusal } from "./setup/lateRefusals";
 import { RunControl } from "./setup/RunControl";
-import { FirstSetup, SetupChoice } from "./setup/SetupChoice";
+import { DeleteSetup, FirstSetup, SetupChoice } from "./setup/SetupChoice";
 import { SetupForm } from "./setup/SetupForm";
 
 interface SimulationPanelProps {
@@ -42,7 +42,10 @@ export function SimulationPanel({ circuit, show, onExport }: SimulationPanelProp
               active={isFormOpen}
               onClick={() => showForm(circuit.id, !isFormOpen)}
             />
-            <RunControl key={saved.id} circuit={circuit} saved={saved} />
+            <Fragment key={saved.id}>
+              <DeleteSetup circuit={circuit} saved={saved} />
+              <RunControl circuit={circuit} saved={saved} />
+            </Fragment>
           </>
         )}
         {refusal && <ErrorNote>{refusal}</ErrorNote>}
