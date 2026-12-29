@@ -14,6 +14,7 @@ mod in_kicad;
 mod own_parts;
 mod rings;
 mod samples;
+mod shapes;
 mod simulation;
 mod stackup;
 mod support;

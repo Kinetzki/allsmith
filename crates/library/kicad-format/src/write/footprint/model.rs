@@ -6,12 +6,8 @@ use crate::{escapes, write::list::Lists};
 
 const SHAPES_FOLDER: &str = "${KICAD10_3DMODEL_DIR}";
 
+/// By its name in KiCad's folder, because nobody but allsmith finds the copy that the project keeps.
 pub(super) fn write(lists: &mut Lists, model: &ComponentModel) {
-    // The project keeps the shape itself, which nobody else can reach.
-    if model.copy.is_some() {
-        lists.leave_out("3D shapes from elsewhere");
-        return;
-    }
     lists.list("model", |lists| {
         lists.text(&format!("{SHAPES_FOLDER}/{}", escapes::protected(&model.file)));
         let mut write = |name: &'static str, values: [f64; 3]| {

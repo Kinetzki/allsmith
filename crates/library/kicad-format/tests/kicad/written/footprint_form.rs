@@ -1,8 +1,8 @@
 //! Footprints as values that can be compared: without ids, and with one form for what can be said in several ways.
 
 use allsmith_electronics_model::{
-    Footprint, Frame, Keepout, LayerDrawing, LayerText, Length, Pad, PadDrawing, PadKind, PadRules, PadShape, Point,
-    Ratio, Shape, TextPlace, TextStyle,
+    ComponentModel, Footprint, Frame, Keepout, LayerDrawing, LayerText, Length, Pad, PadDrawing, PadKind, PadRules,
+    PadShape, Point, Ratio, Shape, TextPlace, TextStyle,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 /// Reference and value have their places on each copy, and so are not part of this.
 pub fn footprint(footprint: &Footprint) -> Value {
     let keepouts = footprint.keepouts.iter().filter(|keepout| forbids_something(keepout));
-    let models = footprint.models.iter().filter(|model| model.copy.is_none());
+    let models = footprint.models.iter().map(|model| ComponentModel { copy: None, ..model.clone() });
     let texts = footprint.texts.iter().filter(|text| !text.text.is_empty());
     json!({
         "name": footprint.name,

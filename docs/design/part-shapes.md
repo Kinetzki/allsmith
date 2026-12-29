@@ -1,6 +1,6 @@
 # allsmith: more 3D shapes for the parts on boards (design)
 
-**Status:** Agreed on 2026-12-30, nothing of it is built yet · **Last updated:** 2026-12-30 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
+**Status:** Agreed on 2026-12-30. Built so far: B91 · **Last updated:** 2026-12-30 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
 
 Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131, A561, S151, P16, B91), so every ID means one thing in all documents. What the earlier designs say still holds unless this document changes it.
 
@@ -90,7 +90,7 @@ Measured on 2026-12-30 with KiCad 10.0.8. How each was done is in [section 9](#9
 | F127 | 450 shapes of KiCad were turned and shifted at random and put back by rules. 80 % stood right at once, 92 % after at most one click, and the measure did not tell which ones were wrong | allsmith proposes, the user looks (A564) |
 | F128 | 96 % of the gaps have an outline of the body that can be extruded. The usual height of the same kind of part is within 50 % of the truth for 83 % of them, today's 1 mm for 27 %. 29 of 30 random connectors, relays and modules became bodies that are recognised as what they are | Simple bodies are worth more than any library (R84) |
 | F129 | KiCad's shapes for 6 of 781 chip footprints have their mark for pin 1 in the wrong corner, among them the HVQFN-24 of the racing drone | They never stand in for others (A569) |
-| F130 | [The writer for KiCad](../../crates/library/kicad-format/src/write/footprint/model.rs) leaves out every shape that the project has a copy of. Since every used shape is copied (A138), nearly all are lost: of 199 footprints on the drone's boards 4 kept theirs. The same happens in the own library | A fault, repaired first (B91) |
+| F130 | [The writer for KiCad](../../crates/library/kicad-format/src/write/footprint/model.rs) left out every shape that the project has a copy of. Since every used shape is copied (A138), KiCad got none that it has: of 199 footprints on the drone's boards only 4 still named a shape, and KiCad lacks those four. The same happened in the own library | A fault, repaired first (B91) |
 | F131 | The own library reads libraries that lie directly in its folder, symbols and footprints but no shapes. The names that such footprints give their shapes are dropped while reading, because they do not lead into KiCad's folder | Whole libraries need no new concept, only folders in folders and their shapes (R86) |
 | F132 | ZIP files of SnapMagic, Ultra Librarian and SamacSys hold files of KiCad 5 or 6. Of 15 free libraries that were sampled, 10 have files of KiCad 5 to 7. allsmith reads 8 to 10 (A151) | Without D136 only their shapes could be used |
 | F133 | KiCad's 18 sample projects name 2,112 shapes in KiCad's folder, 170 embedded in the board, 49 beside the project and 9 from the package manager. 1,200 more use folders that only their authors have | Three kinds can be brought along (R89) |
@@ -436,7 +436,7 @@ The owner accepted A561 to A586 on 2026-12-30.
 | ID | Slice | Components | Depends on | Done when |
 |---|---|---|---|---|
 | B91 | Repair: KiCad's shapes stay with their footprints on the way to KiCad and into the own library | KicadFormat (writing) | none | T-KICAD-31 |
-| B92 | Walking skeleton: a STEP file on a footprint, seen on the board | ElectronicsModel (where it comes from), ShapePlacer, BoardSolid (read), Session (add_shape), AgentTools (add_shape), AppShell, LibraryUI (3D shape) | none | T-ELEC-35, T-ELEC-36, T-SEAT-01, T-SESSION-95, T-TOOLS-85, T-SHELL-52, T-LIBRARYUI-07, T-SEAM-97, T-E2E-55 |
+| B92 | Walking skeleton: a STEP file on a footprint, seen on the board | ElectronicsModel (where it comes from), ShapePlacer, BoardSolid (read), KicadFormat (lists them), Session (add_shape), AgentTools (add_shape), AppShell, LibraryUI (3D shape) | none | T-ELEC-35, T-ELEC-36, T-SEAT-01, T-SESSION-95, T-TOOLS-85, T-SHELL-52, T-LIBRARYUI-07, T-SEAM-97, T-E2E-55 |
 | B93 | Any file, any place: refusals, corrections, several shapes | ShapePlacer, Session, AgentTools (edits), LibraryUI (place) | B92 | T-SEAT-02, T-SEAT-03, T-SEAT-04, T-SEAT-05, T-SESSION-96, T-TOOLS-86, T-LIBRARYUI-08, T-E2E-56 |
 | B94 | Simple bodies instead of boxes | StandIn, BoardSolid, BoardUI (details) | none | T-BODY-01, T-BODY-02, T-BODY-03, T-BODY-04, T-BODY-05, T-BODY-06, T-SOLID-11, T-BOARDUI-26 |
 | B95 | Shapes from files stay with their parts, in the own library and for KiCad | KicadFormat (writing), PartLibrary (own shapes), Session (save) | B91, B92 | T-KICAD-32, T-LIB-28, T-SESSION-101, T-SEAM-100 |
@@ -445,7 +445,9 @@ The owner accepted A561 to A586 on 2026-12-30.
 | B98 | A downloaded part in one step, and pages to find one | PartArchive, Session (import_parts), AgentTools (import_kicad, pages), AppShell (pages), LibraryUI (Import, Find online) | B97 | T-PARTZIP-01, T-PARTZIP-02, T-PARTZIP-03, T-SESSION-99, T-TOOLS-88, T-TOOLS-89, T-SHELL-51, T-LIBRARYUI-10, T-SEAM-98 |
 | B99 | KiCad projects bring their own shapes | KicadFormat (embedded files), Session (open) | B97 | T-KICAD-35, T-SESSION-100 |
 
-**B91 is small:** four lines and its test, because until B92 every shape in a project is KiCad's own. **B94 touches none of the files of B92 and B93,** so another session can build it at the same time. Between B92 and B95, saving for KiCad lists shapes from files as left out, as it does today.
+**B91 is built** (2026-12-30). A copy in the project is no reason to leave a shape out any more, because until B92 every shape in a project is KiCad's own. On the drone's three boards KiCad 10 now finds all 154 shapes that it has, and nothing else in the files has changed. Left for B95: names that end in `.wrl`, as boards of KiCad 8 have them, are written as they came. KiCad 10 shows these shapes, but leaves them out of its STEP files.
+
+**B94 touches none of the files of B92 and B93,** so another session can build it at the same time. Between B92 and B95, saving for KiCad lists shapes from files as left out. The writer learns that with B92, because KiCad's folder does not have them.
 
 **Not planned, but prepared:** real heights for 1,697 of the gaps from the size tables of [KiCad's generator](https://gitlab.com/kicad/libraries/kicad-footprint-generator) (GPL-3 or later), and finer bodies for the three largest kinds: connector housings, flat packages and terminal blocks. The owner decides after looking at B94.
 
