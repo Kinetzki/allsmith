@@ -5,4 +5,9 @@ import type { PartId } from "./PartId";
 /**
  * Features build in order, and each may refer only to earlier ones.
  */
-export type Part = { id: PartId, name: string, features: Array<Feature>, };
+export type Part = { id: PartId, name: string, 
+/**
+ * Whether it gets no file when several parts are exported at once. Only the file of a part that is left out says
+ * so, and all others stay as they are (A555).
+ */
+left_out_of_export?: boolean, features: Array<Feature>, };

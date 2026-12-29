@@ -330,7 +330,7 @@
 }
 
 /* The whole of a line can be clicked, and all lines share their columns. */
-.ap-kinds {
+.ap-ticks {
   display: grid;
   grid-template-columns: repeat(4, auto) 1fr;
   column-gap: var(--gap-3);
@@ -339,24 +339,39 @@
   background: var(--surface-input);
 }
 
-.ap-kinds li,
-.ap-kinds .ui-checkbox {
+.ap-ticks li,
+.ap-ticks .ui-checkbox {
   display: grid;
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
 }
 
-.ap-kinds li:hover {
+.ap-ticks li:hover {
   background: var(--surface-hover);
 }
 
-.ap-kinds .ui-checkbox {
+.ap-ticks .ui-checkbox {
   gap: 0 var(--gap-3);
   padding: 0 var(--gap-2);
 }
 
-.ap-kinds span:last-child {
+.ap-ticks .ap-names {
   white-space: nowrap;
+}
+
+.ap-remark {
+  color: var(--text-muted);
+}
+
+.ap-remark-failed {
+  color: var(--warning);
+}
+
+.ap-ticks .ap-ticks-all {
+  position: sticky;
+  top: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-input);
 }
 
 .ap-broken {

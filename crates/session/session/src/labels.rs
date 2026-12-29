@@ -25,6 +25,7 @@ fn describe(command: &Command) -> String {
         Command::AddPart { .. } => "Add part",
         Command::RenamePart { .. } => "Rename part",
         Command::DeletePart { .. } => "Delete part",
+        Command::ChooseForExport { .. } => "Choose what to export",
         Command::RenameFeature { .. } => "Rename feature",
         Command::DeleteFeature { .. } => "Delete feature",
         Command::EditSketch { .. } => "Edit sketch",

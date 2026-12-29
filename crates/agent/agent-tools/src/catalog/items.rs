@@ -1,7 +1,8 @@
 //! Creating, renaming and deleting whole documents, and the project's settings.
 
 use allsmith_doc_model::{
-    AssemblyId, BoardId, CircuitId, Command, DisplayUnits, DrawingId, FeatureId, PartId, Sheet, SimulationModelId,
+    AssemblyId, BoardId, CircuitId, Command, DisplayUnits, DrawingId, ExportItem, FeatureId, PartId, Sheet,
+    SimulationModelId,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -38,6 +39,14 @@ feature.";
 
 const SET_UNITS: &str = "\
 Sets the units people see in the app and in drawings. Tools always take and return millimetres, whatever is set here.";
+
+const CHOOSE_FOR_EXPORT: &str = "\
+Says which parts get a file when the user exports several parts as STL files at once, such as for a 3D printer. All of \
+them do until somebody leaves some out. The parts that you do not name keep their choice, and get_model shows \
+`left_out_of_export` for those that are left out. This writes no files: export_file does, for one part at a time and \
+whatever is chosen here.
+
+Example: choose_for_export {base_revision, items: [{type: \"part\", id: \"<uuid>\"}], chosen: false}";
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -106,6 +115,17 @@ struct SetUnits {
     units: DisplayUnits,
 }
 
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ChooseForExport {
+    /// The `revision` of the last result you read.
+    base_revision: u64,
+    /// At least one.
+    items: Vec<ExportItem>,
+    /// false leaves them out.
+    chosen: bool,
+}
+
 pub fn tools() -> Vec<Tool> {
     vec![
         Tool::design("add_part", ADD_PART, add_part).additive(),
@@ -114,6 +134,7 @@ pub fn tools() -> Vec<Tool> {
         Tool::design("rename_item", RENAME_ITEM, rename_item),
         Tool::design("delete_item", DELETE_ITEM, delete_item),
         Tool::design("set_units", SET_UNITS, set_units),
+        Tool::design("choose_for_export", CHOOSE_FOR_EXPORT, choose_for_export),
     ]
 }
 
@@ -165,4 +186,9 @@ fn delete_item(workspace: &mut dyn Workspace, arguments: DeleteItem) -> Outcome 
 fn set_units(workspace: &mut dyn Workspace, arguments: SetUnits) -> Outcome {
     let command = Command::SetUnits { units: arguments.units };
     changes::apply(workspace, arguments.base_revision, vec![command], |_| Vec::new())
+}
+
+fn choose_for_export(workspace: &mut dyn Workspace, arguments: ChooseForExport) -> Outcome {
+    let ChooseForExport { base_revision, items, chosen } = arguments;
+    changes::apply(workspace, base_revision, vec![Command::ChooseForExport { items, chosen }], |_| Vec::new())
 }

@@ -341,6 +341,8 @@ export class FakeBackend extends FakeSession {
         return this.library.importFile();
       case "exchange_export":
         return this.export(args.target as ExportTarget, args.format as ExportFormat, args.despiteProblems as boolean);
+      case "exchange_export_parts":
+        return FOLDER;
       case "settings_get":
         return this.settings;
       case "settings_set_theme":

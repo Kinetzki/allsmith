@@ -24,8 +24,8 @@ Allsmith is a CAD program for Windows in which you and an AI agent design mechan
 - **Making a board:** Gerber and drill files, placement list and bill of materials in one step. Mistakes on the board stop the export until you accept them. You choose how thick the copper is, and the export says what to order. A second export writes the three files that [JLCPCB](https://jlcpcb.com) needs to make the board and solder its parts. You tick which parts it solders and which you buy and solder yourself. The export also names the tracks and gaps that are too fine for the copper you chose. Before you pay, look at JLCPCB's preview: some parts may be turned the wrong way.
 - **KiCad:** Allsmith opens projects of KiCad 8 to 10 with up to 32 copper layers and saves projects for KiCad 10, both with their simulation models. What the other side has no place for is listed, never dropped in silence.
 - **Your own parts:** import a KiCad symbol or footprint, or have an agent describe one from its data sheet, and keep it in your library together with its simulation model.
-- **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP, STL, PDF, DXF and the curves of a simulation as CSV.
-- **Agents:** 55 MCP tools and sandboxed JavaScript, over stdio or HTTP. An agent can also look at the window, show you something in it, read the log and save. Agent access is off until you switch it on, and no other computer can connect.
+- **Files:** a project is a folder of JSON files that fits into version control. Allsmith imports STEP and exports STEP, STL, PDF, DXF and the curves of a simulation as CSV. For a 3D printer, you tick several parts and get an STL file for each of them at once.
+- **Agents:** 56 MCP tools and sandboxed JavaScript, over stdio or HTTP. An agent can also look at the window, show you something in it, read the log and save. Agent access is off until you switch it on, and no other computer can connect.
 
 ## Build it
 

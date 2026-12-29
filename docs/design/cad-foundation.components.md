@@ -10,7 +10,7 @@ Operation names are this design's own. External APIs are checked against install
 
 ### DocModel (new) · Pure
 - **Interface:** `parse(json)` → document, CORRUPT_FILE, UNSUPPORTED_SCHEMA_VERSION; `validate(doc, command)` → ok, INVALID_ARGS, NOT_FOUND; `apply`; `serialize` (stable order).
-- **Data:** Project{schemaVersion, units, parts, assemblies, drawings}; Part{id, name, features}; Feature{id, kind, params}; sketch{plane, entities, constraints}; Assembly{instances, joints}; Drawing{sheet, title block, views, dimensions}, one sheet each. Ids are UUIDs; a feature references only earlier features. Stored in mm.
+- **Data:** Project{schemaVersion, units, parts, assemblies, drawings}; Part{id, name, features, whether it is left out when several are exported at once (D126)}; Feature{id, kind, params}; sketch{plane, entities, constraints}; Assembly{instances, joints}; Drawing{sheet, title block, views, dimensions}, one sheet each. Ids are UUIDs; a feature references only earlier features. Stored in mm.
 - Pure: no I/O.
 
 ## Session
@@ -30,6 +30,7 @@ Operation names are this design's own. External APIs are checked against install
 | close(discard) | SAVE_FAILED | yes |
 | query(what) | NOT_FOUND | yes |
 | export(target, format) | FILE_EXISTS, PATH_OUTSIDE_PROJECT, KERNEL_* | yes with overwrite |
+| exportAll(exports), all of one revision; every file is made before the first one is written (D126, A558) | those of export, with the name of what could not be exported or written | yes with overwrite |
 
 - **State:** Clean → Dirty on apply, undo or redo → Clean on save; closed for good after close. Revision only rises, also from one session to the next. Undo stack lasts the session.
 - **Invariants:** a failed apply changes nothing; one successful apply is one undo step; agents must send baseRevision.
@@ -150,7 +151,7 @@ Operation names are this design's own. External APIs are checked against install
 - Depends on: AgentTools
 
 ### AgentTools (new) · Full
-- **Interface:** project_info, get_model, get_topology, add_part, add_assembly, add_drawing, rename_item, delete_item, set_units, add / edit / delete_feature, add_sketch, edit_sketch, edit_assembly, edit_drawing, get_drawing, undo, redo, check_interference, get_bom, render_view, import_step, export_file, run_script. A catalog of thin mappings, so more than 7 is accepted. No save tool (D21).
+- **Interface:** project_info, get_model, get_topology, add_part, add_assembly, add_drawing, rename_item, delete_item, set_units, choose_for_export, add / edit / delete_feature, add_sketch, edit_sketch, edit_assembly, edit_drawing, get_drawing, undo, redo, check_interference, get_bom, render_view, import_step, export_file, run_script. A catalog of thin mappings, so more than 7 is accepted. No save tool (D21).
 - **Errors:** `{code, message, details}`; no stack traces or outside paths.
 - **Security:** strict schemas, unknown fields rejected, finite numbers, bounded strings. Names from projects and imports are returned only as data fields.
 - **Failure behavior:** passes through session errors. **Concurrency:** Session queue. **Observability:** log tool name, duration, code.
@@ -175,7 +176,7 @@ Operation names are this design's own. External APIs are checked against install
 ## Desktop
 
 ### AppShell (new) · Compact
-- **Interface:** Tauri commands mirroring Session; settings; the events `session` (an agent's transaction started or ended, something changed at a revision, saved), `close-requested` and `close-cancelled`.
+- **Interface:** Tauri commands mirroring Session; the system's dialogs for files, among them the folder for several STL files with the question about files that are there already (A556, A557); settings; the events `session` (an agent's transaction started or ended, something changed at a revision, saved), `close-requested` and `close-cancelled`.
 - **Failure behavior:** errors returned typed; after a panic the journal recovers work; a web view that does not react is stood in for by a system dialog when the window closes (A94).
 - **Security:** minimal Tauri capability list, strict CSP, no remote content.
 - Depends on: Session, AttachChannel
@@ -193,7 +194,7 @@ Operation names are this design's own. External APIs are checked against install
 - Depends on: AppShell
 
 ### PanelsUI (new) · Compact
-- **Interface:** feature tree, property forms, assembly list, settings.
+- **Interface:** feature tree, property forms, assembly list, settings, the list of parts to export as STL files (A554, A555).
 - **Failure behavior:** errors inline; no optimistic state.
 - **Security:** names rendered as text, never HTML.
 - Depends on: AppShell
@@ -359,3 +360,10 @@ The owner has confirmed all of them.
 | A112 | The notice about the drive (D29) comes each time the project is opened. A headless server writes it to its log. A drive whose file system Windows does not name gets no notice |
 | A113 | The installer works for the current Windows user without administrator rights. It installs allsmith whether or not the runtime (D25) is there, and asks nothing when it runs silently. If the computer lacks Microsoft's WebView2, it downloads that |
 | A114 | The portable version (D33) keeps its settings in the Windows profile and shares them with an installed one. A new build updates its folder in place, so shortcuts and agents that point to it keep working. Other files in the folder stay. While the app or an agent's server runs from it, nothing is updated. It brings neither the runtime (D25) nor WebView2. Without WebView2 the app shows where to get it and ends |
+| A554 | The list shows every part of the project, in the order of the left panel, with a tick for each and one for all of them on top. A new part is ticked. A part without a body cannot be ticked. A part with a step that failed is marked, because its file shows what could be built without that step |
+| A555 | The choice is sent only with "Export…", only for parts whose tick differs, and as one undo step. "Cancel" sends nothing. When the user gives up later, such as at the folder, the choice stays, and no files are written. The file of a part mentions the tick only while the part is left out, so all others stay as they are. A project in which a part is left out does not open in versions from before B86 |
+| A556 | A file is called like its part and ends in `.stl`. Characters that Windows does not allow become `_`. Of several parts with the same name all but the first get a number, such as `Bracket (2).stl`. It counts all parts of the project, so a part keeps its file whichever others are exported |
+| A557 | The user picks a folder, which may hold files already. They stay. When files of the same names are there, the app names them and asks once whether to replace them all, so a slicer can load the new ones from the same place, or to choose another folder. The key Enter replaces nothing. After "Cancel" nothing is written |
+| A558 | All files show the project at the same revision. When one part cannot be exported, nothing is written, and the message names the part. Each file appears whole or not at all. When one cannot be written, such as on a full disk, the message names it, and those before it are there |
+| A559 | A file holds what "Export STL…" writes for the part: all of its bodies, in mm, where they lie in the part. Each part gives one file, however often an assembly has it. The bill of materials says how many are needed |
+| A560 | Agents see in `get_model` which parts are left out, and choose with `choose_for_export`. They export one part at a time with `export_file`, into the project, as before |

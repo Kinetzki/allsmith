@@ -2,10 +2,12 @@
 
 use std::path::PathBuf;
 
+use allsmith_project_store::check_file_name;
 use allsmith_session::{ErrorCode, ExportFormat, SessionError};
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_dialog::{
-    DialogExt, FileDialogBuilder, FilePath, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
+    DialogExt, FileDialogBuilder, FilePath, MessageDialogBuilder, MessageDialogButtons, MessageDialogKind,
+    MessageDialogResult,
 };
 
 use crate::{
@@ -102,6 +104,44 @@ pub fn pick_export<R: Runtime>(
     picked.map(local_path).transpose()
 }
 
+/// Asks for a folder for several files, which may hold others.
+pub fn pick_folder_for_stl<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
+    let picked = over_main_window(app).set_title("Export STL files: choose a folder").blocking_pick_folder();
+    picked.map(local_path).transpose()
+}
+
+/// What the user wants done about files that are in a folder already.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Existing {
+    Replace,
+    /// The new ones go into another folder.
+    PickAgain,
+    Keep,
+}
+
+/// The question that Windows asks itself about a single file. Enter presses the first button, so that one loses nothing.
+pub fn ask_to_replace<R: Runtime>(app: &AppHandle<R>, names: &[&str]) -> Existing {
+    const PICK_AGAIN: &str = "Another folder…";
+    const REPLACE: &str = "Replace";
+    const NAMED: usize = 10;
+    let mut list = names.iter().take(NAMED).copied().collect::<Vec<_>>().join("\n");
+    if names.len() > NAMED {
+        list += &format!("\nand {} more", names.len() - NAMED);
+    }
+    let (are_there, question) = match names {
+        [_] => ("This file is", "Replace it?"),
+        _ => ("These files are", "Replace them?"),
+    };
+    let text = format!("{are_there} in the folder already:\n\n{list}\n\n{question}");
+    let buttons =
+        MessageDialogButtons::YesNoCancelCustom(PICK_AGAIN.to_owned(), REPLACE.to_owned(), "Cancel".to_owned());
+    match message_over_main_window(app, text, "Replace files").buttons(buttons).blocking_show_with_result() {
+        MessageDialogResult::Custom(label) if label == REPLACE => Existing::Replace,
+        MessageDialogResult::Custom(label) if label == PICK_AGAIN => Existing::PickAgain,
+        _ => Existing::Keep,
+    }
+}
+
 /// For a web view that does not respond. `refusal` is why the previous answer was not carried out.
 pub fn ask_about_unsaved_work<R: Runtime>(app: &AppHandle<R>, refusal: Option<&str>) -> Answer {
     const SAVE: &str = "Save";
@@ -110,15 +150,18 @@ pub fn ask_about_unsaved_work<R: Runtime>(app: &AppHandle<R>, refusal: Option<&s
                             before closing? Without saving, everything since the last save is lost.";
     let text = refusal.map_or_else(|| QUESTION.to_owned(), |reason| format!("Not closed: {reason}.\n\n{QUESTION}"));
     let buttons = MessageDialogButtons::YesNoCancelCustom(SAVE.to_owned(), DISCARD.to_owned(), "Cancel".to_owned());
-    let dialog = app.dialog().message(text).title("Unsaved changes").kind(MessageDialogKind::Warning).buttons(buttons);
-    let dialog = match app.get_webview_window(MAIN) {
-        Some(window) => dialog.parent(&window),
-        None => dialog,
-    };
-    match dialog.blocking_show_with_result() {
+    match message_over_main_window(app, text, "Unsaved changes").buttons(buttons).blocking_show_with_result() {
         MessageDialogResult::Custom(label) if label == SAVE => Answer::Save,
         MessageDialogResult::Custom(label) if label == DISCARD => Answer::Discard,
         _ => Answer::Cancel,
+    }
+}
+
+fn message_over_main_window<R: Runtime>(app: &AppHandle<R>, text: String, title: &str) -> MessageDialogBuilder<R> {
+    let dialog = app.dialog().message(text).title(title).kind(MessageDialogKind::Warning);
+    match app.get_webview_window(MAIN) {
+        Some(window) => dialog.parent(&window),
+        None => dialog,
     }
 }
 
@@ -141,6 +184,10 @@ fn local_path(picked: FilePath) -> Result<PathBuf, SessionError> {
 pub fn file_stem(name: &str) -> String {
     let safe: String =
         name.chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).collect();
-    let safe = safe.trim().trim_end_matches('.');
-    if safe.is_empty() { FALLBACK_NAME.to_owned() } else { safe.to_owned() }
+    let safe = safe.trim().trim_end_matches(['.', ' ']);
+    if safe.is_empty() {
+        return FALLBACK_NAME.to_owned();
+    }
+    // Only the names of devices are left to be refused.
+    if check_file_name(safe).is_ok() { safe.to_owned() } else { format!("_{safe}") }
 }

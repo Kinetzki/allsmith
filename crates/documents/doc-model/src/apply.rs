@@ -13,8 +13,8 @@ use std::{collections::BTreeSet, sync::Arc};
 use allsmith_electronics_model::{Circuit, ComponentId};
 
 use crate::{
-    Assembly, Command, DocError, Drawing, Feature, FeatureId, FeatureKind, Instance, Joint, JointMotion, Part, Project,
-    TitleBlock, Transform,
+    Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Instance, Joint, JointMotion,
+    Part, Project, TitleBlock, Transform,
     lookup::{find_mut, member_name, position, remove},
     naming::name_or_next,
     validate,
@@ -36,10 +36,16 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
         Command::SetUnits { units } => project.units = *units,
 
         Command::AddPart { id, name } => {
-            project.parts.push(Part { id: *id, name: name.trim().to_owned(), features: Vec::new() });
+            let name = name.trim().to_owned();
+            project.parts.push(Part { id: *id, name, left_out_of_export: false, features: Vec::new() });
         }
         Command::RenamePart { part, name } => rename(&mut find_mut(&mut project.parts, *part)?.name, name),
         Command::DeletePart { part } => drop(remove(&mut project.parts, *part)?),
+        Command::ChooseForExport { items, chosen } => {
+            for ExportItem::Part(part) in items {
+                find_mut(&mut project.parts, *part)?.left_out_of_export = !chosen;
+            }
+        }
         Command::AddFeature { part, feature, after } => {
             add_feature(find_mut(&mut project.parts, *part)?, feature, *after)?;
         }

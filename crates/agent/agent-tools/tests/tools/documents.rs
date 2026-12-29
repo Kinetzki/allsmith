@@ -1,7 +1,7 @@
 //! Whole documents, project settings and the undo history.
 
 use allsmith_session::HostMode;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::support::{Bench, part_ref};
 
@@ -91,4 +91,35 @@ fn undo_and_redo_need_the_current_revision() {
     assert_eq!(redone["revision"], before + 2);
     assert_eq!(bench.snapshot().project.parts.len(), 1);
     assert_eq!(bench.refused("redo", json!({})).code, "NOTHING_TO_REDO");
+}
+
+#[test]
+fn t_tools_81_an_agent_sees_and_chooses_which_parts_are_exported() {
+    let bench = Bench::new();
+    let [nose, plate] = ["Nose", "Plate"].map(|name| bench.add_box(name, [4.0, 2.0, 1.0]).part);
+    let shown = |part: &Value| {
+        let overview = bench.call("get_model", json!({})).unwrap();
+        let listed = overview["parts"].as_array().unwrap().iter().find(|one| one["id"] == *part).cloned().unwrap();
+        let alone = bench.call("get_model", json!({ "item": part_ref(part) })).unwrap();
+        assert_eq!(listed.get("left_out_of_export"), alone.get("left_out_of_export"));
+        listed.get("left_out_of_export").cloned()
+    };
+    let items = |parts: &[&Value]| parts.iter().map(|part| part_ref(part)).collect::<Vec<_>>();
+    assert_eq!([&nose, &plate].map(shown), [None, None]);
+
+    let before = bench.revision();
+    let choice = json!({ "items": items(&[&nose, &plate]), "chosen": false });
+    assert_eq!(bench.change("choose_for_export", choice)["revision"], before + 1);
+    assert_eq!([&nose, &plate].map(shown), [Some(json!(true)), Some(json!(true))]);
+    bench.change("choose_for_export", json!({ "items": items(&[&nose]), "chosen": true }));
+    assert_eq!([&nose, &plate].map(shown), [None, Some(json!(true))], "the others keep their choice");
+
+    let state = bench.state();
+    let stale = json!({ "base_revision": before, "items": items(&[&nose]), "chosen": false });
+    assert_eq!(bench.call("choose_for_export", stale).unwrap_err().code, "STALE_REVISION");
+    let nobody = json!("00000000-0000-0000-0000-000000000001");
+    for (items, code) in [(items(&[]), "INVALID_ARGS"), (items(&[&nose, &nobody]), "NOT_FOUND")] {
+        assert_eq!(bench.refused("choose_for_export", json!({ "items": items, "chosen": false })).code, code);
+    }
+    assert_eq!(bench.state(), state);
 }

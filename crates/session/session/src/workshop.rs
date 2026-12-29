@@ -172,6 +172,7 @@ fn effect(command: &Command) -> Effect {
         Command::RenameProject { .. }
         | Command::SetUnits { .. }
         | Command::RenamePart { .. }
+        | Command::ChooseForExport { .. }
         | Command::RenameFeature { .. }
         | Command::AddAssembly { .. }
         | Command::RenameAssembly { .. }

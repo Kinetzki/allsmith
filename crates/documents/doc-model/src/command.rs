@@ -13,6 +13,14 @@ use crate::{
     SymbolId, TitleBlock, Transform, ViewId,
 };
 
+/// What people export several of at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(tag = "type", content = "id", rename_all = "snake_case")]
+#[ts(export)]
+pub enum ExportItem {
+    Part(PartId),
+}
+
 /// Every change to a project. Ids left out by the caller are generated while deserializing,
 /// so replaying a stored command always recreates the same ids.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
@@ -37,6 +45,11 @@ pub enum Command {
     },
     DeletePart {
         part: PartId,
+    },
+    /// Says which of these get a file when several are exported at once. All others keep their choice.
+    ChooseForExport {
+        items: Vec<ExportItem>,
+        chosen: bool,
     },
 
     AddFeature {

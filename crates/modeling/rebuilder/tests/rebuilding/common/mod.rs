@@ -69,7 +69,7 @@ pub fn rebuild(
 }
 
 pub fn part(features: impl IntoIterator<Item = Feature>) -> Part {
-    Part { id: PartId::new(), name: "P".into(), features: features.into_iter().collect() }
+    Part { id: PartId::new(), name: "P".into(), left_out_of_export: false, features: features.into_iter().collect() }
 }
 
 pub fn feature(kind: FeatureKind) -> Feature {

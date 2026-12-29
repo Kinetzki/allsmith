@@ -1,6 +1,6 @@
 # allsmith: AI-drivable CAD, release 1 (design)
 
-**Status:** Agreed, built as version 0.1.0 · **Last updated:** 2026-12-27 · **Details:** [cad-foundation.components.md](cad-foundation.components.md) · **Test spec:** [cad-foundation.tests.md](cad-foundation.tests.md)
+**Status:** Agreed, built as version 0.1.0 · **Last updated:** 2026-12-30 · **Details:** [cad-foundation.components.md](cad-foundation.components.md) · **Test spec:** [cad-foundation.tests.md](cad-foundation.tests.md)
 
 ## Context
 
@@ -10,7 +10,7 @@ The goal is a production-grade desktop app that creates 3D models and KiCad-styl
 
 **Release 1:** parametric parts, joint-based assemblies and 2D drawings, on Windows, open source (GPL-3). Agents work through typed MCP tools and sandboxed JavaScript, attached to the running app or with no window.
 
-**Order:** 3 throwaway prototypes (P1–P3), then 11 slices (B1–B11), each usable.
+**Order:** 3 throwaway prototypes (P1–P3), then 11 slices (B1–B11), each usable. B86 came after release 3 and exports several parts as STL files at once (D126).
 
 **Top risks**
 - Face and edge references break across rebuilds, the classic parametric CAD problem.
@@ -28,7 +28,7 @@ The goal is a production-grade desktop app that creates 3D models and KiCad-styl
 | R5 | A user can assemble parts with rigid, revolute, slider, cylindrical and planar joints |
 | R6 | A user can check an assembly for interference and list its bill of materials |
 | R7 | A user can make dimensioned 2D drawings and export PDF or DXF |
-| R8 | A user can import STEP and export STEP or STL |
+| R8 | A user can import STEP and export STEP or STL, also an STL file for each of several parts at once |
 | R9 | A user can save and reopen a project as a folder of text files |
 | R10 | A user or agent can undo and redo every change, one action per step |
 | R11 | An agent can read and change designs through typed MCP tools, attached or headless |
@@ -155,7 +155,7 @@ flowchart LR
 - R4: AppShell → ViewportUI → Renderer; pick → ShapeRefs reference
 - R5, R6: PanelsUI → Session → AssemblySolver; interference → KernelClient
 - R7: DrawingUI → Session → DrawingEngine → KernelClient; export → DrawingExporter → ProjectStore
-- R8: Session → KernelClient (bytes) → ProjectStore
+- R8: Session → KernelClient (bytes) → ProjectStore; several parts: PanelsUI (list) → AppShell (folder) → Session
 - R9: Session → ProjectStore
 - R10, R14: Session
 - R11: client → McpServer → AttachChannel (attached) → AgentTools → Session
@@ -258,10 +258,11 @@ In [cad-foundation.components.md](cad-foundation.components.md#key-flows).
 | D31 | PDFs show Hebrew, Arabic, Chinese, Japanese and Korean text properly only once someone asks for it (A74) |
 | D32 | A reference does not break when only the surroundings of its face or edge changed (A98) |
 | D33 | Besides the installer there is a portable version, a folder with the same files that runs without being installed |
+| D126 | The app writes an STL file for each of several parts at once. Before that the user ticks in a list which ones, and the project keeps the ticks |
 
 ## 8. Assumptions
 
-None is open. The owner has accepted A1 to A114; they stand in [cad-foundation.components.md](cad-foundation.components.md#accepted-defaults). A new default stands here, marked ASSUMED, until the owner has confirmed it.
+The owner has accepted A1 to A114 and A554 to A560; they stand in [cad-foundation.components.md](cad-foundation.components.md#accepted-defaults). A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -292,6 +293,9 @@ None is open. The owner has accepted A1 to A114; they stand in [cad-foundation.c
 | B9 | Agent scripting | ScriptSandbox, Session, AgentTools | B4 | T-SCRIPT-*, T-SESSION-09, T-SEAM-16 |
 | B10 | Assemblies, interference, BOM | AssemblySolver, Session, KernelWorker, PanelsUI, AgentTools | B4 | T-JOINT-*, T-WORKER-05, T-SESSION-17, T-PANEL-04, T-TOOLS-06, T-SEAM-03, T-SEAM-14 |
 | B11 | Drawings with PDF and DXF export | DrawingEngine, DrawingExporter, DrawingUI, DocModel, Session, KernelWorker, AgentTools | B7, B10 | T-DOC-07, T-DRAW-*, T-DRAWEXP-*, T-DRAWUI-01, T-WORKER-08, T-SESSION-18, T-TOOLS-07, T-SEAM-04, T-SEAM-05, T-SEAM-10, T-SEAM-27, T-SEAM-28, T-E2E-05 |
+| B86 | Several parts as STL files at once | DocModel (choose_for_export), Session (exportAll), AgentTools (get_model, choose_for_export), AppShell (folder, names of the files, question about existing ones), PanelsUI (menu, list, messages) | B7 | T-DOC-27, T-SESSION-92, T-SESSION-93, T-TOOLS-81, T-SHELL-49, T-SHELL-50, T-PANEL-45, T-PANEL-46 |
+
+The slices between B11 and B86 stand in the designs that came later.
 
 ## 10. Risks and rollout
 
@@ -303,13 +307,15 @@ None is open. The owner has accepted A1 to A114; they stand in [cad-foundation.c
 | Script escapes or runs away | No host APIs, limits | T-SCRIPT-03 |
 | Agent writes outside the project | Path confinement | T-STORE-06 |
 | Agent overwrites your work | Revision check | T-E2E-03 |
+| A part is missing at the printer, or was printed without one of its steps, and nobody noticed | The list comes before every export of several parts, says how many files there will be and marks parts with a step that failed. The message counts the files | T-PANEL-45, T-PANEL-46 |
+| An export of several parts replaces a file that somebody still needs | The app names the files and asks first. Everything else in the folder stays | T-SHELL-50 |
 | Scope outruns one developer | Every slice is releasable; drawings are last | |
 
 Rollout: tagged GitHub releases with the unsigned installer (`npm run bundle` in `apps/desktop`) and the three archives that `scripts/fetch-sources.ps1` downloads (D26). For use without installing, `npm run portable` makes the folder `target/release/bundle/portable/allsmith` (D33). Rollback: install the previous release; A24 covers newer project files. No data migration yet.
 
 ## 11. Test plan and verification
 
-166 cases in [cad-foundation.tests.md](cad-foundation.tests.md): 88 unit, 68 integration, 2 contract, 8 end to end.
+174 cases in [cad-foundation.tests.md](cad-foundation.tests.md): 95 unit, 69 integration, 2 contract, 8 end to end.
 
 Highest-risk cases:
 - T-REF-03: a split face is reported as ambiguous, never guessed.
@@ -328,7 +334,7 @@ Highest-risk cases:
 
 ## 12. Open questions and next steps
 
-No question is open, and the owner has accepted all assumptions.
+No question is open. The owner has accepted A1 to A114 and A554 to A560.
 
 **Not done yet**
 

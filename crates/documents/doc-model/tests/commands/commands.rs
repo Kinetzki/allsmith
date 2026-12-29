@@ -206,3 +206,31 @@ fn rotations_are_stored_normalized() {
     let zero = Transform { translation: [0.0; 3], rotation: [0.0; 4] };
     assert!(validate(&full_project(), &place(zero)).is_err());
 }
+
+#[test]
+fn t_doc_27_parts_are_left_out_of_an_export_of_several_and_put_back() {
+    let [lid, foot] = [9, 10].map(|number| PartId(Uuid::from_u128(number)));
+    let added = [(lid, "Lid"), (foot, "Foot")].map(|(id, name)| Command::AddPart { id, name: name.into() });
+    let before = added.iter().fold(full_project(), |project, command| apply(&project, command).unwrap());
+    let choose = |parts: &[PartId], chosen| {
+        let items = parts.iter().copied().map(ExportItem::Part).collect();
+        apply(&before, &Command::ChooseForExport { items, chosen })
+    };
+    let is_said = |project: &Project, part: PartId| {
+        files::to_files(project)[&format!("parts/{part}.json")].contains("left_out_of_export")
+    };
+    assert!([PART, lid, foot].iter().all(|part| !is_said(&before, *part)), "files from before B86 stay as they are");
+
+    let left_out = choose(&[PART, lid, lid], false).unwrap();
+    assert_eq!([PART, lid, foot].map(|part| is_said(&left_out, part)), [true, true, false]);
+    assert_eq!([PART, lid, foot].map(|part| left_out.part(part).unwrap().left_out_of_export), [true, true, false]);
+    assert_eq!(files::from_files(&files::to_files(&left_out)).unwrap(), left_out);
+    let items = vec![ExportItem::Part(PART), ExportItem::Part(lid)];
+    let back = apply(&left_out, &Command::ChooseForExport { items, chosen: true }).unwrap();
+    assert_eq!(back, before, "nothing else has changed");
+    assert_eq!(choose(&[lid], true).unwrap(), before, "it was not left out");
+
+    assert!(matches!(choose(&[], false), Err(DocError::InvalidArgs { field, .. }) if field == "items"));
+    let nobody = PartId(Uuid::from_u128(11));
+    assert!(matches!(choose(&[lid, nobody], false), Err(DocError::NotFound { what: "part", .. })));
+}

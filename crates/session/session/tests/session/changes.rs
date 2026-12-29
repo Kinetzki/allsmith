@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use allsmith_doc_model::{
-    Command, ConstraintId, ConstraintRule, Feature, FeatureId, FeatureKind, PartId, PlaneRef, ShapeKind, ShapeRef,
-    SketchConstraint, SketchEdit,
+    Command, ConstraintId, ConstraintRule, ExportItem, Feature, FeatureId, FeatureKind, PartId, PlaneRef, ShapeKind,
+    ShapeRef, SketchConstraint, SketchEdit,
 };
 use allsmith_kernel_proto::KernelError;
 use allsmith_rebuilder::{FailureCode, FeatureStatus};
@@ -260,4 +260,33 @@ fn t_seam_08_a_conflicting_sketch_names_its_constraints() {
     let mut expected = vec![first, second];
     expected.sort();
     assert_eq!(named, expected);
+}
+
+#[test]
+fn t_session_92_choosing_what_to_export_is_one_step_and_builds_nothing() {
+    let rig = Rig::app();
+    let parts = ["Nose", "Plate"].map(|name| rig.add_box(name, [30.0, 20.0, 10.0]).part);
+    let choose = |chosen| {
+        rig.user(vec![Command::ChooseForExport { items: parts.map(ExportItem::Part).to_vec(), chosen }]).unwrap()
+    };
+    let left_out = || parts.map(|part| rig.session.snapshot().project.part(part).unwrap().left_out_of_export);
+    rig.kernel.reset_counts();
+    let before = rig.revision();
+
+    let outcome = choose(false);
+    assert_eq!(outcome.revision, before + 1);
+    let mut expected = parts.map(ChangedItem::Part);
+    expected.sort();
+    assert_eq!(outcome.changed, expected);
+    assert_eq!(left_out(), [true; 2]);
+    assert_eq!(rig.session.snapshot().undo.as_ref().unwrap().label, "Choose what to export");
+    let chosen = rig.fingerprint();
+    assert!(choose(false).changed.is_empty());
+    assert_eq!(rig.fingerprint(), chosen, "both are left out already");
+
+    rig.session.undo(Actor::User, None).unwrap();
+    assert_eq!(left_out(), [false; 2]);
+    rig.session.redo(Actor::User, None).unwrap();
+    assert_eq!(left_out(), [true; 2]);
+    assert_eq!(rig.kernel.calls(), 0);
 }

@@ -6,6 +6,7 @@ import { BOARD, CIRCUIT, component, ITEMS, placement } from "../../test/support/
 import { holdBackChanges, turnTo } from "../../test/support/form";
 import { changeAs } from "../../test/support/open";
 import { spoil, TOUCHING } from "../../test/support/problems";
+import { box, boxes, click, isTicked, lines } from "../../test/support/ticks";
 import type { FakeBackend } from "../dev/fakeBackend";
 import { id } from "../dev/sample";
 import type { Component, Problem, Project } from "../shared/contract";
@@ -45,12 +46,7 @@ async function openList(ofBoard: Problem[] = [], prepare = fill): Promise<FakeBa
 
 const question = () => screen.queryByRole("dialog");
 const title = () => within(dialog()).getByRole("heading", { level: 2 }).textContent;
-const boxes = () => within(dialog()).getAllByRole<HTMLInputElement>("checkbox");
-const box = (line: string) => within(dialog()).getByRole<HTMLInputElement>("checkbox", { name: line });
-const isTicked = ({ checked, indeterminate }: HTMLInputElement) => (indeterminate ? "in part" : checked);
-const lines = () => boxes().map((one) => [one.closest("label")?.textContent?.replace(/\s+/g, " "), isTicked(one)]);
 const sum = () => within(dialog()).getByText(/ parts\./).textContent;
-const click = (line: string) => fireEvent.click(box(line));
 
 const CAPACITOR = "1000u 35V R_0603 C24";
 const HOLE = "M3 MountingHole H1";

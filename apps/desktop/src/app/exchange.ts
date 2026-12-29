@@ -70,6 +70,17 @@ const showBoxes = (assembly: AssemblyId): NoticeAction => ({
   },
 });
 
+/** Asks for a folder, and writes a file for each of these parts into it (D126). */
+export const writeStlFiles = (parts: PartId[]): Promise<void> =>
+  attempt(async () => {
+    const folder = await exportFolder(
+      "The STL files are not saved yet",
+      () => writeStlFiles(parts),
+      () => backend.exchange.exportParts(parts),
+    );
+    if (folder) inform(`Exported ${countsInWords([[parts.length, "STL file"]])} to ${folder}`);
+  });
+
 /** All pages of the schematic. */
 export const exportSchematic = (circuit: CircuitId) =>
   attempt(async () => {
@@ -88,11 +99,11 @@ export const exportCurves = (job: JobId, of: Recorded[], part: [from: number, to
 const ABOUT_THE_FOLDER: readonly ErrorCode[] = ["FILE_EXISTS", "INVALID_ARGS", "SAVE_FAILED"];
 
 /** When only the folder is refused, the user can `retry` with another one. */
-async function exportFolder(
+async function exportFolder<T>(
   title: string,
   retry: () => Promise<void>,
-  exportIt: () => Promise<Exported | null>,
-): Promise<Exported | null> {
+  exportIt: () => Promise<T | null>,
+): Promise<T | null> {
   try {
     const exported = await exportIt();
     if (exported) closeQuestionOf("folder_refused");
@@ -108,9 +119,10 @@ async function exportFolder(
   }
 }
 
-/** A component can be refused with the same code as a folder, and is named then. */
+/** A component or a part can be refused with the same code as a folder, and is named then. */
 const isAboutTheFolder = ({ code, details }: Failure): boolean =>
-  ABOUT_THE_FOLDER.includes(code) && !(typeof details === "object" && details !== null && "reference" in details);
+  ABOUT_THE_FOLDER.includes(code) &&
+  !(typeof details === "object" && details !== null && ("reference" in details || "target" in details));
 
 /** A circuit and its board become one KiCad project, whichever of the two it is. */
 export const saveAsKicad = (target: ElectronicsRef): Promise<void> =>

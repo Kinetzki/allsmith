@@ -1,6 +1,6 @@
 # allsmith release 1: test specification
 
-Design: [cad-foundation.md](cad-foundation.md) · 166 rows (88 unit, 68 integration, 2 contract, 8 e2e)
+Design: [cad-foundation.md](cad-foundation.md) · 174 rows (95 unit, 69 integration, 2 contract, 8 e2e)
 
 ## DocModel
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -13,6 +13,7 @@ Design: [cad-foundation.md](cad-foundation.md) · 166 rows (88 unit, 68 integrat
 | T-DOC-06 | a project displaying inches | a value is entered | stored in mm, shown in inches | | unit | R1, A6 |
 | T-DOC-07 | a view with others projected from it | moved, or given another kind | the others keep their distance to it, sections stay | chains; only the part of the move that counts; too far for a view that follows | unit | R7, D30, A73 |
 | T-DOC-08 | files from two versions of a project | read together | a project with every document that is there, the listed ones first | added, changed and deleted on either side; files of one version | unit | R9, D28, A111 |
+| T-DOC-27 | a project with parts | some are left out of the STL files, and put back | only the ticks of these parts change; the file of a part mentions it only while it is left out | a file from before B86; several at once; the same part twice; no part; one that does not exist | unit | R8, D126, A555 |
 
 ## SketchSolver
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -71,6 +72,8 @@ Design: [cad-foundation.md](cad-foundation.md) · 166 rows (88 unit, 68 integrat
 | T-SESSION-17 | an assembly with repeated parts | BOM requested | one row per part with quantity | empty; 200 instances | unit | R6, A12 |
 | T-SESSION-18 | a part used elsewhere | deleted | delete applies, users flagged | assembly instance; drawing view | unit | R3, D14 |
 | T-SESSION-19 | a project with something to redo | a change that leaves everything as it was | succeeds; revision, undo and redo stay | same number; same name; there and back; drag of a fixed point; each alone and in a script | unit | R10, A76 |
+| T-SESSION-92 | built parts | some are left out of the STL files | one undo step with a name of its own, the kernel is not asked; undo and redo change the ticks back and forth | several at once; parts that are left out already | unit | R8, D126, A555 |
+| T-SESSION-93 | several parts | exported as STL files at once | one file for each with what the part alone gives, all of one revision | without a body, deleted, or refused by the kernel: no file at all, and the part is named; a file that is there and may not be replaced; a full disk: the file is named | unit | R8, A557, A558, A559 |
 
 ## Rebuilder
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -161,6 +164,7 @@ Design: [cad-foundation.md](cad-foundation.md) · 166 rows (88 unit, 68 integrat
 | T-TOOLS-05 | any host | render_view | PNG of the current revision | headless; attached | unit | R13 |
 | T-TOOLS-06 | assembly tools | called | correct command, interference and BOM results | | unit | R5, R6 |
 | T-TOOLS-07 | drawing tools | called | correct command and export | projected views move along; drawn lines left out | unit | R7, D30 |
+| T-TOOLS-81 | parts, some of them left out of the STL files | an agent reads them, and chooses others | get_model names those left out; choose_for_export changes them as one step | overview; one part; an old revision; no part; one that does not exist | unit | R8, R11, A560 |
 
 ## ScriptSandbox
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -183,6 +187,8 @@ Design: [cad-foundation.md](cad-foundation.md) · 166 rows (88 unit, 68 integrat
 | T-SHELL-03 | the access setting | toggled | listener starts or stops, and a running agent change is refused; off on first run | a second window; settings that cannot be saved | integration | Q4, A1, A54, A95 |
 | T-SHELL-04 | unsaved work | window closed | asks save, discard or cancel; discarded work does not come back | a change still being built; discarding fails; restored once changed files are back, or over them after a second question; the window does not react, also when it reacts again after the answer | integration | Q5, A31, A64, A94, D28 |
 | T-SHELL-05 | a project on a fragile drive | opened | a notice says that a power loss during a save can damage it | | integration | Q5, D29, A112 |
+| T-SHELL-49 | parts with any names | their STL files are named | names that Windows allows, each only once; a part keeps its file whichever others are exported | characters that are not allowed; devices; the same name; names that differ only in case, also in Greek; a number that another part has in its name; nothing that can stand in a file name | unit | R8, A556 |
+| T-SHELL-50 | a folder with files | parts are exported into it | everything else stays; files of the same names are asked about once, all together; they are replaced, or the user picks another folder, or nothing is written | none of them there; some; an answer that comes after another file has appeared; a part that is gone | integration | R8, A557 |
 
 ## Renderer
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -215,6 +221,8 @@ Design: [cad-foundation.md](cad-foundation.md) · 166 rows (88 unit, 68 integrat
 | T-PANEL-02 | a feature form | submitted | matching command; errors inline | every feature kind; an agent's change while it is open; a late answer; a lost face or edge | unit | R2, D12, A78, A82 |
 | T-PANEL-03 | a name containing markup | shown | literal text | | unit | R11 |
 | T-PANEL-04 | the assembly list | parts jointed, checks run | commands sent; overlaps and quantities shown | an agent's change while a form is open; two shapes of one part | unit | R5, R6, A78, A81 |
+| T-PANEL-45 | a project with parts | the list for STL files is opened, ticked and sent | every part with its tick, one for all, and how many files there will be; the choice is one undo step, and the next list shows it again | nothing changed; Cancel; all; none; a part without a body; a step that failed; an agent's change while the list is open | unit | R8, D126, A554, A555 |
+| T-PANEL-46 | ticked parts | the folder is picked, given up or refused | how many files are where; no message; the reason, with the offer to choose another folder | one file; the kernel refuses a part; the choice stays each time | unit | R8, A555, A557, A558 |
 
 ## DrawingUI
 | ID | Given | When | Then | Probes | Level | Covers |

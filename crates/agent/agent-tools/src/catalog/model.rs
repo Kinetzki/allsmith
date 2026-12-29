@@ -16,7 +16,8 @@ const GET_MODEL: &str = "\
 Shows what the project contains and its current `revision`. Call it before the first change and after STALE_REVISION.
 
 Without `item` it returns a short overview: id, name and size of every part, assembly, drawing, circuit and board, and \
-`problems`: every feature, joint and instance that is broken, with the reason.
+`problems`: every feature, joint and instance that is broken, with the reason. `left_out_of_export` stands at parts \
+that choose_for_export has left out.
 
 With `item` it returns one of them in full. For circuits and boards use get_circuit and get_board.
 - part: its features in build order with all parameters (`kind`), their `status` (ok, failed with a reason, or skipped \
@@ -64,9 +65,11 @@ fn get_model(view: &ProjectView<'_>, arguments: GetModel) -> Outcome {
 fn overview(snapshot: &Snapshot) -> Outcome {
     let project = &snapshot.project;
     let bodies = |part: &Part| snapshot.parts.get(&part.id).map_or(0, |state| state.bodies.len());
-    let parts = project.parts.iter().map(
-        |part| json!({ "id": part.id, "name": part.name, "features": part.features.len(), "bodies": bodies(part) }),
-    );
+    let parts = project.parts.iter().map(|part| {
+        let (features, bodies) = (part.features.len(), bodies(part));
+        let shown = json!({ "id": part.id, "name": part.name, "features": features, "bodies": bodies });
+        with_choice(part, shown)
+    });
     let assemblies = project.assemblies.iter().map(|assembly| {
         let (instances, joints) = (assembly.instances.len(), assembly.joints.len());
         json!({ "id": assembly.id, "name": assembly.name, "instances": instances, "joints": joints })
@@ -114,13 +117,22 @@ fn part(snapshot: &Snapshot, part: &Part) -> Outcome {
         }
         shown
     });
-    Ok(json!({
+    let shown = json!({
         "revision": snapshot.revision,
         "id": part.id,
         "name": part.name,
         "features": features.collect::<Vec<_>>(),
         "bodies": state.bodies,
-    }))
+    });
+    Ok(with_choice(part, shown))
+}
+
+/// Few parts are left out, or nobody has chosen yet, so only those that are say something.
+fn with_choice(part: &Part, mut shown: Value) -> Value {
+    if part.left_out_of_export {
+        shown["left_out_of_export"] = json!(true);
+    }
+    shown
 }
 
 fn assembly(snapshot: &Snapshot, assembly: &Assembly) -> Outcome {

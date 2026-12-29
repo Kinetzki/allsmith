@@ -2,7 +2,7 @@ import type { BoardId, CircuitEdit, Command, Presence, Project } from "../shared
 import { applyToLatest, session } from "../shared/state/session";
 
 /** Whether JLCPCB solders a part, by the name of the part in a picture. Only for those that the project has otherwise. */
-export type SolderingChoice = ReadonlyMap<string, boolean>;
+type SolderingChoice = ReadonlyMap<string, boolean>;
 
 /** The choice is the tick "In the placement list" of each part, so the project keeps it (D125). */
 export const choosePartsForJlcpcb = (board: BoardId, choice: SolderingChoice): Promise<void> =>

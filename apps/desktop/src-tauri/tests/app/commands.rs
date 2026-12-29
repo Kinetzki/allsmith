@@ -40,6 +40,7 @@ fn t_shell_01_refusals_carry_their_code_and_change_nothing() {
             json!({ "target": { "type": "model", "id": missing }, "format": "step", "despiteProblems": false }),
             "NOT_FOUND",
         ),
+        ("exchange_export_parts", json!({ "parts": [nobody] }), "NOT_FOUND"),
         ("project_open_recent", json!({ "folder": "C:\\Windows", "discard": true }), "INVALID_ARGS"),
     ];
     for (command, arguments, code) in cases {

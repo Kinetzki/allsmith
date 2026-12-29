@@ -108,6 +108,11 @@ impl FakeKernel {
         self.hold(|request| matches!(request, KernelRequest::Interference { .. }))
     }
 
+    /// The same for the next file of a model.
+    pub fn hold_next_export(&self) -> HeldCall {
+        self.hold(|request| matches!(request, KernelRequest::Export { .. }))
+    }
+
     fn hold(&self, is_meant: fn(&KernelRequest) -> bool) -> HeldCall {
         let (reach, reached) = channel();
         let (go_on, may_go_on) = channel();

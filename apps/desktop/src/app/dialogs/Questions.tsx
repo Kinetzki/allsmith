@@ -10,6 +10,7 @@ import { JlcpcbDialog } from "./JlcpcbDialog";
 import { JlcpcbPartsDialog } from "./JlcpcbPartsDialog";
 import { RecoveryDialog } from "./RecoveryDialog";
 import { RestoreOverChangesDialog } from "./RestoreOverChangesDialog";
+import { StlPartsDialog } from "./StlPartsDialog";
 import { UnsavedDialog } from "./UnsavedDialog";
 
 export function Questions() {
@@ -65,6 +66,8 @@ function Asked({ question }: { question: Question }) {
       return <FolderRefusedDialog question={question} />;
     case "board_problems":
       return <BoardProblemsDialog question={question} />;
+    case "parts_for_stl":
+      return <StlPartsDialog question={question} />;
     case "parts_for_jlcpcb":
       return <JlcpcbPartsDialog question={question} />;
     case "files_for_jlcpcb":

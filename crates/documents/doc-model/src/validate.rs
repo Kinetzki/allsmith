@@ -13,7 +13,7 @@ pub(crate) use links::{Links, Scope};
 use values::{Check, Within, ensure, invalid, name, optional_name, transform, unused_id};
 
 use crate::{
-    Assembly, Command, DocError, Drawing, Feature, FeatureId, FeatureKind, Part, Project,
+    Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Part, Project,
     apply::{edited_board, edited_circuit, edited_footprint, edited_sketch, edited_symbol, with_edited_view},
     lookup::{find, position},
 };
@@ -39,6 +39,10 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
             name("name", new)
         }
         Command::DeletePart { part: id } => part(*id).map(drop),
+        Command::ChooseForExport { items, chosen: _ } => {
+            ensure(!items.is_empty(), "items", "must not be empty")?;
+            items.iter().try_for_each(|ExportItem::Part(id)| part(*id).map(drop))
+        }
         Command::AddFeature { part: id, feature, after } => new_feature(part(*id)?, feature, *after).within("feature"),
         Command::EditFeature { part: id, feature, kind } => replaced_kind(part(*id)?, *feature, kind).within("kind"),
         Command::RenameFeature { part: id, feature, name: new } => {

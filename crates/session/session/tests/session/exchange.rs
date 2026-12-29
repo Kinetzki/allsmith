@@ -1,6 +1,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
+    thread,
 };
 
 use allsmith_doc_model::{
@@ -19,8 +20,9 @@ use allsmith_session::{
     Session, SessionDeps, SessionError, TooFine,
     testing::{FakeKernel, samples::electronics},
 };
+use serde_json::json;
 
-use crate::common::{Rig, code};
+use crate::common::{Rig, code, resize};
 
 fn export(
     session: &Session,
@@ -459,4 +461,90 @@ fn unusable_paths_are_the_callers_mistake() {
     messages.push(missing.message);
     assert!(messages.iter().all(|message| !message.contains("os error")), "{messages:?}");
     assert!(write(Actor::Agent, "out.step").unwrap().ends_with("out.step"));
+}
+
+/// The STL file of a part, as one of several.
+fn stl(part: PartId, path: &str, overwrite: bool) -> ExportRequest {
+    let (actor, format) = (Actor::User, ExportFormat::Stl);
+    let target = ExportTarget::Model(ModelRef::Part(part));
+    ExportRequest { actor, target, format, path: path.into(), overwrite, despite_problems: false }
+}
+
+#[test]
+fn t_session_93_each_of_several_parts_gets_the_file_that_it_gets_alone() {
+    let rig = Rig::app();
+    let [nose, plate] = [("Nose", 30.0), ("Plate", 40.0)].map(|(name, width)| rig.add_box(name, [width, 20.0, 10.0]));
+    let requests = [stl(nose.part, "all/Nose.stl", false), stl(plate.part, "all/Plate.stl", false)];
+    let exported = rig.session.export_all(&requests).unwrap();
+    assert_eq!(
+        exported.iter().map(|one| &*one.path).collect::<Vec<_>>(),
+        ["all/Nose.stl", "all/Plate.stl"].map(Path::new)
+    );
+    for (part, name) in [(nose.part, "Nose"), (plate.part, "Plate")] {
+        rig.session.export(stl(part, "alone.stl", true)).unwrap();
+        let together = rig.repository.export(format!("all/{name}.stl")).unwrap();
+        assert!(String::from_utf8_lossy(&together).contains(name));
+        assert_eq!(together, rig.repository.export("alone.stl").unwrap());
+    }
+}
+
+#[test]
+fn t_session_93_one_part_that_cannot_be_exported_keeps_all_files_back() {
+    let rig = Rig::app();
+    let nose = rig.add_box("Nose", [30.0, 20.0, 10.0]).part;
+    let (empty, gone) = (PartId::new(), PartId::new());
+    rig.user(vec![Command::AddPart { id: empty, name: "Empty".into() }]).unwrap();
+    let refused = |other| {
+        let error = rig.session.export_all(&[stl(nose, "Nose.stl", true), stl(other, "b.stl", true)]).unwrap_err();
+        assert_eq!(rig.repository.export("Nose.stl"), None);
+        error
+    };
+    let error = refused(empty);
+    assert_eq!((error.code, &*error.message), (ErrorCode::InvalidArgs, "Empty: the model has no geometry to export"));
+    assert_eq!(error.details, json!({ "target": { "type": "model", "id": { "type": "part", "id": empty } } }));
+    assert_eq!(refused(gone).code, ErrorCode::NotFound);
+    rig.kernel.fail_next(KernelError::Timeout);
+    let error = refused(nose);
+    assert_eq!(error.code, ErrorCode::KernelTimeout);
+    assert!(error.message.starts_with("Nose: "), "{error}");
+}
+
+#[test]
+fn t_session_93_files_that_are_there_or_cannot_be_written_are_named() {
+    let rig = Rig::app();
+    let [nose, plate] = ["Nose", "Plate"].map(|name| rig.add_box(name, [30.0, 20.0, 10.0]));
+    rig.session.export(stl(nose.part, "Nose.stl", false)).unwrap();
+    let old = rig.repository.export("Nose.stl").unwrap();
+    rig.user(vec![resize(&nose, 12.0)]).unwrap();
+    let both = |overwrite| [stl(plate.part, "Plate.stl", overwrite), stl(nose.part, "Nose.stl", overwrite)];
+
+    let error = rig.session.export_all(&both(false)).unwrap_err();
+    assert_eq!(error.code, ErrorCode::FileExists);
+    assert!(error.message.contains("Nose.stl"), "{error}");
+    assert_eq!(rig.repository.export("Nose.stl").unwrap(), old);
+    assert!(rig.repository.export("Plate.stl").is_some(), "those before it are written");
+    rig.session.export_all(&both(true)).unwrap();
+    assert_ne!(rig.repository.export("Nose.stl").unwrap(), old);
+
+    rig.repository.fail_saves(true);
+    let error = rig.session.export_all(&both(true)).unwrap_err();
+    assert_eq!(error.code, ErrorCode::SaveFailed);
+    assert!(error.message.contains("Plate.stl"), "{error}");
+}
+
+#[test]
+fn t_session_93_all_files_show_the_project_at_one_revision() {
+    let rig = Rig::app();
+    let [nose, plate] = ["Nose", "Plate"].map(|name| rig.add_box(name, [30.0, 20.0, 10.0]));
+    let first = rig.kernel.hold_next_export();
+    thread::scope(|scope| {
+        let export =
+            scope.spawn(|| rig.session.export_all(&[stl(nose.part, "n.stl", false), stl(plate.part, "p.stl", false)]));
+        first.wait();
+        rig.user(vec![resize(&plate, 99.0)]).unwrap();
+        first.release();
+        export.join().unwrap().unwrap();
+    });
+    let plate = String::from_utf8(rig.repository.export("p.stl").unwrap()).unwrap();
+    assert!(plate.contains("10.0]") && !plate.contains("99.0"), "{plate}");
 }

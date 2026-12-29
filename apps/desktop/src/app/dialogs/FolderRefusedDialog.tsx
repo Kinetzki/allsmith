@@ -1,3 +1,4 @@
+import type { Failure } from "../../shared/ipc/failure";
 import { Button, Dialog, ErrorNote, useAction } from "../../shared/ui";
 import { closeQuestion, type Question } from "../shell";
 
@@ -19,9 +20,13 @@ export function FolderRefusedDialog({ question }: { question: Extract<Question, 
       }
     >
       <ErrorNote>{failure.message}</ErrorNote>
-      {failure.code === "FILE_EXISTS" && (
+      {hasFilesOfOthers(failure) && (
         <p>Only a folder whose files are all as allsmith saved them can be replaced. Choose another one, or a new name.</p>
       )}
     </Dialog>
   );
 }
+
+/** What the app says about a whole folder that it does not replace. */
+const hasFilesOfOthers = ({ code, details }: Failure): boolean =>
+  code === "FILE_EXISTS" && typeof details === "object" && details !== null && "foreign" in details;

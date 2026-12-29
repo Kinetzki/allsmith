@@ -138,6 +138,7 @@ fn t_script_06_scripts_get_no_scripts_files_pictures_or_history() {
             "add_sketch",
             "arrange_board",
             "check_interference",
+            "choose_for_export",
             "define_electronic_part",
             "delete_feature",
             "delete_item",

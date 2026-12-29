@@ -12,6 +12,7 @@ import type { DimensionId } from "./DimensionId";
 import type { DisplayUnits } from "./DisplayUnits";
 import type { DrawingId } from "./DrawingId";
 import type { DrawingView } from "./DrawingView";
+import type { ExportItem } from "./ExportItem";
 import type { Feature } from "./Feature";
 import type { FeatureId } from "./FeatureId";
 import type { FeatureKind } from "./FeatureKind";
@@ -37,7 +38,7 @@ import type { SimulationModel } from "./simulation/SimulationModel";
  * Every change to a project. Ids left out by the caller are generated while deserializing,
  * so replaying a stored command always recreates the same ids.
  */
-export type Command = { "type": "rename_project", name: string, } | { "type": "set_units", units: DisplayUnits, } | { "type": "add_part", id: PartId, name: string, } | { "type": "rename_part", part: PartId, name: string, } | { "type": "delete_part", part: PartId, } | { "type": "add_feature", part: PartId, feature: Feature, 
+export type Command = { "type": "rename_project", name: string, } | { "type": "set_units", units: DisplayUnits, } | { "type": "add_part", id: PartId, name: string, } | { "type": "rename_part", part: PartId, name: string, } | { "type": "delete_part", part: PartId, } | { "type": "choose_for_export", items: Array<ExportItem>, chosen: boolean, } | { "type": "add_feature", part: PartId, feature: Feature, 
 /**
  * Inserts after this feature. Appends when left out.
  */

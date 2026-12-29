@@ -34,6 +34,7 @@ fn the_catalog_is_complete() {
         ("rename_item", false),
         ("delete_item", false),
         ("set_units", false),
+        ("choose_for_export", false),
         ("add_sketch", false),
         ("edit_sketch", false),
         ("add_feature", false),

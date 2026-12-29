@@ -3,12 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use allsmith_doc_model::{
-    AssemblyId, Command, Feature, FeatureId, FeatureKind, ModelRef, PartId, Transform, name_from,
+    AssemblyId, Command, Feature, FeatureId, FeatureKind, ModelRef, PartId, Project, Transform, name_from,
 };
 use allsmith_kernel_proto::{ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, PlacedState};
 use allsmith_kicad_format::LeftOut;
 use allsmith_project_store::{ExportScope, FolderFiles, StoredImport};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     Actor, BoxedComponent, ChangeOutcome, CopperToOrder, ErrorCode, ExportFormat, ExportRequest, ExportTarget,
@@ -52,40 +52,30 @@ impl From<Vec<u8>> for Contents {
 impl Session {
     /// Waits for the 3D shapes of an assembly that are still loading, but for 45 seconds at most (A180).
     pub fn export(&self, request: ExportRequest) -> Result<Exported, SessionError> {
-        let ExportRequest { actor, target, format, path, overwrite, despite_problems } = request;
-        if actor == Actor::Agent {
-            check_ending(&path, format)?;
-        }
+        let contents = contents(&self.view(), &request)?;
+        self.write(&request, contents)
+    }
+
+    /// Exports several things as they are at one revision (D126).
+    ///
+    /// All of them are made before the first one is written. So when one cannot be exported, which the error names, no
+    /// file changes.
+    pub fn export_all(&self, requests: &[ExportRequest]) -> Result<Vec<Exported>, SessionError> {
         let view = self.view();
-        let contents = match (target, format) {
-            (ExportTarget::Model(model), ExportFormat::Step) => model_file(&view, model, ExchangeFormat::Step)?,
-            (ExportTarget::Model(model), ExportFormat::Stl) => model_file(&view, model, ExchangeFormat::Stl)?,
-            (ExportTarget::Drawing(drawing), ExportFormat::Pdf) => {
-                allsmith_drawing_exporter::to_pdf(&view.finished_drawing(drawing)?)?.into()
-            }
-            (ExportTarget::Drawing(drawing), ExportFormat::Dxf) => {
-                allsmith_drawing_exporter::to_dxf(&view.finished_drawing(drawing)?)?.into()
-            }
-            (ExportTarget::Board(board), ExportFormat::Fabrication) => {
-                view.model().fabrication(board, despite_problems)?
-            }
-            (ExportTarget::Board(board), ExportFormat::Jlcpcb) => view.model().for_jlcpcb(board, despite_problems)?,
-            (ExportTarget::Circuit(circuit), ExportFormat::Pdf) => {
-                allsmith_flat_view::pdf(view.model().circuit(circuit)?).into()
-            }
-            (ExportTarget::Circuit(circuit), ExportFormat::Kicad) => view.model().circuit_for_kicad(circuit, &path)?,
-            (ExportTarget::Board(board), ExportFormat::Kicad) => view.model().board_for_kicad(board, &path)?,
-            (_, _) => {
-                let message = "models export as step or stl, drawings as pdf or dxf, circuits as pdf or kicad, \
-                               boards as fabrication files, jlcpcb or kicad, and simulations as csv";
-                return Err(SessionError::new(ErrorCode::InvalidArgs, message));
-            }
-        };
-        self.admission().check(actor)?;
+        let made = requests.iter().map(|request| {
+            contents(&view, request).map_err(|error| about(request.target, &view.model().project, error))
+        });
+        let made = made.collect::<Result<Vec<_>, _>>()?;
+        requests.iter().zip(made).map(|(request, contents)| self.write(request, contents)).collect()
+    }
+
+    fn write(&self, request: &ExportRequest, contents: Contents) -> Result<Exported, SessionError> {
+        let ExportRequest { actor, path, overwrite, .. } = request;
+        self.admission().check(*actor)?;
         let Contents { data, unknown_heights, boxes, left_out, without_number, by_hand, copper, too_fine } = contents;
         let path = match data {
-            Data::File(bytes) => self.repository.write_export(&path, &bytes, overwrite, scope(actor)),
-            Data::Folder(files) => self.repository.write_export_folder(&path, &files, overwrite, scope(actor)),
+            Data::File(bytes) => self.repository.write_export(path, &bytes, *overwrite, scope(*actor)),
+            Data::Folder(files) => self.repository.write_export_folder(path, &files, *overwrite, scope(*actor)),
         };
         let path = path.map_err(while_writing)?;
         Ok(Exported { path, unknown_heights, boxes, left_out, without_number, by_hand, copper, too_fine })
@@ -146,6 +136,60 @@ fn import_commands(path: &Path, file: String, part: Option<PartId>) -> Vec<Comma
             let name = name_from(&path.file_stem().unwrap_or_default().to_string_lossy());
             let name = name.unwrap_or_else(|| "Imported part".to_owned());
             vec![Command::AddPart { id, name }, add(id)]
+        }
+    }
+}
+
+impl ExportTarget {
+    /// What it is called, as long as it is there.
+    pub fn name(self, project: &Project) -> Option<&str> {
+        match self {
+            Self::Model(ModelRef::Part(id)) => project.part(id).map(|part| &*part.name),
+            Self::Model(ModelRef::Assembly(id)) => project.assembly(id).map(|assembly| &*assembly.name),
+            Self::Drawing(id) => project.drawing(id).map(|drawing| &*drawing.name),
+            Self::Circuit(id) => project.circuit(id).map(|circuit| &*circuit.name),
+            Self::Board(id) => project.board(id).map(|board| &*board.name),
+        }
+    }
+}
+
+/// Says which of several exports went wrong.
+fn about(target: ExportTarget, project: &Project, mut error: SessionError) -> SessionError {
+    if let Some(name) = target.name(project) {
+        error.message = format!("{name}: {}", error.message);
+    }
+    match &mut error.details {
+        Value::Object(details) => drop(details.insert("target".to_owned(), json!(target))),
+        details => *details = json!({ "target": target }),
+    }
+    error
+}
+
+fn contents(view: &ProjectView<'_>, request: &ExportRequest) -> Result<Contents, SessionError> {
+    let ExportRequest { actor, target, format, path, despite_problems, .. } = request;
+    if *actor == Actor::Agent {
+        check_ending(path, *format)?;
+    }
+    match (*target, *format) {
+        (ExportTarget::Model(model), ExportFormat::Step) => model_file(view, model, ExchangeFormat::Step),
+        (ExportTarget::Model(model), ExportFormat::Stl) => model_file(view, model, ExchangeFormat::Stl),
+        (ExportTarget::Drawing(drawing), ExportFormat::Pdf) => {
+            Ok(allsmith_drawing_exporter::to_pdf(&view.finished_drawing(drawing)?)?.into())
+        }
+        (ExportTarget::Drawing(drawing), ExportFormat::Dxf) => {
+            Ok(allsmith_drawing_exporter::to_dxf(&view.finished_drawing(drawing)?)?.into())
+        }
+        (ExportTarget::Board(board), ExportFormat::Fabrication) => view.model().fabrication(board, *despite_problems),
+        (ExportTarget::Board(board), ExportFormat::Jlcpcb) => view.model().for_jlcpcb(board, *despite_problems),
+        (ExportTarget::Circuit(circuit), ExportFormat::Pdf) => {
+            Ok(allsmith_flat_view::pdf(view.model().circuit(circuit)?).into())
+        }
+        (ExportTarget::Circuit(circuit), ExportFormat::Kicad) => view.model().circuit_for_kicad(circuit, path),
+        (ExportTarget::Board(board), ExportFormat::Kicad) => view.model().board_for_kicad(board, path),
+        (_, _) => {
+            let message = "models export as step or stl, drawings as pdf or dxf, circuits as pdf or kicad, \
+                           boards as fabrication files, jlcpcb or kicad, and simulations as csv";
+            Err(SessionError::new(ErrorCode::InvalidArgs, message))
         }
     }
 }

@@ -60,6 +60,7 @@ fn t_tools_02_every_changing_tool_insists_on_a_revision() {
         ("rename_item", json!({ "item": { "type": "project" }, "name": "a" })),
         ("delete_item", json!({ "item": { "type": "part", "id": NOWHERE } })),
         ("set_units", json!({ "units": "inches" })),
+        ("choose_for_export", json!({ "items": [{ "type": "part", "id": NOWHERE }], "chosen": false })),
         ("add_sketch", json!({ "part": NOWHERE, "plane": { "type": "xy" } })),
         ("edit_sketch", json!({ "part": NOWHERE, "sketch": NOWHERE, "edits": edits })),
         ("add_feature", json!({ "part": NOWHERE, "kind": { "type": "fillet", "edges": [], "radius": 1 } })),

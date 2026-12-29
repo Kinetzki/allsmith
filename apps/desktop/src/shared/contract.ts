@@ -72,6 +72,7 @@ export type { EntityId } from "../generated/EntityId";
 export type { ErrorCode } from "../generated/ErrorCode";
 export type { Exported } from "../generated/Exported";
 export type { ExportFormat } from "../generated/ExportFormat";
+export type { ExportItem } from "../generated/ExportItem";
 export type { ExportTarget } from "../generated/ExportTarget";
 export type { ExtrudeDirection } from "../generated/ExtrudeDirection";
 export type { FaceInfo } from "../generated/FaceInfo";

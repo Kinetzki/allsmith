@@ -21,6 +21,13 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
     case "delete_part":
       project.parts = without(project.parts, command.part);
       return [{ type: "part", id: command.part }];
+    case "choose_for_export":
+      for (const { id } of command.items) {
+        const part = find(project.parts, id);
+        if (command.chosen) delete part.left_out_of_export;
+        else part.left_out_of_export = true;
+      }
+      return command.items;
     case "add_feature":
     case "edit_feature":
     case "rename_feature":

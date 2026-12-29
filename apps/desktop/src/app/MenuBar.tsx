@@ -108,6 +108,7 @@ function FileMenu({ isOpen }: { isOpen: boolean }) {
   const board = document?.type === "board" ? document.id : undefined;
   const circuit = document?.type === "circuit" ? document.id : undefined;
   const electronics = document?.type === "circuit" || document?.type === "board" ? document : undefined;
+  const hasParts = useSession((state) => (state.snapshot?.project.parts.length ?? 0) > 0);
   const entries: MenuEntry[] = [
     { type: "item", label: "New project…", shortcut: "Ctrl+N", run: () => void createProject() },
     { type: "item", label: "Open project…", shortcut: "Ctrl+O", run: () => void openProject() },
@@ -118,6 +119,7 @@ function FileMenu({ isOpen }: { isOpen: boolean }) {
     { type: "item", label: "Import KiCad project…", disabled: !isOpen, run: () => void openKicadProject() },
     { type: "item", label: "Export STEP…", disabled: !model, run: () => void (model && exportModel(model, "step")) },
     { type: "item", label: "Export STL…", disabled: !model, run: () => void (model && exportModel(model, "stl")) },
+    { type: "item", label: "Export parts as STL files…", disabled: !hasParts, run: () => ask({ type: "parts_for_stl" }) },
     {
       type: "item",
       label: "Export schematic as PDF…",

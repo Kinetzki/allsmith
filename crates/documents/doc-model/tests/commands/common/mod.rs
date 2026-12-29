@@ -241,7 +241,7 @@ pub fn full_project() -> Project {
         simulation_models: Vec::new(),
         name: "Getriebe – 変速機".into(),
         units: DisplayUnits::Inches,
-        parts: vec![Part { id: PART, name: "Gehäuse".into(), features: every_feature() }],
+        parts: vec![Part { id: PART, name: "Gehäuse".into(), left_out_of_export: false, features: every_feature() }],
         assemblies: vec![Assembly {
             id: ASSEMBLY,
             name: "Main".into(),
