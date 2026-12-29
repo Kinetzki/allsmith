@@ -1,0 +1,32 @@
+[package]
+name = "allsmith-board-surface"
+description = "Paints the outer sides of a board onto its plate."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+allsmith-flat-view.workspace = true
+allsmith-mesh-data.workspace = true
+i_overlay = "9.4"
+i_triangle = "0.53"
+rstar = "0.14"
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+allsmith-board-solid.workspace = true
+allsmith-copper-geometry = { workspace = true, features = ["testing"] }
+allsmith-doc-model.workspace = true
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-kernel-proto.workspace = true
+allsmith-renderer.workspace = true
+allsmith-sketch-outline.workspace = true
+png = "0.18"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }

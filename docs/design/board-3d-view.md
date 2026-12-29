@@ -1,6 +1,6 @@
 # allsmith: boards in 3D (design)
 
-**Status:** Agreed, being built: B71 to B74 are written, B75 follows · **Last updated:** 2026-12-29 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md), [exploded view](exploded-view.md) · **Test spec:** [board-3d-view.tests.md](board-3d-view.tests.md)
+**Status:** Agreed and built (B71 to B75). What is left is the owner's look at their own boards, see [section 9](#9-build-plan) · **Last updated:** 2026-12-30 · **Builds on:** [release 1](cad-foundation.md), [release 2](pcb-foundation.md), [exploded view](exploded-view.md) · **Test spec:** [board-3d-view.tests.md](board-3d-view.tests.md)
 
 Numbers begin where the [exploded view](exploded-view.md) leaves room for its own (R71, Q31, F91, D101, A501, S141, P14, B71), so every ID means one thing in all documents. What the earlier designs say still holds unless this document changes it.
 
@@ -8,7 +8,7 @@ Numbers begin where the [exploded view](exploded-view.md) leaves room for its ow
 
 **What it is:** in the Boards tab, the picture of a board can be switched between 2D, as today, and 3D: the board with its components, to turn and to zoom. In the Assemblies tab, boards get a button of their own beside "Insert part", and the Boards tab can put the open board into an assembly. In a second step boards look real in 3D, with pads, tracks under the green and printing, in assemblies as well. Agents get the same pictures.
 
-**Open now:** nothing. The owner answered six questions in two rounds (D101 to D106), and confirmed the defaults A501 to A530 on 2026-12-28.
+**Open now:** nothing. The owner answered six questions in two rounds (D101 to D106), and confirmed the defaults A501 to A530 on 2026-12-28 and A536 to A538 on 2026-12-29.
 
 **Decisions that shaped the design most:**
 - D101: two steps. First the board as assemblies show it today, then the real look, in both tabs.
@@ -79,7 +79,7 @@ Since release 2 a board can stand in an assembly and be seen there in 3D. Someon
 | F99 | KiCad opens its [3D viewer](https://docs.kicad.org/9.0/en/pcbnew/pcbnew.html) with Alt+3 | A key that many users know (A503) |
 | F100 | P14: pictures of today with the outer layers drawn onto them by hand, for four boards of two real projects. As the flat picture has them, these layers have 69,000 to 332,000 triangles for each board | Six boards in an assembly stay below the 2 million of Q2 |
 | F101 | P15, a throwaway prototype: the outer layers of the same four boards cut into areas that do not overlap, laid onto their plates and drawn by the app's own renderer. Boards of 30 to 40 mm: 17,000 to 44,000 triangles in 0.02 to 0.12 s. One of 346 mm: 122,000 triangles in 0.7 s, most of it for texts. 0.7 to 5.3 MB for a board. No flicker from close, from far and at a flat angle, with 0.01 mm between two layers | Fast enough for Q31 and Q32, and fewer triangles than the flat layers have |
-| F102 | A million crossings of outlines take 3.4 s and two million 14 s. The largest real board has at most 0.8 million pairs of outlines that could cross on a side | The work needs a limit that is counted before it begins (A526) |
+| F102 | How long cutting takes depends on how often the lines of outlines cross. Two million crossings on each side take 3.5 s and 1.6 GB of memory when they form a grid, and 0.7 million 98 s when 397 tracks go out from one point. Two round outlines can cross at each of their lines, so pairs of whole outlines say too little. The largest samples of KiCad have up to 0.9 million pairs of lines on a side that could cross, because the boxes around them overlap, and 0.2 million that do. They are painted in 2 s | The work needs a limit that is counted before it begins (A526, A536) |
 | F103 | A click finds the nearest surface, and a face is lit by drawing it once more in its own place ([pick.rs](../../crates/rendering/renderer/src/pick.rs), [painter.rs](../../crates/rendering/renderer/src/gpu/painter.rs)). Bodies of their own above the plate would catch clicks meant for it, and hide its light | The layers are painted onto the plate's own faces. Names, joints, highlights and the exploded view need no change |
 | F104 | A shape has one colour for each face or none, and the renderer refuses any other number of colours ([shape.rs](../../crates/shared/mesh-data/src/shape.rs), [check.rs](../../crates/rendering/renderer/src/scene/check.rs)) | Runs of triangles get colours instead of faces |
 | F105 | When copper areas have caught up, their board is announced once more with the same revision, and the 3D view leaves that out ([useScene.ts](../../apps/desktop/src/features/viewport/useScene.ts)) | With the real look it has to follow |
@@ -150,6 +150,7 @@ S15 to S82 exist since releases 1 and 2. The table says what they carry in addit
 |---|---|---|---|---|---|
 | S141 | Session → BoardSurface | call | painted(plate, state) | none, it always answers, at worst with the plate as it is | T-SESSION-76 |
 | S142 | BoardSurface → FlatView | call | outside(state) | none, it always answers | T-SURFACE-01 |
+| S143 | BoardSolid → BoardSurface | constants | the colours of green, bare copper and board, so that all colours are in one file | none | T-SOLID-07 |
 | S15 | AgentTools → Session | call | loaded_board_scene(board) | structured tool error | T-SEAM-92 |
 | S17 | AgentTools → Renderer | call | picture of a board by itself | RENDER_UNAVAILABLE | T-SEAM-92 |
 | S21 | AppShell → Session | call | board_scene(board), boxed_components(of) | typed error to UI | T-SHELL-46 |
@@ -242,14 +243,14 @@ Both designs change some of the same places. What the exploded view adds to them
   3. *Where it ends.* Printing ends at openings (A521), and everything ends at the edge, the cut-outs and the holes that the plate really has (A217).
   4. *How deep.* The paint goes down into the plate and never up: printing and dots lie at the height of the face, copper and bare board 0.01 mm below, the green 0.02 mm below. So nothing stands out, components stand on it, and lines along edges stay visible.
   5. *To whom it belongs.* All paint of a side belongs to that one face of the plate. Faces and edges keep their numbers.
-  6. *Limits* (A526). More than 2 million pairs of outlines that could cross on a side, or more than a million triangles: the plate stays as it is. The pairs are counted before the work begins (F102).
+  6. *Limits* (A526, A536). More than 2 million lines on a side, more than 2 million pairs of them that could cross, or more than a million triangles: the plate stays as it is. Lines and pairs are counted before the work begins (F102).
 - **Invariants:** no place of a side has two surfaces at the same depth. The green is as large as the face and lies below all others, so there is no gap in it.
-- The two sides, and the kinds of surfaces on them, are worked out at the same time on several threads.
+- The two sides, and the kinds of surfaces on them, are worked out at the same time on several threads. Two very full sides follow one after the other, because they need less memory that way (F102).
 - Pure: no I/O.
 - Depends on: FlatView
 
 ### FlatView (modified) · Pure
-- **New:** `outside(state)` → for each outer side the copper, the openings in the solder mask and the printing, and the holes of vias, as closed outlines in nanometres. They come from the same collection that `board` draws from. Left out are outlines of areas, keep-outs, open connections, numbers of pads, inner layers, paste and all layers for people (A519).
+- **New:** `outside(state)` → for each outer side the copper, the openings in the solder mask and the printing, and the holes of vias, as closed outlines in nanometres. They come from the same collection that `board` draws from. Left out are outlines of areas, keep-outs, open connections, numbers of pads, inner layers, paste and all layers for people (A519), and also components that wait beside the board, and the spot that the flat picture draws for clicks where a via has no ring.
 - Pure: no I/O.
 
 ### Renderer (modified) · Full
@@ -353,7 +354,7 @@ The most important failure: the board loses its edge while it is shown, for exam
 ## 6. Security and errors
 
 - **New input from outside:** the id of a board and one word, `2d` or `3d`, from agents. Both are checked before anything happens. No new paths, no new text.
-- **Boards from files that others made** can have any number of lines. BoardSurface counts what could cross before it begins, and stays plain above its limit (A526, F102). A plate has at most 20,000 sides, as before.
+- **Boards from files that others made** can have any number of lines. BoardSurface counts what could cross before it begins, and stays plain above its limit (A526, A536). One filled line that crosses itself without end is refused with the file it is in (A538). A plate has at most 20,000 sides, as before.
 - **Resources:** the paint of a board is 0.7 to 5.3 MB (F101) and is sent again after each change to that board while it is shown. One version is kept for each board.
 - **Errors** are the codes that exist: NOT_FOUND, INVALID_ARGS with the field or the reason, RENDER_UNAVAILABLE.
 
@@ -370,7 +371,7 @@ The most important failure: the board loses its edge while it is shown, for exam
 
 ## 8. Assumptions
 
-The owner confirmed all of them on 2026-12-28.
+The owner confirmed A501 to A530 on 2026-12-28, and A536 to A538 on 2026-12-29.
 
 | ID | Default | If it is wrong |
 |---|---|---|
@@ -404,6 +405,9 @@ The owner confirmed all of them on 2026-12-28.
 | A528 | A picture of a board for an agent waits up to 45 s for 3D shapes, as with assemblies (A228), and for copper areas | Pictures with boxes |
 | A529 | An agent that shows a board without saying how gets 2D, as today, also when the user has it open in 3D. In 3D it can select components, but not turn to a place | It stays in 3D |
 | A530 | 1 s until a board of D39's size is seen in 3D, and 1 s until a change is seen there | Paint that follows later |
+| A536 | A526 counts pairs of lines, of which outlines consist, instead of pairs of whole outlines, and more than 2 million lines on a side are too many as well. Two round outlines can cross at each of their lines, so 2,000 discs with one centre would need more memory than a computer has. KiCad's largest samples have 0.9 million pairs, 0.7 million lines and 560,000 triangles, and are painted. The worst boards that could be made up below the limit take 98 s in the background, or 1.6 GB of memory | Very large boards reach the limit earlier |
+| A537 | A hole that two pads share is gold when one of them is plated | The first pad decides |
+| A538 | What A208 says of outlines also holds for a filled line with two open ends, on a board, in a footprint or in a pad: one that crosses itself more than 1,000 times is refused. Copper areas, factory files and paint all have to work out its inside. A project that holds one cannot be opened, as with an outline today | Such a line stays, and nothing on that board can be worked out |
 
 ## 9. Build plan
 
@@ -423,6 +427,8 @@ The owner confirmed all of them on 2026-12-28.
 | B75 | The real look, in both tabs and for agents. README and guide | BoardSurface, FlatView (outside), BoardSolid (colours), Renderer (runs of colours), Session (painted plates), ViewportUI (areas that catch up) | B74 | T-SURFACE-01, T-SURFACE-02, T-SURFACE-03, T-SURFACE-04, T-SURFACE-05, T-SURFACE-06, T-SURFACE-07, T-FLAT-06, T-FLAT-07, T-SOLID-07, T-SESSION-76, T-SESSION-77, T-SESSION-78, T-RENDER-32, T-RENDER-33, T-RENDER-34, T-VIEW-30, T-SEAM-93, T-E2E-51 |
 
 **B73, B74 and B75 are built beside B67** of the [exploded view](exploded-view.md), one after the other (D106). After every slice there is a portable build to try (D33), except as long as the owner wants none: since 2026-12-28, until the work of all sessions is together. Tests in the real window run with the next one. Until then T-E2E-49, T-E2E-50 and T-E2E-52 run with the debug version of the app, which takes its window from a development server.
+
+**The part of B75 that rests on nothing of B73 and B74 came ahead of them:** BoardSurface, FlatView, BoardSolid and the runs of colours in shapes and Renderer. The format in which scenes travel changes last, because the app, the renderer in the window and the demo have to change with it.
 
 **Review after B75:** the owner looks at their own boards in both tabs and says whether they look right. Colours are one file (A518). If the whole look is not wanted, BoardSurface is not called and the plate is as in B74.
 

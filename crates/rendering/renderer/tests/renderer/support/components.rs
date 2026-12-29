@@ -2,7 +2,7 @@
 
 use std::{f32::consts::TAU, ops::Range, sync::Arc};
 
-use allsmith_mesh_data::{Mesh, SceneBody, SceneShape};
+use allsmith_mesh_data::{ColorRun, Mesh, SceneBody, SceneShape};
 
 use super::shapes::{Builder, GREY, body};
 
@@ -81,7 +81,7 @@ fn component_shapes(rings: u32) -> Vec<Arc<SceneShape>> {
         } else {
             component.can(1.6 + step * 0.1, 2.0 + step * 0.2, rings, case);
         }
-        Arc::new(SceneShape::new(component.builder.mesh, component.colors))
+        Arc::new(SceneShape::with_face_colors(component.builder.mesh, &component.colors))
     };
     (0..SHAPES).map(shape).collect()
 }
@@ -224,7 +224,7 @@ pub fn taken_apart(component: &SceneBody) -> Vec<SceneBody> {
         a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) < 0.0
     };
     let mut parts: Vec<([u8; 3], Mesh)> = Vec::new();
-    for (face, color) in mesh.faces.iter().zip(component.shape.colors()) {
+    for (face, ColorRun { color, .. }) in mesh.faces.iter().zip(component.shape.colors()) {
         let known = parts.iter().position(|(known, _)| known == color);
         let number = known.unwrap_or_else(|| {
             parts.push((*color, Mesh::default()));

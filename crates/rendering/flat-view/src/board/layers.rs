@@ -38,6 +38,11 @@ impl Kind {
             Self::Vias => "vias",
         }
     }
+
+    /// Whether it is there on the finished board. The others are lines that only stand for something.
+    fn is_made(self) -> bool {
+        !matches!(self, Self::AreaOutlines | Self::Keepouts | Self::Outline)
+    }
 }
 
 /// What lies on the layers that are shown.
@@ -85,6 +90,15 @@ impl Layers {
         for (layer, figures) in others.figures {
             self.figures.entry(layer).or_default().extend(figures);
         }
+    }
+
+    /// What is there on the finished board, on each layer. `has` tells whether an item is.
+    pub fn made(self, has: impl Fn(Layer, BoardItem) -> bool) -> BTreeMap<Layer, Vec<Patch>> {
+        let made = |layer: Layer, figures: Vec<Figure>| {
+            let is_made = |figure: &Figure| figure.kind.is_made() && figure.item.is_none_or(|item| has(layer, item));
+            figures.into_iter().filter(is_made).flat_map(|figure| figure.patches).collect()
+        };
+        self.figures.into_iter().map(|(layer, figures)| (layer, made(layer, figures))).collect()
     }
 
     /// `name` tells what an item is called in the picture. One without a name cannot be pointed at.

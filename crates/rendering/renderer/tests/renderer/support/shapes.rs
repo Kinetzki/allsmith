@@ -2,7 +2,7 @@
 
 use std::{f32::consts::TAU, sync::Arc};
 
-use allsmith_mesh_data::{IndexRange, Mesh, SceneBody, SceneShape};
+use allsmith_mesh_data::{ColorRun, IndexRange, Mesh, SceneBody, SceneShape};
 
 pub const GREY: [f32; 4] = [0.45, 0.48, 0.52, 1.0];
 
@@ -181,6 +181,18 @@ pub fn large_assembly() -> Vec<SceneBody> {
             moved(body, [column as f32 * 50.0, row as f32 * 50.0, layer as f32 * 50.0])
         })
         .collect()
+}
+
+/// The same with paint on six of them, which changes its colour a thousand times on each.
+pub fn large_painted_assembly() -> Vec<SceneBody> {
+    let mut bodies = large_assembly();
+    for body in &mut bodies[..6] {
+        let mesh = body.shape.mesh().clone();
+        let run = |index: usize| ColorRun { color: [[16, 92, 50], [222, 178, 88]][index % 2], triangles: 10 };
+        let runs = (0..mesh.indices.len() / 30).map(run).collect();
+        body.shape = Arc::new(SceneShape::new(mesh, runs));
+    }
+    bodies
 }
 
 /// A column with a wavy outline: a wall of `around` by `up` quads and two caps.

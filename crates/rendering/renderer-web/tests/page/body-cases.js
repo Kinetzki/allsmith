@@ -95,6 +95,29 @@ export async function pullsApart(opened) {
   return { pixels, picks: { together, halfway }, refusal: refusal(() => viewport.setWays(["right"], new Float32Array(2))) };
 }
 
+/** Clicks on two colours of one face, turns away and goes back, and then shows a scene of the demo. */
+export async function showsPaint(opened) {
+  const { viewport } = opened;
+  const view = () => Array.from(viewport.viewProjection());
+  const [left, right] = [[600, 400], [1000, 500]];
+  viewport.setScene(await fetchScene("painted"));
+  viewport.setStandardView("top");
+  const painted = look(opened, { left, right });
+  const picks = { left: viewport.pick(...left), right: viewport.pick(...right) };
+
+  const [camera, before] = [viewport.camera(), view()];
+  viewport.orbit(200, 50);
+  viewport.zoom(2, ...left);
+  const turned = view();
+  viewport.setCamera(camera);
+  const views = { before, turned, back: view() };
+  const refused = refusal(() => viewport.setCamera(camera.slice(1)));
+
+  viewport.setScene(await fetchScene("demo"));
+  viewport.fit();
+  return { pixels: { ...painted, ...look(opened, { demo: center }) }, picks, views, refusal: refused };
+}
+
 /** Measures the graphics memory in use before and after the window changed its size and bodies were replaced. */
 export async function releases({ viewport, graphics }) {
   const memory = countMemory();

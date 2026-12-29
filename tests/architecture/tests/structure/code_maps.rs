@@ -6,11 +6,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const DESIGNS: [&str; 4] = [
+const DESIGNS: [&str; 5] = [
     "docs/design/cad-foundation.md",
     "docs/design/pcb-foundation.md",
     "docs/design/circuit-simulation.md",
     "docs/design/exploded-view.md",
+    "docs/design/board-3d-view.md",
 ];
 const FEATURES: &str = "apps/desktop/src/features";
 

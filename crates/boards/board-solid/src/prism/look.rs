@@ -8,8 +8,9 @@ use super::Prism;
 const NM_PER_MM: f64 = 1e6;
 
 impl Prism<'_> {
-    /// Its faces and edges, in the order of `topology`. All have the colour of the body.
-    pub fn look(&self) -> SceneShape {
+    /// Its faces and edges, in the order of `topology`. `colors` has one for each face, or none at all when they get that
+    /// of the body.
+    pub fn look(&self, colors: &[[u8; 3]]) -> SceneShape {
         let mut mesh = Mesh::default();
         self.add_caps(&mut mesh);
         for line in self.area.loops() {
@@ -17,7 +18,7 @@ impl Prism<'_> {
                 self.add_side(&mut mesh, segment, line);
             }
         }
-        SceneShape::new(mesh, Vec::new())
+        SceneShape::with_face_colors(mesh, colors)
     }
 
     fn add_caps(&self, mesh: &mut Mesh) {

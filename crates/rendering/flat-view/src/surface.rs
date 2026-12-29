@@ -13,6 +13,7 @@ use allsmith_electronics_model::{Bounds, Length, Patch, Point};
 use allsmith_flat_scene::Pen;
 
 pub use region::cover_region;
+pub use ring::outlines;
 
 /// Draws patches one over the other. Where they overlap does not show as long as the colour is opaque.
 pub fn cover(pen: &mut Pen, patches: &[Patch]) {

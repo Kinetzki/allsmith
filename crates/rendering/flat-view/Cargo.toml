@@ -23,6 +23,9 @@ ts-rs.workspace = true
 [dev-dependencies]
 allsmith-copper-filler.workspace = true
 allsmith-copper-geometry = { workspace = true, features = ["testing"] }
+allsmith-doc-model.workspace = true
+allsmith-electronics-builder.workspace = true
 allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-kicad-format = { workspace = true, features = ["testing"] }
 lopdf = { version = "0.48", default-features = false }
 serde_json.workspace = true

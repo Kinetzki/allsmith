@@ -22,6 +22,7 @@ testing = [
 allsmith-assembly-exploder.workspace = true
 allsmith-assembly-solver.workspace = true
 allsmith-board-solid.workspace = true
+allsmith-board-surface.workspace = true
 allsmith-circuit-drafter.workspace = true
 allsmith-doc-model.workspace = true
 allsmith-drawing-engine.workspace = true

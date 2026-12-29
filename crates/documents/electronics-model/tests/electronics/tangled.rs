@@ -53,6 +53,29 @@ fn t_elec_03_an_outline_may_cross_itself_a_few_times() {
 }
 
 #[test]
+fn t_elec_03_a_filled_line_with_open_ends_may_cross_itself_no_more_often() {
+    let width = Length::from_um(100);
+    let lines = |corners: usize| Shape::Lines { points: star(corners) };
+    let on_board = |corners: usize, filled: bool| {
+        let drawing = LayerDrawing { layer: Layer::Print(Side::Front), shape: lines(corners), width, filled };
+        check::board_drawing(&BoardDrawing { id: MarkId::new(), drawing, net: None })
+    };
+    assert_eq!((on_board(41, true), on_board(101, false)), (Ok(()), Ok(())));
+    let Err(DocError::InvalidArgs { field, .. }) = on_board(101, true) else { panic!("it has an inside") };
+    assert_eq!(field, "drawing.shape.points");
+
+    let with_pad = |filled: bool| {
+        let mut footprint = testing::chip("Pad");
+        let drawings = vec![PadDrawing { shape: lines(101), width, filled }];
+        footprint.pads[0].shape = PadShape::Custom { base: PadBase::Circle, size: Size::square(width), drawings };
+        check::footprint(&footprint)
+    };
+    assert_eq!(with_pad(false), Ok(()));
+    let Err(DocError::InvalidArgs { field, .. }) = with_pad(true) else { panic!("it has an inside") };
+    assert_eq!(field, "pads[0].shape.drawings[0].shape.points");
+}
+
+#[test]
 fn t_elec_03_an_outline_with_very_many_corners_is_fine_as_long_as_they_are_in_order() {
     let round: Vec<Point> = (0..limits::MAX_CORNERS).map(|index| on_circle(index as f64 / 1e5)).collect();
     assert!(!refused(round));

@@ -1,9 +1,12 @@
 //! The holes that pads go through.
 
-use std::{collections::HashSet, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use allsmith_doc_model::{EntityId, Point2};
-use allsmith_electronics_model::{Frame, Pad, Point};
+use allsmith_electronics_model::{Frame, Pad, PadKind, Point};
 use allsmith_electronics_state::{FootprintOwner, PlacedFootprint};
 use allsmith_sketch_outline::{Curve, Loop, Segment, SegmentKind};
 
@@ -12,18 +15,30 @@ use crate::ids::id_from;
 /// In nanometres. Nothing is drilled this small, and the kernel takes curves that are much shorter for none.
 const SMALLEST: i64 = 1_000;
 
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Holes {
+    pub outlines: Vec<Loop>,
+    /// The curves of those with copper on their wall.
+    pub plated: HashSet<EntityId>,
+}
+
 /// The holes of all pads of the footprints that have a place, plated or not, fitted or not. None for vias (A139).
 ///
-/// Holes of the same size in the same place are one.
-pub(crate) fn holes(footprints: &[Arc<PlacedFootprint>]) -> Vec<Loop> {
-    let mut known = HashSet::new();
-    let mut holes = Vec::new();
+/// Holes of the same size in the same place are one. It is plated when one of them is.
+pub(crate) fn holes(footprints: &[Arc<PlacedFootprint>]) -> Holes {
+    let mut known = HashMap::new();
+    let mut holes = Holes::default();
     for placed in footprints.iter().filter(|placed| placed.is_placed) {
         let frame = placed.frame();
         for pad in &placed.footprint.pads {
             let Some(hole) = Hole::new(placed.owner, pad, &frame) else { continue };
-            if known.insert((hole.from.min(hole.to), hole.from.max(hole.to), hole.radius)) {
-                holes.push(hole.outline());
+            let place = (hole.from.min(hole.to), hole.from.max(hole.to), hole.radius);
+            let index = *known.entry(place).or_insert(holes.outlines.len());
+            if index == holes.outlines.len() {
+                holes.outlines.push(hole.outline());
+            }
+            if pad.kind == PadKind::Through {
+                holes.plated.extend(holes.outlines[index].curves.iter().map(|curve| curve.entity));
             }
         }
     }

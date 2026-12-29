@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use allsmith_board_surface::colors;
 use allsmith_doc_model::{
     AssemblyId, Command, EntityId, FeatureKind, FrameRef, Instance, InstanceId, Joint, JointFrame, JointId,
     JointMotion, Member, ShapeRef, SketchEdit, SketchEntity, SketchGeometry, Transform,
@@ -11,6 +12,7 @@ use allsmith_electronics_model::{
     Placement, Point, Presence, Shape, Side, testing::Sample,
 };
 use allsmith_kernel_proto::{CurveKind, EdgeInfo, FaceInfo, SurfaceKind, Topology};
+use allsmith_mesh_data::IndexRange;
 use allsmith_session::{
     Actor,
     testing::samples::{BoxPart, electronics},
@@ -243,4 +245,22 @@ fn t_joint_05_an_edge_drawn_on_the_board_keeps_its_name_while_it_lies_still() {
     let right = bench.join(bench.edge(45.0, 15.0));
     outline(50_000);
     assert_eq!(bench.post(right), None, "a changed side does not pass as the old one");
+}
+
+#[test]
+fn t_session_77_a_hole_of_a_painted_board_is_the_face_that_it_was() {
+    let bench = Bench::new();
+    let scene = bench.rig.session.view().assembly_scene(bench.assembly).unwrap();
+    let plate = scene.iter().find(|body| body.id.ends_with(&format!("{}:0", bench.board))).unwrap();
+    let mesh = plate.shape.mesh();
+    assert!(plate.shape.colors().iter().any(|run| run.color == colors::PRINTING), "it is painted");
+    let hole = bench.hole(4.0, 4.0);
+    let place = bench.topology().bodies[0].faces.iter().position(|face| face.reference == hole).unwrap();
+    // A click finds the face by its number. This one lies around the hole.
+    let IndexRange { start, count } = mesh.faces[place];
+    let corners = mesh.indices[start as usize..][..count as usize].iter();
+    let corners = corners.map(|corner| [0, 1].map(|axis| f64::from(mesh.positions[3 * *corner as usize + axis])));
+    assert!(count > 0 && corners.clone().all(|[x, y]| (x - 4.0).hypot(y - 4.0) < 2.0));
+    let joint = bench.join(hole);
+    assert_eq!(bench.post(joint), Some([4.0, 4.0]));
 }

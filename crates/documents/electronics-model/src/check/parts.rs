@@ -1,9 +1,12 @@
 use allsmith_doc_checks::{Check, Within, ensure, name, optional_name, text};
 
-use super::values::{at_most, length, margin, place, placed_text, polygon, rule, shape, size, text_place, width};
+use super::{
+    tangle::not_tangled,
+    values::{at_most, length, margin, place, placed_text, polygon, rule, shape, size, text_place, width},
+};
 use crate::{
-    ComponentModel, Footprint, LayerDrawing, LayerText, Length, LibraryRef, Pad, PadKind, PadRules, PadShape, Symbol,
-    SymbolUnit,
+    ComponentModel, Footprint, LayerDrawing, LayerText, Length, LibraryRef, Pad, PadKind, PadRules, PadShape, Shape,
+    Symbol, SymbolUnit,
     limits::{MAX_MARKS, MAX_PINS, MAX_UNITS},
 };
 
@@ -92,8 +95,17 @@ fn model(model: &ComponentModel) -> Check {
 }
 
 pub(super) fn layer_drawing(drawing: &LayerDrawing) -> Check {
-    shape(&drawing.shape).within("shape")?;
-    width("width", drawing.width)
+    on_board(&drawing.shape, drawing.width, drawing.filled)
+}
+
+/// Whoever makes a board has to work out the inside of everything that is filled, also when its line has two open ends.
+fn on_board(drawn: &Shape, pen: Length, is_filled: bool) -> Check {
+    let is_in_order = || match drawn {
+        Shape::Lines { points } if is_filled => not_tangled("points", points),
+        _ => Ok(()),
+    };
+    shape(drawn).and_then(|()| is_in_order()).within("shape")?;
+    width("width", pen)
 }
 
 pub(super) fn layer_text(layer_text: &LayerText) -> Check {
@@ -125,10 +137,7 @@ fn pad_shape(pad: &PadShape) -> Check {
             size("size", *outer)?;
             at_most("drawings of a pad", drawings.len(), MAX_MARKS)?;
             drawings.iter().enumerate().try_for_each(|(index, drawing)| {
-                shape(&drawing.shape)
-                    .within("shape")
-                    .and_then(|()| width("width", drawing.width))
-                    .within_item("drawings", index)
+                on_board(&drawing.shape, drawing.width, drawing.filled).within_item("drawings", index)
             })
         }
     }

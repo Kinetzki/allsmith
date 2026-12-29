@@ -1,6 +1,6 @@
 use std::sync::{Arc, OnceLock};
 
-use allsmith_mesh_data::{IndexRange, Mesh, SceneBody, SceneShape};
+use allsmith_mesh_data::{ColorRun, IndexRange, Mesh, SceneBody, SceneShape};
 use allsmith_renderer::{OffscreenRenderer, Pick, PickKind, Projection, RenderError, StandardView, ViewSpec, Viewport};
 
 use crate::support::{Picture, body, cuboid, cuboid_with_hole, enclosure, moved, reshaped, ribs};
@@ -284,8 +284,9 @@ fn t_render_04_bad_meshes_are_rejected_by_name() {
         ("NaN transform", |body| body.transform[12] = f32::NAN),
         ("flattening transform", |body| body.transform[10] = 0.0),
         ("NaN colour", |body| body.color[0] = f32::NAN),
-        ("a colour for one of six faces", |body| {
-            body.shape = Arc::new(SceneShape::new(body.shape.mesh().clone(), vec![[200, 52, 52]]));
+        ("a colour for two of twelve triangles", |body| {
+            let colors = vec![ColorRun { color: [200, 52, 52], triangles: 2 }];
+            body.shape = Arc::new(SceneShape::new(body.shape.mesh().clone(), colors));
         }),
     ];
     let damaged_body = |damage: BodyDamage| {

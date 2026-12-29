@@ -56,8 +56,8 @@ export const isChanging = (): boolean => session.get().pending > 0;
 const changedListeners = new Set<ChangedListener>();
 
 /**
- * Tells what was changed, by anyone, after the snapshot was refreshed. A board is named once more when its
- * copper areas and its check have caught up with the change.
+ * Tells what was changed, by anyone, after the snapshot was refreshed, and in the order in which it happened. A board is
+ * named once more when its copper areas and its check have caught up with the change.
  */
 export function onChanged(listener: ChangedListener): () => void {
   changedListeners.add(listener);
@@ -69,8 +69,19 @@ export const onItemChanged = (item: ProjectItem, listener: () => void): (() => v
     if (changed.some((one) => one.type === item.type && one.id === item.id)) listener();
   });
 
-function tellChanged(changed: ChangedItem[], revision: number): void {
-  for (const listener of [...changedListeners]) listener(changed, revision);
+let latestNews: Promise<unknown> = Promise.resolve();
+
+/** A board can catch up while the window is still reading the change, so what came earlier is told first. */
+function tellInOrder(changed: ChangedItem[], revision: number, whenRead?: Promise<void>): Promise<void> {
+  const { epoch } = session.get();
+  const earlier = latestNews.catch(() => undefined);
+  const told = Promise.all([whenRead, earlier]).then(() => {
+    // Another project begins with a state of its own, and with other revisions.
+    if (session.get().epoch !== epoch) return;
+    for (const listener of [...changedListeners]) listener(changed, revision);
+  });
+  latestNews = told;
+  return told;
 }
 
 /**
@@ -278,12 +289,10 @@ export async function handleSessionEvent(event: SessionEvent): Promise<void> {
       session.set({
         agentChange: event.actor === "agent" ? { revision: event.revision, label: event.label } : null,
       });
-      await refresh();
-      await lookForRecovery();
-      tellChanged(event.changed, event.revision);
+      await tellInOrder(event.changed, event.revision, refresh().then(lookForRecovery));
       return;
     case "settled":
-      tellChanged([{ type: "board", id: event.board }], event.revision);
+      await tellInOrder([{ type: "board", id: event.board }], event.revision);
       return;
     case "shapes_loaded":
       for (const listener of [...shapesListeners]) listener(event.boards);

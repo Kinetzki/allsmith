@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+allsmith-board-surface.workspace = true
 allsmith-doc-model.workspace = true
 allsmith-electronics-model.workspace = true
 allsmith-electronics-state.workspace = true

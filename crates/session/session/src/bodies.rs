@@ -46,11 +46,20 @@ impl Model {
 
     /// The components of its boards that a box stands in for.
     pub fn boxed_components(&self, assembly: AssemblyId) -> Result<Vec<BoxedComponent>, SessionError> {
-        let boards = self.placed(self.assembly(assembly)?).filter_map(|placed| match placed.shown {
+        let boards = self.boards_in(assembly)?;
+        Ok(boards.flat_map(|(instance, board)| boxes_on(board, Some(instance))).collect())
+    }
+
+    /// Those that have a body.
+    pub fn boards_in(
+        &self,
+        assembly: AssemblyId,
+    ) -> Result<impl Iterator<Item = (InstanceId, &BoardSolid)>, SessionError> {
+        let placed = self.placed(self.assembly(assembly)?);
+        Ok(placed.filter_map(|placed| match placed.shown {
             Shown::Part(_) => None,
             Shown::Board(board) => Some((placed.instance.id, board)),
-        });
-        Ok(boards.flat_map(|(instance, board)| boxes_on(board, Some(instance))).collect())
+        }))
     }
 
     /// Whether a box stands in for some of its components only because their 3D shapes are not loaded yet.

@@ -3,6 +3,10 @@
 use std::iter;
 
 use allsmith_electronics_model::{Length, MAX_DEVIATION, Patch, Point, Shape, turn_inside};
+use i_triangle::i_overlay::{
+    core::{fill_rule::FillRule, overlay::IntOverlayOptions, simplify::Simplify},
+    i_float::int::point::IntPoint,
+};
 
 /// The corners of a convex ring counterclockwise, without those that lie on a straight edge. Two are left of a ring
 /// without an inside. Nothing when the ring is not convex.
@@ -46,9 +50,34 @@ pub fn around(patch: &Patch) -> Vec<Vec<Point>> {
     if let Some(corners) = convex(&patch.core) {
         return vec![rounded(&corners, patch.radius)];
     }
+    iter::once(patch.core.clone()).chain(rounded_sides(patch)).collect()
+}
+
+/// The same with rings that do not cross themselves. They run counterclockwise, and clockwise around holes. Nothing for
+/// a patch without an inside.
+pub fn outlines(patch: &Patch) -> Vec<Vec<Point>> {
+    let is_round = patch.radius > 0;
+    match convex(&patch.core) {
+        Some(corners) if corners.is_empty() => Vec::new(),
+        Some(corners) if is_round => vec![rounded(&corners, patch.radius)],
+        Some(corners) if corners.len() > 2 => vec![corners],
+        Some(_) => Vec::new(),
+        None if is_round => untangled(&patch.core).into_iter().chain(rounded_sides(patch)).collect(),
+        None => untangled(&patch.core),
+    }
+}
+
+fn rounded_sides(patch: &Patch) -> impl Iterator<Item = Vec<Point>> {
     let sides = (0..patch.core.len()).map(|index| [patch.core[index], patch.core[(index + 1) % patch.core.len()]]);
-    let rounded_sides = sides.filter(|[from, to]| from != to).map(|side| rounded(&side, patch.radius));
-    iter::once(patch.core.clone()).chain(rounded_sides).collect()
+    sides.filter(|[from, to]| from != to).map(|side| rounded(&side, patch.radius))
+}
+
+/// Around everything that the ring goes around, in whichever direction.
+fn untangled(ring: &[Point]) -> Vec<Vec<Point>> {
+    let ring: Vec<IntPoint<i64>> = ring.iter().map(|corner| IntPoint::new(corner.x, corner.y)).collect();
+    let shapes = ring.simplify(FillRule::NonZero, IntOverlayOptions::ogc());
+    let points = |contour: Vec<IntPoint<i64>>| contour.into_iter().map(|IntPoint { x, y }| Point::nm(x, y)).collect();
+    shapes.into_iter().flatten().map(points).collect()
 }
 
 /// The edge of what a disc covers while it moves over the inside of a convex ring.

@@ -45,9 +45,11 @@ impl Body {
 pub(crate) type BoxSize = [i64; 3];
 
 impl Solid {
-    pub(crate) fn extruded(prism: Prism<'_>, feature: FeatureId) -> Self {
+    /// `colors` as for `Prism::look`.
+    pub(crate) fn extruded(prism: Prism<'_>, feature: FeatureId, colors: &[[u8; 3]]) -> Self {
         let extrusion = Extrusion::new(prism, feature);
-        Self { state: extrusion.state(), shape: Arc::new(prism.look()), origin: Origin::Extruded(Box::new(extrusion)) }
+        let shape = Arc::new(prism.look(colors));
+        Self { state: extrusion.state(), shape, origin: Origin::Extruded(Box::new(extrusion)) }
     }
 
     /// The middle of its underside is the origin.
@@ -61,6 +63,6 @@ impl Solid {
         };
         let area = Region { edge: Loop { curves: (0..corners.len()).map(side).collect() }, cutouts: Vec::new() };
         let feature = FeatureId(id_from(&format!("box of {width} x {depth} x {height} nm")));
-        Self::extruded(Prism { area: &area, height: millimetres(height) }, feature)
+        Self::extruded(Prism { area: &area, height: millimetres(height) }, feature, &[])
     }
 }

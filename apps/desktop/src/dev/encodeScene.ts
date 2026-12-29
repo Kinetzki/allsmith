@@ -14,7 +14,7 @@ const OF_PARTS = [0.62, 0.68, 0.74, 1];
 export function encodeSceneChanges(header: SceneHeader, bodies: PlacedSolid[]): ArrayBuffer {
   const out = new Writer();
   out.text(JSON.stringify(header), false);
-  out.raw(new TextEncoder().encode("ASM2"));
+  out.raw(new TextEncoder().encode("ASM3"));
   const shown = bodies.map(({ solid, ...body }) => ({ ...body, shape: shapeOf(solid) }));
   out.u32(shown.length);
   for (const { shape } of shown) {

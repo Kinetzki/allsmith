@@ -73,7 +73,10 @@ describe("T-VIEW-25 a board by itself", () => {
     ["a footprint on it", (fake) => changeAs(fake, "agent", [heightOf(COIL, 4)])],
     ["its 3D shapes", loaded(ITEMS.board)],
   ])("T-VIEW-25 follows a change of %s, and the camera stays", async (_, change) => {
-    const { fake, renderer, asked } = await show();
+    const { fake, renderer, asked } = await show(withBoard, (fake) => {
+      // When its copper areas catch up, it is asked for once more (T-VIEW-30).
+      fake.settlingTime = null;
+    });
     await change(fake);
     expect(asked()).toBe(2);
     expect(pictures(renderer)).toEqual(["setScene", "updateBodies"]);
@@ -83,7 +86,6 @@ describe("T-VIEW-25 a board by itself", () => {
   it.each<[string, (fake: FakeBackend) => Promise<void>]>([
     ["a change of something else", (fake) => changeAs(fake, "user", [RENAME_PIN])],
     ["3D shapes of another board", loaded(id(599))],
-    ["the check of the board", (fake) => settleBoard(fake, ITEMS.board)],
   ])("T-VIEW-25 asks for nothing after %s", async (_, happen) => {
     const { fake, asked } = await show();
     await happen(fake);
@@ -125,6 +127,34 @@ describe("T-VIEW-25 a board by itself", () => {
     const { fake, renderer } = await show();
     await changeAs(fake, "agent", [DELETE_BOARD]);
     expect(pictures(renderer)).toEqual(["setScene"]);
+  });
+});
+
+describe("T-VIEW-30 copper areas that have caught up", () => {
+  const catchUp = async (fake: FakeBackend, board: string) => {
+    await act(() => fake.emit({ type: "settled", revision: fake.revision, board }));
+    await settle();
+  };
+
+  it("T-VIEW-30 are drawn once more, and the camera stays", async () => {
+    const { fake, renderer, asked } = await show();
+    await catchUp(fake, ITEMS.board);
+    expect(asked()).toBe(2);
+    expect(moves(renderer)).toEqual([1, 0, 0, 0, 0, 0]);
+    expect(fake.count("query_topology")).toBe(0);
+  });
+
+  it("T-VIEW-30 follow each change of the board", async () => {
+    const { fake, asked } = await show();
+    await changeAs(fake, "user", [THINNER]);
+    await settleBoard(fake, ITEMS.board);
+    expect(asked()).toBe(3);
+  });
+
+  it("T-VIEW-30 of another board are of no concern", async () => {
+    const { fake, asked } = await show();
+    await catchUp(fake, id(599));
+    expect(asked()).toBe(1);
   });
 });
 

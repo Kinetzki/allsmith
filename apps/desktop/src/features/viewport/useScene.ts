@@ -80,12 +80,16 @@ export function useScene(
     if (snapshot) void loadTopologies(shownMembers(snapshot, shown));
 
     const stopChanges = onChanged((changed, revision) => {
-      // A board is named once more when its copper has caught up, which nobody sees in 3D.
-      if (revision === noted) return;
-      noted = revision;
       const { snapshot } = session.get();
       const ids = changed.flatMap((item) => ("id" in item ? [item.id] : []));
       const isAffected = isMadeOf(ids, shown, snapshot?.project);
+      // A board is named once more when its copper areas have caught up, which can overlap with the next change. That
+      // changes how it looks, but not its faces.
+      if (noted !== undefined && revision <= noted) {
+        if (isAffected) void showScene();
+        return;
+      }
+      noted = revision;
       controller.noteChange(revision, isAffected);
       if (!snapshot || !isAffected) {
         setState((previous) => ({ ...previous, updates: previous.updates + 1 }));

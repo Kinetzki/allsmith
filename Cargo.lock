@@ -169,6 +169,7 @@ dependencies = [
 name = "allsmith-board-solid"
 version = "0.3.0"
 dependencies = [
+ "allsmith-board-surface",
  "allsmith-doc-model",
  "allsmith-electronics-model",
  "allsmith-electronics-state",
@@ -186,6 +187,29 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "allsmith-board-surface"
+version = "0.3.0"
+dependencies = [
+ "allsmith-board-solid",
+ "allsmith-copper-geometry",
+ "allsmith-doc-model",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "allsmith-flat-view",
+ "allsmith-kernel-proto",
+ "allsmith-mesh-data",
+ "allsmith-renderer",
+ "allsmith-sketch-outline",
+ "i_overlay",
+ "i_triangle",
+ "png",
+ "rstar",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -388,7 +412,9 @@ dependencies = [
  "allsmith-sheet-model",
  "allsmith-simulation-jobs",
  "allsmith-simulator-client",
+ "base64 0.23.1",
  "lopdf",
+ "png",
  "serde_json",
  "tempfile",
  "zip",
@@ -470,9 +496,12 @@ version = "0.3.0"
 dependencies = [
  "allsmith-copper-filler",
  "allsmith-copper-geometry",
+ "allsmith-doc-model",
+ "allsmith-electronics-builder",
  "allsmith-electronics-model",
  "allsmith-electronics-state",
  "allsmith-flat-scene",
+ "allsmith-kicad-format",
  "i_triangle",
  "lopdf",
  "miniz_oxide 0.9.1",
@@ -784,6 +813,7 @@ dependencies = [
  "allsmith-assembly-exploder",
  "allsmith-assembly-solver",
  "allsmith-board-solid",
+ "allsmith-board-surface",
  "allsmith-circuit-drafter",
  "allsmith-doc-model",
  "allsmith-drawing-engine",

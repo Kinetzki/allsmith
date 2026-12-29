@@ -78,7 +78,9 @@ impl Content {
 
     fn hand_over(&self, shape: ShapeFile, kernel: &dyn Kernel) -> Result<(SceneShape, Option<Vec<u8>>), KernelError> {
         match kernel.call(KernelRequest::LoadShape { output: self.state, shape })? {
-            KernelResponse::Shape { mesh, colors, prepared, .. } => Ok((SceneShape::new(mesh, colors), prepared)),
+            KernelResponse::Shape { mesh, colors, prepared, .. } => {
+                Ok((SceneShape::with_face_colors(mesh, &colors), prepared))
+            }
             other => Err(unexpected(&other)),
         }
     }

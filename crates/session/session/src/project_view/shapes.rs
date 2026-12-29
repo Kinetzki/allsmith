@@ -2,7 +2,8 @@
 
 use std::{sync::Arc, time::Instant};
 
-use allsmith_doc_model::{AssemblyId, BoardId, Command, Member, PartId, Transform, apply};
+use allsmith_board_solid::BoardSolid;
+use allsmith_doc_model::{AssemblyId, BoardId, Command, InstanceId, Member, PartId, Transform, apply};
 use allsmith_kernel_proto::Topology;
 use allsmith_mesh_data::SceneBody;
 use allsmith_rebuilder::{BuiltPart, Edit, ShownBody, solve_sketch};
@@ -37,7 +38,7 @@ impl ProjectView<'_> {
     /// and `ShapesLoaded` says when to look again.
     pub fn board_scene(&self, board: BoardId) -> Result<Result<Vec<SceneBody>, String>, SessionError> {
         let solid = self.board_in_space(board)?;
-        Ok(solid.map(|solid| scene::of_board(None, &solid, &Transform::IDENTITY)))
+        Ok(solid.map(|solid| self.bodies_on_board(self.model(), None, &solid, &Transform::IDENTITY)))
     }
 
     /// A board by itself, after waiting for its copper areas and 3D shapes, but for 45 seconds at most (A528).
@@ -53,7 +54,7 @@ impl ProjectView<'_> {
         let is_waiting = || solid().is_ok_and(|solid| is_loading(&solid));
         self.after_shapes(until, &is_waiting, || {
             let solid = solid()?;
-            Ok(scene::of_board(None, &solid, &Transform::IDENTITY))
+            Ok(self.bodies_on_board(self.model(), None, &solid, &Transform::IDENTITY))
         })
     }
 
@@ -74,21 +75,53 @@ impl ProjectView<'_> {
     /// Components whose 3D shapes are still loading are boxes, and `ShapesLoaded` says when to look again.
     pub fn assembly_scene(&self, assembly: AssemblyId) -> Result<Vec<SceneBody>, SessionError> {
         let model = self.shown_model();
-        Ok(bodies_of(model.placed(model.assembly(assembly)?)))
+        Ok(self.bodies_of(&model, model.placed(model.assembly(assembly)?)))
     }
 
-    /// The assembly pulled apart so far, from 0 for put together to 1 for fully apart. Waits for 3D shapes, but for 45
-    /// seconds at most.
+    /// The assembly pulled apart so far, from 0 for put together to 1 for fully apart. Waits for the copper areas of its
+    /// boards (A524) and for 3D shapes, but for 45 seconds at most.
     pub fn exploded_scene(&self, assembly: AssemblyId, exploded: f64) -> Result<Vec<SceneBody>, SessionError> {
         check_share(exploded)?;
-        self.with_shapes(&[assembly], |model| {
+        let until = self.deadline();
+        for (_, board) in self.model().boards_in(assembly)? {
+            self.settle_while(board.plate.board(), &|| Instant::now() < until)?;
+        }
+        let is_waiting = || self.shown_model().is_waiting_for_shapes(assembly);
+        self.after_shapes(until, &is_waiting, || {
+            let model = self.shown_model();
             let placed = model.placed(model.assembly(assembly)?);
             if exploded == 0.0 {
-                return Ok(bodies_of(placed));
+                return Ok(self.bodies_of(&model, placed));
             }
-            let ways = self.ways_in(model, assembly)?;
-            Ok(bodies_of(placed.map(|placed| placed.on_its_way(&ways, exploded))))
+            let ways = self.ways_in(&model, assembly)?;
+            Ok(self.bodies_of(&model, placed.map(|placed| placed.on_its_way(&ways, exploded))))
         })
+    }
+
+    fn bodies_of<'a>(&self, model: &Model, assembly: impl Iterator<Item = Placed<'a>>) -> Vec<SceneBody> {
+        let mut scene = Vec::new();
+        for Placed { instance, shown, transform } in assembly {
+            let instance = Some(instance.id);
+            match shown {
+                Shown::Part(built) => {
+                    scene.extend(built.bodies.iter().map(|body| scene::of_part(instance, body, &transform)));
+                }
+                Shown::Board(board) => scene.extend(self.bodies_on_board(model, instance, board, &transform)),
+            }
+        }
+        scene
+    }
+
+    /// With its plate as it looks on the finished board.
+    fn bodies_on_board(
+        &self,
+        model: &Model,
+        instance: Option<InstanceId>,
+        board: &BoardSolid,
+        placement: &Transform,
+    ) -> Vec<SceneBody> {
+        let painted = self.session.workshop.in_space.painted(model, board);
+        scene::of_board(instance, board, &painted, placement)
     }
 
     /// The last answer, as long as nothing has changed that it depends on.
@@ -133,17 +166,4 @@ impl ProjectView<'_> {
         }
         Ok(part_state(&built))
     }
-}
-
-fn bodies_of<'a>(assembly: impl Iterator<Item = Placed<'a>>) -> Vec<SceneBody> {
-    let mut scene = Vec::new();
-    for Placed { instance, shown, transform } in assembly {
-        match shown {
-            Shown::Part(built) => {
-                scene.extend(built.bodies.iter().map(|body| scene::of_part(Some(instance.id), body, &transform)));
-            }
-            Shown::Board(board) => scene.extend(scene::of_board(Some(instance.id), board, &transform)),
-        }
-    }
-    scene
 }

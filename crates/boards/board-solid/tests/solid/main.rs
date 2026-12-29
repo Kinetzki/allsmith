@@ -3,6 +3,7 @@
 mod agreement;
 mod boxes;
 mod changes;
+mod colors;
 mod holes;
 mod kicad;
 mod loading;

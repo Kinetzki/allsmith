@@ -1,6 +1,12 @@
 //! An AI client that drives the built MCP server, with and without the app, on real geometry.
 
-use std::{fs, path::Path, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::Cursor,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use allsmith_agent_tools::{AgentTools, LazyRenderer};
 use allsmith_attach_channel::AttachServer;
@@ -12,6 +18,7 @@ use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::{Actor, HostMode, Session, testing::samples::box_part};
 use allsmith_simulation_jobs::SimulationJobs;
 use allsmith_simulator_client::SimulatorProgram;
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::json;
 
 use crate::support::{
@@ -152,6 +159,48 @@ fn t_e2e_31_an_agent_shows_an_assembly_pulled_apart_in_a_picture_and_on_a_drawin
     let is_drawn = |height: f64| has_line(&lines, [180.0, 220.0].map(|x| [x, 150.0 - 8.0 + height]));
     assert_eq!([0.0, 10.0, 11.0, 16.0].map(is_drawn), [true; 4], "both edges of the plate, then those of the lid");
     assert_eq!(saved(), before, "the assembly itself has not changed");
+}
+
+/// Every file of a project, without the folder in which allsmith keeps things for itself, such as 3D shapes.
+fn files_below(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let paths = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path());
+    let paths = paths.filter(|path| !path.ends_with(".allsmith"));
+    let (folders, files): (Vec<_>, Vec<_>) = paths.partition(|path| path.is_dir());
+    let files = files.into_iter().map(|path| (path.clone(), fs::read(path).unwrap()));
+    folders.iter().flat_map(|folder| files_below(folder)).chain(files).collect()
+}
+
+fn pixels(picture: &str) -> Vec<[u8; 4]> {
+    let png = STANDARD.decode(picture).unwrap();
+    let mut reader = png::Decoder::new(Cursor::new(png)).read_info().unwrap();
+    let mut bytes = vec![0; reader.output_buffer_size().unwrap()];
+    reader.next_frame(&mut bytes).unwrap();
+    bytes.as_chunks().0.to_vec()
+}
+
+#[test]
+#[ignore = "slow"]
+fn t_e2e_51_an_agent_sees_a_board_as_it_will_be_made() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut agent = Agent::start(folder.path());
+    let (_, board) = routed_divider(&mut agent);
+    agent.client.finish();
+    let saved = files_below(folder.path());
+
+    let mut agent = Agent::start(folder.path());
+    let model = json!({ "type": "board", "id": board });
+    let picture = pixels(&agent.view(json!({ "model": model, "from": "top", "width": 2048, "height": 1536 })));
+    agent.client.finish();
+    let count = |is_seen: fn(&[i32; 3]) -> bool| {
+        let colors = picture.iter().map(|[red, green, blue, _]| [*red, *green, *blue].map(i32::from));
+        colors.filter(is_seen).count()
+    };
+    let green = count(|&[red, green, blue]| green - red.max(blue) > 30);
+    let gold = count(|&[red, _, blue]| red - blue > 90);
+    // The background is light as well, but has more blue than red.
+    let white = count(|&[red, green, blue]| red.min(green).min(blue) > 230 && red >= blue);
+    assert!(green > 100_000 && gold > 100 && white > 100, "{green} green, {gold} gold and {white} white pixels");
+    assert_eq!(files_below(folder.path()), saved);
 }
 
 #[test]

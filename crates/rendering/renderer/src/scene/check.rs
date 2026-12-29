@@ -37,9 +37,10 @@ pub(super) fn check_shape(shape: &SceneShape) -> Result<(), String> {
     if let Some(edge) = mesh.edges.iter().position(|range| !holds(range, mesh.edge_positions.len() / 3, 1)) {
         return Err(format!("edge {edge} is out of range"));
     }
-    let (colors, faces) = (shape.colors().len(), mesh.faces.len());
-    if colors != 0 && colors != faces {
-        return Err(format!("{colors} colors for {faces} faces"));
+    let (colors, triangles) = (shape.colors(), mesh.indices.len() / 3);
+    let colored: u64 = colors.iter().map(|run| u64::from(run.triangles)).sum();
+    if !colors.is_empty() && colored != triangles as u64 {
+        return Err(format!("colors for {colored} triangles instead of {triangles}"));
     }
     Ok(())
 }

@@ -45,6 +45,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     (
         "board-solid",
         &[
+            "board-surface",
             "doc-model",
             "electronics-model",
             "electronics-state",
@@ -60,6 +61,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("model-maker", &["electronics-model"]),
     ("part-maker", &["copper-geometry", "doc-checks", "electronics-model"]),
     ("flat-view", &["electronics-model", "electronics-state", "flat-scene"]),
+    ("board-surface", &["electronics-model", "electronics-state", "flat-view", "mesh-data"]),
     (
         "electronics-builder",
         &[
@@ -86,6 +88,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "assembly-exploder",
             "assembly-solver",
             "board-solid",
+            "board-surface",
             "circuit-drafter",
             "doc-model",
             "drawing-engine",

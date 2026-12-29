@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use allsmith_doc_model::{BoardId, Command};
+use allsmith_doc_model::{AssemblyId, BoardId, Command, Instance, InstanceId, Member, Transform};
 use allsmith_electronics_model::{
     Area, AreaFill, AreaId, AreaKind, BoardEdit, CopperLayer, Layer, Point,
     testing::{Sample, track},
@@ -162,6 +162,36 @@ fn t_session_75_a_picture_does_without_areas_that_are_not_there_in_time() {
     settling.rig.session.wait_for_shapes_at_most(Duration::ZERO);
     let picture = settling.rig.session.view().loaded_board_scene(settling.board).unwrap();
     assert_eq!((picture.len(), settling.shown().is_settled), (3, false));
+}
+
+#[test]
+fn t_session_76_copper_areas_are_seen_as_soon_as_they_are_worked_out() {
+    let settling = Settling::new();
+    let (board, assembly) = (settling.board, AssemblyId::new());
+    let (id, member, placement) = (InstanceId::new(), Member::Board(board), Transform::IDENTITY);
+    let instance = Instance { id, name: String::new(), member, grounded: true, placement };
+    let put = Command::AddInstance { assembly, instance };
+    settling.rig.user(vec![Command::AddAssembly { id: assembly, name: "Case".into() }, put]).unwrap();
+    let view = || settling.rig.session.view();
+    let plate = || Arc::clone(&view().board_scene(board).unwrap().unwrap()[0].shape);
+
+    let _held = settling.hold();
+    settling.cut(1);
+    let before = plate();
+    assert!(!settling.shown().is_settled);
+    let picture = view().exploded_scene(assembly, 0.0).unwrap();
+    assert!(settling.shown().is_settled, "a picture for an agent waits for them");
+    assert_ne!(picture[0].shape.key(), before.key());
+    assert!(Arc::ptr_eq(&picture[0].shape, &plate()));
+
+    let below = track("SDA", CopperLayer::BACK, &[Point::um(12_000, 1_000), Point::um(12_000, 29_000)]);
+    let tracks = below.into_iter().map(Arc::unwrap_or_clone).collect();
+    let edits = vec![BoardEdit::Lay { tracks, vias: Vec::new() }];
+    settling.rig.user(vec![Command::EditBoard { board, edits }]).unwrap();
+    let before = plate();
+    assert!(!settling.shown().is_settled);
+    settling.settled();
+    assert!(Arc::ptr_eq(&before, &plate()), "the area on the other side is as it was");
 }
 
 #[test]

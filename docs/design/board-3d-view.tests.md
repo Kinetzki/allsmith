@@ -9,17 +9,17 @@ Companion to [board-3d-view.md](board-3d-view.md). One row per rule. The numbers
 |---|---|---|---|---|---|---|
 | T-SURFACE-01 | the small board | painted | at each place of a side lies what is seen there on the finished board: lighter green over the track, gold on the pad, the board itself beside the pad in its opening, white on the text, green elsewhere | front; back, seen from below; a board with nothing on it: green only | unit | R76, D101, A518, A519 |
 | T-SURFACE-02 | copper, openings and printing that lie over each other | painted | no place of a side has two surfaces at the same depth, and each kind has the right area | a track that ends in a pad; two texts over each other; a text over a pad, which ends at the opening; an opening without copper; an area with a cut-out and a track in it | unit | R76, A521, A522 |
-| T-SURFACE-03 | things that reach over the edge, a cut-out or a hole | painted | their paint ends there | half a pad beyond the edge; a text across a cut-out; a slot; a component that lies beside the board; a hole that the plate leaves out: painted over | unit | A521, A217 |
+| T-SURFACE-03 | things that reach over the edge, a cut-out or a hole | painted | their paint ends there | half a pad beyond the edge; a text across a cut-out; a slot; a component that lies beside the board; a hole that the plate leaves out: painted over; on a large board, corners of the edge that are closer together than the picture can tell | unit | A521, A217 |
 | T-SURFACE-04 | a painted plate and the plain one | compared | faces and edges have the same numbers; all paint of a side belongs to its one face, lies at the height of that face or up to 0.02 mm below, and faces outwards; everything else is the same | 0.4 mm and 1.6 mm thick; cut-outs and slots | unit | A523, A229 |
 | T-SURFACE-05 | vias | painted | a dark dot where an opening leaves the hole free, nothing where the solder mask covers it | covered on one side only; a via in a pad; one that ends inside the board | unit | A520 |
-| T-SURFACE-06 | boards that make no sense or would take too long | painted | no panic; above a limit the plate stays as it is, and the log says so | 10,000 lines that cross 10,000 others: decided within 1 s; more than a million triangles; a pad whose outline crosses itself; lines without a width; nothing at all | unit | Q1, A526 |
+| T-SURFACE-06 | boards that make no sense or would take too long | painted | no panic; above a limit the plate stays as it is, and the log says so | decided within 1 s each: 10,000 tracks that cross 10,000 others, 1,999 wide ones from one point, 1,900 discs with one centre that cross at their corners, outlines of more than 2 million lines; more than a million triangles; a pad whose outline crosses itself; lines without a width; nothing at all | unit | Q1, A526, A536 |
 | T-SURFACE-07 | a board of D39's size with 5,000 track pieces, and texts on both sides | painted | within 0.5 s on the reference computer | | unit | Q31, Q32, A530 |
 
 ## FlatView
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
 | T-FLAT-06 | the small board, and a real one with four layers | `outside` is asked for | at each of 2,000 places of a side, copper, openings and printing are where `board` draws them, and nowhere else | turned and flipped footprints; a text on the back; openings larger and smaller than their pads; filled areas with cut-outs | unit | R76, A522 |
-| T-FLAT-07 | a board with everything that cannot be seen on a finished one | `outside` is asked for | none of it is in the answer | inner layers; solder paste; courtyards and other layers for people; outlines of areas; keep-outs; open connections; numbers of pads; the edge as a line | unit | A519 |
+| T-FLAT-07 | a board with everything that cannot be seen on a finished one | `outside` is asked for | none of it is in the answer | inner layers; solder paste; courtyards and other layers for people; outlines of areas; keep-outs; open connections; numbers of pads; the edge as a line; a component that waits beside the board; the ring of a via that has none on this side | unit | A519 |
 
 ## Renderer
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -70,7 +70,7 @@ Companion to [board-3d-view.md](board-3d-view.md). One row per rule. The numbers
 | T-VIEW-27 | things that are selected in 2D | the pane goes to 3D and back | they stay selected, and components are lit in both | one; several; a track, for which nothing is lit in 3D; one chosen in the list; one selected in 3D | unit | R73, D103, A506 |
 | T-VIEW-28 | a board that was turned in 3D | left and shown again in the same pane | it is seen as before | 2D and back; another document and back; a new pane, and the project opened again: framed | unit | A502 |
 | T-VIEW-29 | a board without a body | shown | the hint with the button that 2D has, or the reason | the edge is set: the board appears, framed; the edge is lost again | unit | A509, D14 |
-| T-VIEW-30 | a board in 3D, by itself and in an assembly | its copper areas have caught up | the scene is asked for once more | a board that is not shown: nothing is asked | unit | A524, R72 |
+| T-VIEW-30 | a board in 3D, by itself and in an assembly | its copper areas have caught up | the scene is asked for once more | a board that is not shown: nothing is asked; the news comes while the window is still reading the change before it, which also changed a part: the faces of that part are read again, too | unit | A524, R72 |
 
 ## BoardUI
 | ID | Given | When | Then | Probes | Level | Covers |

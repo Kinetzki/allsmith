@@ -14,9 +14,10 @@ import {
   withBoardInAssembly,
 } from "../../../test/support/boardInAssembly";
 import { ITEMS } from "../../../test/support/electronics";
+import { holdBack } from "../../../test/support/form";
 import { changeAs, openSample, settle } from "../../../test/support/open";
 import { showPane } from "../../../test/support/viewportPane";
-import { IDS } from "../../dev/sample";
+import { id, IDS } from "../../dev/sample";
 import type { Command } from "../../shared/contract";
 import { requestPicks, selectComponent, selection } from "../../shared/state/selection";
 
@@ -139,6 +140,37 @@ describe("T-VIEW-04 boards that come and go", () => {
       { type: "edit_board", board: ITEMS.board, edits: [{ type: "set_layers", copper_layers: 2, thickness: 0.8 }] },
     ]);
     expect(renderer.count("updateBodies")).toBe(before + 1);
+  });
+
+  it("T-VIEW-30 reads the scene again when copper areas have caught up, but not the faces of the plate", async () => {
+    const { fake } = await show();
+    const asked = () => [fake.count("scene_changes"), fake.count("query_topology")];
+    const [scenes = 0, faces] = asked();
+    const catchUp = async (revision: number, board: string) => {
+      await act(() => fake.emit({ type: "settled", revision, board }));
+      await settle();
+    };
+    await catchUp(fake.revision, ITEMS.board);
+    expect(asked()).toEqual([scenes + 1, faces]);
+    await catchUp(fake.revision - 1, ITEMS.board);
+    expect(asked()).toEqual([scenes + 2, faces]);
+    await catchUp(fake.revision, id(599));
+    expect(asked()).toEqual([scenes + 2, faces]);
+  });
+
+  it("T-VIEW-30 reads the faces of a changed part again when a board has caught up before the window has read the change", async () => {
+    const { fake } = await show();
+    const readsOf = (member: string) =>
+      fake.calls.filter(({ command, args }) => command === "query_topology" && JSON.stringify(args.of).includes(member)).length;
+    const before = readsOf(IDS.bracket);
+    const answer = holdBack(fake, "query_snapshot", (args) => fake.usual("query_snapshot", args));
+    fake.change("agent", [
+      { type: "rename_part", part: IDS.bracket, name: "Lid" },
+      { type: "edit_board", board: ITEMS.board, edits: [{ type: "set_layers", copper_layers: 2, thickness: 0.8 }] },
+    ]);
+    await act(() => fake.emit({ type: "settled", revision: fake.revision, board: ITEMS.board }));
+    await answer();
+    expect(readsOf(IDS.bracket)).toBe(before + 1);
   });
 
   it("T-VIEW-04 reads the scene again when 3D shapes were loaded, but only for its own boards", async () => {

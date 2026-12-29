@@ -8,6 +8,7 @@ mod layers;
 mod names;
 mod numbers;
 mod openings;
+mod outside;
 mod pad_numbers;
 mod page;
 mod pdf;

@@ -195,6 +195,12 @@ fn t_render_03_a_large_assembly_orbits_at_60_fps() {
 
 #[test]
 #[ignore = "slow"]
+fn t_render_33_a_large_assembly_with_six_painted_plates_orbits_at_60_fps() {
+    orbits_at_60_fps(shapes::large_painted_assembly());
+}
+
+#[test]
+#[ignore = "slow"]
 fn t_render_14_a_large_assembly_is_pulled_apart_at_60_fps() {
     let named = |body: SceneBody| SceneBody { id: format!("{}/0", body.id), ..body };
     let bodies: Vec<SceneBody> = shapes::large_assembly().into_iter().map(named).collect();

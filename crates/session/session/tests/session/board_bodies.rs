@@ -217,7 +217,7 @@ fn t_session_33_a_question_waits_for_the_shapes_that_are_loading() {
         assert_eq!((exported.boxes.len(), named(&exported.unknown_heights)[0].0.as_str()), (0, "J1"));
         let scene = picture.join().unwrap();
         let is_shape = |index: usize| !scene[index].shape.colors().is_empty();
-        assert_eq!([0, 1, 2, 3, 4].map(is_shape), [false, false, true, true, false], "the resistors are no boxes");
+        assert_eq!([2, 3, 4].map(is_shape), [true, true, false], "the resistors are no boxes");
     });
 }
 

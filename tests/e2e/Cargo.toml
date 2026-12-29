@@ -26,7 +26,9 @@ allsmith-session = { workspace = true, features = ["testing"] }
 allsmith-sheet-model.workspace = true
 allsmith-simulation-jobs.workspace = true
 allsmith-simulator-client.workspace = true
+base64 = "0.23"
 lopdf = { version = "0.48", default-features = false }
+png = "0.18"
 serde_json.workspace = true
 tempfile.workspace = true
 # A zip reader that is not the writer under test.

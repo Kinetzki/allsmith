@@ -32,6 +32,7 @@ allsmith-circuit-drafter = { path = "crates/circuits/circuit-drafter" }
 allsmith-board-sync = { path = "crates/boards/board-sync" }
 allsmith-board-checker = { path = "crates/boards/board-checker" }
 allsmith-board-solid = { path = "crates/boards/board-solid" }
+allsmith-board-surface = { path = "crates/rendering/board-surface" }
 allsmith-copper-filler = { path = "crates/boards/copper-filler" }
 allsmith-copper-geometry = { path = "crates/boards/copper-geometry" }
 allsmith-placer = { path = "crates/boards/placer" }
@@ -100,6 +101,8 @@ debug = "line-tables-only"
 opt-level = 2
 [profile.dev.package.allsmith-board-checker]
 opt-level = 1
+[profile.dev.package.allsmith-board-surface]
+opt-level = 2
 [profile.dev.package.allsmith-copper-filler]
 opt-level = 1
 [profile.dev.package.allsmith-copper-geometry]

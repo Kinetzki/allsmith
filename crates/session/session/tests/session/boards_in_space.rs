@@ -236,9 +236,10 @@ fn t_session_71_a_change_is_seen_and_what_looks_as_before_has_the_same_shape() {
     };
     let edge = Shape::Rectangle { from: Point::ORIGIN, to: Point::um(60_000, 40_000) };
     let changes = [
-        ("moved", place(|placement| placement.at = Point::um(12_000, 21_000)), vec![&r1]),
-        ("flipped", place(|placement| placement.side = Side::Back), vec![&r1]),
-        ("taken off", BoardEdit::TakeOff { components: vec![placed.component] }, vec![]),
+        // The pads of a component are painted onto the plate.
+        ("moved", place(|placement| placement.at = Point::um(12_000, 21_000)), vec![&plate, &r1]),
+        ("flipped", place(|placement| placement.side = Side::Back), vec![&plate, &r1]),
+        ("taken off", BoardEdit::TakeOff { components: vec![placed.component] }, vec![&plate]),
         ("larger", BoardEdit::SetOutline { outline: BoardOutline::Own { shapes: vec![edge] } }, vec![&plate]),
         (
             "thinner",
@@ -252,7 +253,7 @@ fn t_session_71_a_change_is_seen_and_what_looks_as_before_has_the_same_shape() {
         let after = bench.scene();
         assert_eq!(changed(&before, &after).iter().collect::<Vec<_>>(), expected, "{name}");
         assert_eq!(after.iter().any(|body| body.id == r1), name != "taken off");
-        for body in after.iter().filter(|body| body.id != plate || !expected.contains(&&plate)) {
+        for body in after.iter().filter(|body| body.id != plate) {
             let old = before.iter().find(|old| old.id == body.id).unwrap();
             assert!(Arc::ptr_eq(&old.shape, &body.shape), "{name}: {} was made again", body.id);
         }

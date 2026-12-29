@@ -7,6 +7,7 @@ mod keepouts;
 mod layers;
 mod openings;
 mod order;
+mod outside;
 mod pad_numbers;
 mod preview;
 
@@ -23,6 +24,7 @@ use holes::Holes;
 use layers::{Kind, Layers};
 use order::Level;
 
+pub use outside::{OuterSide, of as outside};
 pub use preview::draw as draw_footprint;
 
 /// KiCad's width for the edge of a board.

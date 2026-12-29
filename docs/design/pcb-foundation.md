@@ -65,7 +65,7 @@ Rules of release 1 that hold for the new documents too, and that the tests cite:
 | Q10 | KiCad reads the same nets, copper and holes from our files, and our factory files show the same picture as KiCad's |
 | Q11 | Nobody gets in at that address without its key: no other computer, no web page, no other program |
 
-**Non-goals (A163):** circuit simulation (until [release 3](circuit-simulation.md), D70), impedance calculation, length-matched tracks and differential pairs (D39), several boards in one panel, IPC-2581 and ODB++, buses and nested sheets as such (D41), drawing editors for symbols and footprints (D46), tracks on the 3D plate, flexible boards, own check rules as text, macOS and Linux.
+**Non-goals (A163):** circuit simulation (until [release 3](circuit-simulation.md), D70), impedance calculation, length-matched tracks and differential pairs (D39), several boards in one panel, IPC-2581 and ODB++, buses and nested sheets as such (D41), drawing editors for symbols and footprints (D46), tracks on the 3D plate (until [boards in 3D](board-3d-view.md), D101), flexible boards, own check rules as text, macOS and Linux.
 
 **Constraints:** the stack and rules of release 1, GPL-3, a solo developer with AI agents, the file formats of KiCad 10.
 

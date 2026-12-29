@@ -17,7 +17,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 |---|---|---|---|---|---|---|
 | T-ELEC-01 | a circuit with R1 and R3 | a resistor is added without a reference | it becomes R2 | empty circuit; first capacitor | unit | R15, A117 |
 | T-ELEC-02 | a reference that is taken | used again | REFERENCE_TAKEN, nothing changed | add; rename; written small | unit | R15, A117 |
-| T-ELEC-03 | a value out of range | an edit is validated | INVALID_ARGS naming the field | width 0; drill as wide as its via; NaN; 3 layers; 2 m from the origin; page 0 | unit | R19, A125, A159 |
+| T-ELEC-03 | a value out of range | an edit is validated | INVALID_ARGS naming the field | width 0; drill as wide as its via; NaN; 3 layers; 2 m from the origin; page 0; an outline, or a filled line with two open ends, that crosses itself 4,949 times | unit | R19, A125, A159, A208 |
 | T-ELEC-04 | a symbol with wires at its pins | moved, turned or mirrored | the wire ends follow at right angles, other wires stay, the pins keep their nets | 90°; moved by one grid step; one pin directly on another | unit | R15, A120 |
 | T-ELEC-05 | a component with name wires, drawn wires and a place on the board | deleted | component, name wires and place are gone; drawn wires and tracks stay | | unit | D42, A120 |
 | T-ELEC-06 | a locked component | moved, turned or flipped | LOCKED, nothing changed; after unlocking it works | user; agent | unit | R18, A129 |

@@ -6,4 +6,4 @@ mod shape;
 
 pub use codec::{DecodeError, decode_scene, encode_scene};
 pub use mesh::{IndexRange, Mesh, SceneBody};
-pub use shape::{SceneShape, ShapeKey};
+pub use shape::{ColorRun, SceneShape, ShapeKey};

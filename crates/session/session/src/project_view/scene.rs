@@ -25,11 +25,16 @@ pub(super) fn of_part(instance: Option<InstanceId>, shown: &ShownBody, placement
 }
 
 /// Ids are `<board>:0` for the plate, and like `component:<id>:<index>` for the bodies of what lies on the board. In an
-/// assembly `<instance>/` comes before them.
-pub(super) fn of_board(instance: Option<InstanceId>, board: &BoardSolid, placement: &Transform) -> Vec<SceneBody> {
-    let plate = &board.plate;
-    let names = plate.topology.bodies.iter().map(|body| id_of(instance, body.body.feature, body.body.index));
-    let mut bodies: Vec<SceneBody> = names.map(|id| body(id, &plate.solid.shape, PLATE, placement)).collect();
+/// assembly `<instance>/` comes before them. The plate looks like `painted`.
+pub(super) fn of_board(
+    instance: Option<InstanceId>,
+    board: &BoardSolid,
+    painted: &Arc<SceneShape>,
+    placement: &Transform,
+) -> Vec<SceneBody> {
+    let plates = &board.plate.topology.bodies;
+    let names = plates.iter().map(|body| id_of(instance, body.body.feature, body.body.index));
+    let mut bodies: Vec<SceneBody> = names.map(|id| body(id, painted, PLATE, placement)).collect();
     for component in &board.components {
         for (index, Body { solid, transform }) in component.bodies().iter().enumerate() {
             let id = id_of(instance, component.owner, index);

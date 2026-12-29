@@ -1,14 +1,19 @@
 //! Bodies drawn by the WASM build in a real browser.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+    process::Command,
+    sync::Arc,
+};
 
-use allsmith_mesh_data::{SceneBody, encode_scene};
+use allsmith_mesh_data::{ColorRun, SceneBody, SceneShape, encode_scene};
 use serde_json::{Value, json};
 
 use crate::{
     components::{board_with_components, mountings},
-    shapes::{body, cuboid, large_assembly, moved},
-    support::{self, Scene},
+    shapes::{body, cuboid, large_assembly, large_painted_assembly, moved},
+    support::{self, Scene, pages::assert_colors},
 };
 
 /// 20 mm cubes, 10 mm apart. Seen from the front, "left" covers x 400 and "right" x 1200 of 1600.
@@ -94,6 +99,49 @@ fn t_seam_73_a_scene_is_pulled_apart_with_webgpu() {
 #[ignore = "needs a browser"]
 fn t_seam_73_a_scene_is_pulled_apart_with_webgl2() {
     a_scene_is_pulled_apart("webgl2");
+}
+
+/// Written and taken apart by the window's own scripts, as while it runs in a plain browser.
+fn scene_of_the_demo() -> Vec<u8> {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let output = Command::new("node")
+        .args(["--experimental-strip-types", "--no-warnings"])
+        .arg(here.join("tests/browser/support/demo-scene.mjs"))
+        .arg(here.join("../../../apps/desktop/src"))
+        .output()
+        .expect("Node.js runs");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    output.stdout
+}
+
+fn paint_is_drawn(backend: &str) {
+    let run = |color, triangles| ColorRun { color, triangles };
+    let mut plate = body("plate", cuboid([40.0, 20.0, 1.6]));
+    // The last two triangles are the upper face. The line between them begins in its lower left corner.
+    let colors = vec![run([16, 92, 50], 10), run([200, 52, 52], 1), run([52, 52, 200], 1)];
+    plate.shape = Arc::new(SceneShape::new(plate.shape.mesh().clone(), colors));
+    let result = run_with("showsPaint", backend, &[whole("painted", &[plate]), ("demo", scene_of_the_demo())]);
+
+    // Worked out by hand from the light in the shader.
+    let (red, blue, grey) = ([202, 58, 58, 255], [58, 58, 202, 255], [209, 217, 225, 255]);
+    assert_colors(&result["pixels"], [("left", blue), ("right", red), ("demo", grey)]);
+    let front = json!({ "body": "plate", "kind": "face", "index": 5 });
+    assert_eq!(result["picks"], json!({ "left": front, "right": front }));
+    let views = &result["views"];
+    assert!(views["turned"] != views["before"] && views["back"] == views["before"], "{views}");
+    assert_eq!(result["refusal"], "rendering failed: these numbers are no camera");
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_seam_93_paint_is_drawn_with_webgpu() {
+    paint_is_drawn("webgpu");
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_seam_93_paint_is_drawn_with_webgl2() {
+    paint_is_drawn("webgl2");
 }
 
 fn a_lost_device_is_replaced(backend: &str) {
@@ -263,6 +311,18 @@ fn t_render_03_a_large_assembly_orbits_at_60_fps_with_webgpu() {
 #[ignore = "needs a browser"]
 fn t_render_03_a_large_assembly_orbits_at_60_fps_with_webgl2() {
     orbits_at_60_fps("webgl2", &large_assembly());
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_render_33_a_large_assembly_with_six_painted_plates_orbits_at_60_fps_with_webgpu() {
+    orbits_at_60_fps("webgpu", &large_painted_assembly());
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_render_33_a_large_assembly_with_six_painted_plates_orbits_at_60_fps_with_webgl2() {
+    orbits_at_60_fps("webgl2", &large_painted_assembly());
 }
 
 #[test]

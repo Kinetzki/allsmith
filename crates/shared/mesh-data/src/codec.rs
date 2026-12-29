@@ -1,6 +1,7 @@
 //! Little-endian layout: magic, then the shapes, each with its key, arrays and colours, then the bodies, each with its
 //! id, transform, colour and the key of its shape.
-//! Every array is a `u32` element count followed by 4-byte elements. Shapes and bodies start with a `u32` count, too.
+//! Every array is a `u32` element count followed by its elements, which have four bytes, or eight for ranges and runs of
+//! colours. Shapes and bodies start with a `u32` count, too.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -9,9 +10,9 @@ use std::{
 
 use thiserror::Error;
 
-use crate::{IndexRange, Mesh, SceneBody, SceneShape, ShapeKey};
+use crate::{ColorRun, IndexRange, Mesh, SceneBody, SceneShape, ShapeKey};
 
-const MAGIC: &[u8; 4] = b"ASM2";
+const MAGIC: &[u8; 4] = b"ASM3";
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum DecodeError {
@@ -68,7 +69,10 @@ fn put_shape(out: &mut Vec<u8>, shape: &SceneShape) {
     put_f32s(out, &mesh.edge_positions);
     put_ranges(out, &mesh.edges);
     put_u32(out, shape.colors().len() as u32);
-    shape.colors().iter().for_each(|&[red, green, blue]| out.extend([red, green, blue, 0]));
+    for ColorRun { color: [red, green, blue], triangles } in shape.colors() {
+        out.extend([*red, *green, *blue, 0]);
+        put_u32(out, *triangles);
+    }
 }
 
 fn put_body(out: &mut Vec<u8>, body: &SceneBody) {
@@ -155,8 +159,12 @@ impl<'a> Reader<'a> {
             edge_positions: self.f32s()?,
             edges: self.ranges()?,
         };
-        let colors = self.words(1)?.map(|[red, green, blue, _]| [red, green, blue]).collect();
-        Ok(SceneShape::received(key, mesh, colors))
+        let runs: Vec<[u8; 4]> = self.words(2)?.collect();
+        let run = |&[[red, green, blue, _], triangles]: &[[u8; 4]; 2]| ColorRun {
+            color: [red, green, blue],
+            triangles: u32::from_le_bytes(triangles),
+        };
+        Ok(SceneShape::received(key, mesh, runs.as_chunks().0.iter().map(run).collect()))
     }
 
     fn body(
@@ -179,7 +187,7 @@ impl<'a> Reader<'a> {
 mod tests {
     use super::*;
 
-    fn triangle(size: f32, colors: Vec<[u8; 3]>) -> Arc<SceneShape> {
+    fn triangle(size: f32, colors: &[[u8; 3]]) -> Arc<SceneShape> {
         let mesh = Mesh {
             positions: vec![0.0, 0.0, 0.0, size, 0.0, 0.0, 0.0, size, 0.0],
             normals: vec![0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0],
@@ -188,7 +196,7 @@ mod tests {
             edge_positions: vec![0.0, 0.0, 0.0, size, 0.0, 0.0],
             edges: vec![IndexRange { start: 0, count: 2 }],
         };
-        Arc::new(SceneShape::new(mesh, colors))
+        Arc::new(SceneShape::with_face_colors(mesh, colors))
     }
 
     fn body(id: &str, shape: &Arc<SceneShape>) -> SceneBody {
@@ -202,7 +210,7 @@ mod tests {
 
     #[test]
     fn a_scene_round_trips() {
-        let (plain, green) = (triangle(1.0, Vec::new()), triangle(1.0, vec![[0, 128, 1]]));
+        let (plain, green) = (triangle(1.0, &[]), triangle(1.0, &[[0, 128, 1]]));
         let scene = [body("a", &plain), body("body-ü", &green), body("", &plain)];
         let back = decode(&encode_scene(&scene, &HashSet::new())).unwrap();
         assert_eq!(back, scene);
@@ -212,7 +220,7 @@ mod tests {
 
     #[test]
     fn a_shape_is_sent_once_and_not_at_all_when_it_is_known() {
-        let (large, small) = (triangle(2.0, Vec::new()), triangle(1.0, Vec::new()));
+        let (large, small) = (triangle(2.0, &[]), triangle(1.0, &[]));
         let nothing_known = HashSet::new();
         let one = encode_scene(&[body("0", &large)], &nothing_known).len();
         let bodies: Vec<_> = (0..10).map(|number| body(&number.to_string(), &large)).collect();
@@ -235,7 +243,7 @@ mod tests {
 
     #[test]
     fn damaged_buffers_are_rejected_without_panicking() {
-        let bytes = encode_scene(&[body("body", &triangle(1.0, vec![[1, 2, 3]]))], &HashSet::new());
+        let bytes = encode_scene(&[body("body", &triangle(1.0, &[[1, 2, 3]]))], &HashSet::new());
         for length in 0..bytes.len() {
             assert_eq!(decode(&bytes[..length]), Err(DecodeError::Truncated), "length {length}");
         }

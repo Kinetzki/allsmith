@@ -154,7 +154,7 @@ fn t_shell_46_a_board_by_itself_comes_in_bodies_and_only_new_ones_are_sent() {
     let (later, changed) = fetch(&rig, &model, &known, &bodies);
     assert_eq!(later["revision"], outcome["revision"]);
     assert_eq!(hashes(&later).len(), 3);
-    assert_eq!(ids(&changed), [r1]);
+    assert_eq!(ids(&changed), [names[0].clone(), r1], "its pads are painted onto the plate");
 
     let (assembly, on_board) = (AssemblyId::new(), Instance { member: Member::Board(id), ..instance(&rig, [0.0; 3]) });
     let beginning = format!("{}/", on_board.id);

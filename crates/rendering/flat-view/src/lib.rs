@@ -11,6 +11,7 @@ mod surface;
 use allsmith_electronics_model::{Footprint, Layer, LayerSet, PageId, Symbol, Turn};
 use allsmith_electronics_state::{BoardState, CircuitState};
 use allsmith_flat_scene::FlatScene;
+pub use board::OuterSide;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -49,6 +50,14 @@ fn yes() -> bool {
 
 pub fn board(state: &BoardState, view: &BoardView) -> FlatScene {
     board::draw(state, view)
+}
+
+/// What is seen of the finished board from outside: on its front, and on its back. It lies where `board` draws it, and is
+/// seen from the front on both sides.
+///
+/// Lines without a width are left out, because nothing is made of them.
+pub fn outside(state: &BoardState) -> [OuterSide; 2] {
+    board::outside(state)
 }
 
 /// One unit of a symbol as it would stand on a page, placed at (0, 0). A unit that the symbol does not have gives an

@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, Weak},
 };
 
-use allsmith_mesh_data::{IndexRange, Mesh, SceneBody, SceneShape, ShapeKey, decode_scene, encode_scene};
+use allsmith_mesh_data::{ColorRun, IndexRange, Mesh, SceneBody, SceneShape, ShapeKey, decode_scene, encode_scene};
 use allsmith_renderer::{Pick, PickKind, Projection, StandardView, ViewSpec, Viewport};
 
 use crate::support::{
@@ -16,6 +16,7 @@ const BLUE: [u8; 3] = [52, 52, 200];
 /// What a level face of these colours looks like from above. Worked out by hand from the light in the shader.
 const RED_FROM_ABOVE: [u8; 4] = [202, 58, 58, 255];
 const BLUE_FROM_ABOVE: [u8; 4] = [58, 58, 202, 255];
+const GREEN_FROM_ABOVE: [u8; 4] = [58, 162, 58, 255];
 const COLORS: [[u8; 3]; 6] = [RED, [52, 160, 52], BLUE, [30, 30, 30], [120, 60, 140], [220, 200, 90]];
 const SELECTED_FACE: [u8; 4] = [28, 126, 242, 153];
 const HOVER_FACE: [u8; 4] = [255, 176, 46, 115];
@@ -33,7 +34,14 @@ fn photograph(viewport: &Viewport) -> Picture {
 }
 
 fn colored(mut body: SceneBody, colors: &[[u8; 3]]) -> SceneBody {
-    body.shape = Arc::new(SceneShape::new(body.shape.mesh().clone(), colors.to_vec()));
+    body.shape = Arc::new(SceneShape::with_face_colors(body.shape.mesh().clone(), colors));
+    body
+}
+
+/// With colours that go through the triangles of the body, each for so many of them.
+fn painted(mut body: SceneBody, colors: &[([u8; 3], u32)]) -> SceneBody {
+    let colors = colors.iter().map(|&(color, triangles)| ColorRun { color, triangles }).collect();
+    body.shape = Arc::new(SceneShape::new(body.shape.mesh().clone(), colors));
     body
 }
 
@@ -134,16 +142,18 @@ fn an_update_can_refer_to_the_shape_of_a_body_that_is_about_to_go() {
 }
 
 #[test]
-fn a_shape_whose_colours_do_not_fit_its_faces_is_refused_and_changes_nothing() {
+fn t_render_32_a_shape_whose_colours_do_not_fit_its_triangles_is_refused_and_changes_nothing() {
     let good = colored(body("part", cuboid([20.0; 3])), &COLORS);
     let mut viewport = showing(vec![good.clone()], StandardView::Top);
     let before = photograph(&viewport);
-    for count in [1, 5, 7] {
-        let colors = [RED; 7];
-        let bad = colored(good.clone(), &colors[..count]);
+    let too_many = u32::MAX;
+    for colors in [&[(RED, 11)][..], &[(RED, 13)], &[(RED, 6), (BLUE, 5)], &[(RED, 0)], &[(RED, too_many), (BLUE, 13)]]
+    {
+        let bad = painted(good.clone(), colors);
         let unseen = moved(body("other", cuboid([5.0; 3])), [40.0, 0.0, 0.0]);
         let error = viewport.update_bodies(vec![unseen.clone(), bad.clone()]).unwrap_err().to_string();
-        assert_eq!(error, format!("mesh part is damaged: {count} colors for 6 faces"));
+        let colored: u64 = colors.iter().map(|(_, triangles)| u64::from(*triangles)).sum();
+        assert_eq!(error, format!("mesh part is damaged: colors for {colored} triangles instead of 12"));
         assert_eq!(photograph(&viewport).difference(&before), 0.0);
         assert!([unseen, bad].iter().all(|body| viewport.shape(body.shape.key()).is_none()), "nothing is kept");
     }
@@ -173,6 +183,51 @@ fn faces_that_share_vertices_keep_their_own_colours() {
     let selected = photograph(&viewport);
     assert_color(&selected, right_half, RED_FROM_ABOVE);
     assert_color(&selected, left_half, over(SELECTED_FACE, BLUE_FROM_ABOVE));
+}
+
+/// Like the front of a board, which has its paint on several levels.
+#[test]
+fn t_render_32_a_face_can_have_several_colours_and_stays_one_thing_to_click_and_to_light() {
+    let square = |[left, bottom]: [f32; 2], [right, top]: [f32; 2], z: f32| {
+        [[left, bottom, z], [right, bottom, z], [right, top, z], [left, top, z]]
+    };
+    let squares = [
+        square([0.0, 0.0], [20.0, 20.0], -0.02),
+        square([2.0, 2.0], [9.0, 18.0], -0.01),
+        square([11.0, 2.0], [18.0, 18.0], 0.0),
+    ];
+    let mesh = Mesh {
+        positions: squares.as_flattened().as_flattened().to_vec(),
+        normals: [0.0, 0.0, 1.0].repeat(12),
+        indices: [0, 4, 8].iter().flat_map(|first| [0, 1, 2, 0, 2, 3].map(|corner| first + corner)).collect(),
+        faces: vec![IndexRange { start: 0, count: 18 }],
+        ..Mesh::default()
+    };
+    let plain = body("face", mesh);
+    // Where the green, the left and the right square can be seen from above.
+    let places = [(200, 200), (120, 200), (280, 200)];
+    let green = [52, 160, 52];
+    let cases = [
+        (
+            painted(plain.clone(), &[(green, 2), (RED, 2), (BLUE, 2)]),
+            [GREEN_FROM_ABOVE, RED_FROM_ABOVE, BLUE_FROM_ABOVE],
+        ),
+        (painted(plain, &[(RED, 6)]), [RED_FROM_ABOVE; 3]),
+    ];
+    for (face, expected) in cases {
+        let mut viewport = showing(vec![face], StandardView::Top);
+        let picture = photograph(&viewport);
+        let pick = Pick { body: "face".to_owned(), kind: PickKind::Face, index: 0 };
+        for (place, color) in places.into_iter().zip(expected) {
+            assert_color(&picture, place, color);
+            assert_eq!(viewport.pick(place.0.into(), place.1.into()), Some(pick.clone()), "{place:?}");
+        }
+        viewport.set_highlight(None, vec![pick]);
+        let selected = photograph(&viewport);
+        for (place, color) in places.into_iter().zip(expected) {
+            assert_color(&selected, place, over(SELECTED_FACE, color));
+        }
+    }
 }
 
 /// Components of a board share their shape, and the window does not know how many faces they have.
