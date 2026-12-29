@@ -146,14 +146,14 @@ fn t_shell_07_a_project_that_is_read_again_gives_up_its_router() {
 
 #[test]
 fn t_shell_07_t_route_08_switching_agents_off_stops_their_router_only() {
-    for (actor, expected) in [(Actor::Agent, "done"), (Actor::User, "running")] {
+    let moment = Duration::from_millis(50);
+    for (actor, longest, expected) in [(Actor::Agent, SOON, "done"), (Actor::User, moment, "running")] {
         let desk = Desk::new();
         let project = desk.window.desktop().projects.opened().unwrap();
         begin(&project, desk.board, actor);
         desk.window.call("agent_set_enabled", json!({ "enabled": false }));
-        if actor == Actor::Agent {
-            wait_until(|| !desk.is_running());
-        }
+        let job = project.jobs.report().unwrap().job;
+        project.jobs.wait(job, longest).unwrap();
         assert_eq!(desk.window.call("routing_report", json!({}))["state"], expected);
     }
 }

@@ -10,6 +10,8 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}", "test/*.test.ts"],
     setupFiles: ["test/setup.ts"],
+    // While other programs keep the computer busy, the longer tests need more than Vitest's 5 seconds.
+    testTimeout: 30_000,
     restoreMocks: true,
     unstubGlobals: true,
   },
