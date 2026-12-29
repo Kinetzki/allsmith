@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { openBoard, sentBoardEdits, sentBoardLabels, shownBoard, withoutEdge } from "../../../../test/support/boardPage";
 import { enter, noteAt, reasons } from "../../../../test/support/details";
 import { ITEMS } from "../../../../test/support/electronics";
-import { fill, press, submit, tick } from "../../../../test/support/form";
+import { doubleClick, fill, press, submit, tick } from "../../../../test/support/form";
 import { changeAs, settle } from "../../../../test/support/open";
 import type { BoardEdit, CopperThickness, Project, Rules, Shape } from "../../../shared/contract";
 import { USUAL_COPPER } from "../../../shared/model/copper";
@@ -299,6 +299,18 @@ describe("T-BOARDUI-04: the rules of a board", () => {
     await settle();
     expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toBe("An agent is working on this project.");
     expect(shownBoard().rules.classes).toEqual([power]);
+  });
+
+  it("T-PANEL-23: lose one class at a double click, although the next one has moved up by then", async () => {
+    await openSetup("Rules", withClasses);
+    await doubleClick(() => screen.getAllByRole("button", { name: "Delete class" })[0]);
+    expect(shownBoard().rules.classes).toEqual([signal]);
+  });
+
+  it("T-PANEL-23: take one net out of a class at a double click", async () => {
+    await openSetup("Rules", withRules((rules) => (rules.classes = [{ ...structuredClone(power), nets: ["GND", "LED"] }])));
+    await doubleClick(() => screen.getAllByRole("button", { name: / out of Power$/ })[0]);
+    expect(shownBoard().rules.classes[0]?.nets).toEqual(["LED"]);
   });
 
   it("offer only nets that are in no class yet", async () => {

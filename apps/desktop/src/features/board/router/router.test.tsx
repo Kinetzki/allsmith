@@ -5,7 +5,7 @@ import { AT_R1, openBoard as openAnyBoard, R1, sentBoardEdits, sentMoves, shownB
 import { openTool } from "../../../../test/support/circuitPage";
 import { BOARD, CIRCUIT, ITEMS } from "../../../../test/support/electronics";
 import { click, open } from "../../../../test/support/flat";
-import { fill, holdBack, press, submit } from "../../../../test/support/form";
+import { doubleClick, fill, holdBack, press, submit } from "../../../../test/support/form";
 import { key } from "../../../../test/support/mouse";
 import { changeAs, settle } from "../../../../test/support/open";
 import { OPEN, problem } from "../../../../test/support/problems";
@@ -123,6 +123,16 @@ describe("what the router is to do", () => {
     expect(nets()).toEqual(["GND"]);
     await submit("Start");
     expect(started(fake)).toEqual([{ board: ITEMS.board, nets: ["GND"] }]);
+  });
+
+  it("T-PANEL-23 loses a net with every click, also with the second one of a double click", async () => {
+    await openBoard();
+    press("Route…");
+    fill("Route", "Selected nets");
+    await type("Add a net", "GND");
+    await type("Add a net", "LED");
+    await doubleClick(() => screen.getAllByRole("button", { name: /^Leave .* out$/ })[0]);
+    expect(screen.queryByRole("list", { name: "Nets to route" })).toBeNull();
   });
 
   it("T-BOARDUI-03 is no net that the board does not have", async () => {

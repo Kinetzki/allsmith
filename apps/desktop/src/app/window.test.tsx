@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { callsOf, choose, shortcut, start, text } from "../../test/support/app";
-import { fill, press, submit, turnTo } from "../../test/support/form";
+import { doubleClick, fill, press, submit, turnTo } from "../../test/support/form";
 import { settle } from "../../test/support/open";
 import { IDS } from "../dev/sample";
 import { openDocument, startTask, workspace } from "../shared/state/workspace";
@@ -21,6 +21,14 @@ describe("opening projects", () => {
     await submit("Remove Bracket from the list");
     expect(screen.queryByText(STALE)).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("T-PANEL-23 lets one recent project go at a double click, although the next one has moved up by then", async () => {
+    const fake = await start({ isOpen: false });
+    fake.settings = { ...fake.settings, recent: [STALE, "C:\\Projects\\Lamp"] };
+    act(() => shell.set({ settings: fake.settings }));
+    await doubleClick(() => screen.getAllByRole("button", { name: / from the list$/ })[0]);
+    expect(fake.settings.recent).toEqual(["C:\\Projects\\Lamp"]);
   });
 
   it("creates a folder only for a new project", async () => {

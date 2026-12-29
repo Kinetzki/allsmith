@@ -209,7 +209,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Depends on: SimulationUI
 
 ### PanelsUI (modified) · Compact
-- Simulation models stand under the circuits in the tab Circuits, beside the symbols (D59 of release 2), and can be renamed, and deleted when nothing uses them.
+- Simulation models stand under the circuits in the tab Circuits, beside the symbols (D59 of release 2), and can be renamed, and deleted when nothing uses them. In all lists of the window, a double click on the trash of a row deletes only that row (A553).
 
 ### Seams inside Desktop
 
@@ -275,7 +275,7 @@ sequenceDiagram
 
 ## Accepted defaults
 
-The owner confirmed A300 to A455 on 2026-12-27, A456 to A460, which came with B60 to B62, on 2026-12-28, and A550 to A552, which came with B83, on 2026-12-30. A355 to A455 came up while building B52 to B59, and each of them can be changed later without touching saved projects: models of components (A355 to A366, A386 to A389, A399 to A401, A416, A417, A435 to A437, A454, A455), the state at rest (A367, A411, A412), results (A368 to A371, A398, A402, A403, A438 to A440), several runs (A372 to A379), the window (A380 to A385, A390 to A397, A404 to A409, A421 to A433), KiCad (A410, A413 to A415, A434, A441 to A449), the own library (A418 to A420, A450 to A453).
+The owner confirmed A300 to A455 on 2026-12-27, A456 to A460, which came with B60 to B62, on 2026-12-28, and A550 to A553, which came with B83 and B85, on 2026-12-30. A355 to A455 came up while building B52 to B59, and each of them can be changed later without touching saved projects: models of components (A355 to A366, A386 to A389, A399 to A401, A416, A417, A435 to A437, A454, A455), the state at rest (A367, A411, A412), results (A368 to A371, A398, A402, A403, A438 to A440), several runs (A372 to A379), the window (A380 to A385, A390 to A397, A404 to A409, A421 to A433), KiCad (A410, A413 to A415, A434, A441 to A449), the own library (A418 to A420, A450 to A453).
 
 | ID | Default |
 |---|---|
@@ -443,3 +443,4 @@ The owner confirmed A300 to A455 on 2026-12-27, A456 to A460, which came with B6
 | A550 | The open page of a circuit has a trash beside its size, below the schematic. The chosen test setup has one beside the pencil, in the header of the panel. Their menus no longer have an entry for it, because the owner did not find it there. Whether a question comes first stays as in A235 and A390. The trash of the only page is locked and says why (A203) |
 | A551 | A double click on the trash of a page or of a test setup deletes one and not two, although the next one takes its place at once. That is what the form does with its items (A430) |
 | A552 | Deleting a test setup in the window also stops its simulation, whoever has started it. Otherwise it would go on unseen for up to 10 minutes, and the next one would have to wait for it (A323). Undo brings back the test setup with what its finished runs had found (A378), but does not go on with the others |
+| A553 | Goes on from A551. In every list of the window a double click deletes one and not two: steps of a part, the parts, circuits and other documents of a project, parts and joints of an assembly, fields of a component, constraints of a sketch, net classes and the nets in them, and recent projects. A cross that only takes something out of a choice, as in a form or among the curves, still does so with every click, because people empty a choice with quick clicks and can choose it again |

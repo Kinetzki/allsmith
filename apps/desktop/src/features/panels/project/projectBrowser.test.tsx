@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { electronics, ITEMS } from "../../../../test/support/electronics";
-import { press, submit, turnTo } from "../../../../test/support/form";
+import { doubleClick, press, submit, turnTo } from "../../../../test/support/form";
 import { changeAs, openSample, settle } from "../../../../test/support/open";
 import type { FakeBackend } from "../../../dev/fakeBackend";
 import { id, IDS } from "../../../dev/sample";
@@ -192,6 +192,17 @@ describe("T-PANEL-05 the kinds of things in a project", () => {
     await settle();
     expect(fake.applied.map(({ commands }) => commands)).toEqual([[command]]);
     expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it.each([
+    ["Parts", "Pin block"],
+    ["Symbols", "GND"],
+    ["Footprints", "MountingHole"],
+  ])("T-PANEL-23 deletes one of the %s at a double click, although %s has moved up by then", async (title, next) => {
+    const fake = await openList(title);
+    await doubleClick(() => within(group(title)).getAllByRole("button", { name: /^Delete / })[0]);
+    expect(rows(title)).toEqual([next]);
+    expect(fake.applied).toHaveLength(1);
   });
 
   it("T-PANEL-05 leaves the project and says why when something is still used", async () => {

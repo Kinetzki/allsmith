@@ -9,7 +9,7 @@ import { fieldReason, sentence } from "../../shared/ipc/failure";
 import { useProject, useSession } from "../../shared/state/session";
 import { formatAngle } from "../../shared/units/angle";
 import { formatLengthWithUnit } from "../../shared/units/length";
-import { Button, ErrorNote, IconButton, Section } from "../../shared/ui";
+import { Button, DeleteButton, ErrorNote, Section } from "../../shared/ui";
 import { commit, editor, openInput, resetEditor, type SketchRef, toggleSelected, useEditor } from "./editor";
 import { RULE_LABELS, ruleValue } from "./model/constraints";
 import { TOOL_HINTS } from "./model/drafting";
@@ -120,11 +120,10 @@ function ConstraintList({ open, units, isLocked }: { open: OpenSketch; units: Di
                   {amount}
                 </button>
               )}
-              <IconButton
-                icon="delete"
+              <DeleteButton
                 label={`Delete ${label}`}
                 disabled={isLocked || isWaiting}
-                onClick={() => {
+                onDelete={() => {
                   editor.set({ selected: [] });
                   void commit(open, [{ type: "remove_constraint", constraint: id }], "Delete constraint");
                 }}

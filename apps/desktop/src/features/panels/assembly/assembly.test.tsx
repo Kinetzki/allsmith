@@ -2,7 +2,7 @@ import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ASSEMBLY, BRACKET, joint, open, PIN } from "../../../../test/support/assembly";
-import { fill, holdBackChanges, press, submit } from "../../../../test/support/form";
+import { doubleClick, fill, holdBackChanges, press, submit } from "../../../../test/support/form";
 import { readable } from "../../../../test/support/ids";
 import { settle } from "../../../../test/support/open";
 import { IDS } from "../../../dev/sample";
@@ -11,6 +11,15 @@ import { startTask, workspace } from "../../../shared/state/workspace";
 import { type Quaternion, toQuaternion, toTurns, type Turns } from "./rotation";
 
 describe("T-PANEL-04 parts", () => {
+  it("T-PANEL-23 are deleted one at a time, also by a double click", async () => {
+    const fake = await open();
+    const parts = within(screen.getByRole("list", { name: "Parts and boards in this assembly" }));
+    await doubleClick(() => parts.getAllByRole("button", { name: /^Delete / })[0]);
+    expect(fake.applied.map(({ commands }) => commands)).toEqual([
+      [{ type: "delete_instance", assembly: ASSEMBLY, instance: BRACKET }],
+    ]);
+  });
+
   it("T-PANEL-04 moves only the axes that were entered and shows where others put the part", async () => {
     const fake = await open();
     act(() => startTask({ type: "place_instance", instance: PIN }));

@@ -259,6 +259,7 @@ The numbers leave a gap after those of release 2, which is still growing. "The R
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
 | T-PANEL-20 | a project with simulation models | the tab Circuits is open | they stand under the circuits and can be renamed; one in use cannot be deleted, naming its components | no models: no empty group | unit | R42, A321 |
+| T-PANEL-23 | a list whose rows can be deleted | one is deleted by a double click | the next one stays, although it has taken the place of the first by the second click | steps of a part; parts, symbols, footprints; parts and joints of an assembly; fields of a component; constraints; net classes and their nets; recent projects; the choice of nets to route: both go | unit | A430, A551, A553 |
 
 ## Structure
 | ID | Given | When | Then | Probes | Level | Covers |

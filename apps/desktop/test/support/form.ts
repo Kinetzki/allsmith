@@ -24,6 +24,17 @@ export async function submit(name: string | RegExp): Promise<void> {
   await settle();
 }
 
+/** Both clicks of a double click. By the second one, another button may have taken the place of the first. */
+export async function doubleClick(atPlace: () => HTMLElement | undefined): Promise<void> {
+  for (const detail of [1, 2]) {
+    const button = atPlace();
+    if (!button) throw new Error(`There is nothing to be hit by click ${detail}.`);
+    fireEvent.click(button, { detail });
+    await settle();
+    await settle();
+  }
+}
+
 /** Clicks a tab in the menu bar, which can also tell of problems. */
 export const turnTo = (mode: "Parts" | "Assemblies" | "Drawings" | "Circuits" | "Boards") =>
   submit(new RegExp(`^${mode}(,|$)`));

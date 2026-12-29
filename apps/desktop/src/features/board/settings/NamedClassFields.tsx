@@ -1,6 +1,6 @@
 import type { DisplayUnits, NamedClass } from "../../../shared/contract";
 import { LONGEST_NAME } from "../../../shared/model/limits";
-import { Button, IconButton, TextProperty } from "../../../shared/ui";
+import { Button, IconButton, oncePerDoubleClick, TextProperty } from "../../../shared/ui";
 import { ClassFields } from "./ClassFields";
 
 interface NamedClassFieldsProps {
@@ -32,7 +32,11 @@ export function NamedClassFields({ named, units, free, send, onTakeOut, onDelete
           {nets.map((net) => (
             <li key={net}>
               {net}
-              <IconButton icon="close" label={`Take ${net} out of ${name}`} onClick={() => onTakeOut(net)} />
+              <IconButton
+                icon="close"
+                label={`Take ${net} out of ${name}`}
+                onClick={oncePerDoubleClick(() => onTakeOut(net))}
+              />
             </li>
           ))}
         </ul>
@@ -44,7 +48,7 @@ export function NamedClassFields({ named, units, free, send, onTakeOut, onDelete
         send={(net) => send({ ...named, nets: [...nets, net] }, "Change nets of class")}
       />
       <div>
-        <Button icon="delete" onClick={onDelete}>
+        <Button icon="delete" onClick={oncePerDoubleClick(onDelete)}>
           Delete class
         </Button>
       </div>

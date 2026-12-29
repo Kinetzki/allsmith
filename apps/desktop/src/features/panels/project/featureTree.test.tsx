@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { holdBackChanges, pick, press, submit, turnTo } from "../../../../test/support/form";
+import { doubleClick, holdBackChanges, pick, press, submit, turnTo } from "../../../../test/support/form";
 import { openSample, settle } from "../../../../test/support/open";
 import type { FakeBackend } from "../../../dev/fakeBackend";
 import { IDS } from "../../../dev/sample";
@@ -134,6 +134,16 @@ describe("T-PANEL-02 the step list", () => {
     expect(workspace.get().task).toEqual({ type: "edit_feature", feature: IDS.plate });
     press("Edit Sketch 1");
     expect(workspace.get().task).toEqual({ type: "sketch", feature: IDS.outline });
+  });
+
+  it("T-PANEL-23 deletes one step at a double click, although the next one has moved up by then", async () => {
+    const fake = await open();
+    const steps = within(screen.getByRole("list", { name: "Steps of Bracket plate" }));
+    await doubleClick(() => steps.getAllByRole("button", { name: /^Delete / })[0]);
+    expect(fake.applied.map(({ commands }) => commands)).toEqual([
+      [{ type: "delete_feature", part: IDS.bracket, feature: IDS.outline }],
+    ]);
+    expect(row("Plate")).toBeDefined();
   });
 
   it("T-PANEL-02 selects the step it opens in place of a picked face", async () => {

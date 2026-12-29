@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Component } from "../../../shared/contract";
 import { compareNames } from "../../../shared/flat/listing";
 import { LONGEST_TEXT } from "../../../shared/model/limits";
-import { ErrorNote, IconButton, TextProperty } from "../../../shared/ui";
+import { DeleteButton, ErrorNote, TextProperty } from "../../../shared/ui";
 import { NewField } from "./NewField";
 
 interface FieldListProps {
@@ -27,10 +27,9 @@ export function FieldList({ fields, send }: FieldListProps) {
             maxLength={LONGEST_TEXT}
             send={(value) => send({ [name]: value }, "Change field")}
           />
-          <IconButton
-            icon="delete"
+          <DeleteButton
             label={`Delete ${name}`}
-            onClick={async () => setRefusal(await send({ [name]: null }, "Delete field"))}
+            onDelete={async () => setRefusal(await send({ [name]: null }, "Delete field"))}
           />
         </div>
       ))}

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from "react";
 
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/paths";
@@ -39,13 +39,20 @@ export function IconButton({ icon, label, shortcut, active, className = "", ...r
   );
 }
 
+/** Takes away one of several. The next one takes its place at once, and a double click must not take away both. */
+export const oncePerDoubleClick =
+  (takeAway: () => void) =>
+  ({ detail }: MouseEvent): void => {
+    if (detail < 2) takeAway();
+  };
+
 interface DeleteButtonProps extends Omit<IconButtonProps, "icon" | "onClick"> {
   onDelete(): void;
 }
 
-/** Deletes one of several. The next one takes its place at once, and a double click must not delete that as well. */
+/** The trash of one of several. */
 export const DeleteButton = ({ onDelete, ...rest }: DeleteButtonProps) => (
-  <IconButton icon="delete" {...rest} onClick={({ detail }) => detail < 2 && onDelete()} />
+  <IconButton icon="delete" {...rest} onClick={oncePerDoubleClick(onDelete)} />
 );
 
 /** An icon with its name below, for the main toolbar. */

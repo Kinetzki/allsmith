@@ -2,10 +2,10 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ASSEMBLY, BRACKET, joint, open, PIN, shape } from "../../../../test/support/assembly";
-import { fill, pick, press, submit, tick } from "../../../../test/support/form";
+import { doubleClick, fill, pick, press, submit, tick } from "../../../../test/support/form";
 import { readable } from "../../../../test/support/ids";
 import { settle } from "../../../../test/support/open";
-import { IDS } from "../../../dev/sample";
+import { id, IDS } from "../../../dev/sample";
 import { completeUpdate } from "../../../dev/snapshotUpdate";
 import { workspace } from "../../../shared/state/workspace";
 
@@ -126,6 +126,14 @@ describe("T-PANEL-04 joints", () => {
     await settle();
     expect(fake.applied[0]?.commands).toEqual([{ type: "edit_joint", assembly: ASSEMBLY, joint: { ...joint, name: "Door" } }]);
     expect(screen.getByRole("button", { name: "Door" })).toBeDefined();
+  });
+
+  it("T-PANEL-23 deletes one joint at a double click, although the next one has moved up by then", async () => {
+    const fake = await open((project) => project.assemblies[0]?.joints.push(joint, { ...joint, id: id(950), name: "Slide" }));
+    await doubleClick(() => screen.getAllByRole("button", { name: /^Delete (Hinge|Slide)$/ })[0]);
+    expect(fake.applied.map(({ commands }) => commands)).toEqual([
+      [{ type: "delete_joint", assembly: ASSEMBLY, joint: IDS.joint }],
+    ]);
   });
 
   const pickedSides = () => screen.queryAllByRole("button", { name: "Remove" }).length;

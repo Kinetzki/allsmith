@@ -1,5 +1,5 @@
 import { Icon } from "../shared/icons/Icon";
-import { Button, ErrorNote, IconButton } from "../shared/ui";
+import { Button, ErrorNote, IconButton, oncePerDoubleClick } from "../shared/ui";
 import { openKicadInNewProject } from "./exchange";
 import { createProject, forgetRecent, openProject, openRecent } from "./projects";
 import { useShell } from "./shell";
@@ -41,7 +41,7 @@ export function StartScreen({ isOpening }: { isOpening: boolean }) {
                     <IconButton
                       icon="close"
                       label={`Remove ${nameOf(folder)} from the list`}
-                      onClick={() => void forgetRecent(folder)}
+                      onClick={oncePerDoubleClick(() => void forgetRecent(folder))}
                     />
                   </div>
                   {failed?.folder === folder && <ErrorNote>{failed.failure.message}</ErrorNote>}

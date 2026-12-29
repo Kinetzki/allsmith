@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ReactNode, useState } from "react";
 
 import { Icon } from "../../../shared/icons/Icon";
 import type { IconName } from "../../../shared/icons/paths";
-import { IconButton, RenameInput } from "../../../shared/ui";
+import { DeleteButton, IconButton, RenameInput } from "../../../shared/ui";
 
 interface RowAction {
   icon: IconName;
@@ -77,7 +77,7 @@ export function Row(props: RowProps) {
             <IconButton key={label} icon={actionIcon} label={`${label} ${name}`} onClick={run} />
           ))}
           {onRename && <IconButton icon="edit" label={`Rename ${name}`} onClick={() => setRenaming(true)} />}
-          <IconButton icon="delete" label={`Delete ${name}`} onClick={onDelete} />
+          <DeleteButton label={`Delete ${name}`} onDelete={onDelete} />
         </span>
         {mark}
       </div>

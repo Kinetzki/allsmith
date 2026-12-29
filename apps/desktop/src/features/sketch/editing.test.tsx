@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { camera } from "../../../test/support/fakeRenderer";
-import { fill, holdBack, holdBackChanges, pick, press, submit } from "../../../test/support/form";
+import { doubleClick, fill, holdBack, holdBackChanges, pick, press, submit } from "../../../test/support/form";
 import { openSample, settle } from "../../../test/support/open";
 import { clickAt, editsOf, emptied, open, sent, target } from "../../../test/support/sketch";
 import { id, IDS } from "../../dev/sample";
@@ -252,6 +252,15 @@ describe("T-SKETCHUI-03 contradictions", () => {
     press("Delete Distance");
     await settle();
     expect(screen.queryByText("Conflict")).toBeNull();
+  });
+});
+
+describe("T-PANEL-23 the list of constraints", () => {
+  it("T-PANEL-23 loses one at a double click, although the next one has moved up by then", async () => {
+    const { fake } = await open();
+    const list = within(screen.getByRole("region", { name: "Constraints (6)" }));
+    await doubleClick(() => list.getAllByRole("button", { name: /^Delete / })[0]);
+    expect(sent(fake)).toEqual([[{ type: "remove_constraint", constraint: id(110) }]]);
   });
 });
 

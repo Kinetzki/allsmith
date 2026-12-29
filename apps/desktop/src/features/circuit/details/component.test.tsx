@@ -5,7 +5,7 @@ import { enter, noteAt, reasons, rows } from "../../../../test/support/details";
 import { draftAs, sentEdits, sentLabels, sentSteps, shownCircuit } from "../../../../test/support/drawing";
 import { CIRCUIT, ITEMS, pin, symbol } from "../../../../test/support/electronics";
 import { click, fields, open } from "../../../../test/support/flat";
-import { fill, holdBack, press, submit, tick } from "../../../../test/support/form";
+import { doubleClick, fill, holdBack, press, submit, tick } from "../../../../test/support/form";
 import { isLibraryOpen, takeFromLibrary } from "../../../../test/support/library";
 import { mouseOver } from "../../../../test/support/mouse";
 import { settle } from "../../../../test/support/open";
@@ -122,6 +122,13 @@ describe("T-CIRCUITUI-01: further fields of a component", () => {
       [changed(ITEMS.r1, { fields: { MPN: null } })],
     ]);
     expect(sentLabels(fake)).toEqual(["Add field", "Change field", "Delete field"]);
+  });
+
+  it("T-PANEL-23: are deleted one at a time, also by a double click", async () => {
+    const { fake } = await openComponent(ITEMS.r1, withFields({ Maker: "Yageo", MPN: "RC0603" }));
+    await doubleClick(() => screen.getAllByRole("button", { name: /^Delete (Maker|MPN)$/ })[0]);
+    expect(sentSteps(fake)).toEqual([[changed(ITEMS.r1, { fields: { Maker: null } })]]);
+    expect(inField("MPN")).toBe("RC0603");
   });
 
   it.each([
