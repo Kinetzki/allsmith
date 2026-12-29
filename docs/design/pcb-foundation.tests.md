@@ -11,6 +11,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-DOC-10 | circuits, boards, symbols and footprints | written and read again | equal documents, one file each, the same text again | empty; hostile names; every kind of item | unit | R15, R17, D19 |
 | T-DOC-11 | a malformed circuit or board file | read | CORRUPT_FILE naming the file | pin without a number; unknown layer; negative width; place out of range; same id twice | unit | R9, Q5 |
 | T-DOC-12 | a reference between documents that leads nowhere | read | the project opens, the item is kept and listed as a problem | placement without its component; component without its symbol; board without its circuit; outline without its sketch | unit | D14, A168 |
+| T-DOC-26 | boards with the usual copper and with other copper | written and read again | the same thickness; the usual one does not stand in the file; a file that says nothing has it | only the outer one changed; only the inner one; file from before B82 | unit | D123, A539 |
 
 ## ElectronicsModel
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -28,6 +29,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-ELEC-11 | a net whose name stands in five places | one of them is changed; the net is renamed | only that place changes; all five change | name at a pin; label; supply symbol | unit | A118, A183 |
 | T-ELEC-12 | the name or value of a component on a board | moved and turned, alone; then its component is | it stands where it was put, and keeps that place to its component | front; back; component at 30°; already moved before; on its head | unit | R18, A255 |
 | T-ELEC-27 | tracks and vias on a board | moved, turned and turned over together | they keep their places to each other, their net, widths and rings; turned over, they lie on the layers of the other side | 90°; 30°; inner layer; via between inner layers | unit | R18, A272 |
+| T-ELEC-30 | a board | it is told how thick its copper is | outside and inside are kept, everything else stays | 0.001; 1; refused with the name of the field: 0, below 0, 1.001, 35, and a board not thicker than all its copper; a file with such a board opens | unit | R23, D122, A539 |
 
 ## SketchOutline
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -97,6 +99,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-DRC-08 | a new track or via | compared with what is there | the first rule it breaks, with item, measured and needed value, or nothing | foreign pad; edge; keep-out; too narrow; own net | unit | D43, A135 |
 | T-DRC-09 | foreign copper next to a via that has no ring on that layer | checked; laid; an area around it is filled | the distance counts from the hole, and from the ring on layers that have one | track between ring and hole; track into the hole; via that is laid again | unit | R22, D43, A254 |
 | T-DRC-10 | a hole of one component in the courtyard of another one | checked | an error that names the hole, the component and how many more holes there are; nothing when the hole only touches it | pin under a component on the other side, either way round; a hole whose rim alone reaches in; hole for a screw; slot; several pins and a peg at once, under a component that takes both sides; courtyards that overlap anyway: only that is listed; its own pins; a via; a hole under 0.4 mm, as in the pad under a chip; a component without a place | unit | R22, A204, A279 |
+| T-DRC-11 | a board with tracks, pads, vias, drawings and copper areas close to each other | asked what is finer than a width that each layer has for itself | narrower tracks, smaller gaps between copper that is not connected, areas that come too near or may get too narrow; the worst first; what is corrected as a whole counts once, where it is worst; the rules of the board play no part | exactly as wide; 1 µm less; 2 µm less; outer and inner layers; a via without a ring on the layer; one net; copper that touches; pads joined on purpose; a pad with a distance of its own; component without a place; lines and texts in copper; a track of several pieces; a component with many pads; an area on two layers; two areas; an area over a drawing that joins its net with another; more than are listed; thousands that touch | unit | D124, A544 |
 
 ## BoardSync
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -155,6 +158,9 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-FAB-09 | KiCad's demo boards | packed for JLCPCB and by KiCad with its own endings and "alternate" slots | the same endings for the same layers, and the same holes and slots | 2 layers; 4 layers; slots | contract | R23, Q10, D121, A531 |
 | T-FAB-10 | components with and without an order number | packed for JLCPCB | both lists name the same components; one line for each value, footprint and number, with at most 200 references; those without a number are listed and named | fields `LCSC`, `lcsc part #`, `JLCPCB Part #`; a field with something else in it; not fitted; kept out of one list by a mark; without a place; without a reference; 201 of one kind; hostile text | unit | R23, D121, A532, A157 |
 | T-FAB-11 | components whose pads do not lie around their origin, turned, on both sides | packed for JLCPCB | the middle of the pads as the place, and the angle with the turn of the package or of the field `JLCPCB turn` | every kind of package in A533; the same with a name from JLCPCB's library; peg without copper; no pads; turn of 90, -90 and 360; empty field; a field that is no angle: refused with the component's name | unit | R23, D121, A533, A534 |
+| T-FAB-12 | boards with 2, 4 and 6 layers | packed | a job file with the size, the number of layers, the thickness, every picture and drill file with what it says about itself, and all layers from front to back with the thickness of the copper; the same board gives the same bytes; none in the files for JLCPCB | usual and thick copper; hostile name of the board | unit | R23, D122, A542 |
+| T-FAB-13 | KiCad's demo boards | packed by both programs | both job files name the same size, layers and thickness, the same copper on each layer, and the same meaning for each picture | 2 layers; 4 layers | contract | R23, Q10, D122, A542 |
+| T-FAB-14 | copper of different thickness | packed for JLCPCB | the weight to choose outside and inside, none where JLCPCB has nothing as thick, and the finest width for each layer | 15.2, 17.5, 18, 35, 35.56, 37, 50, 70, 105, 157.5 and 200 µm; 2 and 4 layers | unit | R23, D124, A543 |
 
 ## Specctra
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -201,6 +207,8 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-KICAD-12 | components and footprints with KiCad's marks | read | each mark is kept; accepted violations are listed and not taken over | not on the board; not in the bill of materials; not in the placement list; net tie; a plated hole that names only the outer layers has copper on all of them | unit | R25, A176 |
 | T-KICAD-13 | KiCad's demo boards | read | each has one closed outline, with KiCad's surface within 1 mm² | ends up to 0.0035 mm apart; edge lines inside a footprint; cut-outs | contract | R25, A177 |
 | T-KICAD-14 | a KiCad board whose vias leave out rings | read, and written again | each via keeps its setting, and KiCad sees rings on the layers where we do | everywhere; where joined; at the ends too; only at the ends | contract | R25, Q10, A254 |
+| T-KICAD-26 | boards of KiCad with a stackup and without one | read | the copper of the outer and of the inner layers, without a stackup the usual one; where they differ among themselves the thinnest, and the list says so; what else the stackup says is listed only when KiCad would not assume it by itself | two layers; differing outside; differing inside; 0; above 1 mm; colour; finish; material; insulation of different thickness; insulation in two parts | unit | R25, D48, D122, A541 |
+| T-KICAD-27 | our boards with usual, thick and thin copper, and KiCad's demo boards | saved and opened in KiCad; read by both | KiCad finds the same copper on every layer, and layers that add up to the board; it has nothing to remark. Of its demo boards both find the same | 2, 4 and 6 layers; a board that is hardly thicker than its copper | contract | R25, Q10, D122, A541 |
 
 ## PartLibrary
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -250,6 +258,8 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-BOARDUI-07 | the name or value of a component on a board | dragged, turned, deleted, shown again, put back | matching commands, each one undo step; the component stays where it is | locked component; footprint without a component | unit | R18, D12, A255 |
 | T-BOARDUI-08 | a board that is covered with copper | the user clicks or drags between the letters of a text, between the pads of a footprint, or beside them | the text, the footprint or the area is meant | text on the back; turned; moved; hidden layer; text over a footprint; area below a footprint; first corner of a new area, which gets the net below | unit | R18, D12, A257 |
 | T-BOARDUI-09 | an open board | File > Export for JLCPCB is chosen | the folder is asked for, and afterwards the window says where the files are, which components have no order number, and what to check on JLCPCB's page | mistakes on the board, with "Export anyway"; a folder that is refused: another one can be chosen; cancelled; all with a number | unit | R23, D12, D121, A535 |
+| T-BOARDUI-17 | the settings of a board | the copper is chosen, outside or inside | it is sent, and everything else stays; the usual copper is shown for a board that says nothing | two layers: no inner copper; a value that is not on offer; refused | unit | R23, D122, D123, A540 |
+| T-BOARDUI-18 | an open board | factory files or the files for JLCPCB are exported | the window says which copper to order, for JLCPCB as the weight to choose, and shows the 5 worst places that are too fine for it | two layers; four layers; nothing as thick; nothing too fine; one place; six places; thinner copper that would help, and that would not | unit | R23, D123, D124, A543, A544 |
 
 ## LibraryUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -282,6 +292,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-SESSION-46 | unsaved work | an agent saves with the revision it has read | saved and no longer dirty; with an older revision STALE_REVISION, and nothing is written | user changed something; files changed outside; disk full; without a window | unit | R34, D62, A276 |
 | T-SESSION-47 | work that a crash has left | an agent restores it | restored as one undo step of the agent; it has no way to discard the work, and after a refusal all of it stays | files changed since; damaged; nothing to restore | unit | R34, D62, A278 |
 | T-SESSION-89 | a board with a circuit | exported for JLCPCB | a folder with the three files, and the components without an order number are named; the document stays as it is | errors on the board: BOARD_HAS_PROBLEMS, and "anyway"; no outline; turn that is no angle; folder that is there already; an agent outside the project; disk full | unit | R23, D121, D49, A531, A534 |
+| T-SESSION-90 | a board | exported as factory files and for JLCPCB | the reply names the copper to order, for JLCPCB also its weight and what is too fine; the files are written all the same, and no document changes | two layers; four layers; nothing as thick; nothing too fine; a part or circuit names no copper | unit | R23, D123, D124, A543, A544 |
 
 ## AssemblySolver
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -347,6 +358,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 | T-TOOLS-34 | projects of an app that is played | the tools for projects are called | those that lead to another project ask the app once with what was given, and give NOT_IN_APP inside one project; saving and restoring go to the session, and without a window saving says that all is saved; a script reaches none | save; create; open; reload; close; restore | unit | R34, D62, A277 |
 | T-TOOLS-35 | a part of the project | an agent adds it to the own library | it is there, a symbol with its own footprint; one with that name is never replaced | the same content; other content; unknown part; a component by its reference, also one that several circuits have | unit | R34, D62 |
 | T-TOOLS-78 | a board | an agent exports it with `jlcpcb` | the reply names the folder and how many components have no order number, with the first of them; a refusal says why | none without a number; errors on the board; a turn that is no angle; a circuit instead of a board | unit | R23, R27, D121, A535 |
+| T-TOOLS-79 | a board | an agent reads it, sets its copper and exports it | `get_board` names the copper outside, and inside when there are inner layers; `set_layers` keeps what is left out; `export_file` names the copper to order, and for JLCPCB what is too fine, at most 20 places | 35 instead of 0.035: refused with the field; nothing as thick; 21 places | unit | R23, R27, D122, D123, D124, A544 |
 
 ## McpServer
 | ID | Given | When | Then | Probes | Level | Covers |

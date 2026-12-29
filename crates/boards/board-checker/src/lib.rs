@@ -20,14 +20,17 @@ mod overlap;
 mod pairs;
 mod sizes;
 mod spokes;
+mod too_fine;
 
 use std::sync::Arc;
 
 use allsmith_copper_geometry::Copper;
-use allsmith_electronics_model::{Track, Via};
+use allsmith_electronics_model::{CopperLayer, Length, Track, Via};
 use allsmith_electronics_state::{BoardProblem, BoardState};
 
 use crate::{findings::Findings, ground::Ground};
+
+pub use too_fine::TooFine;
 
 /// Every rule that the board breaks, without the links that lead nowhere. Errors come first. The same board always gives
 /// the same list in the same order.
@@ -56,4 +59,9 @@ pub fn check(state: &BoardState, copper: &Copper) -> Vec<BoardProblem> {
 /// already lie on the board, or be about to. A warning is only given for a piece without any error.
 pub fn check_new(state: &BoardState, copper: &Copper, tracks: &[Arc<Track>], vias: &[Arc<Via>]) -> Vec<BoardProblem> {
     new_pieces::check(&Ground::new(state, copper), tracks, vias)
+}
+
+/// What a manufacturer cannot make who needs at least this width for tracks and gaps on each layer.
+pub fn finer_than(state: &BoardState, copper: &Copper, least: &dyn Fn(CopperLayer) -> Length) -> TooFine {
+    too_fine::finer_than(&Ground::new(state, copper), least)
 }

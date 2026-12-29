@@ -1,10 +1,11 @@
-use allsmith_electronics_state::{BoardState, CircuitState, PlacedFootprint};
+use allsmith_electronics_model::{Board, Point};
+use allsmith_electronics_state::{BoardState, CircuitState, Outline, PlacedFootprint};
 use thiserror::Error;
 
 use crate::{
     bill,
     holes::{self, Slots},
-    layers, placements,
+    job, layers, placements,
     zip::zip,
 };
 
@@ -22,6 +23,17 @@ pub enum FabricationError {
 pub struct File {
     pub name: String,
     pub content: String,
+    /// Nothing for a list.
+    pub shows: Option<Shows>,
+}
+
+/// What a picture or a drill file says about itself, in the words of the Gerber specification.
+pub struct Shows {
+    /// Such as `Copper,L1,Top`.
+    pub function: String,
+    /// Nothing for holes.
+    pub polarity: Option<&'static str>,
+    pub format: &'static str,
 }
 
 /// One zip file with everything (A156). The same state always gives the same bytes.
@@ -32,6 +44,7 @@ pub fn package(board: &BoardState, circuit: Option<&CircuitState>) -> Result<Vec
     let on_board = on_board(board);
     let mut files = layers::files(board, &on_board, |_| "gbr".to_owned())?;
     files.extend(holes::files(&board.board, &on_board, Slots::Routed));
+    files.push(job::file(board, &files)?);
     files.push(placements::file(&on_board));
     files.push(bill::file(board, circuit));
     packed(board, files)
@@ -42,14 +55,22 @@ pub fn on_board(board: &BoardState) -> Vec<&PlacedFootprint> {
     board.footprints.iter().map(AsRef::as_ref).filter(|footprint| footprint.is_placed).collect()
 }
 
-/// One zip file, in which all names begin with that of the board.
-pub fn packed(board: &BoardState, files: Vec<File>) -> Result<Vec<u8>, FabricationError> {
-    let name = file_name(&board.board.name);
-    zip(files.into_iter().map(|file| File { name: format!("{name}-{}", file.name), ..file }))
+/// The edge of the board, and that of everything that is cut out of it.
+pub fn outline(board: &BoardState) -> Result<(&[Point], &[Vec<Point>]), FabricationError> {
+    match &board.outline {
+        Outline::Missing { reason } => Err(FabricationError::NoOutline { reason: reason.clone() }),
+        Outline::Closed { edge, cutouts } => Ok((edge, cutouts)),
+    }
 }
 
-/// Only letters, digits, dashes and underscores, which every program and file system takes.
-fn file_name(board: &str) -> String {
+/// One zip file, in which all names begin with that of the board.
+pub fn packed(board: &BoardState, files: Vec<File>) -> Result<Vec<u8>, FabricationError> {
+    zip(files.into_iter().map(|file| File { name: packed_name(&board.board, &file.name), ..file }))
+}
+
+/// Of the board only letters, digits, dashes and underscores, which every program and file system takes.
+pub fn packed_name(board: &Board, file: &str) -> String {
     let is_plain = |letter: char| letter.is_ascii_alphanumeric() || letter == '-' || letter == '_';
-    board.chars().map(|letter| if is_plain(letter) { letter } else { '_' }).collect()
+    let board: String = board.name.chars().map(|letter| if is_plain(letter) { letter } else { '_' }).collect();
+    format!("{board}-{file}")
 }

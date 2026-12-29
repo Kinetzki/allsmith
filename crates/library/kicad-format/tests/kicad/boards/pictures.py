@@ -126,6 +126,34 @@ def compare_orders(ours, theirs, shift):
             yield f"{name}: {slots} slots instead of {wanted}"
 
 
+def job(text):
+    """What a job file says of the board, apart from its size, which comes on its own."""
+    found = json.loads(text)
+    specs = found["GeneralSpecs"]
+    # KiCad has other names in this file for what its own pictures call Paste, Soldermask and Profile,NP.
+    names = {"SolderPaste": "Paste", "SolderMask": "Soldermask"}
+    plain = lambda what: "Profile,NP" if what == "Profile" else ",".join(names.get(part, part) for part in what.split(","))
+    pictures = [file for file in found["FilesAttributes"] if file["Path"].endswith(".gbr")]
+    facts = {
+        "layers": specs["LayerNumber"],
+        "thickness": round(specs["BoardThickness"], 4),
+        # A user of KiCad can give the layers names of their own.
+        "copper": [layer["Thickness"] for layer in found["MaterialStackup"] if layer["Type"] == "Copper"],
+        "pictures": sorted((plain(file["FileFunction"]), file["FilePolarity"]) for file in pictures),
+    }
+    return facts, (specs["Size"]["X"], specs["Size"]["Y"])
+
+
+def compare_jobs(ours, theirs, board):
+    (mine, size), (other, around) = (job(files["job.gbrjob"]) for files in (ours, theirs))
+    yield from (f"{what}: {mine[what]} instead of {other[what]}" for what in other if mine[what] != other[what])
+    # KiCad's size reaches to the outer side of the lines that somebody drew for the edge.
+    drawn = [one.GetWidth() for one in pcbnew.LoadBoard(str(board)).GetDrawings() if one.GetLayer() == pcbnew.Edge_Cuts]
+    for name, own, wide in zip(("width", "height"), size, around):
+        if abs((own - wide) * 1e6 + max(drawn)) > TOLERANCE:
+            yield f"{name}: {own} instead of {wide} without the {max(drawn) / 1e6} of the line"
+
+
 def packages(folder, ours="ours.zip", theirs="kicad"):
     """Files by the end of their names, because each program puts the name of the board in front in its own way."""
     short = lambda name: name if name.endswith(".gbr") else re.split(r"[-/]", name)[-1]
@@ -143,7 +171,8 @@ def compared(board):
     for name in ("PTH.drl", "NPTH.drl"):
         found += compare_holes(name, ours[name], theirs[name], shift)
     order = [*compare_orders(*packages(board.parent, "order.zip", "order"), shift)]
-    return {"pictures": found, "lists": [*compare_lists(ours, theirs, shift, board)], "order": order}
+    lists = [*compare_lists(ours, theirs, shift, board)]
+    return {"pictures": found, "lists": lists, "order": order, "job": [*compare_jobs(ours, theirs, board)]}
 
 
 if __name__ == "__main__":

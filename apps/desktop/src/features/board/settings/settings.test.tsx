@@ -6,7 +6,8 @@ import { enter, noteAt, reasons } from "../../../../test/support/details";
 import { ITEMS } from "../../../../test/support/electronics";
 import { fill, press, submit, tick } from "../../../../test/support/form";
 import { changeAs, settle } from "../../../../test/support/open";
-import type { BoardEdit, Project, Rules, Shape } from "../../../shared/contract";
+import type { BoardEdit, CopperThickness, Project, Rules, Shape } from "../../../shared/contract";
+import { USUAL_COPPER } from "../../../shared/model/copper";
 
 const HOLE: Shape = { type: "circle", center: [3, 3], radius: 1.1 };
 const FAR_HOLE: Shape = { type: "circle", center: [33, 21], radius: 1.1 };
@@ -119,7 +120,7 @@ describe("T-BOARDUI-04: the layers of a board", () => {
     fill("Copper layers", "4");
     await settle();
     await settle();
-    expect(sentBoardEdits(fake)).toEqual([[{ type: "set_layers", copper_layers: 4, thickness: 1.6 }]]);
+    expect(sentBoardEdits(fake)).toEqual([[{ type: "set_layers", copper_layers: 4, thickness: 1.6, copper_thickness: USUAL_COPPER }]]);
     expect(offered()).toEqual(["2", "4"]);
   });
 
@@ -143,13 +144,86 @@ describe("T-BOARDUI-04: the layers of a board", () => {
   ])("make a board %s thick", async (text, thickness) => {
     const { fake } = await openSetup("Layers");
     await enter("Thickness", text);
-    expect(sentBoardEdits(fake)).toEqual([[{ type: "set_layers", copper_layers: 2, thickness }]]);
+    expect(sentBoardEdits(fake)).toEqual([[{ type: "set_layers", copper_layers: 2, thickness, copper_thickness: USUAL_COPPER }]]);
   });
 
   it("say at the field why a thickness is refused", async () => {
     await openSetup("Layers");
     await enter("Thickness", "0");
     expect(noteAt("Thickness")).toBe("Must be above 0 and at most 1000 mm.");
+  });
+});
+
+describe("T-BOARDUI-17: the copper of a board", () => {
+  const withLayers = (copper_layers: number, copper_thickness?: CopperThickness) => ({ boards }: Project) =>
+    Object.assign(boards[0] ?? {}, { copper_layers }, copper_thickness && { copper_thickness });
+  const field = (label: string) => screen.getByLabelText<HTMLSelectElement>(label);
+  const chosen = (label: string) => plain(field(label).selectedOptions[0]?.text);
+  const offered = (label: string) => [...field(label).options].map(({ text }) => plain(text));
+  const plain = (text = "") => text.replaceAll("\u00a0", " ");
+  const SOLD = [
+    "17.5 µm (½ oz)", "35 µm (1 oz)", "70 µm (2 oz)", "87.5 µm (2½ oz)",
+    "105 µm (3 oz)", "122.5 µm (3½ oz)", "140 µm (4 oz)", "157.5 µm (4½ oz)",
+  ];
+
+  async function choose(label: string, text: string): Promise<void> {
+    fill(label, [...field(label).options].find((option) => plain(option.text) === text)?.text ?? text);
+    await settle();
+    await settle();
+  }
+
+  it("is the usual one when the board says nothing, and only asked for where there is some", async () => {
+    const { fake } = await openSetup("Layers");
+    expect(shownBoard().copper_thickness).toBeUndefined();
+    expect([chosen("Copper outside"), offered("Copper outside")]).toEqual(["35 µm (1 oz)", SOLD]);
+    expect(screen.queryByLabelText("Copper inside")).toBeNull();
+    await choose("Copper layers", "4");
+    expect([chosen("Copper inside"), offered("Copper inside")]).toEqual(["17.5 µm (½ oz)", SOLD]);
+    expect(sentBoardEdits(fake)).toHaveLength(1);
+  });
+
+  it.each([
+    ["Copper outside", "70 µm (2 oz)", { outer: 0.07, inner: 0.05 }],
+    ["Copper inside", "35 µm (1 oz)", { outer: 0.105, inner: 0.035 }],
+  ])("changes with %s, and everything else stays", async (label, text, copper_thickness) => {
+    const { fake } = await openSetup("Layers", withLayers(4, { outer: 0.105, inner: 0.05 }));
+    await choose(label, text);
+    expect(sentBoardEdits(fake)).toEqual([[{ type: "set_layers", copper_layers: 4, thickness: 1.6, copper_thickness }]]);
+    expect(sentBoardLabels(fake)).toEqual(["Change copper thickness"]);
+    expect(shownBoard()).toMatchObject({ copper_layers: 4, thickness: 1.6, copper_thickness });
+    expect(chosen(label)).toBe(text);
+  });
+
+  it("stays when the number of layers or the thickness changes", async () => {
+    const copper_thickness = { outer: 0.07, inner: 0.05 };
+    const { fake } = await openSetup("Layers", withLayers(4, copper_thickness));
+    await enter("Thickness", "2");
+    await choose("Copper layers", "2");
+    expect(sentBoardEdits(fake)).toEqual([
+      [{ type: "set_layers", copper_layers: 4, thickness: 2, copper_thickness }],
+      [{ type: "set_layers", copper_layers: 2, thickness: 2, copper_thickness }],
+    ]);
+    expect(shownBoard().copper_thickness).toEqual(copper_thickness);
+  });
+
+  it("can be something else that nobody sells, for as long as the board has it", async () => {
+    await openSetup("Layers", withLayers(4, { outer: 0.05, inner: 0.0175 }));
+    const [half, one, ...thicker] = SOLD;
+    expect([chosen("Copper outside"), offered("Copper outside")]).toEqual(["50 µm", [half, one, "50 µm", ...thicker]]);
+    expect(offered("Copper inside")).toEqual(SOLD);
+    await choose("Copper outside", "35 µm (1 oz)");
+    expect([chosen("Copper outside"), offered("Copper outside")]).toEqual(["35 µm (1 oz)", SOLD]);
+    expect(shownBoard().copper_thickness).toBeUndefined();
+  });
+
+  it("says at the field why it is refused, and shows what the board still has", async () => {
+    const { fake } = await openSetup("Layers", withLayers(4));
+    const message = "edits[0].copper_thickness.inner: must be above 0 and at most 1 mm";
+    fake.refuse("change_apply", { code: "INVALID_ARGS", message, details: { field: "edits[0].copper_thickness.inner" } });
+    await choose("Copper inside", "70 µm (2 oz)");
+    expect(noteAt("Copper inside")).toBe("Must be above 0 and at most 1 mm.");
+    expect(noteAt("Copper outside")).toBeNull();
+    expect(chosen("Copper inside")).toBe("17.5 µm (½ oz)");
   });
 });
 
@@ -274,7 +348,7 @@ describe("the setup of a board", () => {
 
   it("follows what an agent changes meanwhile, and goes with the board", async () => {
     const { fake } = await openSetup("Layers");
-    const edits: BoardEdit[] = [{ type: "set_layers", copper_layers: 4, thickness: 1 }];
+    const edits: BoardEdit[] = [{ type: "set_layers", copper_layers: 4, thickness: 1, copper_thickness: USUAL_COPPER }];
     await changeAs(fake, "agent", [{ type: "edit_board", board: ITEMS.board, edits }]);
     expect(screen.getByLabelText<HTMLInputElement>("Thickness").value).toBe("1");
     await changeAs(fake, "agent", [{ type: "delete_board", board: ITEMS.board }]);

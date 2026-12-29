@@ -1,7 +1,7 @@
 //! A Gerber file for each layer that something is made from.
 
 use allsmith_electronics_model::{Board, CopperLayer, Layer, Patch, Point, Side};
-use allsmith_electronics_state::{BoardState, FilledArea, Outline, PlacedFootprint};
+use allsmith_electronics_state::{BoardState, FilledArea, PlacedFootprint};
 
 use crate::{
     FabricationError,
@@ -9,7 +9,7 @@ use crate::{
     contours::edges,
     cuts::without_holes,
     gerber::Gerber,
-    package::File,
+    package::{File, outline},
     pads::BoardPad,
 };
 
@@ -22,21 +22,18 @@ pub fn files(
     footprints: &[&PlacedFootprint],
     ending: fn(Layer) -> String,
 ) -> Result<Vec<File>, FabricationError> {
-    let edge = match &state.outline {
-        Outline::Missing { reason } => return Err(FabricationError::NoOutline { reason: reason.clone() }),
-        Outline::Closed { edge, cutouts } => profile(edge, cutouts),
-    };
+    let (edge, cutouts) = outline(state)?;
     let file = |layer: Layer, gerber: Gerber| {
         // KiCad calls the print by another name in files than on the board.
         let name = layer.to_string().replace("SilkS", "Silkscreen").replace('.', "_");
-        File { name: format!("{name}.{}", ending(layer)), content: gerber.finish() }
+        gerber.finish(format!("{name}.{}", ending(layer)))
     };
     let board = &*state.board;
     let pads: Vec<_> = footprints.iter().copied().flat_map(BoardPad::all_of).collect();
     let graphics = graphics(board, footprints);
     let copper = CopperLayer::stack(board.copper_layers).zip(1..).map(|(layer, position)| {
         let place = layer.side().map_or("Inr", outer_place);
-        let mut gerber = Gerber::new(&format!("Copper,L{position},{place}"), "Positive");
+        let mut gerber = Gerber::new(format!("Copper,L{position},{place}"), "Positive");
         draw_copper(&mut gerber, layer, state, &pads);
         state.areas.iter().filter(|area| area.layer == layer).for_each(|area| draw_area(&mut gerber, area));
         for graphic in graphics.iter().filter(|graphic| graphic.layer == Layer::Copper(layer)) {
@@ -51,7 +48,7 @@ pub fn files(
             (Layer::Print(side), "Legend", "Positive"),
         ];
         kinds.map(|(layer, content, polarity)| {
-            let mut gerber = Gerber::new(&format!("{content},{}", outer_place(side)), polarity);
+            let mut gerber = Gerber::new(format!("{content},{}", outer_place(side)), polarity);
             draw_openings(&mut gerber, layer, board, &pads);
             for graphic in graphics.iter().filter(|graphic| graphic.layer == layer) {
                 let owner = Owner { net: None, ..graphic.owner };
@@ -60,12 +57,12 @@ pub fn files(
             file(layer, gerber)
         })
     });
-    Ok(copper.chain(others).chain([file(Layer::Edge, edge)]).collect())
+    Ok(copper.chain(others).chain([file(Layer::Edge, profile(edge, cutouts))]).collect())
 }
 
 /// The edge of the board and of everything that is cut out of it.
 fn profile(edge: &[Point], cutouts: &[Vec<Point>]) -> Gerber {
-    let mut gerber = Gerber::new("Profile,NP", "Positive");
+    let mut gerber = Gerber::new("Profile,NP".to_owned(), "Positive");
     for corners in [edge].into_iter().chain(cutouts.iter().map(Vec::as_slice)) {
         let lines: Vec<_> = edges(corners).map(|(from, to)| Patch::line(from, to, EDGE_WIDTH)).collect();
         gerber.drawing(&lines, Function::Profile, Owner::default());

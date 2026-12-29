@@ -8,8 +8,8 @@ use super::{
     items::Index,
 };
 use crate::{
-    Area, Board, BoardDrawing, BoardEdit, BoardText, Catalog, Circuit, Component, ComponentId, Length, LooseFootprint,
-    LooseId, Placement, Track, Via, check, limits::MAX_COMPONENTS,
+    Area, Board, BoardDrawing, BoardEdit, BoardText, Catalog, Circuit, Component, ComponentId, CopperThickness, Length,
+    LooseFootprint, LooseId, Placement, Track, Via, check, limits::MAX_COMPONENTS,
 };
 
 pub fn edited_board(
@@ -64,7 +64,9 @@ impl<'a> BoardEditor<'a> {
                 board.outline = outline.clone();
                 Ok(())
             }
-            BoardEdit::SetLayers { copper_layers, thickness } => set_layers(board, *copper_layers, *thickness),
+            BoardEdit::SetLayers { copper_layers, thickness, copper_thickness } => {
+                set_layers(board, *copper_layers, *thickness, *copper_thickness)
+            }
             BoardEdit::SetRules { rules } => {
                 check::rules(rules).within("rules")?;
                 board.rules = rules.clone();
@@ -190,8 +192,14 @@ fn checked<T: Identified>(list: &str, items: &[T], check: impl Fn(&T) -> Check) 
     items.iter().enumerate().try_for_each(|(index, item)| check(item).within_item(list, index))
 }
 
-fn set_layers(board: &mut Board, copper_layers: u8, thickness: Length) -> Check {
+fn set_layers(board: &mut Board, copper_layers: u8, thickness: Length, copper_thickness: CopperThickness) -> Check {
     check::layers(copper_layers, thickness)?;
+    check::copper_thickness(copper_thickness).within("copper_thickness")?;
+    let copper = copper_thickness.total(copper_layers);
+    if thickness <= copper {
+        let reason = format!("the board has to be thicker than the {} mm of all its copper together", copper.mm());
+        return Err(invalid("thickness", reason));
+    }
     let tracks = board.tracks.iter().filter(|track| check::track(track, copper_layers).is_err()).count();
     let vias = board.vias.iter().filter(|via| check::via(via, copper_layers).is_err()).count();
     if tracks + vias > 0 {
@@ -200,5 +208,6 @@ fn set_layers(board: &mut Board, copper_layers: u8, thickness: Length) -> Check 
     }
     board.copper_layers = copper_layers;
     board.thickness = thickness;
+    board.copper_thickness = copper_thickness;
     Ok(())
 }

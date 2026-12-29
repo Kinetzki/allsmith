@@ -7,7 +7,7 @@ use allsmith_electronics_state::PlacedFootprint;
 
 use crate::{
     numbers::{rounded_mm, short_mm},
-    package::File,
+    package::{File, Shows},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -101,7 +101,8 @@ fn file(name: &str, content: &str, plating: &str, mut holes: Holes, slots: Slots
         choose_and_drill(&mut text, number, &ways);
     }
     text.push_str("M30\n");
-    File { name: format!("{name}.drl"), content: text }
+    let shows = Shows { function: content.to_owned(), polarity: None, format: "NC" };
+    File { name: format!("{name}.drl"), content: text, shows: Some(shows) }
 }
 
 fn choose_and_drill(text: &mut String, tool: usize, holes: &str) {

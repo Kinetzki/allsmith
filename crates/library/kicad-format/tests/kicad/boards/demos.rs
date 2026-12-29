@@ -1,4 +1,4 @@
-//! T-KICAD-13: KiCad's demo boards are for us what they are for KiCad.
+//! T-KICAD-13, and T-KICAD-27 for the copper: KiCad's demo boards are for us what they are for KiCad.
 
 use super::{
     compare::differences,
@@ -13,7 +13,7 @@ const SHOWN: usize = 20;
 
 #[test]
 #[ignore = "needs KiCad 10"]
-fn t_kicad_13_demo_boards_are_the_same_for_us_as_for_kicad() {
+fn t_kicad_13_t_kicad_27_demo_boards_are_the_same_for_us_as_for_kicad() {
     let demos = Demos::copied();
     assert!(demos.boards.len() >= 19, "KiCad 10 comes with 19 demo boards, but here are {}", demos.boards.len());
     let mut report = String::new();

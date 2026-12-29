@@ -24,6 +24,8 @@ pub fn surface(corners: &[At]) -> f64 {
 pub struct MeasuredBoard {
     pub copper_layers: u8,
     pub thickness: i64,
+    /// None for a board that says nothing about its layers.
+    pub stackup: Option<MeasuredStackup>,
     /// For every outline its surface, and then the surfaces of what is cut out of it.
     pub outline: Vec<Vec<f64>>,
     pub footprints: Vec<MeasuredFootprint>,
@@ -35,6 +37,15 @@ pub struct MeasuredBoard {
     pub drawings: Count,
     /// Where our own origin has to lie (A188). None for a board without an edge.
     pub origin: Option<At>,
+}
+
+/// How thick the layers are.
+#[derive(Debug, Deserialize)]
+pub struct MeasuredStackup {
+    /// From front to back.
+    pub copper: Vec<i64>,
+    /// Of all layers together, those without copper included.
+    pub total: i64,
 }
 
 /// All tracks of a net on a layer, and by how much they may be shorter because curves become straight pieces.

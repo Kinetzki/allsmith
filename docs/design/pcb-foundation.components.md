@@ -21,7 +21,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - **Interface:** `validate`, `apply(command)` → changed documents, INVALID_ARGS, NOT_FOUND, REFERENCE_TAKEN, LOCKED, IN_USE, LIMIT_REACHED; `read(text)` → document, CORRUPT_FILE; `write`.
 - **Data:**
   - Circuit{pages, components, accepted problems}. Page{name, size, wires, labels, supply symbols, texts}. Component{reference, value, symbol, footprint, page and place of each unit with moved texts, net names at pins (D40), pins marked as unused, fitted or not, on the board, in the bill of materials and in the placement list or not (A176), further fields}.
-  - Board{its circuit or none, outline (own or a sketch of a part), thickness, copper layers, rules with net classes and their nets (A181), openings in solder mask and paste (A178), placement of each component with lock and moved texts, footprints without a component and the nets of their pads, tracks, vias with the layers they join and those on which they have rings (A254), areas, texts, accepted violations}.
+  - Board{its circuit or none, outline (own or a sketch of a part), thickness, copper layers and how thick they are outside and inside (D122), rules with net classes and their nets (A181), openings in solder mask and paste (A178), placement of each component with lock and moved texts, footprints without a component and the nets of their pads, tracks, vias with the layers they join and those on which they have rings (A254), areas, texts, accepted violations}.
   - Symbol{pins with number, name, kind and place; graphics}. Footprint{pads, pads joined on purpose, graphics by layer, courtyard, height, 3D shape}. Both are the project's copies (A147). They are corrected by small edits, not replaced: one pin, the texts of a symbol, one pad, height or description of a footprint. Everything that uses the copy follows.
 - Lengths are whole nanometres and y points up; tools and fields speak mm.
 - Pure: no I/O.
@@ -40,7 +40,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 ## Session
 
 ### ElectronicsBuilder (new) · Full
-- **Interface:** `update(project, changes, sketches, previous)` → state of each circuit and board with the edits that follow from the change, or NETS_WOULD_JOIN(names), RULE_BROKEN(rule, item, measured, needed); `settle(state)` → copper areas and problems.
+- **Interface:** `update(project, changes, sketches, previous)` → state of each circuit and board with the edits that follow from the change, or NETS_WOULD_JOIN(names), RULE_BROKEN(rule, item, measured, needed); `settle(state)` → copper areas and problems; `finerThan(state, least width on each layer)` as BoardChecker finds it.
 - **State of a board:** fresh (nets, tracks, open connections) → settled (areas and problems too). A new change makes it fresh and drops a `settle` that still runs.
 - **Invariants:** a state belongs to exactly one version of its documents; what a change does not touch is not worked out again; nothing is dropped because it broke (D14).
 - **Failure behavior:** Pure: no I/O. An area that cannot be filled is empty and listed.
@@ -58,7 +58,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 | arrange(board, components) | as change |
 | scene(page, board or library part), problems(document), netOf(item) | NOT_FOUND |
 | openKicad(folder), importPart(KiCad file with one symbol or footprint) | KICAD_UNREADABLE, KICAD_VERSION, LIMIT_REACHED |
-| export, now also KiCad folder, factory package, files for JLCPCB, PDF | BOARD_HAS_PROBLEMS with the list, FILE_EXISTS, PATH_OUTSIDE_PROJECT; INVALID_ARGS with the component whose turn for JLCPCB is no angle (A534) |
+| export, now also KiCad folder, factory package, files for JLCPCB, PDF; with files to make a board comes the copper to order, and for JLCPCB what is too fine in it (D123, D124) | BOARD_HAS_PROBLEMS with the list, FILE_EXISTS, PATH_OUTSIDE_PROJECT; INVALID_ARGS with the component whose turn for JLCPCB is no angle (A534) |
 | reserve(board) with the agent's revision, release, for RoutingJobs | ROUTER_BUSY, STALE_REVISION |
 | save, for an agent with its revision | STALE_REVISION, SAVE_FAILED, EXTERNAL_CHANGE_CONFLICT |
 | recover, for an agent only to restore | NOT_ALLOWED, EXTERNAL_CHANGE_CONFLICT |
@@ -109,6 +109,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 
 ### BoardChecker (new) · Pure
 - **Interface:** `check(state)` → problems; `checkNew(pieces, state)` → the first rule each piece breaks. The refusal of a change, the red preview and the list of problems all come from here.
+- `finerThan(state, least width on each layer)` → how many tracks, gaps and areas are too fine for a manufacturer, and the 20 worst (A544). The board's own rules play no part in it.
 - Components take each other's room when their courtyards overlap, or when pins or screws of one come out under the other (A279).
 - Pure: no I/O.
 - Depends on: CopperGeometry
@@ -136,7 +137,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Depends on: KernelClient, ShapeRefs
 
 ### FabricationWriter (new) · Pure
-- **Interface:** `package(state, circuit)` → one zip file as bytes (A156); `jlcpcb(state, circuit)` → the three files for JLCPCB and the components without an order number (D121, A531 to A534). Both refuse a board without an outline. All text is escaped for its format.
+- **Interface:** `package(state, circuit)` → one zip file as bytes (A156), in it a job file with what the pictures cannot say (A542); `jlcpcb(state, circuit)` → the three files for JLCPCB, the components without an order number (D121, A531 to A534), and the weight of copper to choose with the finest width it allows on each layer (A543). Both refuse a board without an outline. All text is escaped for its format.
 - Pure: no I/O.
 
 ### Seams inside Boards
@@ -191,7 +192,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 
 ### KicadFormat (new) · Pure
 - **Interface:** `readProject(files)` → documents, what was left out, where schematic and board differ; `writeProject(circuit, board)` → files; `readSymbols`, `readFootprint`, `writeSymbol`, `writeFootprint`; KICAD_UNREADABLE(file, line), KICAD_VERSION(found).
-- Own reader for S-expressions with limits for depth, length and number. It accepts only what it knows and reports the rest (D48).
+- Own reader for S-expressions with limits for depth, length and number. It accepts only what it knows and reports the rest (D48). Of the layers of a board one by one, its "stackup", it keeps how thick the copper is, and it always writes a complete one (A541).
 - Pure: no I/O.
 
 ### PartLibrary (new) · Full
@@ -260,6 +261,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - **New tools:** search_library, get_library_item, define_electronic_part, edit_electronic_part, add_circuit, add_board, get_circuit, edit_circuit, get_board, edit_board, arrange_board, route_board, get_problems, import_kicad, render_sheet. Extended: export_file, edit_assembly, get_model, rename_item, delete_item.
 - A tool that only reads is handed a view, and nothing to change the project with. All that one reply says comes from one view.
 - `edit_circuit` and `edit_board` take a list of edits that apply together or not at all. Every reply to a change lists the new problems of the circuit and its board.
+- `set_layers` in `edit_board` takes the copper outside and inside in mm, and `get_board` names it. With files to make a board, `export_file` says which copper to order, and for JLCPCB what is too fine in it (D122 to D124).
 - `edit_electronic_part` corrects the project's copy of a symbol or footprint, with its height. `get_topology` also names the holes and edges of a board, for joints. `import_kicad` takes a project or a single part.
 - `route_board` starts a job and names it, or waits for or stops the one it is given. Long replies come in pages (A166). There is no tool to accept a violation, and refusals say so.
 - **Around the project** (D61, D62): `Host` is the port to the program that runs the tools. `get_log` and `app_info` ask it, `show_in_app` and `render_app` lead and picture the window. `save_project` and `restore_project` go to the session. The tools that lead to another project (`list_projects`, `create_project`, `open_project`, `reload_project`, `close_project`) are `ProjectTools` on the port `ProjectDesk`, because they close the project whose tools the others are, and work without one as well. What a host does not have is refused as NOT_IN_APP. Scripts reach none of these.
@@ -304,7 +306,7 @@ For whoever works on a component: its card, the seams inside its subsystem, the 
 - Depends on: AppShell, Renderer
 
 ### BoardUI (new) · Compact
-- **Interface:** move, turn, flip, lock, and move the name or value of a component alone; tracks and vias; areas; outline, layers, rules, texts; router, suggested placement, export of factory files and of those for JLCPCB, with what to check on its page (A535). One folder with a group of files for each tool. The Renderer tells what is drawn at a place; what a click there is meant for is decided here, only for selecting (A257). Layers and components are listed in the left panel, what is selected stands in the right one (D59, A268).
+- **Interface:** move, turn, flip, lock, and move the name or value of a component alone; tracks and vias; areas; outline, layers and how thick their copper is, rules, texts; router, suggested placement, export of factory files and of those for JLCPCB, with the copper to order, what is too fine for it (A540, A543, A544) and what to check on JLCPCB's page (A535). One folder with a group of files for each tool. The Renderer tells what is drawn at a place; what a click there is meant for is decided here, only for selecting (A257). Layers and components are listed in the left panel, what is selected stands in the right one (D59, A268).
 - **Failure behavior:** as CircuitUI. While the router works, editing is off and Stop is shown.
 - **Security:** input is validated again by ElectronicsModel; export paths come from the system's file dialog.
 - Depends on: AppShell, Renderer
@@ -560,3 +562,9 @@ The owner confirmed A115 to A170 on 2026-12-23, A171 to A252 on 2026-12-25, A253
 | A533 | The place of a component is the middle of the box around its pads, without unplated holes. Its angle is the one on the board, on the underside as seen from below, plus the turn that JLCPCB's drawing of the part needs to lie on the footprint. For chips in SOIC, SO, SOP, QFP, QFN, DFN, SON and DIP packages, for SOT-23-6, SOT-23-8, SOT-363 and SOT-143 that turn is 270°, for the other SOT-23 packages, SOT-223, SOT-89, SOT-323 and SOT-353 180°, and for everything else 0°. The name of the footprint tells the package, so a chip with a name of its own, such as `ICM-42688-P`, gets 0°. Chips with four pins (SO-4, SOP-4) get it, too, and so do footprints with names as in JLCPCB's own library (`SOIC-8_L4.9-W3.9-…`), which are drawn like its parts |
 | A534 | The field `JLCPCB turn` of a component replaces that turn. It holds the degrees, counterclockwise, by which JLCPCB's drawing of the part has to be turned to lie on the footprint, usually 0, 90, 180 or 270. A value that is no angle refuses the export and names the component. Fields of KiCad plugins, such as `FT Rotation Offset`, are not read, because they add to a table of their own |
 | A535 | After the export the window says where the files are, which components have no order number, and that JLCPCB shows all parts on the board before anything is paid: there each one has to lie on its pads, with pin 1 and plus at their marks. An agent learns the same from its reply and from the description of `export_file` |
+| A539 | The thickness is that of the finished copper, plating included, as manufacturers name it. It lies above 0 and is at most 1 mm, so that 35 (µm) typed as millimetres is refused, and all copper together has to be thinner than the board. The usual copper is not written into the file of a board, so boards that nobody has changed stay the same. A project in which a board has other copper does not open in versions from before B82 |
+| A540 | The window offers 17.5, 35, 70, 87.5, 105, 122.5, 140 and 157.5 µm, each with its weight in ounces, and any other value that a board has already. For the inner layers it asks only when there are some, but a board keeps their value. Agents set any value, in mm |
+| A541 | A KiCad project always gets a stackup, with insulation as KiCad assumes it for a board without one (F114). When one is read, only the copper is kept. A copper layer without a thickness, or with an impossible one, counts as usual. Everything else is listed as left out, each matter on its own, unless KiCad would assume the same by itself: materials, colours, finish, the thickness of other layers, insulation of several sheets, controlled impedances, edge connectors and plated edges |
+| A542 | The factory files get a job file, `<board>-job.gbrjob` (F113). It has no date, so the same board still gives the same bytes. It names the insulation without a thickness, because nobody has chosen one, and no solder paste, which is on no bare board. The specification means copper without its plating, so a note says that ours is the finished one. The `gerbers.zip` for JLCPCB stays without the file |
+| A543 | The weight to choose at JLCPCB is the lightest that is at most 5 % thinner than the board asks for. When even the heaviest is thinner, the app says that JLCPCB has no such copper, advises thinner copper or another manufacturer, and measures with the heaviest. The widths of F112 count for outer layers by the outer copper and for inner layers by the inner one. For 2 oz it is 0.16 mm on every board. The exceptions at pads are left out, so a track may come within 0.09 mm of any pad, and one of 3 mil below a BGA is listed |
+| A544 | Too fine are tracks, lines and texts in copper, gaps between copper that is not connected, and areas that may get too narrow by their own setting. What is corrected as a whole counts once, at its worst place: the tracks and vias of a net, a component, an area, and two of them that come too near to each other. As in the board check (A126), 1 µm does not count. The window shows the 5 worst places, how many there are and how to see each track and gap of them: with the smallest values in the board's own rules raised, its check lists those. It does not look at the width of lines, texts and areas. An agent gets the 20 worst. Holes are drilled and not etched, so nobody looks at the rings around them, nor at the distance to a hole that has no ring on a layer |

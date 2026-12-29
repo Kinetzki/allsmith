@@ -6,7 +6,9 @@ Lengths are nanometres and y points down, as in KiCad.
 """
 
 import json
+import os
 import sys
+import tempfile
 from collections import defaultdict
 
 import pcbnew
@@ -165,6 +167,23 @@ def origin(board):
     return [min(box[0] for box in boxes), max(box[3] for box in boxes)] if boxes else None
 
 
+def stackup(board):
+    """How thick the layers are. KiCad's Python only learns it from the job file that goes to factories."""
+    if not board.GetDesignSettings().m_HasStackup:
+        return None
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "job.gbrjob")
+        pcbnew.GERBER_JOBFILE_WRITER(board).CreateJobFile(path)
+        with open(path, encoding="utf-8") as file:
+            layers = json.load(file)["MaterialStackup"]
+    # Print and solder paste have no thickness.
+    layers = [(layer["Type"], round(layer["Thickness"] * 1e6)) for layer in layers if "Thickness" in layer]
+    return {
+        "copper": [thickness for kind, thickness in layers if kind == "Copper"],
+        "total": sum(thickness for _, thickness in layers),
+    }
+
+
 def measure(board):
     copper = list(board.GetEnabledLayers().CuStack())
     marks = Marks()
@@ -195,6 +214,7 @@ def measure(board):
     return {
         "copper_layers": board.GetCopperLayerCount(),
         "thickness": board.GetDesignSettings().GetBoardThickness(),
+        "stackup": stackup(board),
         "outline": outline(board),
         "footprints": [footprint(item, copper) for item in board.GetFootprints()],
         "vias": vias,

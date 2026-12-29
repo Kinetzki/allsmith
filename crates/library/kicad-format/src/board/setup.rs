@@ -1,14 +1,15 @@
 //! What holds for the whole board.
 
-use allsmith_electronics_model::{Length, Openings, Point};
+use allsmith_electronics_model::{CopperThickness, Length, Openings, Point};
 
-use super::closing::Closing;
+use super::{closing::Closing, stackup};
 use crate::{KicadError, left_out::LeftOuts, measures::Editor, reader::List};
 
 const EDITOR: Editor = Editor::Footprints;
 
 pub struct Setup {
     pub thickness: Length,
+    pub copper_thickness: CopperThickness,
     pub openings: Openings,
     pub closing: Closing,
     /// Where files for factories have their origin, on the sheet. None unless someone has chosen a place.
@@ -20,7 +21,7 @@ impl Setup {
     pub fn new(thickness: Length) -> Self {
         let openings = Openings::default();
         let closing = Closing { is_tented: openings.covers_vias, ..Closing::NONE };
-        Self { thickness, openings, closing, origin: None }
+        Self { thickness, copper_thickness: CopperThickness::USUAL, openings, closing, origin: None }
     }
 
     /// `(general (thickness 1.6) ...)`
@@ -38,7 +39,12 @@ impl Setup {
         Ok(())
     }
 
-    pub fn read(&mut self, list: &mut List<'_, '_>, left_out: &mut LeftOuts) -> Result<(), KicadError> {
+    pub fn read(
+        &mut self,
+        list: &mut List<'_, '_>,
+        copper_layers: u8,
+        left_out: &mut LeftOuts,
+    ) -> Result<(), KicadError> {
         while let Some(mut item) = list.next_list()? {
             if self.closing.takes(&mut item, &Closing::NONE)? {
                 continue;
@@ -57,7 +63,7 @@ impl Setup {
                 }
                 "aux_axis_origin" => self.origin = Some(item.sheet_point()?).filter(|at| *at != Point::ORIGIN),
                 "pcbplotparams" => self.read_plot_settings(&mut item)?,
-                "stackup" => left_out.add("materials and thicknesses of single layers", &item),
+                "stackup" => self.copper_thickness = stackup::read(&mut item, copper_layers, left_out)?,
                 "grid_origin" | "zone_defaults" => {}
                 _ => left_out.add_unknown(&item),
             }

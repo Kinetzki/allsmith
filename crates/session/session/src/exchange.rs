@@ -11,8 +11,8 @@ use allsmith_project_store::{ExportScope, FolderFiles, StoredImport};
 use serde_json::json;
 
 use crate::{
-    Actor, BoxedComponent, ChangeOutcome, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, ProjectView,
-    Session, SessionError,
+    Actor, BoxedComponent, ChangeOutcome, CopperToOrder, ErrorCode, ExportFormat, ExportRequest, ExportTarget,
+    Exported, ProjectView, Session, SessionError, TooFine,
     bodies::AssemblyBodies,
     error_mapping::{while_importing, while_writing},
     model::{Model, not_found},
@@ -38,6 +38,8 @@ pub(crate) struct Contents {
     pub boxes: Vec<BoxedComponent>,
     pub left_out: Vec<LeftOut>,
     pub without_number: Vec<String>,
+    pub copper: Option<CopperToOrder>,
+    pub too_fine: TooFine,
 }
 
 impl From<Vec<u8>> for Contents {
@@ -64,7 +66,7 @@ impl Session {
                 allsmith_drawing_exporter::to_dxf(&view.finished_drawing(drawing)?)?.into()
             }
             (ExportTarget::Board(board), ExportFormat::Fabrication) => {
-                view.model().fabrication(board, despite_problems)?.into()
+                view.model().fabrication(board, despite_problems)?
             }
             (ExportTarget::Board(board), ExportFormat::Jlcpcb) => view.model().for_jlcpcb(board, despite_problems)?,
             (ExportTarget::Circuit(circuit), ExportFormat::Pdf) => {
@@ -79,12 +81,13 @@ impl Session {
             }
         };
         self.admission().check(actor)?;
-        let Contents { data, unknown_heights, boxes, left_out, without_number } = contents;
+        let Contents { data, unknown_heights, boxes, left_out, without_number, copper, too_fine } = contents;
         let path = match data {
             Data::File(bytes) => self.repository.write_export(&path, &bytes, overwrite, scope(actor)),
             Data::Folder(files) => self.repository.write_export_folder(&path, &files, overwrite, scope(actor)),
         };
-        Ok(Exported { path: path.map_err(while_writing)?, unknown_heights, boxes, left_out, without_number })
+        let path = path.map_err(while_writing)?;
+        Ok(Exported { path, unknown_heights, boxes, left_out, without_number, copper, too_fine })
     }
 
     /// Numbers that a circuit has led to, as CSV.

@@ -7,6 +7,7 @@ import type { BoardOutline } from "./BoardOutline";
 import type { BoardText } from "./BoardText";
 import type { ComponentId } from "./ComponentId";
 import type { CopperIds } from "./CopperIds";
+import type { CopperThickness } from "./CopperThickness";
 import type { Length } from "./Length";
 import type { LooseFootprint } from "./LooseFootprint";
 import type { LooseId } from "./LooseId";
@@ -27,7 +28,7 @@ export type BoardEdit = { "type": "set_outline", outline: BoardOutline, } | { "t
 /**
  * Of the whole board.
  */
-thickness: Length, } | { "type": "set_rules", rules: Rules, } | { "type": "set_openings", openings: Openings, } | { "type": "place", placement: Placement, } | { "type": "take_off", components: Array<ComponentId>, } | { "type": "lay", tracks: Array<Track>, vias: Array<Via>, } | { "type": "draw", areas: Array<Area>, texts: Array<BoardText>, drawings: Array<BoardDrawing>, loose: Array<LooseFootprint>, } | { "type": "delete", tracks: Array<TrackId>, vias: Array<ViaId>, areas: Array<AreaId>, texts: Array<MarkId>, drawings: Array<MarkId>, loose: Array<LooseId>, } | { "type": "rename_nets", names: { [key in NetName]: NetName }, } | { "type": "split_net", net: NetName, into: NetName, 
+thickness: Length, copper_thickness: CopperThickness, } | { "type": "set_rules", rules: Rules, } | { "type": "set_openings", openings: Openings, } | { "type": "place", placement: Placement, } | { "type": "take_off", components: Array<ComponentId>, } | { "type": "lay", tracks: Array<Track>, vias: Array<Via>, } | { "type": "draw", areas: Array<Area>, texts: Array<BoardText>, drawings: Array<BoardDrawing>, loose: Array<LooseFootprint>, } | { "type": "delete", tracks: Array<TrackId>, vias: Array<ViaId>, areas: Array<AreaId>, texts: Array<MarkId>, drawings: Array<MarkId>, loose: Array<LooseId>, } | { "type": "rename_nets", names: { [key in NetName]: NetName }, } | { "type": "split_net", net: NetName, into: NetName, 
 /**
  * Then it starts with the net class of the one that it was a part of.
  */

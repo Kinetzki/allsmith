@@ -15,7 +15,7 @@ mod values;
 
 pub(crate) use accepted::accepted_problem;
 pub use board::{area, board, board_drawing, board_text, loose_footprint, net_class, track, via};
-pub(crate) use board::{counts_of_board, layers, openings, outline, placement, rules};
+pub(crate) use board::{copper_thickness, counts_of_board, layers, openings, outline, placement, rules};
 pub use circuit::{circuit, label, page_text, supply, wire};
 pub(crate) use circuit::{component, counts_of_page, page, page_title, pin_use};
 pub use links::{BrokenLink, LinkOwner, board_links, broken_board_links, broken_circuit_links, circuit_links};

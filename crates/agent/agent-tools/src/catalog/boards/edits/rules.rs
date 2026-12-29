@@ -2,7 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use allsmith_electronics_model::{BoardEdit, Length, Minimums, NamedClass, NetClass, NetName, Openings, Ratio, Rules};
+use allsmith_electronics_model::{
+    BoardEdit, CopperThickness, Length, Minimums, NamedClass, NetClass, NetName, Openings, Ratio, Rules,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -18,14 +20,23 @@ pub struct SetLayers {
     copper_layers: Option<u8>,
     /// Of the whole board.
     thickness: Option<Length>,
+    /// How thick the copper of the finished board is on the front and back, 0.035 for 1 oz.
+    outer_copper: Option<Length>,
+    /// The same for all layers between them.
+    inner_copper: Option<Length>,
 }
 
 impl SetLayers {
     pub fn resolve(self, desk: &Desk) -> BoardEdit {
         let board = desk.board();
+        let CopperThickness { outer, inner } = board.copper_thickness;
         BoardEdit::SetLayers {
             copper_layers: self.copper_layers.unwrap_or(board.copper_layers),
             thickness: self.thickness.unwrap_or(board.thickness),
+            copper_thickness: CopperThickness {
+                outer: self.outer_copper.unwrap_or(outer),
+                inner: self.inner_copper.unwrap_or(inner),
+            },
         }
     }
 }

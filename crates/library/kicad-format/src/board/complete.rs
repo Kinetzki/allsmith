@@ -40,6 +40,7 @@ pub fn complete(contents: Contents<'_>, settings: &Settings, file: &str) -> Read
         outline: if edge.is_empty() { BoardOutline::None } else { BoardOutline::Own { shapes: edge } },
         thickness: setup.thickness,
         copper_layers,
+        copper_thickness: setup.copper_thickness,
         rules: names.rules(settings),
         openings: setup.openings,
         placements: Vec::new(),

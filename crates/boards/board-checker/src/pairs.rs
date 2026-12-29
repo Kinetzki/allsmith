@@ -58,15 +58,24 @@ pub fn around<'s>(
     reach: i64,
     is_wanted: impl Fn(BoardItem) -> bool + Copy + 's,
 ) -> impl Iterator<Item = Clash<'s>> {
-    let bounds = shape.bounds.grown(reach);
-    let with_copper = shape.layers.iter().filter_map(Layer::copper).flat_map(move |layer| {
-        let others = ground.copper.near(layer, bounds).filter(move |other| is_wanted(other.item));
-        // What shares several layers does so on all of them alike.
-        let others = others.filter(move |other| shared_layer(shape.layers, other.layers) == Some(layer));
-        others.filter_map(|other| Clash::of_copper(ground, shape, other))
-    });
-    let with_holes = ground.copper.holes_near(bounds).filter_map(|hole| Clash::of_hole(ground, shape, hole));
+    let others = copper_around(ground, shape, reach).filter(move |other| is_wanted(other.item));
+    let with_copper = others.filter_map(|other| Clash::of_copper(ground, shape, other));
+    let with_holes =
+        ground.copper.holes_near(shape.bounds.grown(reach)).filter_map(|hole| Clash::of_hole(ground, shape, hole));
     with_copper.chain(with_holes)
+}
+
+/// What shares several layers with it only comes once, because it lies alike on all of them.
+pub fn copper_around<'s>(
+    ground: &'s Ground,
+    shape: &'s CopperShape,
+    reach: i64,
+) -> impl Iterator<Item = &'s CopperShape> {
+    let bounds = shape.bounds.grown(reach);
+    shape.layers.iter().filter_map(Layer::copper).flat_map(move |layer| {
+        let near = ground.copper.near(layer, bounds);
+        near.filter(move |other| shared_layer(shape.layers, other.layers) == Some(layer))
+    })
 }
 
 /// All copper that comes too near to this hole.

@@ -7,12 +7,15 @@ use allsmith_doc_model::{
     BoardId, CircuitId, Command, DrawingId, DrawingView, FeatureKind, ModelRef, PartId, Sheet, ViewDirection, ViewId,
     ViewKind,
 };
-use allsmith_electronics_model::{BoardEdit, BoardOutline, testing::Sample};
+use allsmith_electronics_model::{
+    Board, BoardEdit, BoardOutline, CopperThickness, Length, Point, Track, TrackId, testing::Sample,
+};
+use allsmith_electronics_state::Severity;
 use allsmith_kernel_proto::KernelError;
 use allsmith_project_store::FolderRepository;
 use allsmith_session::{
-    Actor, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, HostMode, Session, SessionDeps,
-    SessionError,
+    Actor, CopperToOrder, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, HostMode, OrderedCopper,
+    Session, SessionDeps, SessionError, TooFine,
     testing::{FakeKernel, samples::electronics},
 };
 
@@ -160,6 +163,77 @@ fn t_session_89_a_board_becomes_a_folder_for_jlcpcb() {
     order.rig.repository.fail_saves(true);
     assert_eq!(code(order.export("other", false, true)), ErrorCode::SaveFailed);
     assert!(!order.is_written("other"));
+}
+
+/// An export of a board with this much copper and these tracks, all 5 mm long and of nets of their own.
+fn exported(
+    copper_layers: u8,
+    [outer, inner]: [i64; 2],
+    tracks: &[(&str, i64, i64)],
+    format: ExportFormat,
+) -> Exported {
+    let order = Order::new("");
+    let copper_thickness = CopperThickness { outer: Length::from_nm(outer), inner: Length::from_nm(inner) };
+    let layers = BoardEdit::SetLayers { copper_layers, thickness: Length::from_um(1_600), copper_thickness };
+    let tracks = tracks.iter().enumerate().map(|(index, (layer, y, width))| Track {
+        id: TrackId::new(),
+        net: Some(format!("N{index}").as_str().into()),
+        layer: layer.parse().unwrap(),
+        width: Length::from_um(*width),
+        from: Point::um(2_000, *y),
+        to: Point::um(7_000, *y),
+    });
+    let mut rules = Board::new(BoardId::new(), "", None).rules;
+    rules.minimum.track_width = Length::from_um(50);
+    let lay = BoardEdit::Lay { tracks: tracks.collect(), vias: Vec::new() };
+    let edits = vec![layers, BoardEdit::SetRules { rules }, lay];
+    order.rig.user(vec![Command::EditBoard { board: order.board, edits }]).unwrap();
+    let before = order.rig.fingerprint();
+    let (actor, target) = (Actor::User, ExportTarget::Board(order.board));
+    let request =
+        ExportRequest { actor, target, format, path: "order".into(), overwrite: false, despite_problems: true };
+    let exported = order.rig.session.export(request).unwrap();
+    assert!(format != ExportFormat::Jlcpcb || order.is_written("order"), "whatever is too fine");
+    assert_eq!(order.rig.fingerprint(), before);
+    exported
+}
+
+fn copper(thickness: i64, ounces: impl Into<Option<f64>>) -> OrderedCopper {
+    OrderedCopper { thickness: Length::from_nm(thickness), ounces: ounces.into() }
+}
+
+#[test]
+fn t_session_90_factory_files_come_with_the_copper_to_order() {
+    let of = |copper_layers, copper, format| exported(copper_layers, copper, &[], format).copper;
+    let (files, jlcpcb) = (ExportFormat::Fabrication, ExportFormat::Jlcpcb);
+    let one = |outer| Some(CopperToOrder { outer, inner: None });
+    let both = |outer, inner| Some(CopperToOrder { outer, inner: Some(inner) });
+    assert_eq!(of(2, [35_000, 17_500], files), one(copper(35_000, None)));
+    assert_eq!(of(2, [35_000, 17_500], jlcpcb), one(copper(35_000, 1.0)));
+    assert_eq!(of(4, [70_000, 35_000], files), both(copper(70_000, None), copper(35_000, None)));
+    assert_eq!(of(4, [70_000, 35_000], jlcpcb), both(copper(70_000, 2.0), copper(35_000, 1.0)));
+    assert_eq!(of(4, [105_000, 17_500], jlcpcb), both(copper(105_000, None), copper(17_500, 0.5)));
+    assert_eq!(of(2, [70_000, 17_500], ExportFormat::Kicad), None, "nobody orders a KiCad project");
+}
+
+#[test]
+fn t_session_90_what_is_too_fine_for_jlcpcb_is_named_and_the_files_are_written() {
+    let tracks = [("F.Cu", 2_000, 120), ("In1.Cu", 2_000, 120), ("B.Cu", 2_000, 150), ("In1.Cu", 3_000, 80)];
+    let texts = |copper, tracks: &[_], format| {
+        let TooFine { total, worst } = exported(4, copper, tracks, format).too_fine;
+        assert_eq!(total, worst.len());
+        worst.into_iter().map(|problem| (problem.text, problem.severity)).collect::<Vec<_>>()
+    };
+    let narrow = |net: usize, width: &str, needed: &str| {
+        let text = format!("the track of N{net} is {width} mm wide, but at least {needed} mm are needed");
+        (text, Severity::Warning)
+    };
+    let usual = [35_000, 17_500];
+    assert_eq!(texts(usual, &tracks[..3], ExportFormat::Jlcpcb), []);
+    assert_eq!(texts(usual, &tracks, ExportFormat::Jlcpcb), [narrow(3, "0.08", "0.0889")]);
+    let expected = [narrow(0, "0.12", "0.16"), narrow(3, "0.08", "0.0889"), narrow(2, "0.15", "0.16")];
+    assert_eq!(texts([70_000, 17_500], &tracks, ExportFormat::Jlcpcb), expected, "the worst first");
+    assert_eq!(texts([70_000, 17_500], &tracks, ExportFormat::Fabrication), [], "nobody knows who makes it");
 }
 
 #[test]

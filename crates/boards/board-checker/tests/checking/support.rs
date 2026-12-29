@@ -3,9 +3,9 @@ use std::sync::Arc;
 use allsmith_board_checker::check;
 use allsmith_copper_geometry::{
     Copper,
-    testing::{Scene, long, mm, pad, rectangle, round, size},
+    testing::{Scene, long, mm, pad, points, rectangle, round, size},
 };
-use allsmith_electronics_model::{PadKind, PadShape, Point, Side, Track, Via};
+use allsmith_electronics_model::{Area, PadKind, PadShape, Point, Region, Side, Track, Via};
 use allsmith_electronics_state::{BoardItem, BoardProblem, BoardRule, BoardState, FilledArea, PlacedFootprint, Sizes};
 
 /// 100 x 100 mm.
@@ -102,4 +102,19 @@ pub fn swap_owners(scene: &mut Scene) {
 
 pub fn at(x: f64, y: f64) -> Point {
     mm(x, y)
+}
+
+pub fn region(outline: &[[f64; 2]], holes: &[&[[f64; 2]]]) -> Region {
+    Region { outline: points(outline), holes: holes.iter().map(|hole| points(hole)).collect() }
+}
+
+pub fn filled(area: &Area, layer: &str, pieces: Vec<Region>) -> Arc<FilledArea> {
+    Arc::new(FilledArea {
+        area: area.id,
+        layer: layer.parse().unwrap(),
+        net: area.kind.net().cloned(),
+        pieces,
+        islands: Vec::new(),
+        mark: 0,
+    })
 }

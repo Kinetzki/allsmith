@@ -22,5 +22,6 @@ pub mod ours;
 pub mod python;
 mod rules;
 mod shared;
+pub mod stackup;
 mod support;
 mod texts;

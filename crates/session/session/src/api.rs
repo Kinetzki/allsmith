@@ -11,7 +11,7 @@ use allsmith_doc_model::{
     AssemblyId, BoardId, BodyId, CircuitId, Command, ComponentId, DrawingId, EntityId, FeatureId, FootprintId,
     InstanceId, JointId, Member, ModelRef, PageId, PartId, Point2, Project, SimulationModelId, SymbolId, Transform,
 };
-use allsmith_electronics_model::{LibraryRef, Motion, Turn};
+use allsmith_electronics_model::{Length, LibraryRef, Motion, Turn};
 use allsmith_flat_view::BoardView;
 use allsmith_kernel_proto::SketchPlane;
 use allsmith_kicad_format::LeftOut;
@@ -19,6 +19,8 @@ use allsmith_rebuilder::{FeatureFailure, FeatureStatus};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::Problem;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -355,6 +357,38 @@ pub struct Exported {
     pub left_out: Vec<LeftOut>,
     /// References of the components whose part has to be chosen at JLCPCB, because they have no order number.
     pub without_number: Vec<String>,
+    /// Of a board in files for a manufacturer.
+    pub copper: Option<CopperToOrder>,
+    /// On a board in files for JLCPCB.
+    pub too_fine: TooFine,
+}
+
+/// The thickness of copper is chosen on the order, whatever the files say (D123).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct CopperToOrder {
+    pub outer: OrderedCopper,
+    /// On boards with more than two layers.
+    pub inner: Option<OrderedCopper>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct OrderedCopper {
+    /// What the board asks for.
+    pub thickness: Length,
+    /// What to choose at JLCPCB, in oz/ft². None in other files, and when JLCPCB has nothing as thick.
+    pub ounces: Option<f64>,
+}
+
+/// Tracks and gaps that a manufacturer cannot make as fine in copper of this thickness (D124).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct TooFine {
+    #[ts(type = "number")]
+    pub total: usize,
+    /// So few that they can be read. The worst comes first.
+    pub worst: Vec<Problem>,
 }
 
 /// What a flat picture shows.

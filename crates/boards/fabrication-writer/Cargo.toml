@@ -16,6 +16,7 @@ allsmith-electronics-state.workspace = true
 crc32fast = "1.5"
 flate2 = "1.1"
 i_overlay = "9.4"
+serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

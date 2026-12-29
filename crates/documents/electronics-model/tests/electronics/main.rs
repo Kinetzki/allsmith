@@ -1,6 +1,7 @@
 mod board_edits;
 mod captions;
 mod circuit_edits;
+mod copper_thickness;
 mod corrections;
 mod curves;
 mod edits;

@@ -8,14 +8,17 @@ use super::{
     values::{at_most, has_surface, length, margin, net, place, polygon, rule, rule_size, shape, text_place},
 };
 use crate::{
-    Area, AreaKind, Board, BoardDrawing, BoardOutline, BoardText, CopperLayer, Layer, Length, LooseFootprint,
-    NamedClass, NetClass, NetName, Openings, Placement, Rules, Shape, TextPlace, Track, Via,
-    limits::{MAX_AREAS, MAX_CLASSES, MAX_COMPONENTS, MAX_MARKS, MAX_SPOKES, MAX_TRACKS, MAX_VIAS},
+    Area, AreaKind, Board, BoardDrawing, BoardOutline, BoardText, CopperLayer, CopperThickness, Layer, Length,
+    LooseFootprint, NamedClass, NetClass, NetName, Openings, Placement, Rules, Shape, TextPlace, Track, Via,
+    limits::{
+        MAX_AREAS, MAX_CLASSES, MAX_COMPONENTS, MAX_COPPER_THICKNESS, MAX_MARKS, MAX_SPOKES, MAX_TRACKS, MAX_VIAS,
+    },
 };
 
 pub fn board(board: &Board) -> Check {
     name("name", &board.name)?;
     layers(board.copper_layers, board.thickness)?;
+    copper_thickness(board.copper_thickness).within("copper_thickness")?;
     outline(&board.outline).within("outline")?;
     rules(&board.rules).within("rules")?;
     openings(&board.openings).within("openings")?;
@@ -54,6 +57,13 @@ pub(crate) fn layers(copper_layers: u8, thickness: Length) -> Check {
     length("thickness", thickness)?;
     let fits = (2..=CopperLayer::MAX_COUNT).contains(&copper_layers);
     ensure(copper_layers.is_multiple_of(2) && fits, "copper_layers", "must be an even number from 2 to 32")
+}
+
+pub(crate) fn copper_thickness(copper: CopperThickness) -> Check {
+    let reason = format!("must be above 0 and at most {} mm", MAX_COPPER_THICKNESS.mm());
+    let is_possible = |thickness| thickness > Length::ZERO && thickness <= MAX_COPPER_THICKNESS;
+    ensure(is_possible(copper.outer), "outer", &reason)?;
+    ensure(is_possible(copper.inner), "inner", &reason)
 }
 
 pub(crate) fn openings(openings: &Openings) -> Check {

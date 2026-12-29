@@ -157,7 +157,11 @@ fn the_pads_of_a_loose_footprint_are_those_it_has() {
 #[test]
 fn layers_only_vanish_when_no_track_or_via_needs_them() {
     let mut bench = Bench::full();
-    let layers = |copper_layers| BoardEdit::SetLayers { copper_layers, thickness: Length::from_um(1_000) };
+    let layers = |copper_layers| BoardEdit::SetLayers {
+        copper_layers,
+        thickness: Length::from_um(1_000),
+        copper_thickness: CopperThickness::USUAL,
+    };
     let board = bench.edited(&[layers(2)]).unwrap();
     assert_eq!((board.copper_layers, board.thickness), (2, Length::from_um(1_000)));
     assert_eq!(bench.field(layers(3)), "edits[0].copper_layers");

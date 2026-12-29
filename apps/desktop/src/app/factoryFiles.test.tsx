@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 import { answer, choose, dialog, onlyElectronics, start, text } from "../../test/support/app";
 import { BOARD, CIRCUIT } from "../../test/support/electronics";
 import { turnTo } from "../../test/support/form";
+import { changeAs } from "../../test/support/open";
 import { accepted, HOLES, OPEN, outline, problem, spoil, TOUCHING } from "../../test/support/problems";
 import type { FakeBackend } from "../dev/fakeBackend";
-import type { Problem } from "../shared/contract";
+import type { CopperToOrder, Exported, Problem } from "../shared/contract";
 
 const EXPORT = "Export factory files…";
 const EXPORTED = "Exported to C:\\Projects\\Bracket\\board.zip";
@@ -24,6 +25,41 @@ async function openBoard(ofBoard: Problem[], ofCircuit: Problem[] = []): Promise
   await turnTo("Boards");
   return fake;
 }
+
+describe("T-BOARDUI-18 the copper to order with the factory files", () => {
+  const ordered = (thickness: number) => ({ thickness, ounces: null });
+
+  it.each<[string, CopperToOrder, string]>([
+    ["two layers", { outer: ordered(0.035), inner: null }, "35 µm (1 oz) copper"],
+    ["four layers", { outer: ordered(0.035), inner: ordered(0.0175) }, "35 µm (1 oz) copper outside and 17.5 µm (½ oz) inside"],
+    ["copper that nobody sells", { outer: ordered(0.05), inner: ordered(0.2) }, "50 µm copper outside and 200 µm inside"],
+  ])("T-BOARDUI-18 is named for %s", async (_, copper, said) => {
+    const fake = await openBoard([]);
+    const files: Exported = {
+      path: "D:\\order.zip",
+      unknown_heights: [],
+      boxes: [],
+      left_out: [],
+      without_number: [],
+      copper,
+      too_fine: { total: 0, worst: [] },
+    };
+    fake.on("exchange_export", () => files);
+    await choose(EXPORT);
+    expect(question()).toBeNull();
+    expect(text("status").replaceAll("\u00a0", " ")).toContain(`Exported to D:\\order.zip. Order the board with ${said}.`);
+  });
+
+  it("T-BOARDUI-18 is the copper of the board", async () => {
+    const fake = await openBoard([]);
+    const copper_thickness = { outer: 0.07, inner: 0.035 };
+    await changeAs(fake, "user", [
+      { type: "edit_board", board: BOARD.id, edits: [{ type: "set_layers", copper_layers: 4, thickness: 1.6, copper_thickness }] },
+    ]);
+    await choose(EXPORT);
+    expect(text("status").replaceAll("\u00a0", " ")).toContain("70 µm (2 oz) copper outside and 35 µm (1 oz) inside.");
+  });
+});
 
 describe("T-BOARDUI-06 exporting factory files", () => {
   it("T-BOARDUI-06 is offered for an open board only", async () => {

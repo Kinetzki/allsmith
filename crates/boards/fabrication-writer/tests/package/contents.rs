@@ -38,6 +38,7 @@ fn t_fab_01_the_package_holds_every_file_of_a_two_layer_board() {
         "Main-Edge_Cuts.gbr",
         "Main-PTH.drl",
         "Main-NPTH.drl",
+        "Main-job.gbrjob",
         "Main-positions.csv",
         "Main-bom.csv",
     ];
@@ -150,7 +151,7 @@ fn t_fab_01_every_kind_of_item_can_be_packed() {
     for name in package.names.iter().filter_map(|name| name.strip_prefix("Main-")?.strip_suffix(".gbr")) {
         package.layer(name);
     }
-    assert_eq!(package.names.len(), 15);
+    assert_eq!(package.names.len(), 16);
 }
 
 /// What the builder makes of a board, as far as the package needs it.

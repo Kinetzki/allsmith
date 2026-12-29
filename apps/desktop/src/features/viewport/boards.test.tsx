@@ -19,6 +19,7 @@ import { changeAs, openSample, settle } from "../../../test/support/open";
 import { showPane } from "../../../test/support/viewportPane";
 import { id, IDS } from "../../dev/sample";
 import type { Command } from "../../shared/contract";
+import { USUAL_COPPER } from "../../shared/model/copper";
 import { requestPicks, selectComponent, selection } from "../../shared/state/selection";
 
 const PLATE = `${PLACE}/${ITEMS.board}:0`;
@@ -137,7 +138,7 @@ describe("T-VIEW-04 boards that come and go", () => {
     const { fake, renderer } = await show();
     const before = renderer.count("updateBodies");
     await changeAs(fake, "user", [
-      { type: "edit_board", board: ITEMS.board, edits: [{ type: "set_layers", copper_layers: 2, thickness: 0.8 }] },
+      { type: "edit_board", board: ITEMS.board, edits: [{ type: "set_layers", copper_layers: 2, thickness: 0.8, copper_thickness: USUAL_COPPER }] },
     ]);
     expect(renderer.count("updateBodies")).toBe(before + 1);
   });
@@ -166,7 +167,7 @@ describe("T-VIEW-04 boards that come and go", () => {
     const answer = holdBack(fake, "query_snapshot", (args) => fake.usual("query_snapshot", args));
     fake.change("agent", [
       { type: "rename_part", part: IDS.bracket, name: "Lid" },
-      { type: "edit_board", board: ITEMS.board, edits: [{ type: "set_layers", copper_layers: 2, thickness: 0.8 }] },
+      { type: "edit_board", board: ITEMS.board, edits: [{ type: "set_layers", copper_layers: 2, thickness: 0.8, copper_thickness: USUAL_COPPER }] },
     ]);
     await act(() => fake.emit({ type: "settled", revision: fake.revision, board: ITEMS.board }));
     await answer();

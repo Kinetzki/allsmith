@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    AcceptedProblem, Area, BoardDrawing, BoardOutline, BoardText, Component, ComponentSimulation, Details, Label,
-    Length, LooseFootprint, NetName, Openings, Page, PageText, PinUse, Placement, Rules, SavedSetup, Size, Supply,
-    Track, UnitPlace, Via, Wire,
+    AcceptedProblem, Area, BoardDrawing, BoardOutline, BoardText, Component, ComponentSimulation, CopperThickness,
+    Details, Label, Length, LooseFootprint, NetName, Openings, Page, PageText, PinUse, Placement, Rules, SavedSetup,
+    Size, Supply, Track, UnitPlace, Via, Wire,
 };
 
 /// One step in a schematic. Those of one change apply together or not at all.
@@ -138,6 +138,7 @@ pub enum BoardEdit {
         copper_layers: u8,
         /// Of the whole board.
         thickness: Length,
+        copper_thickness: CopperThickness,
     },
     SetRules {
         rules: Rules,

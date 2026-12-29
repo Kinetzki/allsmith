@@ -70,7 +70,7 @@ fn boards() -> Vec<(&'static str, Arc<BoardState>)> {
 }
 
 /// Puts each board into a folder of its own.
-fn saved(folder: &Path, boards: &[(&str, Arc<BoardState>)]) -> Vec<PathBuf> {
+pub fn saved(folder: &Path, boards: &[(&str, Arc<BoardState>)]) -> Vec<PathBuf> {
     let paths = boards.iter().enumerate().map(|(index, (_, state))| {
         let saved = write_project(&state.board.name, None, Some(state), &[]).unwrap();
         let folder = folder.join(index.to_string());

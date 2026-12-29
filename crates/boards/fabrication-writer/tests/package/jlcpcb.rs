@@ -82,7 +82,7 @@ fn t_fab_08_pictures_and_round_holes_are_those_of_the_factory_files() {
     buried.to = "In2.Cu".parse().unwrap();
     bench.board.vias.push(Arc::new(buried));
     let (ours, factory) = (order(&bench, None).unwrap().gerbers, bench.package());
-    assert_eq!(ours.names.len(), factory.names.len() - ["positions.csv", "bom.csv"].len());
+    assert_eq!(ours.names.len(), factory.names.len() - ["positions.csv", "bom.csv", "job.gbrjob"].len());
     for name in ours.names.iter().filter_map(|name| name.strip_prefix("Main-")) {
         let (layer, ending) = name.rsplit_once('.').unwrap();
         let same = if ending == "drl" { name.to_owned() } else { format!("{layer}.gbr") };

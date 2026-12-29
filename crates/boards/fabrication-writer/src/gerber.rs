@@ -6,6 +6,7 @@ use crate::{
     aperture::Aperture,
     attributes::{Function, Owner},
     contours::{contours, edges},
+    package::{File, Shows},
 };
 
 /// Lower numbers have other meanings.
@@ -13,6 +14,7 @@ const FIRST_APERTURE: usize = 10;
 
 /// One layer as a Gerber X2 file, in whole nanometres.
 pub struct Gerber {
+    shows: Shows,
     head: String,
     apertures: String,
     numbers: HashMap<(Aperture, Function), usize>,
@@ -25,7 +27,7 @@ pub struct Gerber {
 
 impl Gerber {
     /// `content` and `polarity` as the attributes for them name what the file shows.
-    pub fn new(content: &str, polarity: &str) -> Self {
+    pub fn new(content: String, polarity: &'static str) -> Self {
         let head = format!(
             "%TF.GenerationSoftware,allsmith,allsmith,{}*%\n\
              %TF.SameCoordinates*%\n\
@@ -39,6 +41,7 @@ impl Gerber {
             env!("CARGO_PKG_VERSION")
         );
         Self {
+            shows: Shows { function: content, polarity: Some(polarity), format: "Gerber" },
             head,
             apertures: String::new(),
             numbers: HashMap::new(),
@@ -93,8 +96,9 @@ impl Gerber {
         self.pen = None;
     }
 
-    pub fn finish(self) -> String {
-        [self.head, self.apertures, self.objects, "M02*\n".to_owned()].concat()
+    pub fn finish(self, name: String) -> File {
+        let content = [self.head, self.apertures, self.objects, "M02*\n".to_owned()].concat();
+        File { name, content, shows: Some(self.shows) }
     }
 
     fn choose(&mut self, aperture: Aperture, function: Function) {

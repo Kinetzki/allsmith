@@ -1,4 +1,4 @@
-//! T-FAB-03, T-FAB-05, T-FAB-09: the factory files of KiCad's demo boards show the same as those that KiCad writes.
+//! T-FAB-03, T-FAB-05, T-FAB-09, T-FAB-13: the factory files of KiCad's demo boards show the same as those that KiCad writes.
 
 use std::{fs, path::Path, sync::LazyLock};
 
@@ -20,6 +20,7 @@ struct Differences {
     pictures: Vec<String>,
     lists: Vec<String>,
     order: Vec<String>,
+    job: Vec<String>,
 }
 
 /// Writing all the files takes long, so the tests share them.
@@ -71,4 +72,10 @@ fn t_fab_05_placements_and_bill_of_materials_are_those_of_kicad() {
 #[ignore = "needs KiCad 10"]
 fn t_fab_09_endings_and_drill_files_for_jlcpcb_are_those_of_kicad() {
     assert_same(|found| &found.order);
+}
+
+#[test]
+#[ignore = "needs KiCad 10"]
+fn t_fab_13_the_job_file_says_the_same_as_that_of_kicad() {
+    assert_same(|found| &found.job);
 }

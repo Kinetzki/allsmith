@@ -225,11 +225,12 @@ fn t_tools_78_an_export_for_jlcpcb_names_the_components_without_an_order_number(
         bench.call("export_file", arguments)
     };
     let first = export("board", &board, "first", true).unwrap();
-    assert_eq!(first, json!({ "path": "first", "without_number": { "total": 2, "first": ["R1", "R2"] } }));
+    assert_eq!(first["without_number"], json!({ "total": 2, "first": ["R1", "R2"] }));
     assert!(bench.repository.export("first/cpl.csv").is_some());
     set("R1", "LCSC Part #", "C25804");
     set("R2", "LCSC Part #", "C25804");
-    assert_eq!(export("board", &board, "second", true).unwrap(), json!({ "path": "second" }));
+    let second = export("board", &board, "second", true).unwrap();
+    assert_eq!((&second["path"], second.get("without_number")), (&json!("second"), None));
 
     assert_eq!(export("board", &board, "third", false).unwrap_err().code, "BOARD_HAS_PROBLEMS");
     assert_eq!(export("circuit", &circuit, "third", true).unwrap_err().code, "INVALID_ARGS");

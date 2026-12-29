@@ -19,6 +19,7 @@ mod refusals;
 mod setup;
 pub(crate) mod shapes;
 mod share;
+pub(crate) mod stackup;
 mod text;
 mod track;
 mod variables;

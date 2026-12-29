@@ -12,7 +12,8 @@ use allsmith_electronics_state::{BoardState, Outline, PlacedFootprint, PlacedPad
 use allsmith_kicad_format::{KicadProject, Reading, read_project, testing::no_models};
 
 use super::measured::{
-    At, Count, Edges, MeasuredArea, MeasuredBoard, MeasuredFootprint, MeasuredPad, MeasuredVia, TrackLength, surface,
+    At, Count, Edges, MeasuredArea, MeasuredBoard, MeasuredFootprint, MeasuredPad, MeasuredStackup, MeasuredVia,
+    TrackLength, surface,
 };
 
 /// The board alone, so that every footprint belongs to it and not to a component.
@@ -77,6 +78,12 @@ pub fn measured(state: &BoardState, kicad: &MeasuredBoard) -> MeasuredBoard {
     MeasuredBoard {
         copper_layers: board.copper_layers,
         thickness: board.thickness.nm(),
+        stackup: Some(MeasuredStackup {
+            copper: CopperLayer::stack(board.copper_layers)
+                .map(|layer| board.copper_thickness.on(layer).nm())
+                .collect(),
+            total: board.thickness.nm(),
+        }),
         outline: match &state.outline {
             Outline::Closed { edge, cutouts } => {
                 vec![std::iter::once(edge).chain(cutouts).map(|outline| surface(&sheet.all(outline))).collect()]

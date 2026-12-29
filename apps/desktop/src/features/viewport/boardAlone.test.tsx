@@ -11,13 +11,14 @@ import { showPane } from "../../../test/support/viewportPane";
 import type { FakeBackend } from "../../dev/fakeBackend";
 import { id, IDS } from "../../dev/sample";
 import type { Command, SceneHeader } from "../../shared/contract";
+import { USUAL_COPPER } from "../../shared/model/copper";
 import { itemSelection } from "../../shared/state/itemSelection";
 import { selection } from "../../shared/state/selection";
 
 const THINNER: Command = {
   type: "edit_board",
   board: ITEMS.board,
-  edits: [{ type: "set_layers", copper_layers: 2, thickness: 0.8 }],
+  edits: [{ type: "set_layers", copper_layers: 2, thickness: 0.8, copper_thickness: USUAL_COPPER }],
 };
 const RENAME_PIN: Command = { type: "rename_part", part: IDS.pin, name: "Pin" };
 

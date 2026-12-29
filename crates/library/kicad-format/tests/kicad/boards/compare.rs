@@ -22,6 +22,9 @@ pub fn differences(kicad: &MeasuredBoard, ours: &MeasuredBoard) -> Vec<String> {
     let mut found = Differences { found: Vec::new(), shared_nets: shared_nets(kicad) };
     found.compare("the number of copper layers", &kicad.copper_layers, &ours.copper_layers);
     found.compare("the thickness", &kicad.thickness, &ours.thickness);
+    if let (Some(kicad), Some(ours)) = (&kicad.stackup, &ours.stackup) {
+        found.compare("the thickness of the copper", &thinnest(&kicad.copper), &thinnest(&ours.copper));
+    }
     found.compare_places(
         "the origin",
         &kicad.origin.unwrap_or_default(),
@@ -47,6 +50,13 @@ pub fn differences(kicad: &MeasuredBoard, ours: &MeasuredBoard) -> Vec<String> {
     found.compare_counts("texts on the board", &kicad.texts, &ours.texts);
     found.compare_counts("drawings on the board", &kicad.drawings, &ours.drawings);
     found.found
+}
+
+/// Of the copper outside and of that inside, because only the thinnest counts (D122).
+fn thinnest(copper: &[i64]) -> [Option<&i64>; 2] {
+    let is_outer = |index: usize| index == 0 || index == copper.len() - 1;
+    let layers = |outer: bool| copper.iter().enumerate().filter(move |(index, _)| is_outer(*index) == outer);
+    [true, false].map(|outer| layers(outer).map(|(_, thickness)| thickness).min())
 }
 
 /// Those at pads with different numbers.

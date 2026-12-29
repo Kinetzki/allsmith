@@ -7,6 +7,8 @@ mod coverage;
 mod holes;
 mod hostile;
 mod jlcpcb;
+mod jlcpcb_copper;
+mod job;
 mod layers;
 mod lists;
 mod openings;

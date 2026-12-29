@@ -11,4 +11,5 @@ mod new_pieces;
 mod rings;
 mod support;
 mod ties;
+mod too_fine;
 mod under_components;

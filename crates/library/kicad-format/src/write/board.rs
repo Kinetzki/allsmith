@@ -6,6 +6,7 @@ mod copper;
 mod setup;
 mod sheet;
 mod slits;
+mod stackup;
 
 use std::collections::BTreeMap;
 
@@ -41,7 +42,7 @@ fn write_contents(lists: &mut Lists, state: &BoardState, sheet: &Sheet, names: &
     setup::write_general(lists, board.thickness);
     sheet.write(lists);
     lists.layer_table(board.copper_layers, used_layers(state));
-    setup::write(lists, &board.openings);
+    setup::write(lists, board);
     for placed in &state.footprints {
         component::write(lists, placed, names, links, sheet.grid());
     }

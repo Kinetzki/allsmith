@@ -52,7 +52,7 @@ fn t_kicad_03_unknown_contents_of_boards_are_listed() {
         ("(layers (0 \"F.Cu\" signal \"Top\") (2 \"B.Cu\" signal))".into(), "names of layers"),
         ("(layers (0 \"F.Cu\" signal) (2 \"B.Cu\" power))".into(), "kinds of copper layers"),
         ("(general (thickness 0))".into(), "thicknesses that are not above 0"),
-        ("(setup (stackup (dielectric_constraints no)))".into(), "materials and thicknesses of single layers"),
+        ("(setup (stackup (dielectric_constraints yes)))".into(), "controlled impedances"),
         ("(setup (solder_mask_min_width 0.1))".into(), "smallest widths of solder mask"),
         ("(setup (allow_soldermask_bridges_in_footprints yes))".into(), "marks for bridges in the solder mask"),
         ("(setup (covering (front yes) (back no)))".into(), "covering of vias"),

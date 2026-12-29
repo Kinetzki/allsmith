@@ -1,9 +1,9 @@
 //! Boards as values that can be compared: without ids, and without an order where it means nothing.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use allsmith_electronics_model::{
-    Area, BoardOutline, Layer, LayerDrawing, Length, NamedClass, NetName, Rules, TextPlace, Track, Via,
+    Area, BoardOutline, CopperLayer, Layer, LayerDrawing, Length, NamedClass, NetName, Rules, TextPlace, Track, Via,
 };
 use allsmith_electronics_state::{BoardState, PlacedFootprint};
 use serde_json::{Value, json};
@@ -26,9 +26,12 @@ pub fn board(state: &BoardState) -> Value {
         pieces(&item.drawing).into_iter().map(move |drawing| json!({ "drawing": drawing, "net": net }))
     });
     let texts = board.texts.iter().filter(|item| !item.text.place.hidden).map(|item| standing(&item.text));
+    // KiCad has no place for the thickness inside when there is no layer inside.
+    let copper =
+        CopperLayer::stack(board.copper_layers).map(|layer| (layer.to_string(), board.copper_thickness.on(layer)));
     json!({
         "thickness": board.thickness,
-        "copper_layers": board.copper_layers,
+        "copper": copper.collect::<BTreeMap<_, _>>(),
         "openings": board.openings,
         "rules": rules(state),
         "edge": sorted(edge.flat_map(|shape| pieces(&shape))),

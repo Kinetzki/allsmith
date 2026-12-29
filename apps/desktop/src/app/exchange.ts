@@ -15,9 +15,11 @@ import type {
 } from "../shared/contract";
 import { backend } from "../shared/ipc/backend";
 import { type Failure, toFailure } from "../shared/ipc/failure";
+import { formatCopper } from "../shared/model/copper";
 import { importStep, openKicad, session } from "../shared/state/session";
 import { type DocumentRef, isOpenDocument, openDocument, startTask, workspace } from "../shared/state/workspace";
 import { countsInWords } from "../shared/units/count";
+import { copperInWords, sidesOf } from "./copperToOrder";
 import { createProject } from "./projects";
 import { ask, attempt, closeQuestionOf, type ElectronicsRef, inform, type NoticeAction, warn } from "./shell";
 
@@ -129,9 +131,16 @@ export const exportFactoryFiles = (board: BoardId, despiteProblems = false): Pro
   attempt(() =>
     askAboutErrors(board, () => exportFactoryFiles(board, true), async () => {
       const exported = await backend.exchange.exportTo({ type: "board", id: board }, "fabrication", despiteProblems);
-      if (exported) informExported(exported.path);
+      if (exported) informToOrder(exported);
     }),
   );
+
+/** The factory files name the thickness of the copper, but it is chosen with the order (D123). */
+function informToOrder({ path, copper }: Exported): void {
+  if (!copper) return informExported(path);
+  const toOrder = copperInWords(sidesOf(copper), ({ thickness }) => formatCopper(thickness));
+  inform(`Exported to ${path}. Order the board with ${toOrder}.`);
+}
 
 /** The same for JLCPCB, which solders the parts as well. */
 export const exportForJlcpcb = (board: BoardId, despiteProblems = false): Promise<void> =>
@@ -143,8 +152,8 @@ export const exportForJlcpcb = (board: BoardId, despiteProblems = false): Promis
         () => backend.exchange.exportTo({ type: "board", id: board }, "jlcpcb", despiteProblems),
       );
       if (!exported) return;
-      const { path, without_number } = exported;
-      ask({ type: "files_for_jlcpcb", path, without_number });
+      const { path, without_number, copper, too_fine } = exported;
+      ask({ type: "files_for_jlcpcb", path, without_number, copper, too_fine });
     }),
   );
 

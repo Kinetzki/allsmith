@@ -4,11 +4,12 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_doc_model::{BoardId, CircuitId};
 use allsmith_electronics_builder::BoardVersion;
+use allsmith_electronics_model::{Board, CopperThickness};
 use allsmith_electronics_state::{BoardState, CircuitState, Outline};
-use allsmith_fabrication_writer::{FabricationError, JlcpcbOrder};
+use allsmith_fabrication_writer::{FabricationError, JlcpcbCopper, JlcpcbOrder, Weight};
 
 use crate::{
-    ChangedItem, SessionError,
+    ChangedItem, CopperToOrder, OrderedCopper, Problem, SessionError, TooFine,
     exchange::{Contents, Data},
     model::{Model, not_found},
     problems::check_can_be_made,
@@ -40,16 +41,26 @@ impl Model {
     }
 
     /// The files that a manufacturer needs.
-    pub fn fabrication(&self, id: BoardId, despite_problems: bool) -> Result<Vec<u8>, SessionError> {
+    pub fn fabrication(&self, id: BoardId, despite_problems: bool) -> Result<Contents, SessionError> {
         let (board, circuit) = self.board_to_make(id, despite_problems)?;
-        Ok(allsmith_fabrication_writer::package(board, circuit)?)
+        let data = Data::File(allsmith_fabrication_writer::package(board, circuit)?);
+        Ok(Contents { data, copper: Some(to_order(&board.board, None)), ..Contents::default() })
     }
 
     /// The files that JLCPCB asks for (D121).
-    pub fn for_jlcpcb(&self, id: BoardId, despite_problems: bool) -> Result<Contents, SessionError> {
+    pub fn jlcpcb_order(&self, id: BoardId, despite_problems: bool) -> Result<JlcpcbOrder, SessionError> {
         let (board, circuit) = self.board_to_make(id, despite_problems)?;
-        let JlcpcbOrder { files, without_number } = allsmith_fabrication_writer::jlcpcb(board, circuit)?;
-        Ok(Contents { data: Data::Folder(files), without_number, ..Contents::default() })
+        Ok(allsmith_fabrication_writer::jlcpcb(board, circuit)?)
+    }
+
+    /// The same with what the user has to know about them.
+    pub fn for_jlcpcb(&self, id: BoardId, despite_problems: bool) -> Result<Contents, SessionError> {
+        let JlcpcbOrder { files, without_number, copper } = self.jlcpcb_order(id, despite_problems)?;
+        let version = self.board_version(id)?;
+        let found = version.finer_than(&|layer| copper.least_on(layer));
+        let too_fine = TooFine { total: found.total, worst: found.worst.iter().map(Problem::from).collect() };
+        let copper = Some(to_order(&version.state().board, Some(copper)));
+        Ok(Contents { data: Data::Folder(files), without_number, copper, too_fine, ..Contents::default() })
     }
 
     /// The board and its circuit, unless something speaks against making them.
@@ -68,6 +79,19 @@ impl Model {
             check_can_be_made(board, circuit)?;
         }
         Ok((board, circuit))
+    }
+}
+
+/// JLCPCB sells copper by its weight, everyone else is told how thick it has to be (D123).
+fn to_order(board: &Board, jlcpcb: Option<JlcpcbCopper>) -> CopperToOrder {
+    let CopperThickness { outer, inner } = board.copper_thickness;
+    let ordered = |thickness, weight: Option<Weight>| OrderedCopper {
+        thickness,
+        ounces: weight.and_then(|weight| weight.ounces),
+    };
+    CopperToOrder {
+        outer: ordered(outer, jlcpcb.map(|copper| copper.outer)),
+        inner: (board.copper_layers > 2).then(|| ordered(inner, jlcpcb.and_then(|copper| copper.inner))),
     }
 }
 

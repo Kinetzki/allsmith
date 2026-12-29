@@ -10,8 +10,8 @@ use std::{
 
 use allsmith_doc_model::{AssemblyId, Command, Instance, InstanceId, Member, Transform};
 use allsmith_electronics_model::{
-    Angle, Board, BoardEdit, BoardId, BoardOutline, FootprintEdit, FootprintId, Length, LooseFootprint, LooseId,
-    Placement, Point, Presence, Shape, Side, testing::Sample,
+    Angle, Board, BoardEdit, BoardId, BoardOutline, CopperThickness, FootprintEdit, FootprintId, Length,
+    LooseFootprint, LooseId, Placement, Point, Presence, Shape, Side, testing::Sample,
 };
 use allsmith_mesh_data::SceneBody;
 use allsmith_session::{
@@ -243,7 +243,11 @@ fn t_session_71_a_change_is_seen_and_what_looks_as_before_has_the_same_shape() {
         ("larger", BoardEdit::SetOutline { outline: BoardOutline::Own { shapes: vec![edge] } }, vec![&plate]),
         (
             "thinner",
-            BoardEdit::SetLayers { copper_layers: 2, thickness: Length::from_um(800) },
+            BoardEdit::SetLayers {
+                copper_layers: 2,
+                thickness: Length::from_um(800),
+                copper_thickness: CopperThickness::USUAL,
+            },
             vec![&plate, &r1, &j1, &jumper],
         ),
     ];

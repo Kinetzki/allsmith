@@ -6,22 +6,7 @@ use allsmith_copper_geometry::testing::{NET, Scene, layers, pad, points, rectang
 use allsmith_electronics_model::{Area, AreaJoin, AreaKind, NetName, PadKind, PadRules, PadShape, Region, Side};
 use allsmith_electronics_state::{BoardItem, BoardRule, FilledArea, Severity};
 
-use crate::support::{at, board, last_footprint, of_rule, of_rule_with, texts};
-
-fn region(outline: &[[f64; 2]], holes: &[&[[f64; 2]]]) -> Region {
-    Region { outline: points(outline), holes: holes.iter().map(|hole| points(hole)).collect() }
-}
-
-fn filled(area: &Area, layer: &str, pieces: Vec<Region>) -> Arc<FilledArea> {
-    Arc::new(FilledArea {
-        area: area.id,
-        layer: layer.parse().unwrap(),
-        net: area.kind.net().cloned(),
-        pieces,
-        islands: Vec::new(),
-        mark: 0,
-    })
-}
+use crate::support::{at, board, filled, last_footprint, of_rule, of_rule_with, region, texts};
 
 #[test]
 fn areas_of_one_net_must_not_overlap_unless_one_goes_first() {

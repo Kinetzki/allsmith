@@ -34,6 +34,17 @@ enum Other<'a> {
 impl<'a> Clash<'a> {
     pub fn of_copper(ground: &Ground, copper: &'a CopperShape, other: &'a CopperShape) -> Option<Self> {
         let needed = ground.copper.needed(copper.clearance, other.clearance);
+        Self::nearer_than(needed, shared_layer(copper.layers, other.layers)?, ground, copper, other)
+    }
+
+    /// The same, whatever distance the board itself asks for.
+    pub fn nearer_than(
+        needed: i64,
+        layer: CopperLayer,
+        ground: &Ground,
+        copper: &'a CopperShape,
+        other: &'a CopperShape,
+    ) -> Option<Self> {
         if copper.item == other.item
             || !are_near(copper.bounds, other.bounds, needed)
             || are_one_net((copper.item, &copper.net), (other.item, &other.net))
@@ -41,7 +52,6 @@ impl<'a> Clash<'a> {
             return None;
         }
         let (gap, _) = closest(&copper.patches, &other.patches)?;
-        let layer = shared_layer(copper.layers, other.layers)?;
         if !is_broken(gap, needed)
             || !ground.is_on_board(other.item)
             || are_joined_on_purpose(ground, copper, other)
@@ -175,7 +185,7 @@ fn closest<'p>(a: &'p [Patch], b: &'p [Patch]) -> Option<(f64, [&'p Patch; 2])> 
 
 /// KiCad does not compare things with each other that never have a net, such as texts. A pad without a net keeps its
 /// distance to other pads and drawings without one, while a track or via may still lead to it.
-fn are_one_net((a, of_a): (BoardItem, &Option<NetName>), (b, of_b): (BoardItem, &Option<NetName>)) -> bool {
+pub fn are_one_net((a, of_a): (BoardItem, &Option<NetName>), (b, of_b): (BoardItem, &Option<NetName>)) -> bool {
     match (can_have_net(a), can_have_net(b)) {
         (true, true) => of_a == of_b && (of_a.is_some() || is_routed(a) || is_routed(b) || !is_pad(a) && !is_pad(b)),
         (false, false) => true,

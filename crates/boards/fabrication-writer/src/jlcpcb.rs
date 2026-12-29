@@ -1,5 +1,6 @@
 //! What JLCPCB asks for when it makes a board and solders its parts (D121, F111).
 
+mod copper;
 mod turns;
 
 use std::collections::BTreeMap;
@@ -17,6 +18,8 @@ use crate::{
     references::reading_order,
 };
 
+pub use copper::{JlcpcbCopper, Weight};
+
 /// JLCPCB takes no more references on one line.
 const MOST_ON_A_LINE: usize = 200;
 /// Without it, a spreadsheet shows `µ` and `Ω` as other letters.
@@ -33,6 +36,7 @@ pub struct JlcpcbOrder {
     pub files: BTreeMap<String, Vec<u8>>,
     /// References in the order in which people read them.
     pub without_number: Vec<String>,
+    pub copper: JlcpcbCopper,
 }
 
 /// A component that JLCPCB solders.
@@ -60,6 +64,7 @@ pub fn jlcpcb(board: &BoardState, circuit: Option<&CircuitState>) -> Result<Jlcp
     Ok(JlcpcbOrder {
         without_number: without_number.collect(),
         files: files.into_iter().map(|(name, content)| (name.to_owned(), content)).collect(),
+        copper: JlcpcbCopper::of(&board.board),
     })
 }
 

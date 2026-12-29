@@ -66,6 +66,12 @@ impl RegionMap {
         touched
     }
 
+    /// The edges that reach into these bounds. A long one can come several times.
+    pub fn edges_within(&self, bounds: Bounds) -> impl Iterator<Item = [Point; 2]> + Clone {
+        let rows = &self.rows[self.row_at(bounds.min.y)..=self.row_at(bounds.max.y)];
+        rows.iter().flatten().filter(move |edge| edge.reaches(&bounds)).map(|edge| edge.ends)
+    }
+
     /// The nearest one for a height outside.
     fn row_at(&self, y: i64) -> usize {
         ((y - self.bottom) / self.height).clamp(0, self.rows.len() as i64 - 1) as usize

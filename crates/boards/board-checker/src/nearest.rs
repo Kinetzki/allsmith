@@ -25,6 +25,10 @@ impl Nearest {
         Some(Self { own: towards(from, to, own.radius), other: to })
     }
 
+    pub fn gap(self) -> f64 {
+        self.own.distance(self.other)
+    }
+
     pub fn middle(self) -> Point {
         along([self.own, self.other], 0.5)
     }

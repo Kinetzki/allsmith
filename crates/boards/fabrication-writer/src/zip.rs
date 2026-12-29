@@ -21,7 +21,7 @@ pub fn zip(files: impl IntoIterator<Item = File>) -> Result<Vec<u8>, Fabrication
     let mut packed = Vec::new();
     let mut directory = Vec::new();
     let mut count: u16 = 0;
-    for File { name, content } in files {
+    for File { name, content, .. } in files {
         let data = deflated(content.as_bytes()).map_err(|error| FabricationError::Packing(error.to_string()))?;
         let mut header = Vec::new();
         for word in [VERSION, NO_FLAGS, DEFLATED, MIDNIGHT, FIRST_OF_1980] {

@@ -6,6 +6,7 @@ import type { BoardId } from "./BoardId";
 import type { BoardOutline } from "./BoardOutline";
 import type { BoardText } from "./BoardText";
 import type { CircuitId } from "./CircuitId";
+import type { CopperThickness } from "./CopperThickness";
 import type { Length } from "./Length";
 import type { LooseFootprint } from "./LooseFootprint";
 import type { Openings } from "./Openings";
@@ -21,4 +22,8 @@ export type Board = { id: BoardId, name: string,
 /**
  * A board that was opened without a schematic has none (A152).
  */
-circuit: CircuitId | null, outline: BoardOutline, thickness: Length, copper_layers: number, rules: Rules, openings: Openings, placements: Array<Placement>, loose: Array<LooseFootprint>, tracks: Array<Track>, vias: Array<Via>, areas: Array<Area>, texts: Array<BoardText>, drawings: Array<BoardDrawing>, accepted: Array<AcceptedProblem>, };
+circuit: CircuitId | null, outline: BoardOutline, thickness: Length, copper_layers: number, 
+/**
+ * The usual one stays out of the file, so that boards from before it do not change (A539).
+ */
+copper_thickness?: CopperThickness, rules: Rules, openings: Openings, placements: Array<Placement>, loose: Array<LooseFootprint>, tracks: Array<Track>, vias: Array<Via>, areas: Array<Area>, texts: Array<BoardText>, drawings: Array<BoardDrawing>, accepted: Array<AcceptedProblem>, };

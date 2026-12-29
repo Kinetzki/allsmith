@@ -30,5 +30,5 @@ pub fn file(footprints: &[&PlacedFootprint]) -> File {
         ])
     });
     let head = csv::row(&["Ref", "Val", "Package", "PosX", "PosY", "Rot", "Side"].map(str::to_owned));
-    File { name: "positions.csv".to_owned(), content: [head].into_iter().chain(rows).collect() }
+    File { name: "positions.csv".to_owned(), content: [head].into_iter().chain(rows).collect(), shows: None }
 }

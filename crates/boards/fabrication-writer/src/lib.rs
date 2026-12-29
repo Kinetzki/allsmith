@@ -8,6 +8,7 @@ mod cuts;
 mod gerber;
 mod holes;
 mod jlcpcb;
+mod job;
 mod layers;
 mod numbers;
 mod package;
@@ -16,5 +17,5 @@ mod placements;
 mod references;
 mod zip;
 
-pub use jlcpcb::{JlcpcbOrder, jlcpcb};
+pub use jlcpcb::{JlcpcbCopper, JlcpcbOrder, Weight, jlcpcb};
 pub use package::{FabricationError, package};

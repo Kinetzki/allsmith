@@ -58,7 +58,7 @@ impl<'s> Contents<'s> {
         match list.name() {
             "general" => common.setup.read_general(list, &mut common.left_out)?,
             "layers" => common.copper_layers = layers::read(list, &mut common.left_out)?,
-            "setup" => common.setup.read(list, &mut common.left_out)?,
+            "setup" => common.setup.read(list, common.copper_layers, &mut common.left_out)?,
             "title_block" => {
                 variables.read_title_block(list)?;
                 common.left_out.add("title blocks", list);

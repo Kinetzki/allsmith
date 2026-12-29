@@ -42,7 +42,7 @@ fn t_fab_02_every_layer_has_a_file_that_says_what_it_is() {
     for (count, copper) in [(2, two), (4, four)] {
         let package = Bench::new(count).package();
         let expected: Vec<_> = copper.into_iter().chain(others()).collect();
-        let lists = ["PTH.drl", "NPTH.drl", "positions.csv", "bom.csv"].map(str::to_owned);
+        let lists = ["PTH.drl", "NPTH.drl", "job.gbrjob", "positions.csv", "bom.csv"].map(str::to_owned);
         let names = expected.iter().map(|(name, ..)| format!("{name}.gbr")).chain(lists);
         assert_eq!(package.names, names.map(|name| format!("Main-{name}")).collect::<Vec<_>>());
         for (name, function, polarity) in expected {

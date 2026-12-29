@@ -29,7 +29,7 @@ pub fn file(board: &BoardState, circuit: Option<&CircuitState>) -> File {
         let further = fields.iter().map(|field| part.fields.and_then(|own| own.get(*field)).map_or("", String::as_str));
         csv::row(&own.into_iter().chain(further).map(csv::text).collect::<Vec<_>>())
     });
-    File { name: "bom.csv".to_owned(), content: [csv::row(&head)].into_iter().chain(rows).collect() }
+    File { name: "bom.csv".to_owned(), content: [csv::row(&head)].into_iter().chain(rows).collect(), shows: None }
 }
 
 /// Only those that are fitted and belong in the bill.

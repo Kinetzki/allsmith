@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    Angle, Area, AreaFill, AreaId, AreaJoin, AreaKind, Board, BoardDrawing, BoardText, CopperLayer, Islands, Layer,
-    LayerDrawing, LayerSet, LayerText, MarkId, NamedClass, NetClass, Ratio, Side, TextPlace, TextStyle,
+    Angle, Area, AreaFill, AreaId, AreaJoin, AreaKind, Board, BoardDrawing, BoardText, CopperLayer, CopperThickness,
+    Islands, Layer, LayerDrawing, LayerSet, LayerText, MarkId, NamedClass, NetClass, Ratio, Side, TextPlace, TextStyle,
     testing::{Sample, every_board_item, every_circuit_item, track, via},
 };
 use allsmith_electronics_state::BoardState;
@@ -50,6 +50,7 @@ pub fn turned(copper_layers: u8) -> Arc<BoardState> {
     }
     let mut board = sample.board();
     board.copper_layers = copper_layers;
+    board.copper_thickness = CopperThickness { outer: length(0.07), inner: length(0.035) };
     for (index, placement) in board.placements.iter_mut().enumerate() {
         let placement = Arc::make_mut(placement);
         placement.angle = Angle::try_from(angles[index / 2]).unwrap();
@@ -147,5 +148,6 @@ pub fn own_rules() -> Arc<BoardState> {
     board.openings.paste_ratio = Ratio::try_from(-0.1).unwrap();
     board.openings.covers_vias = [true, false];
     board.thickness = length(0.8);
+    board.copper_thickness.outer = length(0.105);
     settled(&sample, board)
 }

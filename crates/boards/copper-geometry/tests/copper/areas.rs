@@ -6,7 +6,7 @@ use allsmith_copper_geometry::{
     Copper, Piece, RegionMap,
     testing::{NET, Scene, mm, points, rectangle, round, surface_pad},
 };
-use allsmith_electronics_model::{AreaId, CopperLayer, Point, Region, Side};
+use allsmith_electronics_model::{AreaId, Bounds, CopperLayer, Point, Region, Side};
 use allsmith_electronics_state::{BoardItem, FilledArea};
 
 /// Clockwise corners become a hole, as in a real one.
@@ -134,4 +134,20 @@ fn a_map_finds_regions_as_quickly_as_it_finds_nothing() {
     }
     let empty = RegionMap::new(&[]);
     assert_eq!((empty.at(Point::ORIGIN), empty.touched_by(&[Point::ORIGIN], 1_000)), (None, vec![]));
+}
+
+#[test]
+fn a_map_finds_the_edges_within_some_bounds() {
+    let columns = (0..100).map(f64::from).map(|n| region(&rectangle([n, 0.0], [n + 0.9, 50.0]), &[]));
+    let map = RegionMap::new(&columns.collect::<Vec<_>>());
+    let within = |from: Point, to: Point| {
+        let edges = map.edges_within(Bounds { min: from, max: to }).map(|[a, b]| (a.min(b), a.max(b)));
+        edges.collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>()
+    };
+    let upright = |x: f64| (mm(x, 0.0), mm(x, 50.0));
+    assert_eq!(within(mm(7.8, 20.0), mm(8.1, 20.1)), [upright(7.9), upright(8.0)]);
+    assert_eq!(within(mm(7.9, 20.0), mm(7.95, 20.1)), [upright(7.9)], "one that only touches them");
+    assert_eq!(within(mm(7.2, 20.0), mm(7.8, 20.1)), [], "in the middle of one");
+    assert_eq!(within(mm(7.2, -5.0), mm(7.8, 0.1)), [(mm(7.0, 0.0), mm(7.9, 0.0))]);
+    assert_eq!(RegionMap::new(&[]).edges_within(Bounds { min: mm(0.0, 0.0), max: mm(1.0, 1.0) }).count(), 0);
 }

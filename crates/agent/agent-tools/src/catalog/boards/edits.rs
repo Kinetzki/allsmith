@@ -186,7 +186,11 @@ fn refused_by_model(index: usize, refused: DocError) -> ToolError {
     match refused {
         // The path leads through the edit of the model. Only its last part is a word that the agent has used.
         DocError::InvalidArgs { field, reason } => {
-            let field = field.rsplit('.').next().unwrap_or_default();
+            let field = match field.rsplit('.').next().unwrap_or_default() {
+                "outer" => "outer_copper",
+                "inner" => "inner_copper",
+                field => field,
+            };
             SessionError::from(DocError::InvalidArgs { field: format!("edits[{index}].{field}"), reason }).into()
         }
         refused => in_edit(index, SessionError::from(refused).into()),

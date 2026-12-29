@@ -4,8 +4,10 @@ use std::{
     time::Duration,
 };
 
+use allsmith_board_checker::TooFine;
 use allsmith_copper_filler::{Ground, fill};
 use allsmith_copper_geometry::Copper;
+use allsmith_electronics_model::{CopperLayer, Length};
 use allsmith_electronics_state::{BoardProblem, BoardState};
 
 use crate::{
@@ -64,6 +66,11 @@ impl BoardVersion {
     /// With whatever areas.
     pub fn copper(&self) -> Copper {
         self.kept_copper().unwrap_or_else(|| Copper::new(&self.fresh.board, &self.fresh.footprints))
+    }
+
+    /// What a manufacturer cannot make who needs at least this width for tracks and gaps on each layer.
+    pub fn finer_than(&self, least: &dyn Fn(CopperLayer) -> Length) -> TooFine {
+        allsmith_board_checker::finer_than(self.state(), &self.copper(), least)
     }
 
     pub(crate) fn forget_copper(&self) {

@@ -27,6 +27,8 @@ pub const MAX_CORNERS: usize = 100_000;
 pub const MAX_CROSSINGS: usize = 1_000;
 pub const MAX_FIELDS: usize = 200;
 pub const MAX_CLASSES: usize = 1_000;
+/// Nobody makes boards with thicker copper, and 35 typed for 35 µm is far above it (A539).
+pub const MAX_COPPER_THICKNESS: Length = Length::from_um(1_000);
 /// Of a distance or width that a rule or a copper area asks for. Working out areas takes longer the larger they are.
 pub const MAX_RULE: Length = Length::from_um(100_000);
 /// That a rule can ask for, as in KiCad.

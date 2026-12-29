@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    AcceptedProblem, Angle, AreaJoin, CopperLayer, Forbidden, Frame, LayerDrawing, LayerSet, LayerText, Length,
-    NetName, Openings, Point, Presence, Rules, Shape, Side, TextPlace, circuit::yes,
+    AcceptedProblem, Angle, AreaJoin, CopperLayer, CopperThickness, Forbidden, Frame, LayerDrawing, LayerSet,
+    LayerText, Length, NetName, Openings, Point, Presence, Rules, Shape, Side, TextPlace, circuit::yes,
 };
 
 /// What a circuit becomes in copper. The components and their nets come from the circuit; the board adds places.
@@ -28,6 +28,10 @@ pub struct Board {
     pub thickness: Length,
     #[serde(default = "usual_layers")]
     pub copper_layers: u8,
+    /// The usual one stays out of the file, so that boards from before it do not change (A539).
+    #[serde(default, skip_serializing_if = "CopperThickness::is_usual")]
+    #[ts(optional, as = "Option<CopperThickness>")]
+    pub copper_thickness: CopperThickness,
     #[serde(default)]
     pub rules: Rules,
     #[serde(default)]
@@ -67,6 +71,7 @@ impl Board {
             outline: BoardOutline::None,
             thickness: usual_thickness(),
             copper_layers: usual_layers(),
+            copper_thickness: CopperThickness::USUAL,
             rules: Rules::default(),
             openings: Openings::default(),
             placements: Vec::new(),

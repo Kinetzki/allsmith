@@ -7,6 +7,7 @@ mod board_edits;
 mod boards_in_assemblies;
 mod catalog;
 mod circuit_edits;
+mod copper_thickness;
 mod documents;
 mod drawings;
 mod electronic_parts;

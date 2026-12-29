@@ -65,7 +65,7 @@ function Asked({ question }: { question: Question }) {
     case "board_problems":
       return <BoardProblemsDialog question={question} />;
     case "files_for_jlcpcb":
-      return <JlcpcbDialog path={question.path} withoutNumber={question.without_number} />;
+      return <JlcpcbDialog question={question} />;
     case "settings":
       return settings && <SettingsDialog settings={settings} onSettings={onSettings} onClose={closeQuestion} />;
   }

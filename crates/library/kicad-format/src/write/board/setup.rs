@@ -1,7 +1,8 @@
 //! What holds for the whole board, as far as its file says it. The rest stands in the settings of the project.
 
-use allsmith_electronics_model::{Length, Openings, Point, Ratio};
+use allsmith_electronics_model::{Board, Length, Openings, Point, Ratio};
 
+use super::stackup;
 use crate::write::list::Lists;
 
 /// How KiCad makes files for factories. These are its own choices for a new board, except that places are counted from
@@ -47,9 +48,10 @@ pub fn write_general(lists: &mut Lists, thickness: Length) {
     });
 }
 
-pub fn write(lists: &mut Lists, openings: &Openings) {
-    let Openings { mask_margin, paste_margin, paste_ratio, covers_vias } = *openings;
+pub fn write(lists: &mut Lists, board: &Board) {
+    let Openings { mask_margin, paste_margin, paste_ratio, covers_vias } = board.openings;
     lists.list("setup", |lists| {
+        stackup::write(lists, board);
         lists.measured("pad_to_mask_clearance", mask_margin);
         if paste_margin != Length::ZERO {
             lists.measured("pad_to_paste_clearance", paste_margin);

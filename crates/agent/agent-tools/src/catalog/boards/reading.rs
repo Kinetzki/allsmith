@@ -77,10 +77,14 @@ fn overview(state: &BoardState) -> Value {
         "circuit": board.circuit,
         "thickness": board.thickness,
         "copper_layers": board.copper_layers,
+        "outer_copper": board.copper_thickness.outer,
         "rules": rules(&board.rules),
         "openings": board.openings,
         "open_connections": state.open_connections.len(),
     });
+    if board.copper_layers > 2 {
+        shown["inner_copper"] = json!(board.copper_thickness.inner);
+    }
     match &state.outline {
         Outline::Missing { reason } => shown["no_outline"] = json!(reason),
         Outline::Closed { edge, .. } => {

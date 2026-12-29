@@ -1,4 +1,5 @@
 import type { Board, BoardEdit, LooseFootprint, Project } from "../shared/contract";
+import { USUAL_COPPER } from "../shared/model/copper";
 import { checkArea, checkOpenings, checkOutline, checkRules, checkSize } from "./boardChecks";
 import { withAll, without } from "./lists";
 import { decide } from "./problems";
@@ -78,15 +79,19 @@ function invalid(path: string, reason: string) {
   return refusal("INVALID_ARGS", `invalid value for ${field}: ${reason}`, { field });
 }
 
-function setLayers(board: Board, { copper_layers, thickness }: Of<"set_layers">): void {
+function setLayers(board: Board, { copper_layers, thickness, copper_thickness }: Of<"set_layers">): void {
+  const { outer, inner } = copper_thickness;
   checkSize("thickness", thickness, 1000, invalid);
+  checkSize("copper_thickness.outer", outer, 1, invalid);
+  checkSize("copper_thickness.inner", inner, 1, invalid);
   const isGone = (layer: string) => Number(/^In(\d+)\.Cu$/.exec(layer)?.[1] ?? 0) > copper_layers - 2;
   const tracks = board.tracks.filter(({ layer }) => isGone(layer)).length;
   const vias = board.vias.filter(({ from, to }) => isGone(from) || isGone(to)).length;
   if (tracks + vias > 0) {
     throw invalid("copper_layers", `${tracks} track pieces and ${vias} vias need a layer that would vanish`);
   }
-  Object.assign(board, { copper_layers, thickness });
+  Object.assign(board, { copper_layers, thickness, copper_thickness });
+  if (outer === USUAL_COPPER.outer && inner === USUAL_COPPER.inner) delete board.copper_thickness;
 }
 
 function place(project: Project, board: Board, { placement }: Of<"place">): void {
