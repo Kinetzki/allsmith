@@ -342,5 +342,6 @@ pub(crate) mod bridge {
         fn project(items: &[Placed], view: &Frame, more: MoreLines, tolerance: f64) -> Result<ViewData>;
         fn project_meshed(items: &[Placed], view: &Frame, more: MoreLines) -> Result<ViewStretches>;
         fn outline(shape: &Shape, face: u32, view: &Frame, tolerance: f64) -> Result<Vec<Line2>>;
+        fn points_along(shape: &Shape, edge: u32, tolerance: f64) -> Result<Vec<f64>>;
     }
 }

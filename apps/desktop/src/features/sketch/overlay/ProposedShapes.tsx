@@ -17,7 +17,7 @@ export function ProposedShapes({ open: { sketch, figure }, view, preview: { enti
     <g pointerEvents="none">
       {shapes.map((shape) => {
         const className = shape.type !== "point" && shape.construction ? "sk-proposed sk-helping" : "sk-proposed";
-        if (shape.type !== "point") return <path key={shape.id} className={className} d={path(outlineOf(shape), view)} />;
+        if (shape.type !== "point") return <path key={shape.id} className={className} d={path(outlineOf(shape, view.perPixel), view)} />;
         const at = figure.byId.has(shape.id) ? undefined : view.toScreen(shape.at);
         return at && <circle key={shape.id} className={className} cx={at[0]} cy={at[1]} r={3} />;
       })}

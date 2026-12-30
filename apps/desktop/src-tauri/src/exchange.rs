@@ -9,8 +9,9 @@ use std::{
 use allsmith_doc_model::{ExportItem, FootprintId, PartId, Project};
 use allsmith_electronics_model::Axis;
 use allsmith_session::{
-    Actor, ChangeOutcome, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, ImportedParts, OpenedKicad,
-    PlacedShape, Session, SessionError, ShapeRequest, ShapeTurn,
+    Actor, ChangeOutcome, CuttingFile, CuttingRequest, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported,
+    FlatShape, ImportedParts, OpenedKicad, PlacedShape, PrintingFile, PrintingRequest, Session, SessionError,
+    ShapeRequest, ShapeTurn,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
@@ -158,6 +159,74 @@ pub async fn exchange_export<R: Runtime>(
             Some(path) => export_as_user(&session, target, format, path, despite_problems).map(Some),
             None => Ok(None),
         }
+    })
+    .await
+}
+
+/// Writes a flat shape for a laser cutter into the file that `pick` returns for this name. Returns nothing when there is
+/// none.
+pub fn cut_as_user(
+    session: &Session,
+    shape: FlatShape,
+    pick: impl FnOnce(&str) -> Result<Option<PathBuf>, SessionError>,
+) -> Result<Option<CuttingFile>, SessionError> {
+    // The user does not pick a file in vain.
+    session.view().check_cutting(&shape)?;
+    let name = name_of_shape(&session.snapshot().project, &shape).ok_or_else(no_longer_there)?;
+    let Some(path) = pick(&name)? else { return Ok(None) };
+    session.write_cutting(&CuttingRequest { actor: Actor::User, shape, path, overwrite: true }).map(Some)
+}
+
+fn name_of_shape(project: &Project, shape: &FlatShape) -> Option<String> {
+    match shape {
+        FlatShape::Face { part, .. } => Some(project.part(*part)?.name.clone()),
+        FlatShape::Sketch { part, sketch } => {
+            let part = project.part(*part)?;
+            let step = part.features.iter().find(|step| step.id == *sketch)?;
+            Some(format!("{} {}", part.name, step.name))
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn exchange_export_cutting<R: Runtime>(
+    app: AppHandle<R>,
+    desktop: State<'_, Arc<Desktop>>,
+    shape: FlatShape,
+) -> Result<Option<CuttingFile>, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || {
+        cut_as_user(&session, shape, |name| dialogs::pick_export(&app, name, ExportFormat::Cutting))
+    })
+    .await
+}
+
+/// The same for parts that a 3D printer makes, all of them in one file.
+pub fn print_as_user(
+    session: &Session,
+    parts: Vec<PartId>,
+    pick: impl FnOnce(&str) -> Result<Option<PathBuf>, SessionError>,
+) -> Result<Option<PrintingFile>, SessionError> {
+    session.view().check_printing(&parts)?;
+    let snapshot = session.snapshot();
+    let project = &snapshot.project;
+    let name = match &parts[..] {
+        [only] => &project.part(*only).ok_or_else(no_longer_there)?.name,
+        _ => &project.name,
+    };
+    let Some(path) = pick(name)? else { return Ok(None) };
+    session.write_printing(&PrintingRequest { actor: Actor::User, parts, path, overwrite: true }).map(Some)
+}
+
+#[tauri::command]
+pub async fn exchange_export_printing<R: Runtime>(
+    app: AppHandle<R>,
+    desktop: State<'_, Arc<Desktop>>,
+    parts: Vec<PartId>,
+) -> Result<Option<PrintingFile>, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || {
+        print_as_user(&session, parts, |name| dialogs::pick_export(&app, name, ExportFormat::ThreeMf))
     })
     .await
 }

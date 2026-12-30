@@ -13,7 +13,7 @@ use glam::DVec3;
 
 use crate::{
     datum,
-    error::{Attempt, Result},
+    error::{Attempt, Result, positive},
     placement::in_plane,
     state::PartState,
 };
@@ -34,6 +34,19 @@ pub fn outline(state: &PartState, plane: &PlaneRef, shapes: &[ShapeRef]) -> Resu
         }
     }
     Ok(rings)
+}
+
+/// What surrounds a flat face, in its own plane.
+pub fn borders(state: &PartState, face: &ShapeRef, within: f64) -> Result<Vec<Vec<OutlineCurve>>> {
+    positive("the distance from the edges", within)?;
+    let frame = datum::flat_face(state, face, "only a flat face can be cut out")?;
+    let mut paper = Paper { state, frame, edges: BTreeMap::new() };
+    let (body, rings) = paper.around(face)?;
+    let border = |ring: Vec<Step>| {
+        let curves = ring.iter().map(|step| paper.curves(body, step, within)).collect::<Result<Vec<_>>>()?;
+        Ok(curves.concat())
+    };
+    rings.into_iter().map(border).collect()
 }
 
 struct Paper<'a> {
@@ -57,14 +70,20 @@ impl Paper<'_> {
     }
 
     fn face(&mut self, reference: &ShapeRef) -> Result<Vec<Vec<OutlinedEdge>>> {
-        let found = self.state.find(reference)?;
+        let (body, rings) = self.around(reference)?;
+        let drawn = |ring: Vec<Step>| ring.iter().map(|step| self.drawn(body, step.edge)).collect();
+        rings.into_iter().map(drawn).collect()
+    }
+
+    /// The body of a face, and the edges that bound the face, ring by ring.
+    fn around(&mut self, face: &ShapeRef) -> Result<(usize, Vec<Vec<Step>>)> {
+        let found = self.state.find(face)?;
         let edges = self.edges_of(found.body)?;
         // An edge that has the face on both sides does not bound it.
         let bounds = |edge: &EdgeData| edge.sides.len() > 1 && edge.sides.contains(&(found.shape as u32));
         let around = edges.iter().enumerate().filter(|(_, edge)| bounds(edge));
-        let rings = rings(around.map(|(index, edge)| (index, [edge.start, edge.end].map(DVec3::from_array))).collect());
-        let drawn = |ring: Vec<usize>| ring.into_iter().map(|edge| self.drawn(found.body, edge)).collect();
-        rings.into_iter().map(drawn).collect()
+        let ends = |edge: &EdgeData| [edge.start, edge.end].map(DVec3::from_array);
+        Ok((found.body, rings(around.map(|(index, edge)| (index, ends(edge))).collect())))
     }
 
     fn edges_of(&mut self, body: usize) -> Result<&[EdgeData]> {
@@ -83,11 +102,44 @@ impl Paper<'_> {
         let names = &self.state.bodies[body].solid.names;
         Ok(OutlinedEdge { edge, curve: curve(&self.frame, &self.edges[&body][index], names) })
     }
+
+    /// An edge as curves that lead on from the step before it. None if it is too short to be drawn.
+    fn curves(&self, body: usize, step: &Step, within: f64) -> Result<Vec<OutlineCurve>> {
+        let solid = &self.state.bodies[body].solid;
+        let edge = &self.edges[&body][step.edge];
+        match curve(&self.frame, edge, &solid.names) {
+            Ok(curve) => return Ok(vec![curve]),
+            Err(NotDrawn::Point) => return Ok(Vec::new()),
+            Err(_) => {}
+        }
+        let mut points = solid.shape.points_along(step.edge, within).attempt("an edge could not be followed")?;
+        let from_start = |point: Option<&Point3>| {
+            point.map_or(0.0, |point| DVec3::from_array(*point).distance(DVec3::from_array(edge.start)))
+        };
+        let runs_backwards = from_start(points.last()) < from_start(points.first());
+        if runs_backwards != step.is_backwards {
+            points.reverse();
+        }
+        let ends: Vec<_> = points.into_iter().map(|point| end(&self.frame, point)).collect();
+        Ok(ends.windows(2).map(|pair| OutlineCurve::Line { start: pair[0], end: pair[1] }).collect())
+    }
+}
+
+/// An edge on the way around a face.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Step {
+    edge: usize,
+    /// Whether the way leads from the end of the edge to its start.
+    is_backwards: bool,
+}
+
+/// A place on the plane, for one in space.
+fn end(frame: &Frame, in_space: Point3) -> OutlineEnd {
+    OutlineEnd { at: in_plane(frame, in_space).map(rounded), in_space }
 }
 
 fn curve(frame: &Frame, edge: &EdgeData, names: &[String]) -> std::result::Result<OutlineCurve, NotDrawn> {
-    let at = |point: Point3| in_plane(frame, point).map(rounded);
-    let end = |in_space: Point3| OutlineEnd { at: at(in_space), in_space };
+    let end = |in_space| end(frame, in_space);
     match edge.curve {
         CurveType::Line => {
             // The bridge goes by the axes of the part, which changes when a line turns past one of them. The faces
@@ -105,7 +157,7 @@ fn curve(frame: &Frame, edge: &EdgeData, names: &[String]) -> std::result::Resul
             if axis.cross(normal).length() > PARALLEL {
                 return Err(NotDrawn::Tilted);
             }
-            let center = at(edge.origin);
+            let center = end(edge.origin).at;
             let is_closed = DVec3::from_array(edge.start).distance(DVec3::from_array(edge.end)) < SAME_POINT;
             if is_closed && edge.length > PI * edge.radius {
                 return Ok(OutlineCurve::Circle { center, radius: rounded(edge.radius) });
@@ -125,11 +177,11 @@ fn rounded(value: f64) -> f64 {
 }
 
 /// Sorts edges, each with its two ends, into closed rings in which one follows the other.
-fn rings(mut left: Vec<(usize, [DVec3; 2])>) -> Vec<Vec<usize>> {
+fn rings(mut left: Vec<(usize, [DVec3; 2])>) -> Vec<Vec<Step>> {
     let mut rings = Vec::new();
     while !left.is_empty() {
         let (first, [start, mut at]) = left.remove(0);
-        let mut ring = vec![first];
+        let mut ring = vec![Step { edge: first, is_backwards: false }];
         // Where edges meet depends on how exactly the part was made, so the nearest end counts and no tolerance.
         let gap = |ends: &[DVec3; 2], at: DVec3| ends[0].distance(at).min(ends[1].distance(at));
         while let Some((next, away)) = left
@@ -139,9 +191,10 @@ fn rings(mut left: Vec<(usize, [DVec3; 2])>) -> Vec<Vec<usize>> {
             .min_by(|(_, a), (_, b)| a.total_cmp(b))
             .filter(|(_, away)| *away < at.distance(start))
         {
-            let (index, [one, other]) = left.remove(next);
-            at = if one.distance(at) <= away { other } else { one };
-            ring.push(index);
+            let (edge, [one, other]) = left.remove(next);
+            let is_backwards = one.distance(at) > away;
+            at = if is_backwards { one } else { other };
+            ring.push(Step { edge, is_backwards });
         }
         rings.push(ring);
     }
@@ -157,7 +210,8 @@ mod tests {
     }
 
     fn sorted<const N: usize>(edges: [[DVec3; 2]; N]) -> Vec<Vec<usize>> {
-        rings(edges.into_iter().enumerate().collect())
+        let rings = rings(edges.into_iter().enumerate().collect());
+        rings.into_iter().map(|ring| ring.into_iter().map(|step| step.edge).collect()).collect()
     }
 
     #[test]
@@ -166,6 +220,8 @@ mod tests {
         let (right, left) = ([at(9.0, 0.0), at(9.0, 9.0)], [at(0.0, 0.0), at(0.0, 9.0)]);
         let hole = [at(5.0, 5.0), at(5.0, 5.0)];
         assert_eq!(sorted([bottom, hole, top, right, left]), [vec![0, 3, 2, 4], vec![1]]);
+        let around = rings([bottom, top, right, left].into_iter().enumerate().collect());
+        assert_eq!(around[0].iter().map(|step| step.is_backwards).collect::<Vec<_>>(), [false, false, true, true]);
     }
 
     /// As where two pockets meet in one point.

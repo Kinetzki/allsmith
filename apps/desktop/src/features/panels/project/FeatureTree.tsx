@@ -13,6 +13,8 @@ import { useEdits } from "./useEdits";
 interface FeatureTreeProps {
   part: Part;
   state: PartState | undefined;
+  /** Writes a sketch for a laser cutter. */
+  onExport(sketch: FeatureId): void;
 }
 
 function open({ id, kind }: Feature): void {
@@ -21,7 +23,7 @@ function open({ id, kind }: Feature): void {
 }
 
 /** The part's steps in build order, with what went wrong beside each. */
-export function FeatureTree({ part, state }: FeatureTreeProps) {
+export function FeatureTree({ part, state, onExport }: FeatureTreeProps) {
   const selected = useSelection((selection) => selection.feature);
   const { failure, edit } = useEdits();
   const hiding = useHiding(part.id);
@@ -54,7 +56,7 @@ export function FeatureTree({ part, state }: FeatureTreeProps) {
               onRename={(next) => edit({ type: "rename_feature", part: part.id, feature: id, name: next })}
               onDelete={() => edit({ type: "delete_feature", part: part.id, feature: id })}
               actions={[{ icon: "settings", label: "Edit", run: () => open(feature) }]}
-              more={entriesFor(part, feature, index, edit)}
+              more={[...entriesFor(part, feature, index, edit), ...(kind.type === "sketch" ? exportOf(id, onExport) : [])]}
               mark={hasBodies && <Eye name={name} bodies={bodiesOfStep(id)} hiding={hiding} />}
             />
           );
@@ -85,6 +87,11 @@ function entriesFor(
     { type: "item", label: "Move down", disabled: !below, run: () => move(afterNext?.id ?? null) },
   ];
 }
+
+const exportOf = (sketch: FeatureId, onExport: FeatureTreeProps["onExport"]): MenuEntry[] => [
+  { type: "separator" },
+  { type: "item", label: "Export cutting file…", run: () => onExport(sketch) },
+];
 
 function statusIcon(status: FeatureStatus | undefined): IconName | undefined {
   if (status?.type === "failed") return "error";

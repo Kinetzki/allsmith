@@ -446,10 +446,16 @@ pub enum ExportFormat {
     Kicad,
     /// The numbers of a simulation. Those who have simulated know them, so they write it with `write_table`.
     Csv,
+    /// A flat face of a part or a sketch at its true size, as DXF for a laser cutter.
+    Cutting,
+    /// Parts for a 3D printer, each of them with its name.
+    #[serde(rename = "3mf")]
+    ThreeMf,
 }
 
 /// STEP and STL take a model, PDF a drawing or a circuit, DXF a drawing, fabrication files and those for JLCPCB a board. A
-/// project of KiCad gets the circuit and its board, whichever of them is named. None of them has a table.
+/// project of KiCad gets the circuit and its board, whichever of them is named. None of them has a table. Cutting files
+/// and 3MF have requests of their own.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", content = "id", rename_all = "snake_case")]
 #[ts(export)]

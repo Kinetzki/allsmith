@@ -111,6 +111,10 @@ circle.sk-proposed {
   padding: var(--gap-2) var(--gap-3);
 }
 
+.sk-file {
+  width: 240px;
+}
+
 .sk-dimension {
   color: var(--canvas-muted);
   outline: none;
@@ -251,7 +255,7 @@ circle.sk-proposed {
 
 .sk-tools {
   display: grid;
-  grid-template-columns: repeat(4, auto);
+  grid-template-columns: repeat(5, auto);
 }
 
 .sk-constraints {

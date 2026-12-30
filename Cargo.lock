@@ -403,6 +403,7 @@ name = "allsmith-drawing-exporter"
 version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
+ "allsmith-flat-files",
  "allsmith-flat-scene",
  "allsmith-lettering",
  "allsmith-sheet-model",
@@ -516,6 +517,19 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+]
+
+[[package]]
+name = "allsmith-flat-files"
+version = "0.3.0"
+dependencies = [
+ "allsmith-mesh-data",
+ "flate2",
+ "schemars 1.2.3",
+ "serde",
+ "thiserror 2.0.21",
+ "ts-rs",
+ "zip",
 ]
 
 [[package]]
@@ -895,6 +909,7 @@ dependencies = [
  "allsmith-electronics-model",
  "allsmith-electronics-state",
  "allsmith-fabrication-writer",
+ "allsmith-flat-files",
  "allsmith-flat-scene",
  "allsmith-flat-view",
  "allsmith-kernel-proto",
@@ -909,6 +924,7 @@ dependencies = [
  "allsmith-session",
  "allsmith-shape-placer",
  "allsmith-sheet-model",
+ "allsmith-sketch-outline",
  "allsmith-sketch-tools",
  "allsmith-track-tool",
  "glam",

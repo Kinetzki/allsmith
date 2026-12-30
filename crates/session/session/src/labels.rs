@@ -11,6 +11,7 @@ pub(crate) const ADD_STANDARD_PART: &str = "Add standard part";
 pub(crate) const ARRANGE: &str = "Suggest placement";
 pub(crate) const EDIT_CIRCUIT: &str = "Edit circuit";
 pub(crate) const EXCHANGE_PART: &str = "Exchange part";
+pub(crate) const INSERT_DXF: &str = "Insert DXF file";
 pub(crate) const MOVE_ON_BOARD: &str = "Move on board";
 pub(crate) const REPEAT_INSTANCE: &str = "Repeat instance";
 pub(crate) const TAKE_EDGES: &str = "Take edges";

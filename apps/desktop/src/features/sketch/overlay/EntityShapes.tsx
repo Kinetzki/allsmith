@@ -1,3 +1,5 @@
+import { memo, useMemo } from "react";
+
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { round } from "../model/drafting";
 import type { Figure, SketchShape } from "../model/figure";
@@ -13,8 +15,13 @@ interface EntityShapesProps {
   hovered: string | undefined;
 }
 
-/** Blue while it can still move, dark once fully constrained, and purple where it follows the body. */
-export function EntityShapes({ figure, view, selected, conflicting, going, hovered }: EntityShapesProps) {
+/**
+ * Blue while it can still move, dark once fully constrained, and purple where it follows the body. Drawings of other
+ * programs have thousands of curves, so they are not worked out again whenever the pointer moves.
+ */
+export const EntityShapes = memo(function EntityShapes(props: EntityShapesProps) {
+  const { figure, view, selected, conflicting, going, hovered } = props;
+  const { curves, points } = useMemo(() => placed(figure, view), [figure, view]);
   const classFor = (shape: SketchShape) =>
     [
       "sk-entity",
@@ -28,24 +35,33 @@ export function EntityShapes({ figure, view, selected, conflicting, going, hover
     ]
       .filter(Boolean)
       .join(" ");
-  const curves = figure.shapes.filter((shape) => shape.type !== "point");
-  const points = figure.shapes.filter((shape) => shape.type === "point");
   return (
     <>
-      {curves.map((shape) => (
-        <path key={shape.id} className={classFor(shape)} data-entity={shape.id} d={path(outlineOf(shape), view)} />
+      {curves.map(({ shape, d }) => (
+        <path key={shape.id} className={classFor(shape)} data-entity={shape.id} d={d} />
       ))}
-      {points.map((shape) => {
-        const at = view.toScreen(shape.at);
-        return at && <circle key={shape.id} className={classFor(shape)} data-entity={shape.id} cx={at[0]} cy={at[1]} r={3} />;
-      })}
+      {points.map(({ shape, at: [x, y] }) => (
+        <circle key={shape.id} className={classFor(shape)} data-entity={shape.id} cx={x} cy={y} r={3} />
+      ))}
     </>
   );
+});
+
+function placed({ shapes }: Figure, view: SketchView) {
+  const curves: { shape: SketchShape; d: string }[] = [];
+  const points: { shape: SketchShape; at: Vec2 }[] = [];
+  for (const shape of shapes) {
+    const at = shape.type === "point" ? view.toScreen(shape.at) : undefined;
+    if (shape.type !== "point") curves.push({ shape, d: path(outlineOf(shape, view.perPixel), view) });
+    else if (at) points.push({ shape, at });
+  }
+  return { curves, points };
 }
 
-export function outlineOf(shape: SketchShape): Vec2[] {
+export function outlineOf(shape: SketchShape, perPixel: number): Vec2[] {
   if (shape.type === "point") return [];
-  return shape.type === "line" ? [shape.from, shape.to] : round(shape.middle, shape.radius, shape.startAngle, shape.sweep);
+  if (shape.type === "line") return [shape.from, shape.to];
+  return round(shape.middle, shape.radius, shape.startAngle, shape.sweep, perPixel);
 }
 
 export function path(points: Vec2[], view: SketchView): string {

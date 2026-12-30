@@ -8,10 +8,15 @@ use crate::{changes::to_json, tool::Outcome};
 /// Ids are the worst case with less than two bytes to a token, and a reply may have 25,000 of those.
 const MAX_BYTES: usize = 40_000;
 
+/// How much still fits into the reply.
+pub fn room(reply: &Value) -> usize {
+    MAX_BYTES.saturating_sub(reply.to_string().len())
+}
+
 /// Adds the items from `start` on that fit to the reply, and where the next call has to go on.
 pub fn add(reply: &mut Value, name: &str, items: Vec<Value>, start: usize) {
     let total = items.len();
-    let mut room = MAX_BYTES.saturating_sub(reply.to_string().len());
+    let mut room = room(reply);
     let (mut shown, mut next) = (Vec::new(), None);
     for (index, item) in items.into_iter().enumerate().skip(start) {
         let size = item.to_string().len();
@@ -62,6 +67,13 @@ pub fn first_if_any(items: &[impl Serialize]) -> Outcome {
     if items.is_empty() { Ok(json!([])) } else { first_of(items) }
 }
 
+/// The same for a list that is short as a rule, which is then shown as it is.
+pub fn whole_or_first_of(items: &[impl Serialize]) -> Outcome {
+    let mut shown = first_of(items)?;
+    let is_whole = shown["first"].as_array().is_some_and(|first| first.len() == items.len());
+    Ok(if is_whole { shown["first"].take() } else { shown })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,6 +109,8 @@ mod tests {
         assert_eq!((&shown["total"], &first[0]), (&json!(5_000), &json!("item 0")));
         assert!((100..5_000).contains(&first.len()) && shown.to_string().len() < 15_000, "{}", first.len());
         assert_eq!(first_of(&items[..2]).unwrap(), json!({ "total": 2, "first": ["item 0", "item 1"] }));
+        assert_eq!(whole_or_first_of(&items).unwrap(), shown);
+        assert_eq!(whole_or_first_of(&items[..2]).unwrap(), json!(["item 0", "item 1"]));
     }
 
     #[test]

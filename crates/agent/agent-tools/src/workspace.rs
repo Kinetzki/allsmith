@@ -8,9 +8,9 @@ use allsmith_doc_model::{
 use allsmith_electronics_state::BoardState;
 use allsmith_session::{
     Actor, ArrangeRequest, Arranged, BoardTool, BoardToolRequest, BoardWork, CaseChoices, CaseRequest, ChangeOutcome,
-    ChangeRequest, CircuitStep, DraftRequest, ExchangeRequest, Exchanged, MadeCase, MadePart, ProjectView,
-    RepeatRequest, Repeated, Repetition, Session, SessionError, SketchTool, SketchToolRequest, Sketched, StandardKind,
-    StandardPartRequest, TakeEdgesRequest, TakenEdges, Transaction,
+    ChangeRequest, CircuitStep, DraftRequest, DxfInsertion, ExchangeRequest, Exchanged, InsertDxfRequest, InsertedDxf,
+    MadeCase, MadePart, ProjectView, RepeatRequest, Repeated, Repetition, Session, SessionError, SketchTool,
+    SketchToolRequest, Sketched, StandardKind, StandardPartRequest, TakeEdgesRequest, TakenEdges, Transaction,
 };
 
 pub trait Workspace {
@@ -51,6 +51,13 @@ pub trait Workspace {
         shapes: &[ShapeRef],
         construction: bool,
     ) -> Result<TakenEdges, SessionError>;
+    fn insert_dxf(
+        &mut self,
+        base_revision: u64,
+        part: PartId,
+        sketch: FeatureId,
+        insertion: &DxfInsertion,
+    ) -> Result<InsertedDxf, SessionError>;
     fn exchange_part(
         &mut self,
         base_revision: u64,
@@ -148,6 +155,17 @@ impl Workspace for Live<'_> {
     ) -> Result<TakenEdges, SessionError> {
         let (base_revision, shapes) = (Some(base_revision), shapes.to_vec());
         self.0.take_edges(TakeEdgesRequest { actor: Actor::Agent, base_revision, part, sketch, shapes, construction })
+    }
+
+    fn insert_dxf(
+        &mut self,
+        base_revision: u64,
+        part: PartId,
+        sketch: FeatureId,
+        insertion: &DxfInsertion,
+    ) -> Result<InsertedDxf, SessionError> {
+        let (base_revision, insertion) = (Some(base_revision), insertion.clone());
+        self.0.insert_dxf(InsertDxfRequest { actor: Actor::Agent, base_revision, part, sketch, insertion })
     }
 
     fn exchange_part(
@@ -248,6 +266,16 @@ impl Workspace for Transaction<'_> {
         construction: bool,
     ) -> Result<TakenEdges, SessionError> {
         Transaction::take_edges(self, part, sketch, shapes, construction)
+    }
+
+    fn insert_dxf(
+        &mut self,
+        _base_revision: u64,
+        part: PartId,
+        sketch: FeatureId,
+        insertion: &DxfInsertion,
+    ) -> Result<InsertedDxf, SessionError> {
+        Transaction::insert_dxf(self, part, sketch, insertion)
     }
 
     fn exchange_part(

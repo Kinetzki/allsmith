@@ -2,21 +2,23 @@ import type { Part, PartState } from "../../shared/contract";
 import { useSession } from "../../shared/state/session";
 import { Checkbox } from "../../shared/ui";
 import { namesInWords } from "../../shared/units/count";
-import { writeStlFiles } from "../exchange";
+import { writePrintingFile, writeStlFiles } from "../exchange";
+import type { Question } from "../shell";
 import { ExportListDialog } from "./ExportListDialog";
 
-export function StlPartsDialog() {
+export function PartsDialog({ question: { format } }: { question: Extract<Question, { type: "parts_to_export" }> }) {
   const snapshot = useSession((state) => state.snapshot);
   const stateOf = ({ id }: Part) => snapshot?.parts[id];
+  const isOneFile = format === "3mf";
   return (
     <ExportListDialog
-      title="Which parts do you want as STL files?"
+      title={isOneFile ? "Which parts do you want in the 3MF file?" : "Which parts do you want as STL files?"}
       type="part"
       items={snapshot?.project.parts ?? []}
       canExport={(part) => hasBody(stateOf(part))}
-      each="file"
+      written={isOneFile ? "in one file" : "one file each"}
       line={(part, tick) => <Checkbox label={<Name part={part} state={stateOf(part)} />} {...tick} />}
-      onExport={writeStlFiles}
+      onExport={isOneFile ? writePrintingFile : writeStlFiles}
     />
   );
 }

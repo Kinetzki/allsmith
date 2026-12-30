@@ -1,0 +1,20 @@
+[package]
+name = "allsmith-flat-files"
+description = "Files for laser cutters and 3D printers, and what other programs have drawn as DXF."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-mesh-data.workspace = true
+# Packs for zip, which has no code of its own for that.
+flate2 = "1.1"
+schemars.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }

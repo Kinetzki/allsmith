@@ -76,7 +76,7 @@ export function turn(draft: Draft, from: Vec2, to: Vec2): Draft {
 }
 
 /** The outline to show while a shape is being drawn. */
-export function outline(tool: DrawingTool, { anchors, turned }: Draft, pointer: Anchor): Vec2[] {
+export function outline(tool: DrawingTool, { anchors, turned }: Draft, pointer: Anchor, perPixel: number): Vec2[] {
   const [first, second] = anchors;
   if (!first) return [];
   switch (tool) {
@@ -89,21 +89,26 @@ export function outline(tool: DrawingTool, { anchors, turned }: Draft, pointer: 
       return [first.at, [right, bottom], pointer.at, [left, top], first.at];
     }
     case "circle":
-      return round(first.at, distance2(first.at, pointer.at), 0, 2 * Math.PI);
+      return round(first.at, distance2(first.at, pointer.at), 0, 2 * Math.PI, perPixel);
     case "arc": {
       if (!second) return [first.at, pointer.at];
       const angle = (at: Vec2) => Math.atan2(at[1] - first.at[1], at[0] - first.at[0]);
       const end = onRadius(first.at, second.at, pointer.at).at;
       const forward = positiveAngle(angle(end) - angle(second.at));
-      return round(first.at, distance2(first.at, second.at), angle(second.at), turned < 0 ? forward - 2 * Math.PI : forward);
+      const sweep = turned < 0 ? forward - 2 * Math.PI : forward;
+      return round(first.at, distance2(first.at, second.at), angle(second.at), sweep, perPixel);
     }
   }
 }
 
-const STEP = Math.PI / 48;
+/** How far the pieces of a round shape are from it at most, in pixels. */
+const WITHIN = 0.1;
+const MOST_PIECES = 720;
 
-export function round([x, y]: Vec2, radius: number, start: number, sweep: number): Vec2[] {
-  const steps = Math.max(2, Math.ceil(Math.abs(sweep) / STEP));
+/** A round shape in as many pieces as it needs for its size on the screen. */
+export function round([x, y]: Vec2, radius: number, start: number, sweep: number, perPixel: number): Vec2[] {
+  const step = 2 * Math.acos(Math.max(0, 1 - (WITHIN * perPixel) / radius));
+  const steps = Math.min(MOST_PIECES, Math.max(2, Math.ceil(Math.abs(sweep) / step)));
   return Array.from({ length: steps + 1 }, (_, index) => {
     const angle = start + (sweep * index) / steps;
     return [x + radius * Math.cos(angle), y + radius * Math.sin(angle)];

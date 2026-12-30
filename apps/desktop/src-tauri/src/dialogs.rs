@@ -45,6 +45,14 @@ pub fn pick_step_file<R: Runtime>(app: &AppHandle<R>, title: &str) -> Result<Opt
     picked.map(local_path).transpose()
 }
 
+pub fn pick_dxf_file<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
+    let picked = over_main_window(app)
+        .set_title("Insert a DXF file into the sketch")
+        .add_filter("DXF", &["dxf"])
+        .blocking_pick_file();
+    picked.map(local_path).transpose()
+}
+
 pub fn pick_kicad_project<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
     let picked = over_main_window(app)
         .set_title("Open a KiCad project")
@@ -104,6 +112,8 @@ fn file_type(format: ExportFormat) -> Option<(&'static str, &'static str)> {
         ExportFormat::Dxf => ("DXF", "dxf"),
         ExportFormat::Fabrication => ("factory files", "zip"),
         ExportFormat::Csv => ("CSV", "csv"),
+        ExportFormat::Cutting => ("cutting file", "dxf"),
+        ExportFormat::ThreeMf => ("3MF", "3mf"),
         ExportFormat::Jlcpcb | ExportFormat::Kicad => return None,
     })
 }

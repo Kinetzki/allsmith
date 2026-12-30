@@ -32,6 +32,16 @@ pub fn outline(sketch: &Sketch) -> Result<Region, SketchError> {
     }
 }
 
+/// Every closed line of the sketch, for a machine that follows them. One that crosses or touches itself or another one
+/// is refused, because what is cut out would not be what is drawn.
+pub fn cut_lines(sketch: &Sketch) -> Result<Vec<Loop>, SketchError> {
+    let loops = loops(sketch)?;
+    match crossing::among(&loops) {
+        Some(at) => Err(SketchError::OutlineCrosses { at }),
+        None => Ok(loops),
+    }
+}
+
 fn loops(sketch: &Sketch) -> Result<Vec<Loop>, SketchError> {
     let chains = chains::connect(curves::of(sketch)?)?;
     if chains.is_empty() {

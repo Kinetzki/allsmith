@@ -120,8 +120,18 @@ impl Session {
         if actor == Actor::Agent {
             check_ending(path, ExportFormat::Csv)?;
         }
+        self.write_file(actor, path, table.as_bytes(), overwrite)
+    }
+
+    pub(crate) fn write_file(
+        &self,
+        actor: Actor,
+        path: &Path,
+        bytes: &[u8],
+        overwrite: bool,
+    ) -> Result<PathBuf, SessionError> {
         self.admission().check(actor)?;
-        self.repository.write_export(path, table.as_bytes(), overwrite, scope(actor)).map_err(while_writing)
+        self.repository.write_export(path, bytes, overwrite, scope(actor)).map_err(while_writing)
     }
 
     /// Adds the file's geometry as a fixed feature of `part`, or of a new part when left out.
@@ -289,22 +299,24 @@ fn contents(view: &ProjectView<'_>, request: &ExportRequest) -> Result<Contents,
         (ExportTarget::Circuit(circuit), ExportFormat::Kicad) => view.model().circuit_for_kicad(circuit, path),
         (ExportTarget::Board(board), ExportFormat::Kicad) => view.model().board_for_kicad(board, path),
         (_, _) => {
-            let message = "models export as step or stl, drawings as pdf or dxf, circuits as pdf or kicad, \
-                           boards as fabrication files, jlcpcb or kicad, and simulations as csv";
+            let message = "models export as step or stl, parts also as 3mf or cutting files, drawings as pdf or dxf, \
+                           circuits as pdf or kicad, boards as fabrication files, jlcpcb or kicad, and simulations \
+                           as csv";
             Err(SessionError::new(ErrorCode::InvalidArgs, message))
         }
     }
 }
 
 /// Agents could otherwise leave files in the project that other programs run or obey.
-fn check_ending(path: &Path, format: ExportFormat) -> Result<(), SessionError> {
+pub(crate) fn check_ending(path: &Path, format: ExportFormat) -> Result<(), SessionError> {
     let endings: &[&str] = match format {
         ExportFormat::Step => &["step", "stp"],
         ExportFormat::Stl => &["stl"],
         ExportFormat::Pdf => &["pdf"],
-        ExportFormat::Dxf => &["dxf"],
+        ExportFormat::Dxf | ExportFormat::Cutting => &["dxf"],
         ExportFormat::Fabrication => &["zip"],
         ExportFormat::Csv => &["csv"],
+        ExportFormat::ThreeMf => &["3mf"],
         // Folders, whose files have the names that others expect.
         ExportFormat::Jlcpcb | ExportFormat::Kicad => return Ok(()),
     };
@@ -342,7 +354,7 @@ fn model_file(view: &ProjectView<'_>, model: ModelRef, format: ExchangeFormat) -
     })
 }
 
-fn switched_off(project: &Project, model: ModelRef) -> Vec<SwitchedOff> {
+pub(crate) fn switched_off(project: &Project, model: ModelRef) -> Vec<SwitchedOff> {
     let is_in_file = |part: &&Part| match model {
         ModelRef::Part(id) => part.id == id,
         ModelRef::Assembly(id) => project

@@ -31,8 +31,8 @@ interface ExportListProps<T extends Exportable> {
   /** All that the project has, also those that cannot be exported. */
   items: T[];
   canExport?(item: T): boolean;
-  /** What is written for each of them, such as "file". */
-  each: string;
+  /** What becomes of the ticked ones, such as "one file each". */
+  written: string;
   line(item: T, tick: Tick): ReactNode;
   /** Goes on with the ticked ones, once the project has kept the choice. */
   onExport(ids: string[]): Promise<void>;
@@ -40,7 +40,7 @@ interface ExportListProps<T extends Exportable> {
 
 /** An agent can go on working while the list is open, so the list follows the project. */
 export function ExportListDialog<T extends Exportable>(props: ExportListProps<T>) {
-  const { title, type, items, canExport = () => true, each, line, onExport } = props;
+  const { title, type, items, canExport = () => true, written, line, onExport } = props;
   const { ticks, tick, goOn, busy, failure } = useTicks();
 
   const offered = items.filter(canExport);
@@ -95,7 +95,7 @@ export function ExportListDialog<T extends Exportable>(props: ExportListProps<T>
           ))}
         </ul>
         <p aria-live="polite">
-          {ticked.length > 0 ? `${ticked.length} of ${items.length} ${type}s, one ${each} each.` : `No ${type} is ticked.`}
+          {ticked.length > 0 ? `${ticked.length} of ${items.length} ${type}s, ${written}.` : `No ${type} is ticked.`}
         </p>
         {failure && <ErrorNote>{failure.message}</ErrorNote>}
       </BesidePreview>

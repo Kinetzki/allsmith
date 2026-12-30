@@ -3,7 +3,7 @@ use std::f64::consts::PI;
 use allsmith_doc_model::EntityId;
 
 use super::{Draw, Drawing, area, entities, round};
-use crate::{Loop, SketchError, outline};
+use crate::{Loop, SketchError, cut_lines, outline};
 
 struct Expected {
     /// In the order of the loop, counter-clockwise.
@@ -208,6 +208,22 @@ fn t_outline_02_anything_but_one_outline_is_refused_with_the_reason() {
         assert_eq!(rounded(&refused), rounded(&reason), "{name}");
         assert_eq!(refused.to_string(), text, "{name}");
     }
+}
+
+#[test]
+fn t_session_120_lines_to_cut_lie_beside_or_within_each_other_but_never_touch() {
+    let mut draw = Drawing::default();
+    let mut drawn = rectangle(&mut draw);
+    let circles = [([20.0, 10.0], 8.0), ([20.0, 10.0], 3.0), ([60.0, 10.0], 5.0)];
+    drawn.extend(circles.map(|(center, radius)| draw.circle(center, radius)));
+    let lines = cut_lines(&draw.done()).unwrap();
+    assert_eq!((lines.len(), entities(&lines)), (4, drawn));
+
+    let mut draw = Drawing::default();
+    rectangle(&mut draw);
+    draw.circle([20.0, 5.0], 5.0);
+    let refused = cut_lines(&draw.done()).unwrap_err();
+    assert_eq!(rounded(&refused), SketchError::OutlineCrosses { at: [20.0, 0.0] });
 }
 
 /// Without the last digits of a place that was calculated.

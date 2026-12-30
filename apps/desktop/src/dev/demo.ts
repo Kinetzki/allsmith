@@ -3,6 +3,7 @@ import { fillLibrary } from "./demoLibrary";
 import { NOT_JUDGED, withProblems } from "./demoProblems";
 import { MODEL_FILE, playSimulations, withSimulation } from "./demoSimulation";
 import { readSample } from "./drawnSample";
+import { COVER_FILE } from "./dxfFiles";
 import { FakeBackend } from "./fakeBackend";
 import { IDS, sampleProject } from "./sample";
 
@@ -40,6 +41,7 @@ export function installDemo(): void {
   fillLibrary(demo.library);
   demo.folder = "D:\\Electronics\\Parts";
   demo.shapes.file = "own-part.step";
+  demo.dxf.file = COVER_FILE;
   demo.on("change_arrange", async ({ board, components }) => {
     await new Promise((resolve) => setTimeout(resolve, PLACING_TIME));
     return demo.arrange("user", board as string, components as string[] | null);

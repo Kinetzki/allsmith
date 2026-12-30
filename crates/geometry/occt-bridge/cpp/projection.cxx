@@ -158,6 +158,17 @@ ViewStretches project_meshed(rust::Slice<const Placed> items, const Frame& view,
   return found;
 }
 
+rust::Vec<double> points_along(const Shape& shape, std::uint32_t edge, double tolerance)
+{
+  // It looks only at the middle of each step, which need not be where the curve is farthest away.
+  const std::vector<gp_Pnt> sampled = sample(TopoDS::Edge(shape_at(shape.edges(), edge)), tolerance / 2);
+  rust::Vec<double> points;
+  for (const gp_Pnt& point : sampled)
+    for (const double along : {point.X(), point.Y(), point.Z()})
+      points.push_back(along);
+  return points;
+}
+
 rust::Vec<Line2> outline(const Shape& shape, std::uint32_t index, const Frame& view, double tolerance)
 {
   gp_Trsf to_view;

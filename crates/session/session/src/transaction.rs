@@ -15,8 +15,8 @@ use allsmith_part_templates::{CaseChoices, StandardKind};
 use allsmith_sketch_tools::SketchTool;
 
 use crate::{
-    Actor, Arranged, BoardWork, ChangeOutcome, ErrorCode, Exchanged, MadeCase, MadePart, Repeated, Repetition, Session,
-    SessionError, Sketched, Snapshot, TakenEdges,
+    Actor, Arranged, BoardWork, ChangeOutcome, DxfInsertion, ErrorCode, Exchanged, InsertedDxf, MadeCase, MadePart,
+    Repeated, Repetition, Session, SessionError, Sketched, Snapshot, TakenEdges,
     arranging::{Suggested, suggested},
     board_tools,
     cases::{NewCase, new_case},
@@ -153,6 +153,19 @@ impl<'a> Transaction<'a> {
         let outcome = self.apply(vec![command])?;
         let Sketched { outcome, made, .. } = sketched(outcome, &before, find(self.model(), part, sketch)?);
         Ok(TakenEdges { outcome, made, left_out })
+    }
+
+    /// Like `Session::insert_dxf`, as part of this transaction.
+    pub fn insert_dxf(
+        &mut self,
+        part: PartId,
+        sketch: FeatureId,
+        insertion: &DxfInsertion,
+    ) -> Result<InsertedDxf, SessionError> {
+        self.check_may_go_on()?;
+        let drawing = self.session.dxf_for(self.actor, find(self.model(), part, sketch)?, insertion)?;
+        let outcome = self.apply(vec![drawing.command(part, sketch)])?;
+        Ok(InsertedDxf { outcome, drawing })
     }
 
     /// Like `Session::make_case`, as part of this transaction.

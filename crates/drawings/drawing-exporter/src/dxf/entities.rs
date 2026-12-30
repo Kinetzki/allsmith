@@ -1,17 +1,13 @@
-use super::{
-    structure::section,
-    tables::{layer_name, text_style},
-    tags::{Handle, Tags},
-};
+use allsmith_flat_files::dxf::{Handle, Tags};
+
+use super::tables::{layer_name, text_style};
 use crate::page::{Anchor, Layer, Page, Primitive, Text};
 
 /// Lets dashes run on across the points of a polyline. Without it they start anew at each one, and
 /// the short pieces of a curve come out solid.
 const DASHES_RUN_ON: u8 = 128;
 
-/// Puts the page into model space, one drawing unit per millimetre of paper.
 pub fn write(tags: &mut Tags, page: &Page, space: Handle) {
-    section(tags, "ENTITIES");
     for item in &page.items {
         match item {
             Primitive::Line { layer, points, is_closed: false } if points.len() == 2 => {
@@ -38,7 +34,6 @@ pub fn write(tags: &mut Tags, page: &Page, space: Handle) {
             Primitive::Text(text) => write_text(tags, text, space),
         }
     }
-    tags.tag(0, "ENDSEC");
 }
 
 fn write_text(tags: &mut Tags, text: &Text, space: Handle) {

@@ -6,7 +6,7 @@ import { backend } from "../../../shared/ipc/backend";
 import { toFailure } from "../../../shared/ipc/failure";
 import { selection } from "../../../shared/state/selection";
 import { useSession } from "../../../shared/state/session";
-import { carryOut, commit, draw, editor, showFailure, type SketchRef, toggleSelected } from "../editor";
+import { carryOut, commit, draw, editor, putDxf, showFailure, type SketchRef, toggleSelected } from "../editor";
 import { click, NO_DRAFT, turn, withoutLost } from "../model/drafting";
 import { Pen } from "../model/drawing";
 import type { Figure, SketchShape } from "../model/figure";
@@ -106,6 +106,7 @@ export function usePointer(open: OpenSketch, view: SketchView, units: DisplayUni
     const place = event.button === 0 ? locate(event) : undefined;
     if (!place) return;
     event.stopPropagation();
+    if (tool === "insert_dxf") return void putDxf(open, snapAt(place.at).at);
     if (isWishTool(tool)) return useTool(tool, place);
     if (tool !== "select") {
       const { drawn, draft: next } = click(tool, draft, snapAt(place.at), construction);

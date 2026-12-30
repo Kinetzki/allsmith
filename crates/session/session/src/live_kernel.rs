@@ -55,7 +55,8 @@ fn states(request: &KernelRequest) -> Vec<StateId> {
         KernelRequest::Measure { pieces } => pieces.iter().map(|piece| piece.item.state).collect(),
         KernelRequest::Tessellate { state, .. }
         | KernelRequest::Topology { state }
-        | KernelRequest::Outline { state, .. } => vec![*state],
+        | KernelRequest::Outline { state, .. }
+        | KernelRequest::Borders { state, .. } => vec![*state],
         KernelRequest::Build { input, .. } => input.iter().copied().collect(),
         KernelRequest::Ping | KernelRequest::LoadShape { .. } => Vec::new(),
     }

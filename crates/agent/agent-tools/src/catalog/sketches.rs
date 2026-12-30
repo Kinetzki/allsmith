@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::{
     arguments, changes, errors,
     labels::{self, Labels},
-    schema,
+    pages, schema,
     shapes::{Outline, Shape},
     tool::{Outcome, Tool},
     workspace::Workspace,
@@ -142,28 +142,35 @@ fn add_sketch(workspace: &mut dyn Workspace, arguments: AddSketch, labels: Label
     let kind = FeatureKind::Sketch { sketch: Sketch { plane, entities, constraints } };
     let feature = Feature { id, name, formulas, ..Feature::new(kind) };
     let command = Command::AddFeature { part, feature, after };
-    changes::apply(workspace, base_revision, vec![command], |snapshot| {
-        let free = under_constrained(snapshot, part, id, &labels);
-        let plane = snapshot.parts.get(&part).and_then(|state| state.sketch_planes.get(&id));
-        vec![("sketch", json!(id)), ("sketch_plane", json!(plane)), ("ids", json!(labels)), ("under_constrained", free)]
-    })
+    let outcome = workspace.apply(base_revision, vec![command])?;
+    let snapshot = workspace.view().snapshot();
+    let free = under_constrained(&snapshot, part, id, &labels)?;
+    let plane = snapshot.parts.get(&part).and_then(|state| state.sketch_planes.get(&id));
+    let more = vec![
+        ("sketch", json!(id)),
+        ("sketch_plane", json!(plane)),
+        ("ids", json!(labels)),
+        ("under_constrained", free),
+    ];
+    changes::describe(&snapshot, &outcome, more)
 }
 
 fn edit_sketch(workspace: &mut dyn Workspace, arguments: EditSketch, labels: Labels) -> Outcome {
     let EditSketch { base_revision, part, sketch, edits } = arguments;
-    changes::apply(workspace, base_revision, vec![Command::EditSketch { part, sketch, edits }], |snapshot| {
-        let free = under_constrained(snapshot, part, sketch, &labels);
-        vec![("ids", json!(labels)), ("under_constrained", free)]
-    })
+    let outcome = workspace.apply(base_revision, vec![Command::EditSketch { part, sketch, edits }])?;
+    let snapshot = workspace.view().snapshot();
+    let free = under_constrained(&snapshot, part, sketch, &labels)?;
+    changes::describe(&snapshot, &outcome, vec![("ids", json!(labels)), ("under_constrained", free)])
 }
 
 /// Entities that can still move, by label where this call gave them one.
-pub(super) fn under_constrained(snapshot: &Snapshot, part: PartId, sketch: FeatureId, labels: &Labels) -> Value {
+pub(super) fn under_constrained(snapshot: &Snapshot, part: PartId, sketch: FeatureId, labels: &Labels) -> Outcome {
     let status = snapshot.parts.get(&part).and_then(|state| state.features.get(&sketch));
     let free: Vec<EntityId> = status
         .and_then(|status| serde_json::to_value(status).ok())
         .and_then(|mut status| serde_json::from_value(status["under_constrained"].take()).ok())
         .unwrap_or_default();
     let label = |id: &EntityId| labels.iter().find(|(_, known)| **known == id.0).map(|(label, _)| label.clone());
-    free.iter().map(|id| Value::String(label(id).unwrap_or_else(|| id.to_string()))).collect()
+    let named: Vec<_> = free.iter().map(|id| label(id).unwrap_or_else(|| id.to_string())).collect();
+    pages::whole_or_first_of(&named)
 }

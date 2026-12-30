@@ -104,6 +104,7 @@ function Hint() {
   const clicks = useEditor((state) => state.draft.anchors.length);
   if (tool === "select") return <p>Select geometry to constrain it, or drag it. Double-click a dimension to edit it.</p>;
   if (tool === "take_edges") return <p>Click an edge of the body, or a face for all its edges.</p>;
+  if (tool === "insert_dxf") return <p>Click where the middle of the drawing goes.</p>;
   return <p>{{ ...TOOL_HINTS, ...WISH_HINTS }[tool][clicks]}</p>;
 }
 

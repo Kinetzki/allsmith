@@ -1,5 +1,7 @@
-use super::tags::{Handle, Tags};
-use crate::page::Page;
+use super::{
+    Frame,
+    tags::{Handle, Tags},
+};
 
 /// The block records of the drawing itself and of its unused print layout.
 pub struct Spaces {
@@ -11,9 +13,9 @@ const MODEL_SPACE: &str = "*Model_Space";
 const PAPER_SPACE: &str = "*Paper_Space";
 const MILLIMETRES: u8 = 4;
 
-pub fn header(tags: &mut Tags, page: &Page, next_handle: Handle) {
+pub fn header(tags: &mut Tags, frame: &Frame, next_handle: Handle) {
     section(tags, "HEADER");
-    let corner = [page.width, page.height];
+    let [low, high] = frame.corners;
     tags.tag(9, "$ACADVER");
     tags.tag(1, "AC1015");
     tags.tag(9, "$DWGCODEPAGE");
@@ -28,11 +30,11 @@ pub fn header(tags: &mut Tags, page: &Page, next_handle: Handle) {
     tags.tag(290, 1);
     tags.tag(9, "$LTSCALE");
     tags.number(40, 1.0);
-    for (name, corner) in [("$EXTMIN", [0.0; 2]), ("$EXTMAX", corner)] {
+    for (name, corner) in [("$EXTMIN", low), ("$EXTMAX", high)] {
         tags.tag(9, name);
         tags.point(10, corner);
     }
-    for (name, [x, y]) in [("$LIMMIN", [0.0; 2]), ("$LIMMAX", corner)] {
+    for (name, [x, y]) in [("$LIMMIN", low), ("$LIMMAX", high)] {
         tags.tag(9, name);
         tags.number(10, x);
         tags.number(20, y);

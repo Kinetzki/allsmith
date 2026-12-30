@@ -23,7 +23,7 @@ mod tests;
 pub use chains::{Chain, connect};
 pub use curves::{Curve, check, free_points, line};
 pub use error::SketchError;
-pub use outline::{outline, profile};
+pub use outline::{cut_lines, outline, profile};
 pub use path::{Path, path};
 pub use points::SAME_POINT;
 pub use regions::{Loop, Region};

@@ -3,7 +3,7 @@ import { applyToLatest, session } from "../shared/state/session";
 
 type Exportable = ExportItem["type"];
 
-const STEPS = { part: "Choose parts for STL files", board: "Choose boards to export" } as const;
+const STEPS = { part: "Choose parts to export", board: "Choose boards to export" } as const;
 
 /**
  * Which parts or boards get files when several are exported at once. Only those that the project has otherwise. The

@@ -4,6 +4,7 @@ mod agents;
 mod boards_in_a_case;
 mod cases;
 mod electronics;
+mod flat_files;
 mod kicad_simulations;
 mod named_numbers;
 mod own_shapes;

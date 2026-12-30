@@ -18,6 +18,7 @@ import { ConstraintMarks } from "./overlay/ConstraintMarks";
 import { DimensionInput } from "./overlay/DimensionInput";
 import { DimensionMarks } from "./overlay/DimensionMarks";
 import { EntityShapes, path } from "./overlay/EntityShapes";
+import { DxfAtPointer, DxfOptions } from "./overlay/InsertingDxf";
 import { ProposedShapes } from "./overlay/ProposedShapes";
 import { TakingEdges } from "./overlay/TakingEdges";
 import { usePointer } from "./overlay/usePointer";
@@ -45,6 +46,7 @@ function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; c
   const { tool: chosen, selected, draft, input } = editing;
   const isPicking = useSelection((state) => state.request !== null);
   const tool = isPicking || chosen === "take_edges" ? "select" : chosen;
+  const dxf = tool === "insert_dxf" ? editing.dxf : null;
   const isLocked = useRoutedBoard({ type: "sketch", part: open.part, feature: open.feature }) !== undefined;
   const { pointer, hovered, handlers } = usePointer(open, view, units, isLocked);
   const situation = { ...editing, figure, options: optionsIn(units, editing.options) };
@@ -79,12 +81,16 @@ function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; c
           <DimensionMarks {...{ sketch, figure, view, centre, units, selected, conflicts, isLocked }} />
         </g>
         {preview && <ProposedShapes {...{ open, view, preview }} />}
-        {tool !== "select" && !isWishTool(tool) && pointer && (
-          <path className="sk-draft" d={path(outline(tool, draft, pointer), view)} />
+        {dxf && pointer && (
+          <DxfAtPointer drawing={dxf.drawing} at={pointer.at} view={view} construction={editing.construction} />
+        )}
+        {tool !== "select" && tool !== "insert_dxf" && !isWishTool(tool) && pointer && (
+          <path className="sk-draft" d={path(outline(tool, draft, pointer, view.perPixel), view)} />
         )}
         {snapped && <circle className="sk-snap" cx={snapped[0]} cy={snapped[1]} r={6} />}
       </svg>
       {isWishTool(tool) && <WishOptions key={tool} {...{ tool, units, refusal }} />}
+      {dxf && <DxfOptions target={open} dxf={dxf} units={units} />}
       {chosen === "take_edges" && <TakingEdges part={open.part} feature={open.feature} />}
       {input && inputAt && (
         <DimensionInput key={JSON.stringify(input.rule)} target={open} input={input} at={inputAt} units={units} />

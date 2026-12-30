@@ -15,9 +15,17 @@ import {
 } from "../shared/state/workspace";
 import { IconButton, Menu, type MenuEntry, useShortcuts } from "../shared/ui";
 import { exportFactoryFiles, exportForJlcpcb } from "./boardFiles";
-import { exportModel, exportSchematic, importFile, modelOf, openKicadProject, saveAsKicad } from "./exchange";
+import {
+  exportModel,
+  exportSchematic,
+  exportSelected,
+  importFile,
+  modelOf,
+  openKicadProject,
+  saveAsKicad,
+} from "./exchange";
 import { closeProject, closeWindow, createProject, openProject, saveProject } from "./projects";
-import { ask, attempt, type BoardFormat, useShell } from "./shell";
+import { ask, attempt, type BoardFormat, type PartFormat, useShell } from "./shell";
 
 const SEPARATOR: MenuEntry = { type: "separator" };
 
@@ -103,6 +111,7 @@ function FileMenu({ isOpen }: { isOpen: boolean }) {
   const hasParts = useSession((state) => (state.snapshot?.project.parts.length ?? 0) > 0);
   const hasBoards = useSession((state) => (state.snapshot?.project.boards.length ?? 0) > 0);
   const exportSeveral = (format: BoardFormat) => ask({ type: "boards_to_export", format });
+  const exportParts = (format: PartFormat) => ask({ type: "parts_to_export", format });
   const entries: MenuEntry[] = [
     { type: "item", label: "New project…", shortcut: "Ctrl+N", run: () => void createProject() },
     { type: "item", label: "Open project…", shortcut: "Ctrl+O", run: () => void openProject() },
@@ -113,7 +122,9 @@ function FileMenu({ isOpen }: { isOpen: boolean }) {
     { type: "item", label: "Import KiCad project…", disabled: !isOpen, run: () => void openKicadProject() },
     { type: "item", label: "Export STEP…", disabled: !model, run: () => void (model && exportModel(model, "step")) },
     { type: "item", label: "Export STL…", disabled: !model, run: () => void (model && exportModel(model, "stl")) },
-    { type: "item", label: "Export parts as STL files…", disabled: !hasParts, run: () => ask({ type: "parts_for_stl" }) },
+    { type: "item", label: "Export cutting file…", disabled: !part, run: () => void (part && exportSelected(part)) },
+    { type: "item", label: "Export parts as STL files…", disabled: !hasParts, run: () => exportParts("stl") },
+    { type: "item", label: "Export parts as a 3MF file…", disabled: !hasParts, run: () => exportParts("3mf") },
     {
       type: "item",
       label: "Export schematic as PDF…",

@@ -1,26 +1,18 @@
-//! AutoCAD 2000 (AC1015) DXF. That version has line weights, and its text is plain ASCII with
-//! escapes that every reader understands.
+//! A sheet as DXF, in model space, with one drawing unit per millimetre of paper.
 
 mod entities;
-mod structure;
 mod tables;
-mod tags;
-mod text;
+
+use allsmith_flat_files::dxf::{self, Frame};
 
 use crate::page::Page;
-use tags::Tags;
 
 pub fn encode(page: &Page) -> Vec<u8> {
-    let mut body = Tags::default();
-    structure::classes(&mut body);
-    let spaces = tables::write(&mut body, page);
-    structure::blocks(&mut body, &spaces);
-    entities::write(&mut body, page, spaces.model);
-    structure::objects(&mut body);
-
-    let mut file = Tags::default();
-    structure::header(&mut file, page, body.next_handle());
-    file.append(body);
-    file.tag(0, "EOF");
-    file.into_bytes()
+    let frame = Frame {
+        corners: [[0.0; 2], [page.width, page.height]],
+        line_types: &tables::line_types(),
+        layers: &tables::layers(),
+        text_styles: &tables::TEXT_STYLES,
+    };
+    dxf::encode(&frame, |tags, space| entities::write(tags, page, space))
 }

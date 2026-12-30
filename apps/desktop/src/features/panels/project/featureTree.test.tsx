@@ -24,7 +24,7 @@ function Tree() {
       <HistoryControls run={(work) => void work()} />
       <ModeTabs />
       <ProjectBrowser />
-      <FeatureTree part={part} state={snapshot?.parts[part.id]} />
+      <FeatureTree part={part} state={snapshot?.parts[part.id]} onExport={() => undefined} />
     </>
   ) : null;
 }

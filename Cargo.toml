@@ -71,6 +71,7 @@ allsmith-session = { path = "crates/session/session" }
 allsmith-sheet-model = { path = "crates/drawings/sheet-model" }
 allsmith-drawing-engine = { path = "crates/drawings/drawing-engine" }
 allsmith-drawing-exporter = { path = "crates/drawings/drawing-exporter" }
+allsmith-flat-files = { path = "crates/drawings/flat-files" }
 allsmith-kernel-proto = { path = "crates/geometry/kernel-proto" }
 allsmith-shape-refs = { path = "crates/geometry/shape-refs" }
 allsmith-occt-bridge = { path = "crates/geometry/occt-bridge" }

@@ -34,6 +34,11 @@ impl Shape {
         Ok(Self(bridge::edge_of(&self.0, index as u32)?))
     }
 
+    /// Points from one end of one of the `edges` to the other. The lines between them are within `tolerance` of it.
+    pub fn points_along(&self, index: usize, tolerance: f64) -> Result<Vec<[f64; 3]>, OcctError> {
+        Ok(bridge::points_along(&self.0, index as u32, tolerance)?.as_chunks().0.to_vec())
+    }
+
     /// One of the `faces`, which has to be a cylinder.
     pub fn round_face(&self, index: usize) -> Result<RoundFace, OcctError> {
         Ok(bridge::round_face(&self.0, index as u32)?)

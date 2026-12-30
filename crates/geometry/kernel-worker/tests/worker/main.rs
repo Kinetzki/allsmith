@@ -6,6 +6,7 @@ mod components;
 mod dressing;
 mod ends;
 mod exchange;
+mod face_borders;
 mod features;
 mod holes;
 mod interference;

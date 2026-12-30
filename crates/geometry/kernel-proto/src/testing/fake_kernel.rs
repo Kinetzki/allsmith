@@ -16,7 +16,7 @@ use allsmith_mesh_data::Mesh;
 use super::{
     fake_block::Block,
     fake_measure::{Thing, measure, nearest, shared_volume},
-    fake_outline::outline,
+    fake_outline::{borders, outline},
     fake_part::{FakePart, block_of_file},
 };
 use crate::{
@@ -197,6 +197,7 @@ impl State {
             KernelRequest::Outline { state, plane, shapes } => {
                 KernelResponse::Outline(outline(self.part(state)?, &plane, &shapes, &self.spoiled)?)
             }
+            KernelRequest::Borders { state, face, .. } => KernelResponse::Borders(borders(self.part(state)?, &face)?),
             KernelRequest::Interference { items, groups, gap, from } => self.overlaps(&items, &groups, gap, from)?,
             KernelRequest::Measure { pieces } => KernelResponse::Measured(self.measured(&pieces)?),
             KernelRequest::ProjectView { items, view } => KernelResponse::View(self.outlines(&items, &view)?),

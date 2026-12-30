@@ -141,5 +141,6 @@ Distance nearest(rust::Slice<const Operand> first, rust::Slice<const Operand> se
 ViewData project(rust::Slice<const Placed> items, const Frame& view, MoreLines more, double tolerance);
 ViewStretches project_meshed(rust::Slice<const Placed> items, const Frame& view, MoreLines more);
 rust::Vec<Line2> outline(const Shape& shape, std::uint32_t face, const Frame& view, double tolerance);
+rust::Vec<double> points_along(const Shape& shape, std::uint32_t edge, double tolerance);
 
 } // namespace allsmith

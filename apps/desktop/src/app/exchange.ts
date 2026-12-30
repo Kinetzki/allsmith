@@ -6,6 +6,8 @@ import type {
   Exported,
   ExportFormat,
   ExportItem,
+  FeatureId,
+  FlatShape,
   JobId,
   LeftOut,
   ModelRef,
@@ -14,9 +16,11 @@ import type {
 } from "../shared/contract";
 import { backend } from "../shared/ipc/backend";
 import { type Failure, toFailure } from "../shared/ipc/failure";
+import { selection } from "../shared/state/selection";
 import { importStep, openKicad, session } from "../shared/state/session";
 import { type DocumentRef, isOpenDocument, openDocument, startTask, workspace } from "../shared/state/workspace";
 import { countsInWords, namesInWords } from "../shared/units/count";
+import { formatLengthWithUnit } from "../shared/units/length";
 import { createProject } from "./projects";
 import { ask, attempt, closeQuestionOf, type ElectronicsRef, inform, type NoticeAction, warn } from "./shell";
 
@@ -53,8 +57,15 @@ function informModel({ type, id }: ModelRef, exported: Exported): void {
   tell(`Exported to ${path}. ${said}`, hasOtherShapes ? showBoxes(id) : undefined);
 }
 
+type OfParts = Pick<Exported, "switched_off">;
+
+function informOfParts(said: string, exported: OfParts[]): void {
+  const missing = missingSteps(exported);
+  inform(missing ? `${said}. ${missing}` : said);
+}
+
 /** Nothing is wrong with a step that is switched off, but it is easily forgotten (A722). */
-function missingSteps(exported: Exported[]): string {
+function missingSteps(exported: OfParts[]): string {
   const names = exported.flatMap(({ switched_off }) => switched_off).map(({ part, feature }) => `${feature} of ${part}`);
   return names.length > 0 ? `${namesInWords(names)} ${names.length === 1 ? "is" : "are"} switched off.` : "";
 }
@@ -86,10 +97,50 @@ export const writeStlFiles = (parts: PartId[]): Promise<void> =>
       () => backend.exchange.exportAll(parts.map((id): ExportItem => ({ type: "part", id })), "stl"),
     );
     if (!written) return;
-    const files = `Exported ${countsInWords([[parts.length, "STL file"]])} to ${written.folder}`;
-    const missing = missingSteps(written.exported);
-    inform(missing ? `${files}. ${missing}` : files);
+    informOfParts(`Exported ${countsInWords([[parts.length, "STL file"]])} to ${written.folder}`, written.exported);
   });
+
+/** One file with all these parts in it, each with its name (A771). */
+export const writePrintingFile = (parts: PartId[]): Promise<void> =>
+  attempt(async () => {
+    const written = await backend.exchange.exportPrinting(parts);
+    if (!written) return;
+    informOfParts(`Exported ${countsInWords([[written.parts.length, "part"]])} to ${written.path}`, [written]);
+  });
+
+/** Writes what is selected of a part for a laser cutter, at its true size (D155). */
+export async function exportSelected(part: PartId): Promise<void> {
+  const shape = selectedIn(part);
+  if (shape) return exportCutting(shape);
+  warn("Select a flat face of the part, or a sketch in the list of steps, and choose this again.");
+}
+
+export const exportSketch = (part: PartId, sketch: FeatureId) => exportCutting({ type: "sketch", part, sketch });
+
+const exportCutting = (shape: FlatShape): Promise<void> =>
+  attempt(async () => {
+    const written = await backend.exchange.exportCutting(shape);
+    if (!written) return;
+    const units = session.get().snapshot?.project.units ?? "millimeters";
+    const size = written.size.map((length) => formatLengthWithUnit(length, units)).join(" × ");
+    // Cutting services ask for the unit, because many files do not name it.
+    const about = `The shape is ${size}, and the file is in millimetres.`;
+    inform([`Exported to ${written.path}.`, about, missingSteps([written])].filter(Boolean).join(" "));
+  });
+
+/** The sketch that is open, the only selected face if it is flat, or the selected sketch. */
+function selectedIn(part: PartId): FlatShape | null {
+  const { task } = workspace.get();
+  if (task.type === "sketch") return { type: "sketch", part, sketch: task.feature };
+  const { shapes, feature } = selection.get();
+  const [shape, ...others] = shapes;
+  if (shape && others.length === 0 && "surface" in shape.info && shape.info.surface === "plane") {
+    return { type: "face", part, face: shape.info.reference };
+  }
+  const steps = session.get().snapshot?.project.parts.find(({ id }) => id === part)?.features;
+  const isSketch = steps?.some(({ id, kind }) => id === feature && kind.type === "sketch");
+  return feature && isSketch ? { type: "sketch", part, sketch: feature } : null;
+}
 
 /** All pages of the schematic. */
 export const exportSchematic = (circuit: CircuitId) =>

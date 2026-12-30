@@ -18,7 +18,7 @@ use ts_rs::TS;
 use crate::{
     agent_access::AgentChannel,
     events::{Event, Events},
-    simulation::PickedFiles,
+    picked::PickedFiles,
     snapshots::Shown,
 };
 
@@ -41,7 +41,7 @@ pub struct OpenProject {
     pub session: Arc<Session>,
     pub jobs: Arc<RoutingJobs>,
     pub simulations: Arc<SimulationJobs>,
-    pub picked_models: PickedFiles,
+    pub picked: PickedFiles,
     pub agents: AgentChannel,
     pub shown: Shown,
     deps: SessionDeps,
@@ -162,8 +162,8 @@ impl Projects {
         let simulations = SimulationJobs::new(Arc::clone(&session), Arc::clone(&self.simulator), progress);
         let simulations = Arc::new(simulations);
         let folder = folder.to_owned();
-        let (picked_models, agents, shown) = Default::default();
-        Ok(Arc::new(OpenProject { folder, session, jobs, simulations, picked_models, agents, shown, deps }))
+        let (picked, agents, shown) = Default::default();
+        Ok(Arc::new(OpenProject { folder, session, jobs, simulations, picked, agents, shown, deps }))
     }
 
     fn show(&self, project: Option<Arc<OpenProject>>) {

@@ -8,12 +8,14 @@ use allsmith_doc_model::DocError;
 use allsmith_drawing_exporter::EncodeError;
 use allsmith_electronics_builder::Refusal;
 use allsmith_fabrication_writer::FabricationError;
+use allsmith_flat_files::{MAX_CURVES, NotCut, NotPrinted, NotRead};
 use allsmith_kernel_proto::KernelError;
 use allsmith_kicad_format::{KicadError, ProjectError, SaveError};
 use allsmith_part_library::LibraryError;
 use allsmith_part_templates::TemplateError;
 use allsmith_project_store::StoreError;
 use allsmith_rebuilder::{FailureCode, FeatureFailure, RebuildError};
+use allsmith_sketch_outline::SketchError;
 use allsmith_sketch_tools::ToolError;
 use serde_json::{Map, Value, json};
 
@@ -68,6 +70,41 @@ impl From<ToolError> for SessionError {
             }
         };
         Self::new(ErrorCode::InvalidArgs, error.to_string()).with_details(details)
+    }
+}
+
+impl From<SketchError> for SessionError {
+    fn from(error: SketchError) -> Self {
+        let details = match &error {
+            SketchError::Open { at } | SketchError::Branch { at } | SketchError::OutlineCrosses { at } => {
+                json!({ "at": at })
+            }
+            _ => Value::Null,
+        };
+        Self::new(ErrorCode::InvalidArgs, error.to_string()).with_details(details)
+    }
+}
+
+impl From<NotCut> for SessionError {
+    fn from(error: NotCut) -> Self {
+        let details = match &error {
+            NotCut::Open { at } => json!({ "at": at }),
+            NotCut::Nothing => Value::Null,
+        };
+        Self::new(ErrorCode::InvalidArgs, error.to_string()).with_details(details)
+    }
+}
+
+impl From<NotPrinted> for SessionError {
+    fn from(error: NotPrinted) -> Self {
+        let (code, details) = match &error {
+            NotPrinted::NotClosed { name } => (ErrorCode::BuildFailed, json!({ "part": name })),
+            NotPrinted::Failed(_) => {
+                tracing::error!(%error, "a file for a 3D printer could not be made");
+                (ErrorCode::Internal, Value::Null)
+            }
+        };
+        Self::new(code, error.to_string()).with_details(details)
     }
 }
 
@@ -130,6 +167,20 @@ impl From<FabricationError> for SessionError {
                 tracing::error!(%error, "a board could not be packed for manufacturing");
                 (ErrorCode::Internal, Value::Null)
             }
+        };
+        Self::new(code, error.to_string()).with_details(details)
+    }
+}
+
+impl From<NotRead> for SessionError {
+    fn from(error: NotRead) -> Self {
+        let (code, details) = match &error {
+            NotRead::TooLarge => (ErrorCode::FileTooLarge, Value::Null),
+            NotRead::TooManyCurves { count } => {
+                (ErrorCode::ImportFailed, json!({ "count": count, "at_most": MAX_CURVES }))
+            }
+            NotRead::Nothing { left_out } => (ErrorCode::ImportFailed, json!({ "left_out": left_out })),
+            NotRead::NotDxf { .. } => (ErrorCode::ImportFailed, Value::Null),
         };
         Self::new(code, error.to_string()).with_details(details)
     }

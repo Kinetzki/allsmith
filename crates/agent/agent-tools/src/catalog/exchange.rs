@@ -2,16 +2,16 @@
 
 use std::{collections::BTreeSet, path::Path};
 
-use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, DrawingId, JobId, ModelRef, PartId};
+use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, DrawingId, FeatureId, JobId, ModelRef, PartId, ShapeRef};
 use allsmith_electronics_model::{NetName, Quantity};
 use allsmith_session::{
-    Actor, CopperToOrder, ExportFormat, ExportRequest, ExportTarget, ImportedParts, OpenedKicad, Snapshot, TooFine,
-    is_part_file,
+    Actor, CopperToOrder, CuttingFile, CuttingRequest, ExportFormat, ExportRequest, ExportTarget, FlatShape,
+    ImportedParts, OpenedKicad, PrintingFile, PrintingRequest, Snapshot, SwitchedOff, TooFine, is_part_file,
 };
 use allsmith_simulation_jobs::TableRequest;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{assemblies::boxed, simulation};
 use crate::{
@@ -48,13 +48,14 @@ Errors: KICAD_UNREADABLE and KICAD_VERSION, with the file in the details.
 Example: import_kicad {base_revision, path: \"vendor/blinker/blinker.kicad_pro\"}";
 
 const EXPORT_FILE: &str = "\
-Writes a file inside the project folder and returns its `path`. Formats: step and stl for a part or assembly, pdf for \
-a drawing or circuit, dxf for a drawing, fabrication for a board: one zip file with all a manufacturer needs. The file \
-name must end in .step or .stp, .stl, .pdf, .dxf, .zip or .csv to match. An existing file is only replaced with \
-`overwrite` true. This does not save the project.
+Writes a file inside the project folder and returns its `path`. Formats: step and stl for a part or assembly, 3mf for \
+parts to print, cutting (.dxf) for a flat face or sketch to cut out, pdf for a drawing or circuit, dxf for a drawing, \
+fabrication for a board: one zip file with all a manufacturer needs. The name must end in .step or .stp, .stl, .3mf, \
+.pdf, .dxf, .zip or .csv to match. An existing file is only replaced with `overwrite` true. This does not save the \
+project.
 
-Format csv writes the numbers of a simulation, whose `job` is the id of the item: a line per calculated point, a \
-column per curve. `curves` picks some of them, or a part.
+Format csv writes the numbers of a simulation, whose `job` is the item's id: a line per calculated point, a column per \
+curve. `curves` picks some, or a part.
 
 Format kicad writes a circuit and its board, whichever you name, as a project of KiCad 10. `path` names its new folder \
 and files. `left_out` lists what KiCad has no place for. A folder with files that allsmith did not write is never \
@@ -63,16 +64,16 @@ replaced.
 Format jlcpcb writes a board for JLCPCB, which also solders the parts. `path` names its new folder. The user uploads \
 gerbers.zip for the board, bom.csv with the parts to buy, cpl.csv with their places. Parts with `in_placement` false \
 (edit_circuit) are in neither list: the user buys and solders them, see `by_hand`. Put JLCPCB's order number, such as \
-C25804, in the field `LCSC Part #`. `without_number` lists components without one. Tell the user to check in JLCPCB's \
-preview, before paying, that each part lies on its pads, with pin 1 and plus at their marks. The field `JLCPCB turn` \
+C25804, in the field `LCSC Part #`. `without_number` lists components without one. Tell the user to check JLCPCB's \
+preview before paying: each part lies on its pads, with pin 1 and plus at their marks. The field `JLCPCB turn` \
 corrects one: 0, 90, 180 or 270 degrees counterclockwise, instead of 270 for most chips, 180 for most SOT packages, \
 else 0.
 
 Tell the user which copper to order: `outer_copper` and `inner_copper` in mm, at JLCPCB in `ounces`, null if it has \
 none as thick. `too_fine` lists what JLCPCB cannot make in it.
 
-BOARD_HAS_PROBLEMS: a board or schematic with errors gives no files for making it. Correct them (get_problems). Set \
-`despite_problems` only when the user wants the files anyway.
+BOARD_HAS_PROBLEMS: correct the errors first (get_problems). Set `despite_problems` only when the user wants the \
+files anyway.
 
 Example: export_file {item: {type: \"part\", id: \"<uuid>\"}, format: \"step\", path: \"exports/bracket.step\"}";
 
@@ -98,6 +99,8 @@ struct ImportKicad {
 #[serde(tag = "type", content = "id", rename_all = "snake_case")]
 enum Exported {
     Part(PartId),
+    /// Several parts in one file, each with its name. For 3mf.
+    Parts(Vec<PartId>),
     Assembly(AssemblyId),
     Drawing(DrawingId),
     Circuit(CircuitId),
@@ -128,6 +131,10 @@ struct ExportFile {
     path: String,
     #[serde(default)]
     overwrite: bool,
+    /// For cutting: a flat face of the part, as get_topology names it. It is written as seen from outside of the body.
+    face: Option<ShapeRef>,
+    /// For cutting, instead of `face`: a sketch of the part, with all its closed lines.
+    sketch: Option<FeatureId>,
     /// For fabrication and jlcpcb.
     #[serde(default)]
     despite_problems: bool,
@@ -194,19 +201,61 @@ fn features(snapshot: &Snapshot) -> impl Iterator<Item = (PartId, allsmith_doc_m
     parts.flat_map(|part| part.features.iter().map(|feature| (part.id, feature.id)))
 }
 
+fn cutting_file(tools: &AgentTools, request: CuttingRequest) -> Outcome<ToolOutput> {
+    let CuttingFile { path, size, switched_off } = tools.session().write_cutting(&request)?;
+    let mut value = json!({ "path": path, "size": size });
+    name_steps_off(&mut value, &switched_off)?;
+    Ok(ToolOutput::Json { value })
+}
+
+fn printing_file(tools: &AgentTools, request: PrintingRequest) -> Outcome<ToolOutput> {
+    let PrintingFile { path, parts, switched_off } = tools.session().write_printing(&request)?;
+    let mut value = json!({ "path": path, "total": parts.len() });
+    name_steps_off(&mut value, &switched_off)?;
+    value["parts"] = json!(pages::fitting(&value, parts.iter().map(to_json).collect::<Outcome<_>>()?));
+    Ok(ToolOutput::Json { value })
+}
+
+/// The file is without them.
+fn name_steps_off(value: &mut Value, switched_off: &[SwitchedOff]) -> Outcome<()> {
+    if !switched_off.is_empty() {
+        value["switched_off"] = pages::first_of(switched_off)?;
+    }
+    Ok(())
+}
+
 fn export_file(tools: &AgentTools, arguments: ExportFile) -> Outcome<ToolOutput> {
-    let ExportFile { item, format, path, overwrite, despite_problems, curves } = arguments;
+    let ExportFile { item, format, path, overwrite, face, sketch, despite_problems, curves } = arguments;
     let (session, actor) = (tools.session(), Actor::Agent);
-    let target = match item {
-        Exported::Part(id) => ExportTarget::Model(ModelRef::Part(id)),
-        Exported::Assembly(id) => ExportTarget::Model(ModelRef::Assembly(id)),
-        Exported::Drawing(id) => ExportTarget::Drawing(id),
-        Exported::Circuit(id) => ExportTarget::Circuit(id),
-        Exported::Board(id) => ExportTarget::Board(id),
-        Exported::Simulation(_) if format != ExportFormat::Csv => {
+    let target = match (item, format) {
+        (item, ExportFormat::Cutting) => {
+            let shape = match (item, face, sketch) {
+                (Exported::Part(part), Some(face), None) => FlatShape::Face { part, face },
+                (Exported::Part(part), None, Some(sketch)) => FlatShape::Sketch { part, sketch },
+                _ => return Err(errors::invalid("cutting takes a part, and either its `face` or its `sketch`")),
+            };
+            return cutting_file(tools, CuttingRequest { actor, shape, path: path.into(), overwrite });
+        }
+        _ if face.is_some() || sketch.is_some() => {
+            return Err(errors::invalid("`face` and `sketch` are only for the format cutting"));
+        }
+        (Exported::Part(part), ExportFormat::ThreeMf) => {
+            return printing_file(tools, PrintingRequest { actor, parts: vec![part], path: path.into(), overwrite });
+        }
+        (Exported::Parts(parts), ExportFormat::ThreeMf) => {
+            return printing_file(tools, PrintingRequest { actor, parts, path: path.into(), overwrite });
+        }
+        (_, ExportFormat::ThreeMf) => return Err(errors::invalid("3mf takes a part, or `parts` with their ids")),
+        (Exported::Parts(_), _) => return Err(errors::invalid("only 3mf takes several parts at once")),
+        (Exported::Part(id), _) => ExportTarget::Model(ModelRef::Part(id)),
+        (Exported::Assembly(id), _) => ExportTarget::Model(ModelRef::Assembly(id)),
+        (Exported::Drawing(id), _) => ExportTarget::Drawing(id),
+        (Exported::Circuit(id), _) => ExportTarget::Circuit(id),
+        (Exported::Board(id), _) => ExportTarget::Board(id),
+        (Exported::Simulation(_), other) if other != ExportFormat::Csv => {
             return Err(errors::invalid("a simulation is only exported as csv"));
         }
-        Exported::Simulation(job) => {
+        (Exported::Simulation(job), _) => {
             let ChosenCurves { nets, currents, from, to } = curves;
             let request = TableRequest { of: simulation::recorded(nets, currents), part: simulation::part(from, to) };
             let table = tools.simulations().table(job, &request)?;
@@ -228,9 +277,7 @@ fn export_file(tools: &AgentTools, arguments: ExportFile) -> Outcome<ToolOutput>
     if !written.without_number.is_empty() {
         value["without_number"] = pages::first_of(&written.without_number)?;
     }
-    if !written.switched_off.is_empty() {
-        value["switched_off"] = pages::first_of(&written.switched_off)?;
-    }
+    name_steps_off(&mut value, &written.switched_off)?;
     if !written.by_hand.is_empty() {
         value["by_hand"] = pages::first_of(&written.by_hand)?;
     }

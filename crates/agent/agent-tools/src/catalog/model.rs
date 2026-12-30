@@ -1,6 +1,6 @@
 //! Reading the documents.
 
-use allsmith_doc_model::{Assembly, AssemblyId, Drawing, DrawingId, FeatureKind, Part, PartId};
+use allsmith_doc_model::{Assembly, AssemblyId, Drawing, DrawingId, Feature, FeatureId, FeatureKind, Part, PartId};
 use allsmith_session::{PartState, ProjectView, Snapshot};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::looks::with_look;
 use crate::{
     changes::{problems, to_json},
-    errors,
+    errors, pages,
     tool::{Outcome, Tool},
 };
 
@@ -25,7 +25,9 @@ With `item` it returns one of them in full. For circuits and boards use get_circ
 an earlier feature failed, or off `because_of` a feature that edit_feature has switched off) and its bodies. `formulas` stand at features with numbers that follow one. For sketches, `solved` holds the real positions of points and radii \
 of circles after the constraints were applied, by entity id, and the `plane` in the model that they are measured on. \
 `status.under_constrained` lists entities that can still move, which is allowed. `status.remark` tells what is odd \
-about a feature that works.
+about a feature that works. A large part shows only how much its largest sketches hold, and they are `shortened`. With \
+`sketch` beside `item` you get the `items` of one sketch, first its entities and then its constraints. A long list goes \
+on with `start` set to the `next_start` of the reply.
 - assembly: its instances and joints, and the solved `placements` by instance id.
 - drawing: its sheet, views and dimensions. get_drawing adds the measured values.
 
@@ -45,6 +47,10 @@ pub enum ItemRef {
 struct GetModel {
     /// Shows this one in full. Leave it out for the overview.
     item: Option<ItemRef>,
+    /// Shows only this sketch of the part that `item` names.
+    sketch: Option<FeatureId>,
+    /// Where the list of `sketch` goes on.
+    start: Option<usize>,
 }
 
 pub fn tools() -> Vec<Tool> {
@@ -55,7 +61,19 @@ fn get_model(view: &ProjectView<'_>, arguments: GetModel) -> Outcome {
     let snapshot = view.snapshot();
     let missing = |what: &str| errors::error("NOT_FOUND", format!("this {what} does not exist"));
     let project = &snapshot.project;
-    match arguments.item {
+    let GetModel { item, sketch, start } = arguments;
+    if let Some(sketch) = sketch {
+        let Some(ItemRef::Part(id)) = item else {
+            return Err(errors::invalid("sketch: name the part that it belongs to as `item`"));
+        };
+        let part = project.part(id).ok_or_else(|| missing("part"))?;
+        let step = part.features.iter().find(|step| step.id == sketch).ok_or_else(|| missing("sketch"))?;
+        return one_sketch(&snapshot, part, step, start.unwrap_or_default());
+    }
+    if start.is_some() {
+        return Err(errors::invalid("start: goes with `sketch`, everything else is shown at once"));
+    }
+    match item {
         None => overview(&snapshot),
         Some(ItemRef::Part(id)) => part(&snapshot, project.part(id).ok_or_else(|| missing("part"))?),
         Some(ItemRef::Assembly(id)) => assembly(&snapshot, project.assembly(id).ok_or_else(|| missing("assembly"))?),
@@ -124,14 +142,73 @@ fn part(snapshot: &Snapshot, part: &Part) -> Outcome {
         }
         shown
     });
+    let mut features: Vec<_> = features.collect();
     let shown = json!({
         "revision": snapshot.revision,
         "id": part.id,
         "name": part.name,
-        "features": features.collect::<Vec<_>>(),
         "bodies": state.bodies,
     });
-    Ok(with_look(part, with_choice(part.left_out_of_export, shown)))
+    let mut shown = with_look(part, with_choice(part.left_out_of_export, shown));
+    shorten(&mut features, pages::room(&shown));
+    shown["features"] = Value::Array(features);
+    Ok(shown)
+}
+
+/// Drawings from other programs have thousands of points. The largest sketches show only how much they hold, until
+/// the rest fits (A166).
+fn shorten(features: &mut [Value], room: usize) {
+    let sizes = features.iter().map(|shown| shown.to_string().len());
+    let mut sizes: Vec<_> = sizes.enumerate().map(|(index, size)| (size, index)).collect();
+    sizes.sort_unstable();
+    let mut total: usize = sizes.iter().map(|(size, _)| size).sum();
+    while total > room
+        && let Some((size, index)) = sizes.pop()
+    {
+        let shown = &mut features[index];
+        if shown["kind"]["type"] != "sketch" {
+            continue;
+        }
+        let count = |list: &mut Value| *list = json!({ "total": list.as_array().map_or(0, Vec::len) });
+        count(&mut shown["kind"]["sketch"]["entities"]);
+        count(&mut shown["kind"]["sketch"]["constraints"]);
+        if let Some(points) = shown["status"].get_mut("under_constrained") {
+            count(points);
+        }
+        shown["solved"] = json!({ "plane": shown["solved"]["plane"] });
+        shown["shortened"] = json!(true);
+        total -= size.saturating_sub(shown.to_string().len());
+    }
+}
+
+/// In pages: its entities where the constraints have put them, and then the constraints.
+fn one_sketch(snapshot: &Snapshot, part: &Part, step: &Feature, start: usize) -> Outcome {
+    let FeatureKind::Sketch { sketch } = &step.kind else {
+        return Err(errors::invalid("sketch: must name a sketch feature"));
+    };
+    let state = snapshot.parts.get(&part.id);
+    let points = state.and_then(|state| state.sketch_points.get(&step.id));
+    let radii = state.and_then(|state| state.sketch_radii.get(&step.id));
+    let entities = sketch.entities.iter().map(|entity| {
+        let mut shown = to_json(entity)?;
+        if let Some(at) = points.and_then(|points| points.get(&entity.id)) {
+            shown["geometry"]["at"] = json!(at);
+        }
+        if let Some(radius) = radii.and_then(|radii| radii.get(&entity.id)) {
+            shown["geometry"]["radius"] = json!(radius);
+        }
+        Ok(shown)
+    });
+    let items = entities.chain(sketch.constraints.iter().map(to_json)).collect::<Outcome<_>>()?;
+    let mut reply = json!({
+        "revision": snapshot.revision,
+        "part": part.id,
+        "sketch": step.id,
+        "name": step.name,
+        "plane": sketch.plane,
+    });
+    pages::add(&mut reply, "items", items, start);
+    Ok(reply)
 }
 
 /// Few parts and boards are left out, or nobody has chosen yet, so only those that are say something.

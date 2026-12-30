@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 allsmith-doc-model.workspace = true
+allsmith-flat-files.workspace = true
 allsmith-flat-scene.workspace = true
 allsmith-lettering.workspace = true
 allsmith-sheet-model.workspace = true

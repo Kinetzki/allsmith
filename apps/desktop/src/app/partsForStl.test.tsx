@@ -164,7 +164,7 @@ describe("T-PANEL-45 the choice of the parts for STL files", () => {
     const expected = structuredClone(before);
     for (const part of [expected.parts[0]!, expected.parts[2]!]) part.left_out_of_export = true;
     expect(fake.project).toEqual(expected);
-    expect(fake.snapshot().undo).toEqual({ label: "Choose parts for STL files", actor: "user" });
+    expect(fake.snapshot().undo).toEqual({ label: "Choose parts to export", actor: "user" });
     await choose(EXPORT);
     expect(lines().map(([, ticked]) => ticked)).toEqual(["in part", false, true, false, false]);
     await answer("Cancel");
@@ -181,7 +181,7 @@ describe("T-PANEL-45 the choice of the parts for STL files", () => {
     click("Nose");
     await answer("Export…");
     expect(fake.applied).toEqual([
-      { commands: [choice([IDS.pin], true), choice([NOSE], false)], label: "Choose parts for STL files" },
+      { commands: [choice([IDS.pin], true), choice([NOSE], false)], label: "Choose parts to export" },
     ]);
     expect([leftOut(fake), exported(fake)]).toEqual([["Nose"], [[IDS.bracket, IDS.pin]]]);
   });

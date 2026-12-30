@@ -4,7 +4,7 @@ use allsmith_doc_model::{BodyId, Color, Feature, PlaneRef, Point2, Point3, Shape
 use allsmith_mesh_data::Mesh;
 use serde::{Deserialize, Serialize};
 
-use crate::{KernelError, Measurement, OutlinedEdge, ProjectedView, SketchPlane, Topology, ViewRequest};
+use crate::{KernelError, Measurement, OutlineCurve, OutlinedEdge, ProjectedView, SketchPlane, Topology, ViewRequest};
 
 /// Identifies a part after some of its features were built. It is a hash of everything that
 /// led there, so the same id always means the same geometry.
@@ -94,6 +94,13 @@ pub enum KernelRequest {
         state: StateId,
         plane: PlaneRef,
         shapes: Vec<ShapeRef>,
+    },
+    /// Draws the borders of a flat face in its own plane, as seen from outside of the body. What is neither straight nor
+    /// round becomes lines that are at most `within` millimetres from it.
+    Borders {
+        state: StateId,
+        face: ShapeRef,
+        within: f64,
     },
     /// Reports overlapping volume between items of different groups, and which of the others come closer to each
     /// other than `gap` millimetres. Touching is neither. Stops after a few seconds; the answer then says where the
@@ -189,6 +196,8 @@ pub enum KernelResponse {
     /// In the order of the shapes. An edge that was asked for by itself is a ring of its own, and a face gives one ring
     /// for each of its closed borders, in which one edge follows the other.
     Outline(Vec<Vec<OutlinedEdge>>),
+    /// Each border is closed, and one curve follows the other. But any of them may run against the others.
+    Borders(Vec<Vec<OutlineCurve>>),
     /// `next` is the first pair that is still to be compared.
     Overlaps {
         found: Vec<Overlap>,

@@ -11,6 +11,7 @@ import type {
   CircuitStep,
   Command,
   ComponentId,
+  DxfInsertion,
   FeatureId,
   FootprintId,
   InstanceId,
@@ -271,6 +272,9 @@ export const drawWithTool = (part: PartId, sketch: FeatureId, points: SketchEdit
 /** Lets a sketch follow edges of the body, or all edges of a face. */
 export const takeEdges = (part: PartId, sketch: FeatureId, shapes: ShapeRef[], construction: boolean) =>
   userChange(() => inTurn(() => backend.tools.takeEdges(part, sketch, shapes, construction)));
+/** Draws what another program has saved as DXF. */
+export const insertDxf = (part: PartId, sketch: FeatureId, insertion: DxfInsertion) =>
+  userChange(() => inTurn(() => backend.dxf.insert(part, sketch, insertion)));
 /** Puts another part in the place of these instances. */
 export const exchangePart = (assembly: AssemblyId, instances: InstanceId[], part: PartId) =>
   userChange(() => inTurn(() => backend.tools.exchangePart(assembly, instances, part)));

@@ -12,7 +12,7 @@ use crate::{
     export, features, interference,
     measure::{Thing, measure},
     mesh,
-    outline::outline,
+    outline::{borders, outline},
     state::{PartState, PlacedSketch},
     view,
 };
@@ -54,6 +54,9 @@ impl Worker {
             }
             KernelRequest::Outline { state, plane, shapes } => {
                 Ok(KernelResponse::Outline(outline(&*self.state(state)?, &plane, &shapes)?))
+            }
+            KernelRequest::Borders { state, face, within } => {
+                Ok(KernelResponse::Borders(borders(&*self.state(state)?, &face, within)?))
             }
             KernelRequest::Interference { items, groups, gap, from } => {
                 interference::overlaps(&self.placed(&items)?, &groups, gap, from, interference::PATIENCE)

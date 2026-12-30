@@ -1,12 +1,6 @@
 //! The simulator in the window. Its progress arrives as events.
 
-use std::{
-    collections::BTreeSet,
-    ops::RangeInclusive,
-    path::{Path, PathBuf},
-    sync::{Arc, Mutex, PoisonError},
-    time::Duration,
-};
+use std::{ops::RangeInclusive, path::PathBuf, sync::Arc, time::Duration};
 
 use allsmith_doc_model::{CircuitId, ComponentId, JobId, TestSetupId};
 use allsmith_electronics_model::{DataSheetKind, data_sheet_kinds};
@@ -25,20 +19,6 @@ use crate::{background, dialogs, project::OpenProject, state::Desktop};
 
 /// For each curve. No screen shows more.
 const POINTS: RangeInclusive<usize> = 4..=5_000;
-
-/// Files with models that the user has picked. The web view can name no others.
-#[derive(Default)]
-pub struct PickedFiles(Mutex<BTreeSet<PathBuf>>);
-
-impl PickedFiles {
-    fn add(&self, path: PathBuf) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(path);
-    }
-
-    fn contains(&self, path: &Path) -> bool {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).contains(path)
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "desktop/")]
@@ -167,7 +147,7 @@ pub async fn simulation_open_models<R: Runtime>(
 /// From now on the web view can name this file.
 pub fn models_in_picked(project: &OpenProject, path: PathBuf) -> Result<PickedModels, SessionError> {
     let models = project.session.models_in_file(Actor::User, &path)?;
-    project.picked_models.add(path.clone());
+    project.picked.add(path.clone());
     Ok(PickedModels { path, models })
 }
 
@@ -181,10 +161,8 @@ pub async fn simulation_give_model(
     pins: Option<Vec<StatedPins>>,
 ) -> Result<GivenModel, SessionError> {
     let project = desktop.projects.opened()?;
-    if let ModelSource::File { path, .. } = &source
-        && !project.picked_models.contains(path)
-    {
-        return Err(SessionError::new(ErrorCode::InvalidArgs, "that file was not picked in this project"));
+    if let ModelSource::File { path, .. } = &source {
+        project.picked.check(path)?;
     }
     let actor = Actor::User;
     let request = ModelRequest { actor, base_revision: None, circuit, components, and_alike, source, pins };

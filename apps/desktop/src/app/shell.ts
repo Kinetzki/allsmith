@@ -13,6 +13,9 @@ import type {
 import { type Failure, toFailure } from "../shared/ipc/failure";
 import { createStore, useStore } from "../shared/state/store";
 
+/** What a 3D printer reads: a file for each part, or one for all of them. */
+export type PartFormat = Extract<ExportFormat, "stl" | "3mf">;
+
 /** What boards are made from. */
 export type BoardFormat = Extract<ExportFormat, "fabrication" | "jlcpcb">;
 
@@ -46,7 +49,7 @@ export type Question =
   /** `failure` names the folder and what is wrong with it, `retry` lets the user choose another one. */
   | { type: "folder_refused"; title: string; failure: Failure; retry(): Promise<void> }
   | { type: "board_problems"; refused: RefusedBoard[]; exportAnyway(): Promise<void> }
-  | { type: "parts_for_stl" }
+  | { type: "parts_to_export"; format: PartFormat }
   | { type: "boards_to_export"; format: BoardFormat }
   /** Which parts JLCPCB solders. `goOn` writes the files. */
   | { type: "parts_for_jlcpcb"; board: BoardId; kinds: JlcpcbKind[]; goOn(): Promise<void> }

@@ -15,7 +15,7 @@ pub struct Handle(u32);
 
 impl Handle {
     /// The owner of objects that belong to the file itself.
-    pub const NONE: Self = Self(0);
+    pub(super) const NONE: Self = Self(0);
 }
 
 impl Display for Handle {
@@ -32,7 +32,16 @@ impl Tags {
     }
 
     pub fn number(&mut self, code: u16, value: f64) {
-        let text = format!("{value:.6}");
+        self.rounded(code, value, 6);
+    }
+
+    /// For numbers that are no lengths, such as the share of a circle that an arc has.
+    pub fn exact(&mut self, code: u16, value: f64) {
+        self.rounded(code, value, 15);
+    }
+
+    fn rounded(&mut self, code: u16, value: f64, places: usize) {
+        let text = format!("{value:.places$}");
         let text = text.trim_end_matches('0');
         let text = if text.ends_with('.') { format!("{text}0") } else { text.to_owned() };
         self.tag(code, if text == "-0.0" { "0.0" } else { &text });
@@ -57,7 +66,7 @@ impl Tags {
     }
 
     /// Continues a table after its name.
-    pub fn table_head(&mut self) -> Handle {
+    pub(super) fn table_head(&mut self) -> Handle {
         self.identity(5, Handle::NONE, &["AcDbSymbolTable"])
     }
 
@@ -72,15 +81,15 @@ impl Tags {
         handle
     }
 
-    pub fn next_handle(&self) -> Handle {
+    pub(super) fn next_handle(&self) -> Handle {
         Handle(self.handles + 1)
     }
 
-    pub fn append(&mut self, other: Self) {
+    pub(super) fn append(&mut self, other: Self) {
         self.text.push_str(&other.text);
     }
 
-    pub fn into_bytes(self) -> Vec<u8> {
+    pub(super) fn into_bytes(self) -> Vec<u8> {
         self.text.into_bytes()
     }
 }

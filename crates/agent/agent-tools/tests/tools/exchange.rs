@@ -1,5 +1,5 @@
 use allsmith_kicad_format::testing::BLINKER;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::support::{Bench, part_ref};
 
@@ -24,6 +24,69 @@ fn a_model_is_exported_inside_the_project_only() {
         assert_eq!(export(outside, true).unwrap_err().code, "PATH_OUTSIDE_PROJECT", "{outside}");
     }
     assert_eq!(bench.revision(), revision, "exporting changes nothing");
+}
+
+#[test]
+fn t_tools_115_a_part_is_written_for_a_laser_cutter_and_a_printer() {
+    let bench = Bench::new();
+    let plate = bench.add_box("Plate", [40.0, 20.0, 10.0]);
+    let lid = bench.add_box("Lid", [40.0, 20.0, 2.0]);
+    let export = |arguments: Value| bench.call("export_file", arguments);
+    let revision = bench.revision();
+    let (item, face) = (part_ref(&plate.part), bench.face(&plate.part, [1, 0, 0]));
+
+    let cutting = |more: Value, path: &str| {
+        let mut arguments = json!({ "item": item, "format": "cutting", "path": path });
+        arguments.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        export(arguments)
+    };
+    let side = cutting(json!({ "face": face }), "out/side.dxf").unwrap();
+    assert_eq!(side["path"], "out/side.dxf");
+    let mut sizes = side["size"].as_array().unwrap().iter().map(|size| size.as_f64().unwrap()).collect::<Vec<_>>();
+    sizes.sort_by(f64::total_cmp);
+    assert_eq!(sizes, [10.0, 20.0]);
+    let drawn = cutting(json!({ "sketch": plate.sketch }), "out/plate.dxf").unwrap();
+    assert_eq!(drawn, json!({ "path": "out/plate.dxf", "size": [40.0, 20.0] }));
+    for path in ["out/side.dxf", "out/plate.dxf"] {
+        assert!(String::from_utf8(bench.repository.export(path).unwrap()).unwrap().contains("LWPOLYLINE"), "{path}");
+    }
+
+    let printed = |item: Value, path: &str| export(json!({ "item": item, "format": "3mf", "path": path }));
+    let both = json!({ "type": "parts", "id": [plate.part, lid.part] });
+    let parts = json!([{ "name": "Plate", "size": [40.0, 20.0, 10.0] }, { "name": "Lid", "size": [40.0, 20.0, 2.0] }]);
+    let case = printed(both.clone(), "out/case.3mf").unwrap();
+    assert_eq!(case, json!({ "path": "out/case.3mf", "total": 2, "parts": parts }));
+    let alone = printed(part_ref(&lid.part), "out/lid.3mf").unwrap();
+    assert_eq!(alone, json!({ "path": "out/lid.3mf", "total": 1, "parts": [parts[1]] }));
+    assert_eq!(bench.revision(), revision, "exporting changes nothing");
+
+    let shapes = json!({ "face": face, "sketch": plate.sketch });
+    for (refused, words) in [
+        (cutting(json!({}), "a.dxf"), "either its `face` or its `sketch`"),
+        (cutting(shapes, "a.dxf"), "either its `face` or its `sketch`"),
+        (cutting(json!({ "face": face }), "a.svg"), "has to end in .dxf"),
+        (printed(item.clone(), "a.stl"), "has to end in .3mf"),
+        (printed(json!({ "type": "parts", "id": [] }), "a.3mf"), "at least one part"),
+        (export(json!({ "item": both, "format": "stl", "path": "a.stl" })), "only 3mf"),
+        (
+            export(json!({ "item": item, "format": "step", "path": "a.step", "face": face })),
+            "only for the format cutting",
+        ),
+    ] {
+        let error = refused.unwrap_err();
+        assert!(error.code == "INVALID_ARGS" && error.message.contains(words), "{error}");
+    }
+    assert_eq!(cutting(json!({ "face": face }), "../a.dxf").unwrap_err().code, "PATH_OUTSIDE_PROJECT");
+    assert_eq!(printed(both, "../a.3mf").unwrap_err().code, "PATH_OUTSIDE_PROJECT");
+
+    let hole = json!([{ "type": "circle", "label": "hole", "center": [5, 5], "radius": 2 }]);
+    let spare = json!({ "part": plate.part, "plane": { "type": "xy" }, "shapes": hole });
+    let spare = bench.change("add_sketch", spare)["sketch"].clone();
+    bench.change("edit_feature", json!({ "part": plate.part, "feature": spare, "off": true }));
+    let named = json!({ "total": 1, "first": [{ "part": "Plate", "feature": "Sketch 2" }] });
+    for written in [cutting(json!({ "face": face }), "out/b.dxf"), printed(item.clone(), "out/b.3mf")] {
+        assert_eq!(written.unwrap()["switched_off"], named);
+    }
 }
 
 #[test]

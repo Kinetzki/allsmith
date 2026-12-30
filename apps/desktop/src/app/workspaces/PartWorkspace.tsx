@@ -11,6 +11,7 @@ import {
 import { ViewportPane } from "../../features/viewport";
 import type { Part, PartState, Snapshot } from "../../shared/contract";
 import { useTask } from "../../shared/state/workspace";
+import { exportSketch } from "../exchange";
 import type { Contents } from "./Layout";
 
 interface PartProps {
@@ -22,7 +23,7 @@ export function partContents(snapshot: Snapshot, part: Part): Contents {
   const shown = { part, state: snapshot.parts[part.id] };
   return {
     toolbar: <PartToolbar {...shown} />,
-    tree: <FeatureTree {...shown} />,
+    tree: <FeatureTree {...shown} onExport={(sketch) => void exportSketch(part.id, sketch)} />,
     main: <PartPane {...shown} />,
     panel: <PartPanel {...shown} />,
   };

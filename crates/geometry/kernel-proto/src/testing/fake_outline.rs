@@ -8,6 +8,12 @@ use glam::DVec3;
 use super::{fake_part::FakePart, fake_sketch::frame};
 use crate::{EdgeInfo, KernelError, NotDrawn, OutlineCurve, OutlineEnd, OutlinedEdge};
 
+/// Of a face, all of which are flat here.
+pub(super) fn borders(part: &FakePart, face: &ShapeRef) -> Result<Vec<Vec<OutlineCurve>>, KernelError> {
+    let rings = outline(part, &PlaneRef::on(face.clone()), std::slice::from_ref(face), &BTreeMap::new())?;
+    Ok(rings.into_iter().map(|ring| ring.into_iter().filter_map(|edge| edge.curve.ok()).collect()).collect())
+}
+
 /// Those in `spoiled` cannot be drawn, for the reason that is given there.
 pub(super) fn outline(
     part: &FakePart,

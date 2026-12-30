@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
 import type { IconName } from "../../shared/icons/paths";
-import { Button, IconButton, ToolButton, useShortcuts } from "../../shared/ui";
-import { chooseTool, editor, type SketchRef, type SketchTool, useEditor } from "./editor";
+import { Button, IconButton, ToolButton, useAction, useShortcuts } from "../../shared/ui";
+import { chooseTool, editor, pickDxf, type SketchRef, type SketchTool, useEditor } from "./editor";
 import { CONSTRAINT_TOOLS } from "./model/constraints";
 import { NO_DRAFT } from "./model/drafting";
 import { WISH_TOOLS, type WishTool } from "./model/wishes";
@@ -27,6 +27,7 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
   const active = useEditor((state) => state.tool);
   const construction = useEditor((state) => state.construction);
   const commands = useSketchCommands(target);
+  const picking = useAction();
 
   const { isLocked, shapes } = commands;
   const hasBody = useHasBody(target);
@@ -85,6 +86,13 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
             onClick={() => chooseTool(tool)}
           />
         ))}
+        <IconButton
+          icon="dxf_file"
+          label="Insert DXF file"
+          active={active === "insert_dxf"}
+          disabled={isLocked || picking.busy}
+          onClick={() => void picking.run(() => pickDxf(target))}
+        />
       </div>
       <span className="ui-toolbar-divider" />
       <ToolButton

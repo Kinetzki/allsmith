@@ -28,7 +28,7 @@ export function BoardsDialog({ question: { format } }: { question: Extract<Quest
         title={isForJlcpcb ? "Which boards do you want to export for JLCPCB?" : "Which boards do you want as factory files?"}
         type="board"
         items={boards}
-        each={isForJlcpcb ? "folder" : "zip file"}
+        written={isForJlcpcb ? "one folder each" : "one zip file each"}
         line={(board, tick) =>
           isForJlcpcb ? (
             <LineWithParts board={board} tick={tick} onOpen={(kinds) => setOpened({ board: board.id, kinds })} />

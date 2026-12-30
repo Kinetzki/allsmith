@@ -48,7 +48,7 @@ export function pointsOf(geometry: SketchGeometry): EntityId[] {
   }
 }
 
-export function buildFigure(sketch: Sketch, state: PartState | undefined, feature: string): Figure {
+export function buildFigure(sketch: Pick<Sketch, "entities">, state: PartState | undefined, feature: string): Figure {
   const solved = state?.sketch_points[feature] ?? {};
   const radii = state?.sketch_radii[feature] ?? {};
   const status = state?.features[feature];

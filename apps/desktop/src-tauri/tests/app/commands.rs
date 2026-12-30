@@ -45,6 +45,12 @@ fn t_shell_01_refusals_carry_their_code_and_change_nothing() {
             json!({ "items": [{ "type": "board", "id": nobody }], "format": "jlcpcb", "despiteProblems": false }),
             "NOT_FOUND",
         ),
+        (
+            "exchange_export_cutting",
+            json!({ "shape": { "type": "sketch", "part": nobody, "sketch": nobody } }),
+            "NOT_FOUND",
+        ),
+        ("exchange_export_printing", json!({ "parts": [nobody] }), "NOT_FOUND"),
         ("project_open_recent", json!({ "folder": "C:\\Windows", "discard": true }), "INVALID_ARGS"),
     ];
     for (command, arguments, code) in cases {
