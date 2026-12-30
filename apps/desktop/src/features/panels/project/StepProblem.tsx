@@ -15,6 +15,10 @@ interface StepProblemProps {
 export function StepProblem({ part, feature, status, features }: StepProblemProps) {
   if (status.type === "ok") return null;
   if (status.type === "skipped") return <p>Not built, because {featureName(features, status.blocked_by)} failed.</p>;
+  if (status.type === "off") {
+    const isItself = status.because_of === feature.id;
+    return <p>{isItself ? "Switched off." : `Off, because ${featureName(features, status.because_of)} is switched off.`}</p>;
+  }
   return (
     <>
       <p>{sentence(status.message)}</p>

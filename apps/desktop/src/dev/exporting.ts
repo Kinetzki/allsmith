@@ -10,6 +10,7 @@ import type {
 } from "../shared/contract";
 import { compareNames } from "../shared/flat/listing";
 import { copperOf } from "../shared/model/copper";
+import { memberId } from "../shared/model/members";
 import { boxesIn, standInsIn } from "./assemblyBodies";
 import type { FakeSession } from "./fakeSession";
 import { find } from "./lists";
@@ -29,6 +30,10 @@ export function exportedInto(
   const kinds = format === "jlcpcb" ? jlcpcbKinds(project, target.id as string) : [];
   const references = (of: JlcpcbKind[], isSoldered: boolean) =>
     of.flatMap(({ parts }) => parts.filter(({ is_soldered }) => is_soldered === isSoldered).map(({ reference }) => reference));
+  const placed = model?.type === "assembly" ? find(project.assemblies, model.id).instances : [];
+  const switched_off = project.parts
+    .filter(({ id }) => id === model?.id || placed.some((member) => memberId(member) === id))
+    .flatMap(({ name: part, features }) => features.filter(({ off }) => off).map((step) => ({ part, feature: step.name })));
   return {
     path: `${folder}\\${name}`,
     unknown_heights: boxes.filter(({ is_height_known }) => !is_height_known),
@@ -38,6 +43,7 @@ export function exportedInto(
     by_hand: references(kinds, false).toSorted(compareNames),
     copper: format === "jlcpcb" || format === "fabrication" ? copperToOrder(session, target, format) : null,
     too_fine: { total: 0, worst: [] },
+    switched_off,
   };
 }
 

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Command, Project } from "../../../shared/contract";
 import { itemsOf, type ItemType, type ProjectItem } from "../../../shared/model/projectItems";
 import { openDocument, useDocument } from "../../../shared/state/workspace";
+import type { MenuEntry } from "../../../shared/ui";
 import { KINDS } from "./kinds";
 import { Row } from "./Row";
 
@@ -14,10 +15,11 @@ interface ItemListProps {
   mark?(item: ProjectItem, name: string): ReactNode;
   /** Below the name. */
   note?(item: ProjectItem): ReactNode;
+  more?(item: ProjectItem): MenuEntry[] | undefined;
 }
 
 /** All of one kind. A click opens, but a simulation model has no view of its own. */
-export function ItemList({ project, type, change, mark, note }: ItemListProps) {
+export function ItemList({ project, type, change, mark, note, more }: ItemListProps) {
   const current = useDocument();
   const { icon, rename, remove } = KINDS[type];
   const items = itemsOf(project, type);
@@ -35,6 +37,7 @@ export function ItemList({ project, type, change, mark, note }: ItemListProps) {
           onDelete={() => change(remove(id))}
           mark={mark?.({ type, id }, name)}
           note={note?.({ type, id })}
+          more={more?.({ type, id })}
         />
       ))}
     </ul>

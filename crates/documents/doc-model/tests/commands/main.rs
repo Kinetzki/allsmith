@@ -4,4 +4,5 @@ mod common;
 mod electronics;
 mod files;
 mod numbers;
+mod steps;
 mod validation;

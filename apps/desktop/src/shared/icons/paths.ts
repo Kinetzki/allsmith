@@ -94,6 +94,7 @@ export const ICON_PATHS = {
   run: "M4.5 2.5v11l9-5.5z",
   stop: "M3.5 3.5h9v9h-9z",
   route: "M1.5 3.5h5L11 8h3.5M1.5 7H5l4.5 4.5h5M1.5 10.5h2L6 13h3",
+  align: "M2.5 2v12M5.5 3.5h8v3h-8zM5.5 9.5h5v3h-5z",
   arrange: "M2 2.5h5v4H2zM10 2.5h4v7h-4zM2 9.5h5v4H2zM10.5 12.5h3",
   via: "M8 2.5a5.5 5.5 0 1 0 .01 0M8 5.6a2.4 2.4 0 1 0 .01 0",
   area: "M2.5 13.5v-7l5-4h6v11zM6 13.5l7.5-7.5M2.8 12.7 11.5 4M10 13.5l3.5-3.5",
@@ -102,6 +103,7 @@ export const ICON_PATHS = {
   unlock: "M3.5 7.5h9v6h-9zM5.5 7.5V4.8a2.5 2.5 0 0 1 4.9-.7M8 9.8v1.4",
   library: "M2.5 2.5h3v11h-3zM5.5 2.5h3v11h-3zM9 3.4l2.9-.8 2.7 10.4-2.9.8z",
   copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3",
+  more: "M3.5 7.1a.9.9 0 1 0 .01 0M8 7.1a.9.9 0 1 0 .01 0M12.5 7.1a.9.9 0 1 0 .01 0",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

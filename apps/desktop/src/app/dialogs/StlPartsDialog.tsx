@@ -26,11 +26,17 @@ const hasBody = (state: PartState | undefined): boolean => state !== undefined &
 /** Also says why a part gets no file, or what is missing in it. */
 function Name({ part, state }: { part: Part; state: PartState | undefined }) {
   const failed = part.features.filter(({ id }) => state?.features[id]?.type === "failed").map(({ name }) => name);
+  const off = part.features.filter((step) => step.off).map(({ name }) => name);
   return (
     <>
       <span>{part.name}</span> {!hasBody(state) && <span className="ap-remark">no body yet</span>}
       {hasBody(state) && failed.length > 0 && (
         <span className="ap-remark ap-remark-failed">without {namesInWords(failed)}, which failed</span>
+      )}
+      {hasBody(state) && off.length > 0 && (
+        <span className="ap-remark">
+          without {namesInWords(off)}, which {off.length === 1 ? "is" : "are"} switched off
+        </span>
       )}
     </>
   );

@@ -61,6 +61,7 @@ function Panel({ target, plane }: SketchPanelProps) {
 function Freedom({ open: { status, sketch } }: { open: OpenSketch }) {
   if (status?.type === "failed") return <ErrorNote>{sentence(status.message)}</ErrorNote>;
   if (status?.type === "skipped") return <ErrorNote>An earlier step that this sketch depends on is broken.</ErrorNote>;
+  if (status?.type === "off") return <p className="sk-freedom">This sketch, or a step that it needs, is switched off.</p>;
   if (sketch.entities.length === 0) return <p className="sk-freedom">The sketch is empty.</p>;
   const free = status?.type === "ok" ? status.under_constrained.length : 0;
   return free > 0 ? (
@@ -74,6 +75,7 @@ function Freedom({ open: { status, sketch } }: { open: OpenSketch }) {
 
 /** A sketch that could not be built has no place in the model to draw on. */
 function missingPlaneHint(status: FeatureStatus | undefined): string {
+  if (status?.type === "off") return "The sketch can be drawn on again once the step is switched on.";
   const isFaceLost = status?.type === "failed" && (status.code === "REF_LOST" || status.code === "REF_AMBIGUOUS");
   return isFaceLost
     ? "The face this sketch lies on cannot be found. Choose another plane to draw on it again."

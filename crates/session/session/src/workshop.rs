@@ -170,8 +170,13 @@ fn rebuilds(
 ) -> Vec<(PartId, Vec<ChangedStep>)> {
     let with = |part: &PartId, id: &FeatureId| vec![(*part, vec![ChangedStep { id: *id, has_to_build: true }])];
     match command {
-        Command::AddPart { id: part, .. } | Command::DeletePart { part } | Command::DeleteFeature { part, .. } => {
-            vec![(*part, Vec::new())]
+        Command::AddPart { id: part, .. }
+        | Command::DuplicatePart { id: part, .. }
+        | Command::DeletePart { part }
+        | Command::DeleteFeature { part, .. } => vec![(*part, Vec::new())],
+        Command::SwitchFeature { part, feature, .. } => vec![(*part, off_with(built, *part, *feature))],
+        Command::MoveFeature { part, feature, .. } => {
+            vec![(*part, vec![ChangedStep { id: *feature, has_to_build: was_built(built, *part, *feature) }])]
         }
         Command::AddFeature { part, feature, .. } => with(part, &feature.id),
         Command::EditFeature { part, feature, .. } => with(part, feature),
@@ -231,11 +236,22 @@ fn following(
     built: &BTreeMap<PartId, Arc<BuiltPart>>,
 ) -> Vec<(PartId, Vec<ChangedStep>)> {
     let parts = before.parts.iter().zip(&after.parts).map(|(old, new)| {
-        let statuses = built.get(&new.id).map(|part| &part.statuses);
-        let was_built = |id| matches!(statuses.and_then(|known| known.get(&id)), Some(FeatureStatus::Ok { .. }));
         let steps = old.features.iter().zip(&new.features).filter(|(old, new)| !old.builds_like(new));
-        let steps = steps.map(|(_, step)| ChangedStep { id: step.id, has_to_build: was_built(step.id) });
+        let changed = |step: &Feature| ChangedStep { id: step.id, has_to_build: was_built(built, new.id, step.id) };
+        let steps = steps.map(|(_, step)| changed(step));
         (new.id, steps.collect::<Vec<_>>())
     });
     parts.filter(|(_, steps)| !steps.is_empty()).collect()
+}
+
+fn was_built(built: &BTreeMap<PartId, Arc<BuiltPart>>, part: PartId, step: FeatureId) -> bool {
+    built.get(&part).is_some_and(|part| matches!(part.statuses.get(&step), Some(FeatureStatus::Ok { .. })))
+}
+
+/// The steps that are off because of this one. Switching it on brings all of them back, and flags those that cannot be
+/// built, so that nobody has to repair them first (A842).
+fn off_with(built: &BTreeMap<PartId, Arc<BuiltPart>>, part: PartId, step: FeatureId) -> Vec<ChangedStep> {
+    let statuses = built.get(&part).into_iter().flat_map(|part| &part.statuses);
+    let off = statuses.filter(|(_, status)| **status == FeatureStatus::Off { because_of: step });
+    off.map(|(id, _)| ChangedStep { id: *id, has_to_build: false }).collect()
 }

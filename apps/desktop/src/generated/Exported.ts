@@ -2,6 +2,7 @@
 import type { BoxedComponent } from "./BoxedComponent";
 import type { CopperToOrder } from "./CopperToOrder";
 import type { LeftOut } from "./LeftOut";
+import type { SwitchedOff } from "./SwitchedOff";
 import type { TooFine } from "./TooFine";
 
 export type Exported = { path: string, 
@@ -32,4 +33,8 @@ copper: CopperToOrder | null,
 /**
  * On a board in files for JLCPCB.
  */
-too_fine: TooFine, };
+too_fine: TooFine, 
+/**
+ * Of the parts in the file. It is without them, and without what needs them (A722).
+ */
+switched_off: Array<SwitchedOff>, };

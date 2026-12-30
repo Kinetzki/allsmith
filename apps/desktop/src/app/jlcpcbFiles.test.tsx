@@ -44,6 +44,7 @@ function finishWith(fake: FakeBackend, content: Partial<Exported>): void {
     by_hand: [],
     copper: ONE_OUNCE,
     too_fine: { total: 0, worst: [] },
+    switched_off: [],
     ...content,
   };
   fake.on("exchange_export", () => files);

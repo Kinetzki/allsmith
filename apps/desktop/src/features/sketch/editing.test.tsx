@@ -282,6 +282,14 @@ describe("a sketch that could not be built", () => {
     expect(screen.queryByText("Fully constrained", { exact: false })).toBeNull();
   });
 
+  it("T-PANEL-66 says that it is switched off, which is no failure", async () => {
+    await openSample(({ parts: [bracket] }) => (bracket!.features[0]!.off = true));
+    render(<SketchPanel target={target} plane={undefined} />);
+    expect(screen.getByText("This sketch, or a step that it needs, is switched off.")).toBeDefined();
+    expect(screen.getByText("The sketch can be drawn on again once the step is switched on.")).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("marks the lost face where another plane is chosen", async () => {
     const fake = await openSample((project) => {
       const kind = project.parts[0]?.features.find((step) => step.id === IDS.holeSketch)?.kind;

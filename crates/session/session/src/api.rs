@@ -408,6 +408,17 @@ pub struct Exported {
     pub copper: Option<CopperToOrder>,
     /// On a board in files for JLCPCB.
     pub too_fine: TooFine,
+    /// Of the parts in the file. It is without them, and without what needs them (A722).
+    pub switched_off: Vec<SwitchedOff>,
+}
+
+/// A feature that is kept in a part without being built.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct SwitchedOff {
+    /// What the part is called.
+    pub part: String,
+    pub feature: String,
 }
 
 /// The thickness of copper is chosen on the order, whatever the files say (D123).

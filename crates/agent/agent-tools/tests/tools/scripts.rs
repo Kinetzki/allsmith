@@ -158,10 +158,12 @@ fn t_script_06_scripts_get_no_scripts_files_pictures_or_history() {
             "get_model",
             "get_problems",
             "get_topology",
+            "make_part",
             "project_info",
             "rename_item",
             "search_library",
             "set_units",
+            "use_board_tool",
             "use_sketch_tool"
         ])
     );

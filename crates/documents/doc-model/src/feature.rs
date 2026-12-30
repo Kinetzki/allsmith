@@ -19,12 +19,16 @@ pub struct Feature {
     #[serde(default, skip_serializing_if = "Formulas::is_empty")]
     #[ts(optional, as = "Option<Formulas>")]
     pub formulas: Formulas,
+    /// Whether it is kept without being built. What needs it is not built either then (D145).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub off: bool,
 }
 
 impl Feature {
     /// A step with a new id. It gets its name when it is added.
     pub fn new(kind: FeatureKind) -> Self {
-        Self { id: FeatureId::new(), name: String::new(), kind, formulas: Formulas::new() }
+        Self { id: FeatureId::new(), name: String::new(), kind, formulas: Formulas::new(), off: false }
     }
 
     /// Whether both make the same shape of the same things. Names and the texts of formulas do not count.

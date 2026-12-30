@@ -228,6 +228,9 @@ fn export_file(tools: &AgentTools, arguments: ExportFile) -> Outcome<ToolOutput>
     if !written.without_number.is_empty() {
         value["without_number"] = pages::first_of(&written.without_number)?;
     }
+    if !written.switched_off.is_empty() {
+        value["switched_off"] = pages::first_of(&written.switched_off)?;
+    }
     if !written.by_hand.is_empty() {
         value["by_hand"] = pages::first_of(&written.by_hand)?;
     }

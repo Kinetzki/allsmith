@@ -29,7 +29,7 @@ pub use allsmith_ids::*;
 pub use apply::{apply, edited_sketch};
 pub use assembly::*;
 pub use command::*;
-pub use dependencies::creates_bodies;
+pub use dependencies::{creates_bodies, needs};
 pub use drawing::*;
 pub use feature::*;
 pub use formulas::Formulas;

@@ -10,6 +10,7 @@ pub mod exchange;
 pub mod history;
 pub mod items;
 pub mod library;
+pub mod make_part;
 pub mod log;
 pub mod model;
 pub mod numbers;

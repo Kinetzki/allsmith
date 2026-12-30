@@ -367,6 +367,7 @@ describe("T-BOARDUI-24 the files of several boards", () => {
     by_hand: [],
     copper: { outer: { thickness: 0.035, ounces: 1 }, inner: null },
     too_fine: { total: 0, worst: [] },
+    switched_off: [],
     ...content,
   });
   const finishWith = (fake: FakeBackend, all: Exported[]) =>

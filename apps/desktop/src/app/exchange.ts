@@ -16,7 +16,7 @@ import { backend } from "../shared/ipc/backend";
 import { type Failure, toFailure } from "../shared/ipc/failure";
 import { importStep, openKicad, session } from "../shared/state/session";
 import { type DocumentRef, isOpenDocument, openDocument, startTask, workspace } from "../shared/state/workspace";
-import { countsInWords } from "../shared/units/count";
+import { countsInWords, namesInWords } from "../shared/units/count";
 import { createProject } from "./projects";
 import { ask, attempt, closeQuestionOf, type ElectronicsRef, inform, type NoticeAction, warn } from "./shell";
 
@@ -42,11 +42,21 @@ export const exportModel = (model: ModelRef, format: ExportFormat) =>
     if (exported) informModel(model, exported);
   });
 
-/** Also says which components of its boards are not in the file as they are, and leads to them. */
-function informModel({ type, id }: ModelRef, { path, boxes, unknown_heights }: Exported): void {
-  if (type === "part" || boxes.length + unknown_heights.length === 0) return informExported(path);
+/** Also says what is not in the file as it is in the project, and leads to such components of its boards. */
+function informModel({ type, id }: ModelRef, exported: Exported): void {
+  const { path, boxes, unknown_heights } = exported;
+  const hasOtherShapes = type === "assembly" && boxes.length + unknown_heights.length > 0;
+  const remarks = [hasOtherShapes && missingShapes(boxes.length, unknown_heights.length), missingSteps([exported])];
+  const said = remarks.filter(Boolean).join(" ");
+  if (!said) return informExported(path);
   const tell = unknown_heights.length > 0 ? warn : inform;
-  tell(`Exported to ${path}. ${missingShapes(boxes.length, unknown_heights.length)}`, showBoxes(id));
+  tell(`Exported to ${path}. ${said}`, hasOtherShapes ? showBoxes(id) : undefined);
+}
+
+/** Nothing is wrong with a step that is switched off, but it is easily forgotten (A722). */
+function missingSteps(exported: Exported[]): string {
+  const names = exported.flatMap(({ switched_off }) => switched_off).map(({ part, feature }) => `${feature} of ${part}`);
+  return names.length > 0 ? `${namesInWords(names)} ${names.length === 1 ? "is" : "are"} switched off.` : "";
 }
 
 function missingShapes(boxes: number, missing: number): string {
@@ -75,7 +85,10 @@ export const writeStlFiles = (parts: PartId[]): Promise<void> =>
       () => writeStlFiles(parts),
       () => backend.exchange.exportAll(parts.map((id): ExportItem => ({ type: "part", id })), "stl"),
     );
-    if (written) inform(`Exported ${countsInWords([[parts.length, "STL file"]])} to ${written.folder}`);
+    if (!written) return;
+    const files = `Exported ${countsInWords([[parts.length, "STL file"]])} to ${written.folder}`;
+    const missing = missingSteps(written.exported);
+    inform(missing ? `${files}. ${missing}` : files);
   });
 
 /** All pages of the schematic. */

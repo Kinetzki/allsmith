@@ -65,7 +65,9 @@
 }
 
 .ui-icon-button:hover:not(:disabled),
-.ui-tool-button:hover:not(:disabled) {
+.ui-icon-button[aria-expanded="true"],
+.ui-tool-button:hover:not(:disabled),
+.ui-tool-button[aria-expanded="true"] {
   background: var(--surface-hover);
   color: var(--text);
 }

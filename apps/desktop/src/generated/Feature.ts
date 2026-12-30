@@ -11,4 +11,8 @@ name: string, kind: FeatureKind,
  * Formulas for numbers in `kind`, by their place, such as `distance` or `depth.depth`. The number in that place is
  * what the formula gives (D140).
  */
-formulas?: { [key in string]: string }, };
+formulas?: { [key in string]: string }, 
+/**
+ * Whether it is kept without being built. What needs it is not built either then (D145).
+ */
+off?: boolean, };

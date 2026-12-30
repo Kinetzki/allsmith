@@ -12,10 +12,27 @@ pub fn name_from(text: &str) -> Option<String> {
 
 /// `label` with the lowest number that no existing name uses, such as `Extrude 2`.
 pub(crate) fn next_name<'a>(label: &str, existing: impl Iterator<Item = &'a str>) -> String {
+    first_unused(existing, |number| with_ending(label, &format!(" {number}")))
+}
+
+/// Such as `Lid copy`, then `Lid copy 2`, also for a copy of a copy.
+pub(crate) fn name_of_copy<'a>(name: &str, existing: impl Iterator<Item = &'a str>) -> String {
+    let is_number = |text: &str| text.strip_prefix(' ').is_some_and(|number| number.parse::<usize>().is_ok());
+    let original = match name.rsplit_once(" copy") {
+        Some((original, rest)) if rest.is_empty() || is_number(rest) => original,
+        _ => name,
+    };
+    first_unused(existing, |number| match number {
+        1 => with_ending(original, " copy"),
+        _ => with_ending(original, &format!(" copy {number}")),
+    })
+}
+
+fn first_unused<'a>(existing: impl Iterator<Item = &'a str>, name: impl Fn(usize) -> String) -> String {
     let used: HashSet<&str> = existing.collect();
     let mut number = 1;
     loop {
-        let name = numbered(label, number);
+        let name = name(number);
         if !used.contains(name.as_str()) {
             return name;
         }
@@ -23,11 +40,10 @@ pub(crate) fn next_name<'a>(label: &str, existing: impl Iterator<Item = &'a str>
     }
 }
 
-/// Instances are named after their part, whose name may already be as long as names can be.
-fn numbered(label: &str, number: usize) -> String {
-    let number = format!(" {number}");
-    let label: String = label.chars().take(MAX_NAME_CHARS - number.len()).collect();
-    label.trim_end().to_owned() + &number
+/// Copies and instances are named after their part, whose name may already be as long as names can be.
+fn with_ending(name: &str, ending: &str) -> String {
+    let name: String = name.chars().take(MAX_NAME_CHARS - ending.len()).collect();
+    name.trim_end().to_owned() + ending
 }
 
 /// Keeps a given name, trimmed, or makes one.

@@ -174,7 +174,7 @@ pub(crate) fn edited(
             left
         }
     };
-    let mut edited = Feature { id: step.id, name: step.name.clone(), kind: kind.clone(), formulas };
+    let mut edited = Feature { id: step.id, name: step.name.clone(), kind: kind.clone(), formulas, off: step.off };
     follow(&mut edited, results)?;
     Ok(edited)
 }

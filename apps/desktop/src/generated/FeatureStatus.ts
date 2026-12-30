@@ -11,4 +11,4 @@ under_constrained: Array<EntityId>,
 /**
  * What the user should know although the feature was built.
  */
-remark?: string, } | { "type": "failed", code: FailureCode, message: string, } | { "type": "skipped", blocked_by: FeatureId, };
+remark?: string, } | { "type": "failed", code: FailureCode, message: string, } | { "type": "skipped", blocked_by: FeatureId, } | { "type": "off", because_of: FeatureId, };

@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { choose, start, text } from "../../test/support/app";
@@ -9,10 +9,12 @@ import { facts, lendRenderer } from "../../test/support/flat";
 import { press, submit } from "../../test/support/form";
 import { changeAs, settle } from "../../test/support/open";
 import { IDS } from "../dev/sample";
-import type { BoxedComponent } from "../shared/contract";
+import type { BoxedComponent, Exported } from "../shared/contract";
 import { createWasmRenderer } from "../shared/renderer/wasm";
 import { selectComponent } from "../shared/state/selection";
 import { openDocument, workspace } from "../shared/state/workspace";
+
+type SwitchedOff = Exported["switched_off"][number];
 
 const PATH = "C:\\Projects\\Bracket\\case.step";
 const [J1, L1, L2] = [boxed(ON_BOARD.j1, "J1", true), boxed(ON_BOARD.l1, "L1", false), boxed(ON_BOARD.l2, "L2", false)];
@@ -25,9 +27,9 @@ async function startInAssembly(prepare = withBoardInAssembly) {
   return fake;
 }
 
-async function exportWith(boxes: BoxedComponent[], unknown_heights: BoxedComponent[]) {
+async function exportWith(boxes: BoxedComponent[], unknown_heights: BoxedComponent[], switched_off: SwitchedOff[] = []) {
   const fake = await startInAssembly();
-  fake.on("exchange_export", () => ({ path: PATH, boxes, unknown_heights, left_out: [] }));
+  fake.on("exchange_export", () => ({ path: PATH, boxes, unknown_heights, left_out: [], switched_off }));
   await choose("Export STEP…");
   return fake;
 }
@@ -41,6 +43,14 @@ describe("T-PANEL-06 exporting an assembly with a board", () => {
   ])("T-PANEL-06 says what the file holds in place of 3D shapes: %s", async (_, boxes, missing, role, said) => {
     await exportWith(boxes, missing);
     expect(text(role)).toContain(`Exported to ${PATH}. ${said}`);
+  });
+
+  it("T-PANEL-66 names steps that are switched off as well, and still leads to the list", async () => {
+    const off = (feature: string) => ({ part: "Case", feature });
+    await exportWith([J1], [], [off("Hole 1"), off("Rib")]);
+    expect(text("status")).toContain("1 component is a simple body. Hole 1 of Case and Rib of Case are switched off.");
+    const notice = document.querySelector<HTMLElement>(".ap-notice")!;
+    expect(within(notice).getByRole("button", { name: "Show the list" })).toBeDefined();
   });
 
   it("T-PANEL-06 leads to the list, also from another document", async () => {

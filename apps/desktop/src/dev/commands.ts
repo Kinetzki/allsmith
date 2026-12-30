@@ -1,4 +1,5 @@
-import type { ChangedItem, Command, Drawing, DrawingView, Feature, Project, SketchEdit, Sketch } from "../shared/contract";
+import type { ChangedItem, Command, Drawing, DrawingView, Feature, Part, Project, SketchEdit, Sketch } from "../shared/contract";
+import { newId } from "../shared/model/ids";
 import { changeElectronics } from "./electronics";
 import { find, without } from "./lists";
 import { editNumbers, followNumbers } from "./numbers";
@@ -24,6 +25,12 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
     case "delete_part":
       project.parts = without(project.parts, command.part);
       return [{ type: "part", id: command.part }];
+    case "duplicate_part": {
+      const original = find(project.parts, command.part);
+      const copy = copyOf(original, command.id, command.name || `${original.name} copy`);
+      project.parts.splice(project.parts.indexOf(original) + 1, 0, copy);
+      return [{ type: "part", id: command.id }];
+    }
     case "choose_for_export":
       for (const { type, id } of command.items) {
         const item = type === "part" ? find(project.parts, id) : find(project.boards, id);
@@ -35,6 +42,8 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
     case "edit_feature":
     case "rename_feature":
     case "delete_feature":
+    case "switch_feature":
+    case "move_feature":
     case "edit_sketch": {
       const part = find(project.parts, command.part);
       changeSteps(part, command);
@@ -110,11 +119,24 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
 
 type Of<T extends Command["type"]> = Extract<Command, { type: T }>;
 
+/** Nothing in it has an ID of the original. */
+function copyOf(part: Part, id: string, name: string): Part {
+  const ids = new Map([[part.id, id]]);
+  const text = JSON.stringify(part).replaceAll(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, (old) => {
+    const fresh = ids.get(old) ?? newId();
+    ids.set(old, fresh);
+    return fresh;
+  });
+  return { ...(JSON.parse(text) as Part), name };
+}
+
 const LABELS: Partial<Record<Feature["kind"]["type"], string>> = { linear_pattern: "Pattern", circular_pattern: "Pattern" };
 
 function changeSteps(
   part: Project["parts"][number],
-  command: Of<"add_feature" | "edit_feature" | "rename_feature" | "delete_feature" | "edit_sketch">,
+  command: Of<
+    "add_feature" | "edit_feature" | "rename_feature" | "delete_feature" | "switch_feature" | "move_feature" | "edit_sketch"
+  >,
 ): void {
   if (command.type === "add_feature") {
     const { feature, after } = command;
@@ -129,6 +151,16 @@ function changeSteps(
     setFormulas(step, command.formulas);
   } else if (command.type === "rename_feature") find(part.features, command.feature).name = command.name;
   else if (command.type === "delete_feature") part.features = without(part.features, command.feature);
+  else if (command.type === "switch_feature") {
+    const step = find(part.features, command.feature);
+    if (command.off) step.off = true;
+    else delete step.off;
+  } else if (command.type === "move_feature") {
+    const step = find(part.features, command.feature);
+    const others = without(part.features, command.feature);
+    const at = command.before ? others.findIndex(({ id }) => id === command.before) : others.length;
+    part.features = others.toSpliced(at, 0, step);
+  }
   else {
     const step = find(part.features, command.sketch);
     for (const edit of command.edits) {

@@ -51,6 +51,16 @@ pub enum Command {
     DeletePart {
         part: PartId,
     },
+    /// Makes the same part again, right behind the first one and with ids of its own.
+    DuplicatePart {
+        part: PartId,
+        /// Of the copy.
+        #[serde(default = "PartId::new")]
+        id: PartId,
+        /// Made up from the name of the part when empty.
+        #[serde(default)]
+        name: String,
+    },
     /// Says which of these get a file when several are exported at once. All others keep their choice.
     ChooseForExport {
         items: Vec<ExportItem>,
@@ -82,6 +92,19 @@ pub enum Command {
     DeleteFeature {
         part: PartId,
         feature: FeatureId,
+    },
+    SwitchFeature {
+        part: PartId,
+        feature: FeatureId,
+        off: bool,
+    },
+    /// Refused across a feature that it needs or that needs it (A723).
+    MoveFeature {
+        part: PartId,
+        feature: FeatureId,
+        /// Moves it to the end when left out.
+        #[serde(default)]
+        before: Option<FeatureId>,
     },
     /// Applies the edits in order as one change.
     EditSketch {

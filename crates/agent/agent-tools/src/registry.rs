@@ -2,9 +2,9 @@
 
 use crate::{
     catalog::{
-        app, assemblies, boards, circuits, drawings, electronic_parts, exchange, history, items, library, log, model,
-        numbers, parts, problems, project, projects, render, routing, saving, script, shapes, simulation,
-        simulation_models, sketch_tools, sketches, topology, window,
+        app, assemblies, boards, circuits, drawings, electronic_parts, exchange, history, items, library, log,
+        make_part, model, numbers, parts, problems, project, projects, render, routing, saving, script, shapes,
+        simulation, simulation_models, sketch_tools, sketches, topology, window,
     },
     tool::Tool,
 };
@@ -24,6 +24,7 @@ pub fn all() -> Vec<Tool> {
         sketches::tools(),
         sketch_tools::tools(),
         parts::tools(),
+        make_part::tools(),
         assemblies::tools(),
         drawings::tools(),
         library::tools(),

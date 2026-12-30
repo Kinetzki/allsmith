@@ -132,7 +132,8 @@ fn add_sketch(workspace: &mut dyn Workspace, arguments: AddSketch, labels: Label
     let AddSketch { base_revision, part, name, plane, formulas, shapes: _, entities, constraints, after } = arguments;
     let id = FeatureId::new();
     let kind = FeatureKind::Sketch { sketch: Sketch { plane, entities, constraints } };
-    let command = Command::AddFeature { part, feature: Feature { id, name, kind, formulas }, after };
+    let feature = Feature { id, name, formulas, ..Feature::new(kind) };
+    let command = Command::AddFeature { part, feature, after };
     changes::apply(workspace, base_revision, vec![command], |snapshot| {
         let free = under_constrained(snapshot, part, id, &labels);
         let plane = snapshot.parts.get(&part).and_then(|state| state.sketch_planes.get(&id));

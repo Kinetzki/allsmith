@@ -7,10 +7,10 @@ import { itemsOf, type ProjectItem } from "../../../shared/model/projectItems";
 import { useCountsFailure } from "../../../shared/state/problemCounts";
 import { apply, useProject } from "../../../shared/state/session";
 import { openDocument, useMode, workspace } from "../../../shared/state/workspace";
-import { ErrorNote, IconButton, RenameInput, Section, useAction } from "../../../shared/ui";
+import { ErrorNote, IconButton, type MenuEntry, RenameInput, Section, useAction } from "../../../shared/ui";
 import { ProblemMark } from "../problems/ProblemMark";
 import { ItemList } from "./ItemList";
-import { type Creation, KINDS } from "./kinds";
+import { KINDS } from "./kinds";
 import { whyNoNewBoard } from "./newBoard";
 import { NewBoardDialog } from "./NewBoardDialog";
 import { Numbers } from "./Numbers";
@@ -28,14 +28,21 @@ export function ProjectBrowser() {
   if (!project) return null;
   const change = (command: Command) => void run(() => apply([command]));
 
-  const add = ({ noun, command }: Creation) =>
+  /** Opens it as well, unless the user has gone on to something else by then. */
+  const add = (command: (id: string) => Command) =>
     run(async () => {
       const id = newId();
       const { document, task } = workspace.get();
-      await apply([command(id, freeName(noun, itemsOf(project, mode)))]);
+      await apply([command(id)]);
       const isStillThere = workspace.get().document === document && workspace.get().task === task;
       if (isStillThere) openDocument({ type: mode, id });
     });
+
+  const entriesFor = ({ type, id: part }: ProjectItem): MenuEntry[] | undefined => {
+    if (type !== "part") return undefined;
+    const duplicate = () => void add((id) => ({ type: "duplicate_part", part, id, name: "" }));
+    return [{ type: "item", label: "Duplicate", disabled: busy, run: duplicate }];
+  };
 
   const { title, create } = KINDS[mode];
   return (
@@ -49,14 +56,14 @@ export function ProjectBrowser() {
               icon="insert"
               label={`New ${create.noun.toLowerCase()}`}
               disabled={busy}
-              onClick={() => void add(create)}
+              onClick={() => void add((id) => create.command(id, freeName(create.noun, itemsOf(project, mode))))}
             />
           ) : (
             <NewBoard project={project} />
           )
         }
       >
-        <ItemList type={mode} {...{ project, change }} mark={problemMark} />
+        <ItemList type={mode} {...{ project, change }} mark={problemMark} more={entriesFor} />
       </Section>
       {mode === "part" && <Numbers numbers={project.numbers} />}
       {mode === "circuit" && <PartCopies type="symbol" {...{ project, change }} />}

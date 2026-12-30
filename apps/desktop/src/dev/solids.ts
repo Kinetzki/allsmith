@@ -1,5 +1,6 @@
 import type { BodyTopology, EdgeInfo, FaceInfo, FeatureId, Part, SketchEntity } from "../shared/contract";
 import type { Vec2, Vec3 } from "../shared/geometry/vector";
+import { switchedOff } from "./switchedOff";
 
 /** Like a real mesh, `faces[i]` and `edges[i]` belong to the same places in the topology. */
 export interface Solid {
@@ -15,17 +16,19 @@ const STEPS = 48;
 
 /** Plates with through holes are all that the stand-in for the geometry kernel can build. */
 export function solidsOf(part: Part): Solid[] {
+  const off = switchedOff(part);
+  const steps = part.features.filter(({ id }) => !off.has(id));
   const sketchOf = (feature: FeatureId) => {
-    const kind = part.features.find(({ id }) => id === feature)?.kind;
+    const kind = steps.find(({ id }) => id === feature)?.kind;
     return kind?.type === "sketch" ? kind.sketch.entities : [];
   };
-  const holes = part.features.flatMap(({ id, kind }) =>
+  const holes = steps.flatMap(({ id, kind }) =>
     kind.type === "hole"
       ? pointsOf(sketchOf(kind.sketch)).map((at, index) => ({ feature: id, index, at, radius: kind.diameter / 2 }))
       : [],
   );
   let isFirst = true;
-  return part.features.flatMap(({ id, kind }) => {
+  return steps.flatMap(({ id, kind }) => {
     if (kind.type !== "extrude" || kind.operation.type !== "new_body") return [];
     const corners = pointsOf(sketchOf(kind.sketch));
     if (corners.length < 3) return [];

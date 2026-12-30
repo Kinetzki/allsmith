@@ -1,6 +1,7 @@
 //! Solid features of a part.
 
 use allsmith_doc_model::{Command, Feature, FeatureId, FeatureKind, Formulas, PartId};
+use allsmith_session::{FeatureStatus, Snapshot};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -40,11 +41,18 @@ Examples of `kind`:
 {type: \"fillet\", edges: [<reference of an edge>], radius: 2}";
 
 const EDIT_FEATURE: &str = "\
-Replaces all parameters of a feature. Send the complete `kind` as get_model shows it, with your changes. The type \
-cannot change. Everything after the feature is rebuilt.
+Changes a feature or its place, all in one step.
+- `kind` replaces all its parameters: send them complete as get_model shows them, with your changes. The type cannot \
+change.
+- `off` true keeps it without building it, to compare or to look for a mistake. What needs it is off with it, listed as \
+`also_off`, and is no problem. `off` false brings all of that back. Sketches can be switched off, too.
+- `before` moves it in the build order, but not across a feature that it needs or that needs it.
 
-If the feature itself cannot be built with the new values, the edit is refused. Later features that no longer work are \
-kept and listed under `problems`: repair them or call undo. Use edit_sketch for sketches and rename_item for names.";
+Everything after the feature is rebuilt. If the feature itself cannot be built with the new values or at the new place, \
+the edit is refused. Later features that no longer work are kept and listed under `problems`: repair them or call undo. \
+Use edit_sketch for what is in a sketch and rename_item for names.
+
+Example: edit_feature {base_revision, part: \"<uuid>\", feature: \"<uuid>\", off: true}";
 
 const DELETE_FEATURE: &str = "\
 Deletes a feature or sketch. Features that depend on it are kept, fail, and are listed under `problems`.";
@@ -77,10 +85,27 @@ struct EditFeature {
     base_revision: u64,
     part: PartId,
     feature: FeatureId,
-    kind: FeatureKind,
+    kind: Option<FeatureKind>,
     /// All formulas of the feature from now on, as in add_feature. When left out, each one stays whose number you send
     /// unchanged, and a new number ends it.
     formulas: Option<Formulas>,
+    off: Option<bool>,
+    /// The feature that comes right after it then, or `end`.
+    before: Option<Place>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+#[serde(expecting = "expected the id of a feature, or \"end\"")]
+enum Place {
+    End(End),
+    Before(FeatureId),
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum End {
+    End,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -105,19 +130,51 @@ fn add_feature(workspace: &mut dyn Workspace, arguments: AddFeature) -> Outcome 
     let AddFeature { base_revision, part, name, kind, formulas, after } = arguments;
     refuse_others(&kind)?;
     let id = FeatureId::new();
-    let command = Command::AddFeature { part, feature: Feature { id, name, kind, formulas }, after };
+    let feature = Feature { id, name, formulas, ..Feature::new(kind) };
+    let command = Command::AddFeature { part, feature, after };
     changes::apply(workspace, base_revision, vec![command], |snapshot| {
-        vec![("feature", json!(id)), ("bodies", json!(bodies_of(snapshot, part, id)))]
+        let made = [("feature", json!(id)), ("bodies", json!(bodies_of(snapshot, part, id)))];
+        made.into_iter().chain(switched_off(snapshot, part, id)).collect()
     })
 }
 
 fn edit_feature(workspace: &mut dyn Workspace, arguments: EditFeature) -> Outcome {
-    let EditFeature { base_revision, part, feature, kind, formulas } = arguments;
-    refuse_others(&kind)?;
-    let command = Command::EditFeature { part, feature, kind, formulas };
-    changes::apply(workspace, base_revision, vec![command], |snapshot| {
-        vec![("bodies", json!(bodies_of(snapshot, part, feature)))]
+    let EditFeature { base_revision, part, feature, kind, formulas, off, before } = arguments;
+    if formulas.is_some() && kind.is_none() {
+        return Err(errors::invalid("formulas: send them together with `kind`"));
+    }
+    kind.iter().try_for_each(refuse_others)?;
+    // First, so that new parameters of a feature that comes back are refused if they do not work.
+    let switch = off.map(|off| Command::SwitchFeature { part, feature, off });
+    let edit = kind.map(|kind| Command::EditFeature { part, feature, kind, formulas });
+    let to = before.map(|place| match place {
+        Place::End(End::End) => None,
+        Place::Before(other) => Some(other),
+    });
+    let mv = to.map(|before| Command::MoveFeature { part, feature, before });
+    let commands: Vec<_> = [switch, edit, mv].into_iter().flatten().collect();
+    if commands.is_empty() {
+        return Err(errors::invalid("say what to change: `kind`, `off` or `before`"));
+    }
+    changes::apply(workspace, base_revision, commands, |snapshot| {
+        let bodies = ("bodies", json!(bodies_of(snapshot, part, feature)));
+        std::iter::once(bodies).chain(switched_off(snapshot, part, feature)).collect()
     })
+}
+
+/// Because of what a feature is off, or what is off because of it.
+fn switched_off(snapshot: &Snapshot, part: PartId, feature: FeatureId) -> Option<(&'static str, Value)> {
+    let because_of = |id: FeatureId| match snapshot.parts.get(&part)?.features.get(&id)? {
+        FeatureStatus::Off { because_of } => Some(*because_of),
+        _ => None,
+    };
+    let other = because_of(feature)?;
+    if other != feature {
+        return Some(("off_because_of", json!(other)));
+    }
+    let steps = snapshot.project.part(part)?.features.iter();
+    let also = steps.filter(|step| step.id != feature && because_of(step.id) == Some(feature));
+    Some(("also_off", also.map(|step| json!({ "feature": step.id, "name": step.name })).collect()))
 }
 
 fn delete_feature(workspace: &mut dyn Workspace, arguments: DeleteFeature) -> Outcome {

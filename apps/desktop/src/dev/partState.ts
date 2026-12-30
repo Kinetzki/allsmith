@@ -1,6 +1,7 @@
 import type { FeatureStatus, Part, PartState } from "../shared/contract";
 import { sketchPlane } from "./sketchPlane";
 import { solidsOf } from "./solids";
+import { switchedOff } from "./switchedOff";
 
 /** What the kernel and the constraint solver would say about a part. Known statuses replace the usual ones. */
 export function partStateOf(part: Part, statuses: ReadonlyMap<string, FeatureStatus>): PartState {
@@ -12,9 +13,11 @@ export function partStateOf(part: Part, statuses: ReadonlyMap<string, FeatureSta
     sketch_radii: {},
     sketch_planes: {},
   };
+  const off = switchedOff(part);
   for (const { id, kind } of part.features) {
-    state.features[id] = statuses.get(id) ?? { type: "ok", under_constrained: [] };
-    if (kind.type !== "sketch") continue;
+    const because_of = off.get(id);
+    state.features[id] = because_of ? { type: "off", because_of } : (statuses.get(id) ?? { type: "ok", under_constrained: [] });
+    if (kind.type !== "sketch" || because_of) continue;
     const { entities, constraints } = kind.sketch;
     if (constraints.length === 0 && !statuses.has(id)) {
       state.features[id] = { type: "ok", under_constrained: entities.map((entity) => entity.id) };

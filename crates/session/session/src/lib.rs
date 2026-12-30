@@ -51,6 +51,7 @@ pub use allsmith_circuit_drafter::{
 pub use allsmith_fabrication_writer::{JlcpcbKind, JlcpcbPart};
 pub use allsmith_flat_view::BoardView;
 pub use allsmith_part_library::{LibraryError, PartSource};
+pub use allsmith_rebuilder::FeatureStatus;
 pub use allsmith_sketch_tools::{SketchPlace, SketchTool};
 pub use allsmith_track_tool::{Bend, TrackRequest};
 pub use api::*;
@@ -65,7 +66,9 @@ pub use kicad_parts::{ImportedParts, is_part_file};
 pub use moving::{movable, moved};
 pub use own_shapes::{PlacedShape, ShapeRequest, ShapeTurn};
 pub use problems::{CheckedItem, Problem, ProblemCounts, Problems};
-pub use project_view::{LARGEST_GAP, Lifted, LooseLine, Measured, MeasuredThing, ProjectView, TrackEnd, TrackPreview};
+pub use project_view::{
+    LARGEST_GAP, Lifted, LooseLine, MeasuredPair, MeasuredThing, ProjectView, TrackEnd, TrackPreview,
+};
 pub use reservation::{Laid, Reservation};
 pub use session::{Session, SessionDeps};
 pub use simulation_models::{

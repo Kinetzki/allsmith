@@ -16,7 +16,7 @@ use values::{Check, Within, ensure, invalid, name, optional_name, transform, unu
 use crate::{
     Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Part, Project,
     apply::{
-        edited_board, edited_circuit, edited_feature, edited_footprint, edited_sketch, edited_symbol,
+        copy_of, edited_board, edited_circuit, edited_feature, edited_footprint, edited_sketch, edited_symbol, moved,
         with_edited_numbers, with_edited_view, with_results,
     },
     lookup::{find, position},
@@ -44,6 +44,11 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
             name("name", new)
         }
         Command::DeletePart { part: id } => part(*id).map(drop),
+        Command::DuplicatePart { part: id, id: copy, name: given } => {
+            unused_id("id", &project.parts, *copy)?;
+            optional_name("name", given)?;
+            project::part(&copy_of(project, part(*id)?, *copy, given))
+        }
         Command::ChooseForExport { items, chosen: _ } => {
             ensure(!items.is_empty(), "items", "must not be empty")?;
             items.iter().try_for_each(|item| match item {
@@ -63,7 +68,10 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
             find(&part(*id)?.features, *feature)?;
             name("name", new)
         }
-        Command::DeleteFeature { part: id, feature } => find(&part(*id)?.features, *feature).map(drop),
+        Command::DeleteFeature { part: id, feature } | Command::SwitchFeature { part: id, feature, off: _ } => {
+            find(&part(*id)?.features, *feature).map(drop)
+        }
+        Command::MoveFeature { part: id, feature, before } => moved(&part(*id)?.features, *feature, *before).map(drop),
         Command::EditSketch { part: id, sketch, edits } => edited_sketch(project, *id, *sketch, edits).map(drop),
 
         Command::AddAssembly { id, name: new } => {

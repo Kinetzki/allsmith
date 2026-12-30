@@ -96,6 +96,10 @@ impl BuiltPart {
             Some(FeatureStatus::Ok { .. }) => {}
             Some(FeatureStatus::Failed { message, .. }) => return Err(message.clone()),
             Some(FeatureStatus::Skipped { .. }) => return Err("a step before it is broken".to_owned()),
+            Some(FeatureStatus::Off { because_of }) if *because_of == feature.id => {
+                return Err("it is switched off".to_owned());
+            }
+            Some(FeatureStatus::Off { .. }) => return Err("a step before it is switched off".to_owned()),
             None => return Err("its part was not built".to_owned()),
         }
         match sketches::prepared(feature, self).kind {

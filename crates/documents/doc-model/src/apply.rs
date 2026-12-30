@@ -1,13 +1,17 @@
 //! Carries out validated commands on a copy of the project.
 
+mod copies;
 mod electronics;
 mod numbers;
 mod sketch;
+mod steps;
 mod views;
 
+pub(crate) use copies::copy_of;
 pub(crate) use electronics::{edited_board, edited_circuit, edited_footprint, edited_symbol};
 pub(crate) use numbers::{follow, with_edited_numbers, work_out};
 pub use sketch::edited_sketch;
+pub(crate) use steps::moved;
 pub(crate) use views::with_edited_view;
 
 use std::{collections::BTreeSet, sync::Arc};
@@ -46,6 +50,11 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
         }
         Command::RenamePart { part, name } => rename(&mut find_mut(&mut project.parts, *part)?.name, name),
         Command::DeletePart { part } => drop(remove(&mut project.parts, *part)?),
+        Command::DuplicatePart { part, id, name } => {
+            let at = position(&project.parts, *part)?;
+            let copy = copy_of(project, &project.parts[at], *id, name);
+            project.parts.insert(at + 1, copy);
+        }
         Command::ChooseForExport { items, chosen } => {
             for item in items {
                 let is_left_out = match item {
@@ -70,6 +79,13 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
         }
         Command::DeleteFeature { part, feature } => {
             remove(&mut find_mut(&mut project.parts, *part)?.features, *feature)?;
+        }
+        Command::SwitchFeature { part, feature, off } => {
+            find_mut(&mut find_mut(&mut project.parts, *part)?.features, *feature)?.off = *off;
+        }
+        Command::MoveFeature { part, feature, before } => {
+            let part = find_mut(&mut project.parts, *part)?;
+            part.features = moved(&part.features, *feature, *before)?;
         }
         Command::EditSketch { part, sketch, edits } => {
             let edited = edited_sketch(project, *part, *sketch, edits)?;

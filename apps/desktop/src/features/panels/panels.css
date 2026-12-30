@@ -116,6 +116,11 @@ nav .ui-section-header h2 {
   text-decoration: line-through;
 }
 
+.pn-off .pn-row,
+.pn-off .pn-row .ui-icon {
+  color: var(--text-faint);
+}
+
 .pn-item > .ui-text-input {
   margin: 0 4px;
   width: calc(100% - 8px);

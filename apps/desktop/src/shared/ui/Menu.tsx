@@ -9,10 +9,16 @@ interface MenuProps {
   className?: string;
   align?: "start" | "end";
   opens?: "down" | "up";
+  /** Beside other buttons, its own looks like one of them. */
+  look?: "ui-menu-trigger" | "ui-tool-button" | "ui-icon-button";
+  title?: string | undefined;
+  disabled?: boolean | undefined;
 }
 
 /** A button that opens a list of commands. */
-export function Menu({ label, accessibleName, entries, className = "", align = "start", opens = "down" }: MenuProps) {
+export function Menu(props: MenuProps) {
+  const { label, accessibleName, entries, className = "", align = "start", opens = "down" } = props;
+  const { look = "ui-menu-trigger", title, disabled = false } = props;
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -27,6 +33,11 @@ export function Menu({ label, accessibleName, entries, className = "", align = "
   }, [open]);
 
   const onKeyDown = (event: KeyboardEvent) => {
+    // An open list has the keyboard itself, unless nothing in it can be chosen.
+    if (event.key === "Escape" && open) {
+      event.stopPropagation();
+      setOpen(false);
+    }
     if (event.key !== "ArrowDown") return;
     event.preventDefault();
     setOpen(true);
@@ -37,7 +48,9 @@ export function Menu({ label, accessibleName, entries, className = "", align = "
       <button
         type="button"
         ref={trigger}
-        className="ui-menu-trigger"
+        className={look}
+        title={title}
+        disabled={disabled}
         aria-label={accessibleName}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -46,7 +59,7 @@ export function Menu({ label, accessibleName, entries, className = "", align = "
       >
         {label}
       </button>
-      {open && (
+      {open && !disabled && (
         <MenuList
           accessibleName={accessibleName}
           entries={entries}

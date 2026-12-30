@@ -6,7 +6,8 @@ use std::{
 };
 
 use allsmith_doc_model::{
-    AssemblyId, Command, ExportItem, Feature, FeatureKind, ModelRef, PartId, Project, Transform, name_from,
+    AssemblyId, Command, ExportItem, Feature, FeatureKind, Member, ModelRef, Part, PartId, Project, Transform,
+    name_from,
 };
 use allsmith_kernel_proto::{ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, PlacedState};
 use allsmith_kicad_format::LeftOut;
@@ -15,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::{
     Actor, BoxedComponent, ChangeOutcome, CopperToOrder, ErrorCode, ExportFormat, ExportRequest, ExportTarget,
-    Exported, ProjectView, Session, SessionError, TooFine,
+    Exported, ProjectView, Session, SessionError, SwitchedOff, TooFine,
     bodies::AssemblyBodies,
     error_mapping::{while_importing, while_writing},
     model::{Model, not_found},
@@ -44,6 +45,7 @@ pub(crate) struct Contents {
     pub by_hand: Vec<String>,
     pub copper: Option<CopperToOrder>,
     pub too_fine: TooFine,
+    pub switched_off: Vec<SwitchedOff>,
 }
 
 impl From<Vec<u8>> for Contents {
@@ -86,13 +88,23 @@ impl Session {
     fn write(&self, request: &ExportRequest, contents: Contents) -> Result<Exported, SessionError> {
         let ExportRequest { actor, path, overwrite, .. } = request;
         self.admission().check(*actor)?;
-        let Contents { data, unknown_heights, boxes, left_out, without_number, by_hand, copper, too_fine } = contents;
+        let Contents {
+            data,
+            unknown_heights,
+            boxes,
+            left_out,
+            without_number,
+            by_hand,
+            copper,
+            too_fine,
+            switched_off,
+        } = contents;
         let path = match data {
             Data::File(bytes) => self.repository.write_export(path, &bytes, *overwrite, scope(*actor)),
             Data::Folder(files) => self.repository.write_export_folder(path, &files, *overwrite, scope(*actor)),
         };
         let path = path.map_err(while_writing)?;
-        Ok(Exported { path, unknown_heights, boxes, left_out, without_number, by_hand, copper, too_fine })
+        Ok(Exported { path, unknown_heights, boxes, left_out, without_number, by_hand, copper, too_fine, switched_off })
     }
 
     /// Numbers that a circuit has led to, as CSV.
@@ -323,8 +335,21 @@ fn model_file(view: &ProjectView<'_>, model: ModelRef, format: ExchangeFormat) -
             return Err(KernelError::Crash.into());
         };
         contents.data = Data::File(bytes);
+        contents.switched_off = switched_off(&current.project, model);
         Ok(contents)
     })
+}
+
+fn switched_off(project: &Project, model: ModelRef) -> Vec<SwitchedOff> {
+    let is_in_file = |part: &&Part| match model {
+        ModelRef::Part(id) => part.id == id,
+        ModelRef::Assembly(id) => project
+            .assembly(id)
+            .is_some_and(|assembly| assembly.instances.iter().any(|instance| instance.member == Member::Part(part.id))),
+    };
+    let of = |part: &Part, feature: &Feature| SwitchedOff { part: part.name.clone(), feature: feature.name.clone() };
+    let parts = project.parts.iter().filter(is_in_file);
+    parts.flat_map(|part| part.features.iter().filter(|step| step.off).map(move |step| of(part, step))).collect()
 }
 
 /// The bodies in a file, and what the user has to know about it.

@@ -107,6 +107,16 @@ describe("T-PANEL-45 the list of the parts for STL files", () => {
     expect(sum()).toBe("2 of 3 parts, one file each.");
   });
 
+  it("T-PANEL-66 says which steps are switched off, before the export and after it", async () => {
+    await openList((project) => {
+      fill(project);
+      project.parts[0]!.features.at(-1)!.off = true;
+    });
+    expect(lines()[1]).toEqual(["Bracket plate without Hole 1, which is switched off", true]);
+    await answer("Export…");
+    expect(text("status")).toContain(`Exported 3 STL files to ${FOLDER}. Hole 1 of Bracket plate is switched off.`);
+  });
+
   it("T-PANEL-45 follows the project, and keeps what the user has chosen", async () => {
     const fake = await openList();
     click("Nose");

@@ -53,6 +53,10 @@ pub enum FeatureStatus {
     Skipped {
         blocked_by: FeatureId,
     },
+    /// Not attempted because this feature, or another one that it needs, is switched off. That is no problem (D145).
+    Off {
+        because_of: FeatureId,
+    },
 }
 
 /// One body of a part as it looks.

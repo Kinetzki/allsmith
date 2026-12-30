@@ -1,5 +1,7 @@
 //! What features, curves and constraints are built on.
 
+use std::collections::BTreeMap;
+
 use crate::{
     AxisRef, BodyId, BodyOperation, ConstraintRule, EntityId, Feature, FeatureId, FeatureKind, PlaneRef, ShapeRef,
     SketchGeometry,
@@ -61,6 +63,52 @@ pub fn creates_bodies(features: &[Feature], kind: &FeatureKind) -> bool {
         | FeatureKind::Hole { .. }
         | FeatureKind::Boolean { .. } => false,
     }
+}
+
+/// Every feature that the one at `index` is built on, possibly repeated. Also those that decide which body it changes.
+pub fn needs(features: &[Feature], index: usize) -> Vec<FeatureId> {
+    let mut needed = features[index].kind.references();
+    if takes_latest_body(&features[index].kind) {
+        needed.extend(behind_latest_body(&features[..index]));
+    }
+    needed
+}
+
+/// Without a named target the worker takes the latest body that is left. Patterns and mirrors
+/// work on the body that their source found.
+fn takes_latest_body(kind: &FeatureKind) -> bool {
+    match kind {
+        FeatureKind::Extrude { operation, .. }
+        | FeatureKind::Revolve { operation, .. }
+        | FeatureKind::Sweep { operation, .. }
+        | FeatureKind::Loft { operation, .. } => *operation != BodyOperation::NewBody && operation.target().is_none(),
+        FeatureKind::Hole { target, .. } => target.is_none(),
+        _ => false,
+    }
+}
+
+/// The features that decide which body is the latest. Without one of them, another body would
+/// be changed by mistake.
+///
+/// Only the worker knows how many bodies a feature makes, so one that lost any of them to a
+/// boolean counts as used up.
+fn behind_latest_body(earlier: &[Feature]) -> Vec<FeatureId> {
+    let mut needed = Vec::new();
+    let mut used_by = BTreeMap::<FeatureId, Vec<FeatureId>>::new();
+    for feature in earlier.iter().rev() {
+        if let FeatureKind::Boolean { tools, .. } = &feature.kind {
+            for tool in tools {
+                used_by.entry(tool.feature).or_default().push(feature.id);
+            }
+        } else if creates_bodies(earlier, &feature.kind) {
+            let Some(booleans) = used_by.remove(&feature.id) else {
+                needed.push(feature.id);
+                break;
+            };
+            needed.extend(booleans);
+        }
+    }
+    needed
 }
 
 impl FeatureKind {

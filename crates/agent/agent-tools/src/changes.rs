@@ -79,14 +79,15 @@ pub fn describe(snapshot: &Snapshot, outcome: &ChangeOutcome, more: Vec<(&'stati
     Ok(Value::Object(reply))
 }
 
-/// Every feature that is broken or skipped, and every joint and instance without a place.
+/// Every feature that is broken or skipped, and every joint and instance without a place. What is switched off is no
+/// problem (D145).
 pub fn problems(snapshot: &Snapshot) -> Outcome<Vec<Value>> {
     let mut problems = Vec::new();
     for part in &snapshot.project.parts {
         let Some(state) = snapshot.parts.get(&part.id) else { continue };
         for feature in &part.features {
             let status = state.features.get(&feature.id).map(to_json).transpose()?.unwrap_or_default();
-            if status.is_null() || status["type"] == "ok" {
+            if status.is_null() || status["type"] == "ok" || status["type"] == "off" {
                 continue;
             }
             problems.push(json!({

@@ -44,6 +44,7 @@ describe("T-BOARDUI-18 the copper to order with the factory files", () => {
       by_hand: [],
       copper,
       too_fine: { total: 0, worst: [] },
+      switched_off: [],
     };
     fake.on("exchange_export", () => files);
     await choose(EXPORT);

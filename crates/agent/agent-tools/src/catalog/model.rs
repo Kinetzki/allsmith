@@ -20,8 +20,8 @@ named `numbers` of edit_numbers, and `problems`: every feature, joint and instan
 and boards that choose_for_export has left out.
 
 With `item` it returns one of them in full. For circuits and boards use get_circuit and get_board.
-- part: its features in build order with all parameters (`kind`), their `status` (ok, failed with a reason, or skipped \
-because an earlier feature failed) and its bodies. `formulas` stand at features with numbers that follow one. For sketches, `solved` holds the real positions of points and radii \
+- part: its features in build order with all parameters (`kind`), their `status` (ok, failed with a reason, skipped because \
+an earlier feature failed, or off `because_of` a feature that edit_feature has switched off) and its bodies. `formulas` stand at features with numbers that follow one. For sketches, `solved` holds the real positions of points and radii \
 of circles after the constraints were applied, by entity id, and the `plane` in the model that they are measured on. \
 `status.under_constrained` lists entities that can still move, which is allowed. `status.remark` tells what is odd \
 about a feature that works.

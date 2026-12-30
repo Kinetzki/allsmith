@@ -92,6 +92,10 @@ impl Run<'_> {
             let result = match inputs(features, index, &self.built.statuses) {
                 Inputs::Present => self.feature(feature),
                 Inputs::Deleted(failure) => Err(failure),
+                Inputs::Off(because_of) => {
+                    self.built.statuses.insert(feature.id, FeatureStatus::Off { because_of });
+                    continue;
+                }
                 Inputs::BlockedBy(blocked_by) if self.has_to_build(feature.id) => {
                     return Err(RebuildError::Refused(blocked(feature.id, &self.built.failures[&blocked_by])));
                 }
