@@ -15,3 +15,6 @@ allsmith-mesh-data.workspace = true
 
 [dev-dependencies]
 allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-kernel-proto.workspace = true
+allsmith-kicad-format = { workspace = true, features = ["testing"] }
+kernel-worker = { path = "../../geometry/kernel-worker" }

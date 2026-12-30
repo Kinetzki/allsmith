@@ -93,6 +93,29 @@ fn t_elec_35_a_footprint_has_room_for_ten_shapes() {
 }
 
 #[test]
+fn t_elec_37_where_a_shape_from_a_file_comes_from_can_be_said_later() {
+    let known = with_shapes(vec![ComponentModel::new(SWITCH), from_file("", "")]);
+    let described = |index: usize, source: &str, license: &str| {
+        let edit = FootprintEdit::DescribeShape { index, source: source.into(), license: license.into() };
+        corrected_footprint(&known, &[edit])
+    };
+    let models = vec![known.models[0].clone(), from_file("https://example.org/socket", "CC0")];
+    let expected = Footprint { models, ..known.clone() };
+    assert_eq!(described(1, "https://example.org/socket", "CC0"), Ok(expected));
+
+    let missing = DocError::NotFound { what: "3D shape", id: "2".into() };
+    assert_eq!(described(2, "", ""), Err(missing));
+    let long = "x".repeat(MAX_ORIGIN_CHARS + 1);
+    // KiCad's own say in the library where they are from.
+    for (index, source, license, expected) in
+        [(0, "", "", "edits[0].index"), (1, &*long, "", "edits[0].source"), (1, "", &*long, "edits[0].license")]
+    {
+        let error = described(index, source, license).unwrap_err();
+        assert!(matches!(&error, DocError::InvalidArgs { field, .. } if field == expected), "{error}");
+    }
+}
+
+#[test]
 fn nobody_outside_can_name_a_copy_as_a_new_shape() {
     let edit = json!({ "type": "add_shape", "shape": { "file": "socket.step", "copy": "0123.step" } });
     let error = serde_json::from_value::<FootprintEdit>(edit).unwrap_err();

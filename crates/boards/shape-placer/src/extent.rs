@@ -30,6 +30,11 @@ impl Extent {
         Self { low: moved(self.low, way), high: moved(self.high, way) }
     }
 
+    /// As it is seen from the other side of the board.
+    pub fn mirrored(&self) -> Self {
+        Self { low: [-self.high[0], self.low[1]], high: [-self.low[0], self.high[1]] }
+    }
+
     pub fn size(&self) -> [f64; 2] {
         [0, 1].map(|axis| self.high[axis] - self.low[axis])
     }

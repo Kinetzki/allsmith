@@ -1,8 +1,8 @@
 //! Where the pins and the feet of a part belong. Lengths are in millimetres.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use allsmith_electronics_model::{Angle, CopperLayer, Footprint, Frame, Layer, Length, Pad, PadKind, Point, Size};
+use allsmith_electronics_model::{Angle, Footprint, Frame, Layer, Length, Pad, PadKind, Point, Side, Size};
 
 use crate::{extent::Extent, turns::quarter_turns};
 
@@ -15,10 +15,20 @@ pub struct Contacts {
     pub holes: Rectangles,
     /// Those holes, with the same numbers.
     pub drills: Rectangles,
-    /// Which of them are for pins. The others are for pegs, which a part need not have.
-    pub is_for_pin: Vec<bool>,
-    /// What is soldered on the front.
+    pub purposes: Vec<Purpose>,
+    /// What is soldered on this side.
     pub pads: Rectangles,
+}
+
+/// What a hole is for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    Pin,
+    /// There is a pad beside it, as for a module that can be soldered on by its edge as well as with pins. Then either
+    /// all of these holes have a pin or none.
+    PinOrFoot,
+    /// A part need not have one.
+    Peg,
 }
 
 /// From left to right.
@@ -39,8 +49,14 @@ pub struct Rectangle {
     pub around: Extent,
 }
 
+/// A pad without a hole.
+pub fn is_flat_on(side: Side, pad: &Pad) -> bool {
+    pad.hole.is_none() && pad.layers.contains(Layer::Copper(side.copper()))
+}
+
 impl Contacts {
-    pub fn of(footprint: &Footprint) -> Self {
+    /// What the footprint has on this side of the board, seen from the front.
+    pub fn of(footprint: &Footprint, side: Side) -> Self {
         let mut shared: HashMap<&str, usize> = HashMap::new();
         for pad in &footprint.pads {
             *shared.entry(&pad.number).or_default() += 1;
@@ -53,18 +69,27 @@ impl Contacts {
             .iter()
             .filter_map(|pad| pad.hole.filter(|hole| !is_via(pad, *hole)).map(|hole| (pad, hole)))
             .collect();
-        let is_for_pin = |(pad, _): &(&Pad, Size)| pad.kind == PadKind::Through && !pad.number.is_empty();
+        let is_flat = |pad: &&Pad| is_flat_on(side, pad);
+        let with_flat_one: HashSet<&str> = footprint.pads.iter().filter(is_flat).map(|pad| &*pad.number).collect();
+        let purpose = |(pad, _): &(&Pad, Size)| {
+            if pad.kind != PadKind::Through || pad.number.is_empty() {
+                Purpose::Peg
+            } else if with_flat_one.contains(&*pad.number) {
+                Purpose::PinOrFoot
+            } else {
+                Purpose::Pin
+            }
+        };
         let copper = |(pad, hole): &(&Pad, Size)| {
             let copper = pad.shape.size();
             let size = Size::new(copper.width.max(hole.width), copper.height.max(hole.height));
             (pad.at, pad.angle, size)
         };
-        let is_flat = |pad: &&Pad| pad.hole.is_none() && pad.layers.contains(Layer::Copper(CopperLayer::FRONT));
         let flat = |pad: &Pad| (Frame::new(pad.at, pad.angle).point(pad.offset), pad.angle, pad.shape.size());
         Self {
             holes: Rectangles::new(holes.iter().map(copper)),
             drills: Rectangles::new(holes.iter().map(|(pad, hole)| (pad.at, pad.angle, *hole))).round(),
-            is_for_pin: holes.iter().map(is_for_pin).collect(),
+            purposes: holes.iter().map(purpose).collect(),
             pads: Rectangles::new(footprint.pads.iter().filter(is_flat).map(flat)),
         }
     }
@@ -72,7 +97,13 @@ impl Contacts {
     /// Against the clock.
     pub fn turned(&self, quarters: usize) -> Self {
         let [holes, drills, pads] = [&self.holes, &self.drills, &self.pads].map(|some| some.turned(quarters));
-        Self { holes, drills, is_for_pin: self.is_for_pin.clone(), pads }
+        Self { holes, drills, purposes: self.purposes.clone(), pads }
+    }
+
+    /// As they are seen from the other side of the board.
+    pub fn mirrored(&self) -> Self {
+        let [holes, drills, pads] = [&self.holes, &self.drills, &self.pads].map(Rectangles::mirrored);
+        Self { holes, drills, purposes: self.purposes.clone(), pads }
     }
 }
 
@@ -102,6 +133,12 @@ impl Rectangles {
         let turned = |at: [f64; 2]| quarter_turns(at, quarters);
         let turned = |one: &Rectangle| Rectangle { middle: turned(one.middle), along: turned(one.along), ..*one };
         Self::sorted(self.all.iter().map(turned).collect())
+    }
+
+    fn mirrored(&self) -> Self {
+        let mirrored = |[x, y]: [f64; 2]| [-x, y];
+        let mirrored = |one: &Rectangle| Rectangle { middle: mirrored(one.middle), along: mirrored(one.along), ..*one };
+        Self::sorted(self.all.iter().map(mirrored).collect())
     }
 
     pub fn len(&self) -> usize {

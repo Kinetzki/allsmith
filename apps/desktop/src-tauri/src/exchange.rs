@@ -7,9 +7,10 @@ use std::{
 };
 
 use allsmith_doc_model::{ExportItem, FootprintId, PartId, Project};
+use allsmith_electronics_model::Axis;
 use allsmith_session::{
-    Actor, AddedShape, ChangeOutcome, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, ImportedParts,
-    OpenedKicad, Session, SessionError, ShapeRequest,
+    Actor, ChangeOutcome, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, ImportedParts, OpenedKicad,
+    PlacedShape, Session, SessionError, ShapeRequest, ShapeTurn,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
@@ -181,7 +182,7 @@ pub fn add_shape_as_user(
     session: &Session,
     footprint: FootprintId,
     pick: impl FnOnce() -> Result<Option<PathBuf>, SessionError>,
-) -> Result<Option<AddedShape>, SessionError> {
+) -> Result<Option<PlacedShape>, SessionError> {
     let Some(path) = pick()? else { return Ok(None) };
     // The window does not ask where a file comes from.
     let (source, license) = (String::new(), String::new());
@@ -195,12 +196,25 @@ pub async fn exchange_add_shape<R: Runtime>(
     app: AppHandle<R>,
     desktop: State<'_, Arc<Desktop>>,
     footprint: FootprintId,
-) -> Result<Option<AddedShape>, SessionError> {
+) -> Result<Option<PlacedShape>, SessionError> {
     let session = desktop.projects.session()?;
     background::run(move || {
         add_shape_as_user(&session, footprint, || dialogs::pick_step_file(&app, "Choose a STEP file with the 3D shape"))
     })
     .await
+}
+
+/// Turns a 3D shape by a quarter about an axis of its footprint, or moves it to the next place.
+#[tauri::command]
+pub async fn exchange_turn_shape(
+    desktop: State<'_, Arc<Desktop>>,
+    footprint: FootprintId,
+    index: usize,
+    about: Option<Axis>,
+) -> Result<PlacedShape, SessionError> {
+    let session = desktop.projects.session()?;
+    let request = ShapeTurn { actor: Actor::User, base_revision: None, footprint, index, about };
+    background::run(move || session.turn_shape(request)).await
 }
 
 /// Adds a project of KiCad to the open one. Returns nothing when cancelled.

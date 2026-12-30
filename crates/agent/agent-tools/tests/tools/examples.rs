@@ -76,6 +76,8 @@ fn scene() -> (Bench, Value) {
     bench.change("edit_circuit", json!({ "circuit": divider, "edits": ends }));
     let places = [("R1", 10), ("R2", 20)].map(|(reference, x)| place(reference, [f64::from(x), 15.0]));
     bench.change("edit_board", json!({ "board": board, "edits": places }));
+    let shape = json!({ "footprint": "Resistor_SMD:R_0603_1608Metric", "path": "vendor/switch.step" });
+    bench.change("add_shape", shape);
     // Only in an assembly does a board have faces and edges.
     let assembly = bench.change("add_assembly", json!({ "name": "Case" }))["assembly"].clone();
     let inserted = json!([{ "type": "add_instance", "instance": { "board": board, "grounded": true } }]);
@@ -148,7 +150,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 56, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 57, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

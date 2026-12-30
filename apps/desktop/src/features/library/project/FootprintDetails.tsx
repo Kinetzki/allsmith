@@ -30,7 +30,7 @@ export function FootprintDetails({ footprint, units, onFailure }: FootprintDetai
         hasLines
         send={(text) => correct(() => [{ type: "set_description", description: text }], "Change description of footprint")}
       />
-      <ShapesOf footprint={footprint} onLost={onFailure} />
+      <ShapesOf footprint={footprint} units={units} onLost={onFailure} />
       <Facts facts={[["Comes from", source ?? "This project"]]} />
     </>
   );

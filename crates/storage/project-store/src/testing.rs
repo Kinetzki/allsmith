@@ -8,7 +8,8 @@ use std::{
 };
 
 use crate::{
-    ExportScope, FolderFiles, ProjectFiles, ProjectRepository, SourceFolder, StoreError, StoredImport, stored_name,
+    ExportScope, FolderFiles, ProjectFiles, ProjectRepository, SourceFolder, StoreError, StoredImport,
+    read::check_size, stored_name,
 };
 
 /// Can be shared by several sessions, one after the other, to act out closing and reopening.
@@ -244,7 +245,10 @@ impl ProjectRepository for MemoryRepository {
 
     fn read_external(&self, path: &Path, scope: ExportScope) -> Result<Vec<u8>, StoreError> {
         check_scope(path, scope)?;
-        self.contents().external.get(path).cloned().ok_or_else(|| missing(&path.to_string_lossy()))
+        let (contents, label) = (self.contents(), path.to_string_lossy());
+        let bytes = contents.external.get(path).ok_or_else(|| missing(&label))?;
+        check_size(bytes.len() as u64, &label)?;
+        Ok(bytes.clone())
     }
 
     fn open_folder_of(&self, path: &Path, scope: ExportScope) -> Result<Box<dyn SourceFolder>, StoreError> {

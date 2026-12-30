@@ -855,7 +855,10 @@ name = "allsmith-shape-placer"
 version = "0.3.0"
 dependencies = [
  "allsmith-electronics-model",
+ "allsmith-kernel-proto",
+ "allsmith-kicad-format",
  "allsmith-mesh-data",
+ "kernel-worker",
 ]
 
 [[package]]

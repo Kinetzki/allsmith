@@ -26,6 +26,26 @@ pub struct Piece {
 /// Which of many things hang together.
 struct Groups(Vec<u32>);
 
+/// What is known of an outline from its lines, in whatever order they come.
+#[derive(Default)]
+struct Outline {
+    twice_area: f64,
+    /// From its start to its end. Nothing if it is closed.
+    gap: [f64; 2],
+}
+
+impl Outline {
+    fn add(&mut self, [from, to]: [[f64; 2]; 2]) {
+        self.twice_area += from[0] * to[1] - from[1] * to[0];
+        [0, 1].into_iter().for_each(|axis| self.gap[axis] += to[axis] - from[axis]);
+    }
+
+    /// It runs clockwise. An open one has no inside.
+    fn is_hole(&self) -> bool {
+        self.twice_area < 0.0 && self.gap.iter().all(|gap| gap.abs() < GRID)
+    }
+}
+
 impl Solid {
     /// Faces that meet in a corner have it once each. Here they share it.
     pub fn of(mesh: &Mesh) -> Self {
@@ -57,6 +77,7 @@ impl Solid {
                 groups.join(given[1], given[2]);
             }
         }
+        face_outwards(&mut triangles, &corners);
         let mut faces: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
         for (index, corner) in (0..).zip(&numbers) {
             if let Some(corner) = corner {
@@ -107,7 +128,8 @@ impl Solid {
         self.faces.iter().filter(is_there).filter_map(piece).collect()
     }
 
-    /// The pieces of what a plane at this height cuts through.
+    /// The pieces of what a plane at this height cuts through. The holes in them are left out, because those of a module
+    /// that is soldered on by its edge look like the pins for its pads.
     pub fn cut(&self, height: f64) -> Vec<Piece> {
         let mut edges: HashMap<[u32; 2], u32> = HashMap::new();
         let (mut points, mut links) = (Vec::new(), Vec::new());
@@ -117,7 +139,9 @@ impl Solid {
             let is_alone =
                 |at: &usize| is_above[*at] != is_above[(at + 1) % 3] && is_above[*at] != is_above[(at + 2) % 3];
             let Some(alone) = (0..3).find(is_alone) else { continue };
-            links.push([1, 2].map(|step| {
+            // On the way from one point to the other the solid is on the left.
+            let steps = if is_above[alone] { [1, 2] } else { [2, 1] };
+            links.push(steps.map(|step| {
                 let mut edge = [triangle[alone], triangle[(alone + step) % 3]];
                 edge.sort_unstable();
                 *edges.entry(edge).or_insert_with(|| {
@@ -128,13 +152,40 @@ impl Solid {
         }
         let mut groups = Groups::new(points.len());
         links.iter().for_each(|[one, other]| groups.join(*one, *other));
-        groups.pieces((0..).zip(points))
+        let mut around: HashMap<u32, Outline> = HashMap::new();
+        for link in &links {
+            around.entry(groups.first(link[0])).or_default().add(link.map(|point| points[point as usize]));
+        }
+        let is_solid: Vec<bool> =
+            (0..points.len() as u32).map(|point| !around[&groups.first(point)].is_hole()).collect();
+        groups.pieces((0..).zip(points).filter(|(point, _)| is_solid[*point as usize]))
     }
 
     fn on_edge(&self, edge: [u32; 2], height: f64) -> [f64; 2] {
         let [from, to] = edge.map(|corner| self.corners[corner as usize]);
         let share = (height - from[2]) / (to[2] - from[2]);
         [0, 1].map(|axis| from[axis] + share * (to[axis] - from[axis]))
+    }
+}
+
+/// Some files have bodies whose faces point inwards.
+fn face_outwards(triangles: &mut [[u32; 3]], corners: &[[f64; 3]]) {
+    let mut bodies = Groups::new(corners.len());
+    for [a, b, c] in &*triangles {
+        bodies.join(*a, *b);
+        bodies.join(*b, *c);
+    }
+    let mut volumes: HashMap<u32, f64> = HashMap::new();
+    for triangle in &*triangles {
+        let [a, b, c] = triangle.map(|corner| corners[corner as usize]);
+        let across = [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]];
+        *volumes.entry(bodies.first(triangle[0])).or_default() +=
+            (0..3).map(|axis| a[axis] * across[axis]).sum::<f64>();
+    }
+    for triangle in triangles {
+        if volumes[&bodies.first(triangle[0])] < 0.0 {
+            triangle.swap(1, 2);
+        }
     }
 }
 

@@ -25,7 +25,7 @@ it("T-LIBRARYUI-07 offers a component on a board in an assembly a 3D shape from 
   await settle();
   const withFile = fake.project.footprints.filter(({ models }) => models.some(({ origin }) => origin?.type === "file"));
   expect(withFile.map(({ id }) => id)).toEqual([COIL]);
-  expect(screen.queryByRole("button", { name: "Choose a file…" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Remove coil.step" })).toBeDefined();
 });
 
 describe("T-PANEL-06 entering a height", () => {

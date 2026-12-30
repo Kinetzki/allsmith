@@ -3,11 +3,11 @@ import { listen } from "@tauri-apps/api/event";
 
 import type {
   AddedParts,
-  AddedShape,
   AgentQuestion,
   AgentStatus,
   Arranged,
   AssemblyId,
+  Axis,
   BoardId,
   BomRow,
   BoxedComponent,
@@ -45,6 +45,7 @@ import type {
   PartKind,
   PartState,
   PickedModels,
+  PlacedShape,
   ProblemCounts,
   Problems,
   ProjectInfo,
@@ -223,7 +224,10 @@ export const backend = {
     /** Adds the symbols or the footprint of one file to the project. */
     importParts: () => call<ImportedParts | null>("exchange_import_parts"),
     /** Asks for a STEP file and puts its 3D shape on the footprint. */
-    addShape: (footprint: FootprintId) => call<AddedShape | null>("exchange_add_shape", { footprint }),
+    addShape: (footprint: FootprintId) => call<PlacedShape | null>("exchange_add_shape", { footprint }),
+    /** Turns it by a quarter about an axis of the footprint. Without one it goes on to its next place. */
+    turnShape: (footprint: FootprintId, index: number, about: Axis | null) =>
+      call<PlacedShape>("exchange_turn_shape", { footprint, index, about }),
     /** Files to make a board with errors are refused, unless they are wanted `despiteProblems`. */
     exportTo: (target: ExportTarget, format: ExportFormat, despiteProblems = false) =>
       call<Exported | null>("exchange_export", { target, format, despiteProblems }),

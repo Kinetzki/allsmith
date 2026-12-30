@@ -4,14 +4,54 @@
 
 .sh-shapes ul {
   display: grid;
-  gap: 6px;
+  gap: var(--gap-3);
 }
 
 .sh-shapes li {
   display: grid;
+  gap: 6px;
+}
+
+.sh-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.sh-words {
+  display: grid;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.sh-origin {
+.sh-origin,
+.sh-shapes summary {
   color: var(--text-muted);
+}
+
+.sh-buttons,
+.sh-turns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sh-buttons .ui-button {
+  padding: 0 7px;
+}
+
+.sh-shapes details[open] > summary {
+  padding-bottom: 6px;
+}
+
+/* Beside the other fields of the panel, whose labels stand to the left of the shapes. */
+.sh-exact {
+  display: grid;
+  gap: var(--gap-2);
+  margin-left: calc(-88px - var(--gap-2));
+}
+
+.sh-buttons + .sh-exact {
+  margin-top: 6px;
 }

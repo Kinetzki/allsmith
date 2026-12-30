@@ -6,4 +6,4 @@ import type { ShapePlace } from "./ShapePlace";
 /**
  * One correction of a footprint. Those of one change apply together or not at all.
  */
-export type FootprintEdit = { "type": "set_pad", index: number, pad: PadRow, } | { "type": "set_height", height: Length | null, } | { "type": "set_description", description: string, } | { "type": "place_shape", index: number, place: ShapePlace, } | { "type": "remove_shape", index: number, };
+export type FootprintEdit = { "type": "set_pad", index: number, pad: PadRow, } | { "type": "set_height", height: Length | null, } | { "type": "set_description", description: string, } | { "type": "place_shape", index: number, place: ShapePlace, } | { "type": "remove_shape", index: number, } | { "type": "describe_shape", index: number, source: string, license: string, };

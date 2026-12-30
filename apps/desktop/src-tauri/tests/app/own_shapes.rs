@@ -1,11 +1,11 @@
-//! T-SHELL-52: a STEP file on its way from the user to a footprint.
+//! A STEP file on its way from the user to a footprint, and how they correct its place.
 
 use std::{path::PathBuf, sync::Arc};
 
 use allsmith_desktop_lib::exchange::add_shape_as_user;
 use allsmith_doc_model::FootprintId;
 use allsmith_electronics_model::{ShapeOrigin, testing::Sample};
-use allsmith_session::{AddedShape, ErrorCode, SessionError, testing::samples::electronics};
+use allsmith_session::{ErrorCode, PlacedShape, SessionError, testing::samples::electronics};
 use serde_json::{Value, json};
 
 use crate::support::Rig;
@@ -30,7 +30,7 @@ impl Bench {
         Self { rig, resistor }
     }
 
-    fn add(&self, footprint: FootprintId, file: Option<&str>) -> Result<Option<AddedShape>, SessionError> {
+    fn add(&self, footprint: FootprintId, file: Option<&str>) -> Result<Option<PlacedShape>, SessionError> {
         add_shape_as_user(&self.rig.window.session(), footprint, || Ok(file.map(PathBuf::from)))
     }
 
@@ -81,4 +81,31 @@ fn t_shell_52_nothing_happens_without_a_file_and_refusals_say_why() {
 fn t_shell_52_without_an_open_project_nobody_is_asked_for_a_file() {
     let refused = Rig::closed(false).window.refusal("exchange_add_shape", json!({ "footprint": FootprintId::new() }));
     assert_eq!((&refused["code"], &refused["message"]), (&json!("NOT_FOUND"), &json!("no project is open")));
+}
+
+#[test]
+fn t_shell_63_a_shape_goes_on_to_its_next_place_or_turns_about_an_axis() {
+    let bench = Bench::new();
+    let added = bench.add(bench.resistor, Some(SWITCH)).unwrap().unwrap();
+    let request = |index: usize, about: Value| json!({ "footprint": bench.resistor, "index": index, "about": about });
+    let next = bench.rig.window.call("exchange_turn_shape", request(added.index, Value::Null));
+    assert_eq!((&next["index"], &next["places"][0]), (&json!(added.index), &json!(added.places[1])));
+
+    let heard = bench.rig.window.heard("session");
+    let turned = bench.rig.window.call("exchange_turn_shape", request(added.index, json!("z")));
+    let shape = bench.shapes()[added.index].take();
+    for field in ["offset", "rotation", "scale"] {
+        assert_eq!(shape[field], turned["places"][0][field], "{field}");
+    }
+    let told = heard.lock().unwrap();
+    let changes: Vec<&Value> = told.iter().filter(|event| event["type"] == "changed").collect();
+    assert_eq!(
+        (changes.len(), &changes[0]["actor"], &changes[0]["label"]),
+        (1, &json!("user"), &json!("Turn 3D shape"))
+    );
+    drop(told);
+
+    let before = bench.rig.snapshot();
+    let refused = bench.rig.window.refusal("exchange_turn_shape", request(added.index + 1, Value::Null));
+    assert_eq!((&refused["code"], bench.rig.snapshot()), (&json!("NOT_FOUND"), before));
 }

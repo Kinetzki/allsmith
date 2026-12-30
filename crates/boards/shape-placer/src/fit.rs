@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use allsmith_electronics_model::{Bounds, Footprint, Layer, Patch, Point, Shape, Side};
 
 use crate::{
-    contacts::{Contacts, Rectangles},
+    contacts::{Contacts, Purpose, Rectangles},
     extent::{Extent, moved},
     solid::{GRID, Piece, Solid},
     turns::quarter_turns,
@@ -17,8 +17,9 @@ pub const SAME: f64 = 1e-4;
 const FEET: f64 = 0.05;
 /// How far a pin can reach beyond its hole and still belong to it.
 const PLAY: f64 = 0.05;
-/// Where pins are cut to find them, above the lowest corner of the shape. Some are longer than others.
-const CUTS: [f64; 5] = [0.5, 1.5, 2.5, 3.5, 4.5];
+/// Where pins are cut to find them, above the lowest corner of the shape. Some are longer than others, and some pegs are
+/// very short.
+const CUTS: [f64; 6] = [0.2, 0.5, 1.5, 2.5, 3.5, 4.5];
 /// A cut is no higher than this part of the height.
 const PINS_IN_HEIGHT: f64 = 0.25;
 const SHORTEST_PIN: f64 = 0.3;
@@ -27,6 +28,8 @@ const USUAL_PIN: f64 = 3.5;
 const TOO_LONG: f64 = 0.1;
 const MOST_TOO_LONG: f64 = 0.3;
 const NO_PINS: f64 = 0.5;
+/// How much it counts against a part that it lies on the board although it could have pins.
+const RATHER_PINS: f64 = 0.2;
 /// How much it counts that a part with pins stands above the board.
 const ABOVE: f64 = 0.1;
 /// A pad with this part of it covered has its foot.
@@ -86,6 +89,8 @@ struct Cut {
 struct Use {
     /// The pads that have their pin or foot, those that do so halfway as a half.
     pads: f64,
+    /// How many of them should have one.
+    needed: usize,
     /// The pins or feet that are on a pad, and all of them.
     held: f64,
     all: usize,
@@ -109,8 +114,13 @@ impl Use {
 }
 
 impl Ground {
-    pub fn of(footprint: &Footprint) -> Self {
-        Self { contacts: Contacts::of(footprint), drawn: drawn(footprint) }
+    /// Seen from this side of the board.
+    pub fn of(footprint: &Footprint, side: Side) -> Self {
+        let (contacts, drawn) = (Contacts::of(footprint, side), drawn(footprint, side));
+        match side {
+            Side::Front => Self { contacts, drawn },
+            Side::Back => Self { contacts: contacts.mirrored(), drawn: drawn.map(|drawn| drawn.mirrored()) },
+        }
     }
 
     /// Against the clock.
@@ -198,7 +208,7 @@ impl Ground {
                 }
                 (pins, self.seat(shape, height, way))
             }
-            None => (Use::default(), shape.low),
+            None => (self.pins(&[], way), shape.low),
         };
         let feet = if contacts.pads.is_empty() {
             Use::default()
@@ -206,8 +216,7 @@ impl Ground {
             let [one, other] = shape.feet(seat).each_ref().map(|feet| self.feet(feet, way));
             if other.worth() > one.worth() + SAME { other } else { one }
         };
-        let for_pins = contacts.is_for_pin.iter().filter(|is_for_pin| **is_for_pin).count();
-        let used = share(pins.pads + feet.pads, for_pins + contacts.pads.len());
+        let used = share(pins.pads + feet.pads, pins.needed + feet.needed);
         let held = share(pins.held + feet.held, pins.all + feet.all);
         let outline = self.drawn.map_or(0.0, |drawn| like(shape.around.moved(way), drawn));
         let stand = if self.has_holes() {
@@ -217,7 +226,15 @@ impl Ground {
             FOOTING * around.map_or(0.0, |around| around.area()) / shape.around.area().max(GRID)
         };
         let reach = seat - shape.low;
-        let missing = if for_pins > 0 && reach <= SHORTEST_PIN { NO_PINS } else { 0.0 };
+        let missing = if reach > SHORTEST_PIN {
+            0.0
+        } else if pins.needed > 0 {
+            NO_PINS
+        } else if contacts.purposes.contains(&Purpose::PinOrFoot) {
+            RATHER_PINS
+        } else {
+            0.0
+        };
         let too_long = (TOO_LONG * (reach - USUAL_PIN)).clamp(0.0, MOST_TOO_LONG);
         let beside = if feet.pads > 0.0 { feet.beside[0].hypot(feet.beside[1]) / feet.pads } else { 0.0 };
         // A pin without a hole is worse than a hole without a pin.
@@ -237,14 +254,22 @@ impl Ground {
             uses.held += 1.0;
             has_pin[hole] = f64::max(has_pin[hole], 1.0 - 0.5 * drill.beside(middle).min(1.0));
         }
-        let is_counted = has_pin.iter().zip(&self.contacts.is_for_pin).filter(|(_, is_for_pin)| **is_for_pin);
-        uses.pads = is_counted.map(|(has, _)| has).sum();
+        let holes = || has_pin.iter().zip(&self.contacts.purposes);
+        let has_some = holes().any(|(has, purpose)| *has > 0.0 && *purpose == Purpose::PinOrFoot);
+        for (has, _) in holes().filter(|(_, purpose)| match purpose {
+            Purpose::Pin => true,
+            Purpose::PinOrFoot => has_some,
+            Purpose::Peg => false,
+        }) {
+            uses.pads += has;
+            uses.needed += 1;
+        }
         uses
     }
 
     fn feet(&self, feet: &[Piece], way: [f64; 2]) -> Use {
         let pads = &self.contacts.pads;
-        let mut uses = Use { all: feet.len(), ..Use::default() };
+        let mut uses = Use { all: feet.len(), needed: pads.len(), ..Use::default() };
         let mut covered = vec![0.0; pads.len()];
         for foot in feet {
             let foot = foot.around.moved(way).widened(EDGE);
@@ -382,7 +407,7 @@ fn like(outline: Extent, drawn: Extent) -> f64 {
     COVERS * outline.shared_with(&drawn) + SIDES * (sides[0] + sides[1]) / 4.0
 }
 
-fn drawn(footprint: &Footprint) -> Option<Extent> {
+fn drawn(footprint: &Footprint, side: Side) -> Option<Extent> {
     let around = |shape: &Shape| match shape {
         Shape::Circle { center, radius } => Patch::disc(*center, radius.nm()).bounds(),
         _ => Bounds::of(shape.path()),
@@ -391,7 +416,7 @@ fn drawn(footprint: &Footprint) -> Option<Extent> {
         let drawings = footprint.drawings.iter().filter(|drawing| drawing.layer == layer);
         drawings.filter_map(|drawing| around(&drawing.shape)).reduce(Bounds::and)
     };
-    let bounds = on(Layer::Body(Side::Front)).or_else(|| on(Layer::Courtyard(Side::Front)))?;
+    let bounds = on(Layer::Body(side)).or_else(|| on(Layer::Courtyard(side)))?;
     let [low, high] = [bounds.min, bounds.max].map(Point::mm);
     Some(Extent { low, high })
 }

@@ -4,8 +4,8 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_doc_model::{Command, Project};
 use allsmith_electronics_model::{
-    Angle, Component, Footprint, FootprintEdit, FootprintId, Length, LibraryRef, PadRow, PinKind, PinRow, Point, Size,
-    Symbol, SymbolEdit,
+    Angle, Component, Footprint, FootprintEdit, FootprintId, Length, LibraryRef, PadRow, PinKind, PinRow, Point, Ratio,
+    ShapeOrigin, Size, Symbol, SymbolEdit,
 };
 use allsmith_electronics_state::{BoardItem, FootprintOwner};
 use allsmith_part_library::PartKind;
@@ -17,7 +17,7 @@ use serde_json::json;
 
 use super::circuits::shown_name;
 use crate::{
-    changes, errors, pages,
+    ToolError, changes, errors, pages,
     tool::{Outcome, Tool},
     workspace::Workspace,
 };
@@ -47,6 +47,11 @@ What you leave out of an edit stays as it was, and the edits apply together or n
 `name` as get_circuit and get_board show it, such as `Own:MCP1700` or `Device:R`. Edits of a symbol: `pin`, with the \
 `number` that it has before the change, and `texts`. Edits of a footprint: `pad`, with its `index` in the `pads` of \
 get_library_item, counted from 0, `height` and `description`. Two pins can trade their numbers in one call.
+
+Three more edits of a footprint are for its 3D shapes, each with its `index` in the `shapes` there: `place_shape` with \
+exact numbers as KiCad counts them (`offset` in mm, `rotation` in degrees, `scale`), `remove_shape`, and \
+`describe_shape` with the `source` and `license` of one from a file. For a shape that stands wrong, turn_shape is \
+simpler.
 
 The reply lists the components that follow in `used_by`. Look for new problems with get_problems.
 
@@ -103,6 +108,23 @@ enum PartEdit {
     },
     Description {
         description: String,
+    },
+    PlaceShape {
+        index: usize,
+        offset: Option<[Length; 3]>,
+        /// About x, y and z.
+        rotation: Option<[Angle; 3]>,
+        scale: Option<[Ratio; 3]>,
+    },
+    RemoveShape {
+        index: usize,
+    },
+    DescribeShape {
+        index: usize,
+        /// Where the file comes from.
+        source: Option<String>,
+        /// What its licence allows.
+        license: Option<String>,
     },
 }
 
@@ -195,6 +217,7 @@ fn symbol_edits(symbol: &Symbol, edits: Vec<PartEdit>) -> Outcome<Vec<SymbolEdit
 
 fn footprint_edits(footprint: &Footprint, edits: Vec<PartEdit>) -> Outcome<Vec<FootprintEdit>> {
     let mut rows: Vec<PadRow> = footprint.pads.iter().map(PadRow::from).collect();
+    let mut shapes = footprint.models.clone();
     let resolve = |edit: PartEdit| match edit {
         PartEdit::Pad { index, number, at, size, angle, hole } => {
             let count = rows.len();
@@ -211,9 +234,36 @@ fn footprint_edits(footprint: &Footprint, edits: Vec<PartEdit>) -> Outcome<Vec<F
         }
         PartEdit::Height { height } => Ok(FootprintEdit::SetHeight { height }),
         PartEdit::Description { description } => Ok(FootprintEdit::SetDescription { description }),
-        _ => Err(errors::invalid("a footprint takes edits of the types pad, height and description")),
+        PartEdit::PlaceShape { index, offset, rotation, scale } => {
+            let shape = shapes.get_mut(index).ok_or_else(|| no_shape(index))?;
+            put(&mut shape.offset, offset);
+            put(&mut shape.rotation, rotation);
+            put(&mut shape.scale, scale);
+            Ok(FootprintEdit::PlaceShape { index, place: shape.place() })
+        }
+        PartEdit::RemoveShape { index } => {
+            shapes.get(index).ok_or_else(|| no_shape(index))?;
+            shapes.remove(index);
+            Ok(FootprintEdit::RemoveShape { index })
+        }
+        PartEdit::DescribeShape { index, source: new_source, license: new_license } => {
+            let shape = shapes.get_mut(index).ok_or_else(|| no_shape(index))?;
+            let Some(ShapeOrigin::File { source, license }) = &mut shape.origin else {
+                return Err(errors::invalid("only a 3D shape from a file has a source and a license"));
+            };
+            put(source, new_source);
+            put(license, new_license);
+            Ok(FootprintEdit::DescribeShape { index, source: source.clone(), license: license.clone() })
+        }
+        _ => Err(errors::invalid(
+            "a footprint takes edits of the types pad, height, description, place_shape, remove_shape and describe_shape",
+        )),
     };
     each(edits, resolve)
+}
+
+fn no_shape(index: usize) -> ToolError {
+    errors::error("NOT_FOUND", format!("the footprint has no 3D shape {index}"))
 }
 
 fn each<T>(edits: Vec<PartEdit>, mut resolve: impl FnMut(PartEdit) -> Outcome<T>) -> Outcome<Vec<T>> {

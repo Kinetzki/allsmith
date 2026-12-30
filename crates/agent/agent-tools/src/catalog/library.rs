@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use allsmith_doc_model::{CircuitId, Project};
-use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
+use allsmith_electronics_model::{ComponentModel, Footprint, LibraryRef, Symbol};
 use allsmith_part_library::{PartKind, PartSource, Query};
 use allsmith_session::{Actor, AddedParts, ErrorCode, ProjectPart, ProjectView, SessionError};
 use schemars::JsonSchema;
@@ -29,7 +29,8 @@ const GET_LIBRARY_ITEM: &str = "\
 Shows a symbol or footprint of the library before you use it. A symbol has its `pins` with number, name and electrical \
 kind, and often a `footprint` that suits it. A footprint has its `pads` with number, middle and size, in millimetres \
 and seen from the front. The pads of a footprint have to carry the pin numbers of the symbol that it is used with. A \
-long list goes on with `start` set to the `next_start` of the reply.
+long list goes on with `start` set to the `next_start` of the reply. `shapes` are what the footprint shows in 3D, each \
+with its place, and with an `origin` if it is not KiCad's own.
 
 Parts that the project uses are copies. `from: \"project\"` shows such a copy with everything that \
 edit_electronic_part has corrected, and takes the name of a second copy, too.
@@ -200,12 +201,22 @@ fn describe_symbol(symbol: &Symbol, start: usize) -> Value {
     reply
 }
 
+fn describe_shape(shape: &ComponentModel) -> Value {
+    let mut shown = json!(shape.place());
+    shown["file"] = json!(shape.file);
+    if let Some(origin) = &shape.origin {
+        shown["origin"] = json!(origin);
+    }
+    shown
+}
+
 fn describe_footprint(footprint: &Footprint, start: usize) -> Value {
     let mut reply = json!({
         "name": shown_name(footprint.source.as_ref(), &footprint.name),
         "description": footprint.description,
         "mount": footprint.mount,
         "height": footprint.height,
+        "shapes": footprint.models.iter().map(describe_shape).collect::<Vec<_>>(),
     });
     let pads = footprint.pads.iter().map(|pad| {
         let mut shown = json!({ "number": pad.number, "at": pad.at, "size": pad.shape.size(), "angle": pad.angle });

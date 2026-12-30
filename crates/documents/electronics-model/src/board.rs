@@ -60,7 +60,7 @@ pub struct Board {
 }
 
 fn usual_thickness() -> Length {
-    Length::from_um(1600)
+    Board::USUAL_THICKNESS
 }
 
 fn usual_layers() -> u8 {
@@ -68,6 +68,8 @@ fn usual_layers() -> u8 {
 }
 
 impl Board {
+    pub const USUAL_THICKNESS: Length = Length::from_um(1600);
+
     pub fn new(id: BoardId, name: impl Into<String>, circuit: Option<CircuitId>) -> Self {
         Self {
             id,
@@ -75,7 +77,7 @@ impl Board {
             left_out_of_export: false,
             circuit,
             outline: BoardOutline::None,
-            thickness: usual_thickness(),
+            thickness: Self::USUAL_THICKNESS,
             copper_layers: usual_layers(),
             copper_thickness: CopperThickness::USUAL,
             rules: Rules::default(),

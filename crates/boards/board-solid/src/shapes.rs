@@ -174,6 +174,11 @@ impl Shapes {
         Ok(loaded.solid.shape.clone())
     }
 
+    /// Loads a shape that is on a footprint already, unless that has been done.
+    pub fn picture(&self, shape: &ComponentModel) -> Result<Arc<SceneShape>, KernelError> {
+        self.read(shape, &*self.files)
+    }
+
     /// Waits until no shape does, but not longer than `until`. Whether it came to that is the result.
     pub fn wait(&self, until: Instant) -> bool {
         let mut progress = self.progress();

@@ -136,9 +136,21 @@ it("T-E2E-55: a component without a 3D shape gets one from a STEP file, which is
   await expect.poll(() => app.picture(middle), SOON).toBe(before);
   expect((await footprint()).models).toEqual([]);
 
-  // Nobody answers Windows' own dialog here. The button waits as long as it is open.
+  await app.press("y", true);
   await app.click(await app.find("aside button", "J1"));
   const button = "[role=group].sh-shapes button";
+  const turn = await app.find(`${button}[aria-label='Turn about X by 90°']`);
+  const upright = await settledPicture(middle);
+  const [added] = (await footprint()).models;
+  await app.click(turn);
+  await expect.poll(() => app.picture(middle), SOON).not.toBe(upright);
+  const [turned] = (await footprint()).models;
+  expect(turned?.rotation).not.toEqual(added?.rotation);
+  expect({ ...turned, offset: added?.offset, rotation: added?.rotation }).toEqual(added);
+  for (const _ of ["the turn", "the shape"]) await app.press("z", true);
+  await expect.poll(withoutShape, SOON).toBe(amount);
+
+  // Nobody answers Windows' own dialog here. The button waits as long as it is open.
   await app.click(await app.find(button, "Choose a file…"));
   await app.find(`${button}:disabled`);
   await pause(1000);

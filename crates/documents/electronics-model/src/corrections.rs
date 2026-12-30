@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 use crate::{
     Angle, ComponentModel, Footprint, Layer, LayerSet, Length, Mount, Pad, PadKind, PadShape, Pin, PinKind, Point,
-    ShapePlace, Side, Size, Symbol, check, limits::MAX_SHAPES,
+    ShapeOrigin, ShapePlace, Side, Size, Symbol, check, limits::MAX_SHAPES,
 };
 
 /// One correction of a symbol. Those of one change apply together or not at all.
@@ -71,6 +71,12 @@ pub enum FootprintEdit {
     },
     RemoveShape {
         index: usize,
+    },
+    /// Only one from a file has a source and a license (A580).
+    DescribeShape {
+        index: usize,
+        source: String,
+        license: String,
     },
     /// Never comes from outside, because the project needs its copy of the file first.
     #[serde(skip)]
@@ -156,14 +162,17 @@ pub fn corrected_footprint(footprint: &Footprint, edits: &[FootprintEdit]) -> Re
             FootprintEdit::SetHeight { height } => footprint.height = *height,
             FootprintEdit::SetDescription { description } => footprint.description.clone_from(description),
             FootprintEdit::PlaceShape { index, place: wanted } => {
-                let known = footprint.models.get_mut(*index).ok_or_else(|| no_such("3D shape", &index.to_string()));
+                let known = shape_at(&mut footprint, *index);
                 known.and_then(|known| place_shape(known, wanted)).within_item("edits", place)?;
             }
             FootprintEdit::RemoveShape { index } => {
-                if *index >= footprint.models.len() {
-                    return Err(no_such("3D shape", &index.to_string()));
-                }
+                shape_at(&mut footprint, *index).within_item("edits", place)?;
                 footprint.models.remove(*index);
+            }
+            FootprintEdit::DescribeShape { index, source, license } => {
+                let origin = ShapeOrigin::File { source: source.clone(), license: license.clone() };
+                let known = shape_at(&mut footprint, *index);
+                known.and_then(|known| describe_shape(known, origin)).within_item("edits", place)?;
             }
             FootprintEdit::AddShape { shape } => {
                 check::at_most("3D shapes on a footprint", footprint.models.len() + 1, MAX_SHAPES)?;
@@ -173,6 +182,19 @@ pub fn corrected_footprint(footprint: &Footprint, edits: &[FootprintEdit]) -> Re
     }
     check::footprint(&footprint)?;
     Ok(footprint)
+}
+
+fn shape_at(footprint: &mut Footprint, index: usize) -> Result<&mut ComponentModel, DocError> {
+    footprint.models.get_mut(index).ok_or_else(|| no_such("3D shape", &index.to_string()))
+}
+
+fn describe_shape(shape: &mut ComponentModel, origin: ShapeOrigin) -> Check {
+    if !matches!(shape.origin, Some(ShapeOrigin::File { .. })) {
+        return Err(invalid("index", "this 3D shape is KiCad's, and only one from a file has a source and a license"));
+    }
+    check::shape_origin(&origin)?;
+    shape.origin = Some(origin);
+    Ok(())
 }
 
 fn place_shape(shape: &mut ComponentModel, place: &ShapePlace) -> Check {

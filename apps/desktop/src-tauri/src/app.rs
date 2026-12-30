@@ -38,6 +38,7 @@ pub fn build<R: Runtime>(
             changes::change_undo,
             drawings::drawing_render,
             exchange::exchange_add_shape,
+            exchange::exchange_turn_shape,
             exchange::exchange_export,
             exchange::exchange_export_all,
             exchange::exchange_import_step,

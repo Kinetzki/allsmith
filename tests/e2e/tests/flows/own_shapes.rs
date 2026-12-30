@@ -21,8 +21,9 @@ use allsmith_session::{
     Actor, ExportFormat, ExportRequest, ExportTarget, HostMode, Session, ShapeRequest,
     testing::samples::{electronics, rectangle},
 };
+use serde_json::json;
 
-use crate::support::*;
+use crate::support::{agent::Agent, divider::placed_divider, *};
 
 /// From the middle of the switch, in micrometres. The third pin tells its sides apart.
 const PINS: [[i64; 2]; 3] = [[-5_000, -5_000], [5_000, -5_000], [-3_000, 5_000]];
@@ -159,4 +160,38 @@ fn t_seam_97_a_switch_from_a_file_stands_on_the_board_with_its_pins_in_the_holes
     fs::remove_file(file).unwrap();
     let session = open();
     wait_until("loading the project's copy", Duration::from_secs(20), || corners_on(&session, board_id) == shown);
+}
+
+#[test]
+#[ignore = "slow"]
+fn t_e2e_56_an_agent_adds_a_shape_from_a_file_turns_it_and_sees_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut agent = Agent::start(folder.path());
+    let part = agent.change("add_part", json!({ "name": "Block" }))["part"].clone();
+    let outline = json!([{ "type": "rectangle", "label": "base", "min": [0, 0], "max": [1.6, 0.8] }]);
+    let sketch = json!({ "part": part, "plane": { "type": "xy" }, "shapes": outline });
+    let sketch = agent.change("add_sketch", sketch)["sketch"].clone();
+    let kind = json!({ "type": "extrude", "sketch": sketch, "distance": 6 });
+    agent.change("add_feature", json!({ "part": part, "kind": kind }));
+    let item = json!({ "type": "part", "id": part });
+    agent.read("export_file", json!({ "item": item, "format": "step", "path": "vendor/block.step" }));
+    let (_, board) = placed_divider(&mut agent);
+    let look = |agent: &mut Agent| agent.view(json!({ "model": { "type": "board", "id": board } }));
+
+    let before = look(&mut agent);
+    let footprint = "Resistor_SMD:R_0603_1608Metric";
+    let added = agent.change("add_shape", json!({ "footprint": footprint, "path": "vendor/block.step" }));
+    let standing = look(&mut agent);
+    let turned = agent.change("turn_shape", json!({ "footprint": footprint, "shape": added["shape"], "about": "x" }));
+    let lying = look(&mut agent);
+    assert!(before != standing && standing != lying && lying != before, "it cannot be seen");
+    agent.client.finish();
+
+    fs::remove_file(folder.path().join("vendor/block.step")).unwrap();
+    let mut agent = Agent::start(folder.path());
+    assert!(look(&mut agent) == lying, "the project was not saved with a copy of the file");
+    agent.client.finish();
+    let session = open(folder.path(), HostMode::App);
+    let shape = session.snapshot().project.footprints[0].models.last().unwrap().place();
+    assert_eq!(json!(shape), turned["place"]);
 }

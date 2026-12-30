@@ -1,4 +1,15 @@
-import type { CircuitSymbol, Footprint, FootprintEdit, Pad, PadRow, PadShape, PinRow, Size, SymbolEdit } from "../shared/contract";
+import type {
+  CircuitSymbol,
+  ComponentModel,
+  Footprint,
+  FootprintEdit,
+  Pad,
+  PadRow,
+  PadShape,
+  PinRow,
+  Size,
+  SymbolEdit,
+} from "../shared/contract";
 import { checkZeroOrMore } from "./boardChecks";
 import { refusal } from "./refusal";
 import { sizeOf } from "./standing";
@@ -47,8 +58,29 @@ export function editFootprint(footprint: Footprint, edits: FootprintEdit[]): voi
         return;
       case "set_description":
         footprint.description = edit.description;
+        return;
+      case "place_shape":
+        if (edit.place.scale.includes(0)) throw invalid(`edits[${place}].place.scale`, "must not be 0");
+        Object.assign(shapeOf(footprint, edit.index), edit.place);
+        return;
+      case "remove_shape":
+        shapeOf(footprint, edit.index);
+        footprint.models.splice(edit.index, 1);
+        return;
+      case "describe_shape": {
+        const { type: _, index, ...words } = edit;
+        const { origin } = shapeOf(footprint, index);
+        if (origin?.type !== "file") throw invalid(`edits[${place}].index`, "only a 3D shape from a file has a source");
+        Object.assign(origin, words);
+      }
     }
   });
+}
+
+export function shapeOf({ models }: Footprint, index: number): ComponentModel {
+  const shape = models[index];
+  if (!shape) throw refusal("NOT_FOUND", `3D shape ${index} does not exist`);
+  return shape;
 }
 
 function setPad(pad: Pad, { number, at, size, angle, hole }: PadRow, path: string): void {

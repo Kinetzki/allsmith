@@ -5,42 +5,17 @@ import { reasons } from "../../../../test/support/details";
 import { ITEMS } from "../../../../test/support/electronics";
 import { holdBack, press, submit } from "../../../../test/support/form";
 import { changeAs, settle } from "../../../../test/support/open";
+import { CHOOSE, fromFile, group, KICAD, R_0603, shape, shapes, withShapes } from "../../../../test/support/ownShapes";
 import { openPart } from "../../../../test/support/projectPart";
-import type { ComponentModel, Project } from "../../../shared/contract";
+import type { ComponentModel } from "../../../shared/contract";
 import { undo } from "../../../shared/state/session";
 import { openDocument } from "../../../shared/state/workspace";
 
-const R_0603 = { type: "footprint", id: ITEMS.resistorFootprint } as const;
-const CHOOSE = "Choose a file…";
 const SURFACES = "The file switch.step has no solid in it, only surfaces.";
 
-const shape = (file: string, origin?: ComponentModel["origin"]): ComponentModel => ({
-  file,
-  copy: null,
-  ...(origin && { origin }),
-  offset: [0, 0, 0],
-  rotation: [0, 0, 0],
-  scale: [1, 1, 1],
-});
-const fromFile = (file: string, source = "", license = "") => shape(file, { type: "file", source, license });
-const KICAD = shape("Resistor_SMD.3dshapes/R_0603_1608Metric.step");
-
-const withShapes =
-  (...models: ComponentModel[]) =>
-  ({ footprints }: Project) => {
-    const known = footprints.find(({ id }) => id === R_0603.id);
-    if (known) known.models = models;
-  };
-
-const group = () => screen.getByRole("group", { name: "3D shape" });
 const button = () => within(group()).getByRole<HTMLButtonElement>("button", { name: CHOOSE });
 /** What is said below the button. */
 const note = () => document.getElementById(button().getAttribute("aria-describedby") ?? "")?.textContent;
-/** Each shape with what is said about it. */
-const shapes = () =>
-  within(group())
-    .queryAllByRole("listitem")
-    .map((line) => [...line.children].map(({ textContent }) => textContent));
 const choose = async () => {
   await submit(CHOOSE);
   await settle();

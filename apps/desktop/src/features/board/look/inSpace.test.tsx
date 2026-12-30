@@ -8,6 +8,7 @@ import { click as clickFlat, lendRenderer, picture } from "../../../../test/supp
 import { fill, holdBack, press, submit, tick } from "../../../../test/support/form";
 import { backToFlat, lendSpaces, openInSpace, turn } from "../../../../test/support/inSpace";
 import { changeAs, settle } from "../../../../test/support/open";
+import { CHOOSE, shapes, shapesIn } from "../../../../test/support/ownShapes";
 import type { FakeFlatRenderer } from "../../../../test/support/fakeFlatRenderer";
 import type { Project } from "../../../shared/contract";
 import { clearItems, itemSelection } from "../../../shared/state/itemSelection";
@@ -292,32 +293,36 @@ describe("T-BOARDUI-14 components without a 3D shape on a board in 3D", () => {
 });
 
 describe("T-LIBRARYUI-07 a 3D shape from a file for a component without one", () => {
-  const CHOOSE = "Choose a file…";
-  const button = () => screen.queryByRole<HTMLButtonElement>("button", { name: CHOOSE });
+  const REACH = "For both with this footprint.";
+  const note = () => document.getElementById(button().getAttribute("aria-describedby") ?? "")?.textContent;
+  const button = () => screen.getByRole<HTMLButtonElement>("button", { name: CHOOSE });
   const isMadeUp = () => region("Selection")!.textContent.includes("allsmith has made up a simple body for it.");
 
   it("T-LIBRARYUI-07 is offered with the simple body, and goes to all with the footprint", async () => {
     const { fake, click } = await openInSpace();
     await click(bodyOf(R1));
-    const hint = document.getElementById(button()?.getAttribute("aria-describedby") ?? "");
-    expect(hint?.textContent).toBe("For both with this footprint.");
+    expect(note()).toBe(REACH);
     fake.shapes.file = "resistor.step";
     await submit(CHOOSE);
     await settle();
     expect(fake.project.footprints.find(({ id }) => id === ITEMS.resistorFootprint)?.models).toHaveLength(1);
-    expect([line(), isMadeUp(), button()]).toEqual(["1 component has no 3D shape.", false, null]);
+    expect([line(), isMadeUp(), shapes()]).toEqual([
+      "1 component has no 3D shape.",
+      false,
+      [["resistor.step", "From a file"]],
+    ]);
     await act(() => undo());
     await settle();
     expect([line(), isMadeUp()]).toEqual(["2 components have no 3D shape.", true]);
   });
 
-  it("T-LIBRARYUI-07 is not offered while the shape that is there is still loading", async () => {
+  it("T-LIBRARYUI-07 stands below those that are there, also while they are still loading", async () => {
     lendSpaces();
     const { fake } = await openBoard(withModels);
     fake.loading.add(ITEMS.resistorFootprint);
     await turn("3D");
     await choose("R1 10k");
-    expect([isMadeUp(), button()]).toEqual([true, null]);
+    expect([isMadeUp(), shapes(), note()]).toEqual([true, [["shape.step", "KiCad's"]], `Adds another 3D shape. ${REACH}`]);
   });
 
   it("T-LIBRARYUI-07 does not lose a refusal when something else is selected right after", async () => {
@@ -330,9 +335,43 @@ describe("T-LIBRARYUI-07 a 3D shape from a file for a component without one", ()
     await settle();
     act(() => clearItems());
     await release();
-    expect(reasons()).toEqual([expect.stringMatching(/ has no new 3D shape\. The file a\.step has no solid in it\.$/)]);
+    const told = /^The 3D shapes of .* stay as they were\. The file a\.step has no solid in it\.$/;
+    expect(reasons()).toEqual([expect.stringMatching(told)]);
     press("Dismiss");
     expect(reasons()).toEqual([]);
+  });
+});
+
+describe("T-LIBRARYUI-08 the 3D shape of a component that is seen with it", () => {
+  it("T-LIBRARYUI-08 is turned right there, for all with the footprint", async () => {
+    const { fake, click } = await openInSpace(withModels);
+    await click(bodyOf(R1));
+    expect(region("Selection")!.textContent).not.toContain("made up");
+    expect(shapes()).toEqual([["shape.step", "KiCad's"]]);
+    await submit("Turn about X by 90°");
+    await settle();
+    const sent = fake.calls.filter(({ command }) => command === "exchange_turn_shape").map(({ args }) => args);
+    expect(sent).toEqual([{ footprint: ITEMS.resistorFootprint, index: 0, about: "x" }]);
+    expect(shapesIn(fake).map(({ rotation }) => rotation)).toEqual([[270, 0, 0]]);
+  });
+
+  it("T-LIBRARYUI-08 is not asked for when the component has no body at all", async () => {
+    await openInSpace(({ footprints }: Project) => {
+      for (const footprint of footprints) footprint.height = 0;
+    });
+    await choose("R1 10k");
+    expect(screen.queryByRole("group", { name: "3D shape" })).toBeNull();
+  });
+
+  it("T-LIBRARYUI-08 does not lose a refusal when something else is selected right after", async () => {
+    const { click } = await openInSpace(withModels);
+    await click(bodyOf(R1));
+    fill("Scale X", "0");
+    fireEvent.blur(screen.getByLabelText("Scale X"));
+    act(() => clearItems());
+    await settle();
+    await settle();
+    expect(reasons()).toEqual([expect.stringMatching(/^The 3D shapes of .* stay as they were\. Must not be 0\.$/)]);
   });
 });
 

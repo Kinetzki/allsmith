@@ -51,6 +51,7 @@ fn the_catalog_is_complete() {
         ("define_electronic_part", false),
         ("edit_electronic_part", false),
         ("add_shape", false),
+        ("turn_shape", false),
         ("add_circuit", false),
         ("edit_circuit", false),
         ("get_circuit", true),

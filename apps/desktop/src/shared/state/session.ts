@@ -1,4 +1,5 @@
 import type {
+  Axis,
   BoardId,
   ChangedItem,
   ChangeOutcome,
@@ -276,6 +277,9 @@ export const importParts = () => userChange(backend.exchange.importParts);
  * project is not being changed, so that nothing else has to wait.
  */
 export const addShape = (footprint: FootprintId) => seenThrough(() => backend.exchange.addShape(footprint));
+/** Sets a 3D shape down again after a quarter turn about an axis of its footprint, or without one at its next place. */
+export const turnShape = (footprint: FootprintId, index: number, about: Axis | null) =>
+  userChange(() => inTurn(() => backend.exchange.turnShape(footprint, index, about)));
 
 export async function save(): Promise<void> {
   await inTurn(backend.project.save);

@@ -2,7 +2,7 @@
 import type { ChangeOutcome } from "./ChangeOutcome";
 import type { ShapePlace } from "./ShapePlace";
 
-export type AddedShape = { outcome: ChangeOutcome, 
+export type PlacedShape = { outcome: ChangeOutcome, 
 /**
  * Its number among the 3D shapes of the footprint, counted from 0.
  */

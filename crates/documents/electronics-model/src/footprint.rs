@@ -117,6 +117,16 @@ pub enum ShapeOrigin {
     },
 }
 
+/// Of a footprint seen from the front: x points to the right, y up, and z towards the viewer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Axis {
+    X,
+    Y,
+    Z,
+}
+
 /// How a 3D shape stands on its footprint, counted as KiCad does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]

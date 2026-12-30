@@ -3,10 +3,10 @@ import "./shapes.css";
 import { type ReactNode, useId } from "react";
 
 import type { Footprint } from "../contract";
-import { type Failure, fieldReason, toFailure } from "../ipc/failure";
+import type { Failure } from "../ipc/failure";
 import { addShape } from "../state/session";
-import { useIsThere } from "../state/useIsThere";
-import { Button, useAction } from "../ui";
+import { Button } from "../ui";
+import { useShapeAction } from "./useShapeAction";
 
 interface ChooseShapeProps {
   footprint: Footprint;
@@ -21,20 +21,7 @@ interface ChooseShapeProps {
 /** Asks for a STEP file, whose 3D shape comes to those that the footprint has. */
 export function ChooseShape({ footprint, hint, onLost, children }: ChooseShapeProps) {
   const id = useId();
-  const isThere = useIsThere();
-  const { busy, failure, run } = useAction();
-  const choose = () =>
-    run(async () => {
-      try {
-        await addShape(footprint.id);
-      } catch (cause) {
-        const refusal = toFailure(cause);
-        // Nobody misses it once the project is closed.
-        if (!isThere() && refusal.code !== "CANCELLED") onLost(refusal);
-        throw refusal;
-      }
-    });
-  const reason = failure && fieldReason(failure);
+  const { busy, reason, run } = useShapeAction(onLost);
   const note = reason ?? (busy ? "A large file takes a while to read." : hint);
   return (
     <div className="ui-field sh-shapes" role="group" aria-labelledby={`${id}-label`}>
@@ -43,7 +30,11 @@ export function ChooseShape({ footprint, hint, onLost, children }: ChooseShapePr
       </span>
       <div className="ui-field-control">
         {children}
-        <Button disabled={busy} aria-describedby={note ? `${id}-note` : undefined} onClick={() => void choose()}>
+        <Button
+          disabled={busy}
+          aria-describedby={note ? `${id}-note` : undefined}
+          onClick={() => run(() => addShape(footprint.id))}
+        >
           Choose a file…
         </Button>
         {note && (

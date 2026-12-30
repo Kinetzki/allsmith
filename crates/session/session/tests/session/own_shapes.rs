@@ -7,29 +7,32 @@ use allsmith_electronics_model::{
     BoardId, ComponentModel, Footprint, FootprintEdit, Length, ShapeOrigin, ShapePlace, testing::Sample,
 };
 use allsmith_session::{
-    Actor, AddedShape, ChangedItem, ErrorCode, SessionError, ShapeRequest, testing::samples::electronics,
+    Actor, ChangedItem, ErrorCode, PlacedShape, SessionError, ShapeRequest, testing::samples::electronics,
 };
 
 use crate::common::{Rig, code, wait_until};
 
-const SWITCH: &str = "switch.step";
+pub const SWITCH: &str = "switch.step";
 const SOCKET: &str = "socket.step";
 /// Where components stand: on a plate of 1.6 mm, above the gap that KiCad leaves.
 const ON_THE_BOARD: f32 = 1.6 + 0.05;
 
-/// A board with R1, R2 and R3 on it, whose footprint names one 3D shape or none. Whatever is in a file, the kernel that
-/// is played makes a cube of 10 mm of it, with a corner at the origin.
-struct Bench {
-    rig: Rig,
+/// A board with R1, R2 and R3 on it, whose footprint names these 3D shapes of the library. Whatever is in a file, the
+/// kernel that is played makes a cube of 10 mm of it, with a corner at the origin.
+pub struct Bench {
+    pub rig: Rig,
     board: BoardId,
 }
 
 impl Bench {
-    fn new(own_shape: Option<&str>) -> Self {
-        let rig = Rig::app();
+    pub fn new(own_shape: Option<&str>) -> Self {
+        Self::on(Rig::app(), own_shape.as_slice())
+    }
+
+    pub fn on(rig: Rig, own_shapes: &[&str]) -> Self {
         let mut sample = Sample::new().with("R", &["R1", "R2", "R3"]);
         for footprint in &mut sample.footprints {
-            Arc::make_mut(footprint).models = own_shape.map(ComponentModel::new).into_iter().collect();
+            Arc::make_mut(footprint).models = own_shapes.iter().copied().map(ComponentModel::new).collect();
         }
         for file in [SWITCH, SOCKET] {
             rig.repository.add_external(file, file);
@@ -40,12 +43,12 @@ impl Bench {
         Self { rig, board: id }
     }
 
-    fn footprint(&self, name: &str) -> Arc<Footprint> {
+    pub fn footprint(&self, name: &str) -> Arc<Footprint> {
         let project = Arc::clone(&self.rig.session.snapshot().project);
         project.footprints.iter().find(|footprint| footprint.name == name).unwrap().clone()
     }
 
-    fn request(&self, footprint: &str, file: &str) -> ShapeRequest {
+    pub fn request(&self, footprint: &str, file: &str) -> ShapeRequest {
         ShapeRequest {
             actor: Actor::User,
             base_revision: None,
@@ -56,12 +59,18 @@ impl Bench {
         }
     }
 
-    fn add(&self, footprint: &str, file: &str) -> Result<AddedShape, SessionError> {
+    pub fn add(&self, footprint: &str, file: &str) -> Result<PlacedShape, SessionError> {
         self.rig.session.add_shape(self.request(footprint, file))
     }
 
+    /// Everything that a refused shape must leave alone, the folder of the project included.
+    pub fn traces(&self) -> String {
+        let Rig { repository, .. } = &self.rig;
+        format!("{} {:?} {:?}", self.rig.fingerprint(), repository.imports(), repository.prepared_shapes())
+    }
+
     /// Where the origin of each cube is that is seen on the board.
-    fn cubes(&self) -> Vec<[f32; 3]> {
+    pub fn cubes(&self) -> Vec<[f32; 3]> {
         let scene = self.rig.session.view().board_scene(self.board).unwrap().unwrap();
         let is_cube = |positions: &[f32]| positions.iter().copied().fold(0.0, f32::max) == 10.0;
         let cubes = scene.iter().skip(1).filter(|body| is_cube(&body.shape.mesh().positions));
@@ -69,7 +78,7 @@ impl Bench {
     }
 
     /// Where the origin of a shape with this place is on R1, R2 and R3.
-    fn on_each(&self, place: &ShapePlace) -> Vec<[f32; 3]> {
+    pub fn on_each(&self, place: &ShapePlace) -> Vec<[f32; 3]> {
         let board = Arc::clone(&self.rig.session.snapshot().project.boards[0]);
         let [x, y, z] = place.offset.map(|along| along.mm() as f32);
         let at = board.placements.iter().map(|placement| placement.at.mm().map(|along| along as f32));
@@ -87,7 +96,7 @@ fn t_session_95_every_component_with_the_footprint_shows_the_new_shape() {
         assert_eq!(bench.cubes().len(), 0);
         let (before, calls) = (session.snapshot(), kernel.calls());
 
-        let AddedShape { outcome, index, places } = bench.add("R_0603", SWITCH).unwrap();
+        let PlacedShape { outcome, index, places } = bench.add("R_0603", SWITCH).unwrap();
         assert_eq!([outcome.revision, bench.rig.revision()], [before.revision + 1; 2]);
         assert!(outcome.changed.contains(&ChangedItem::Board(bench.board)), "{:?}", outcome.changed);
         assert_eq!(session.snapshot().undo.as_ref().unwrap().label, "Add 3D shape");
