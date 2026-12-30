@@ -41,13 +41,14 @@ $bindgen = Join-Path $bin 'wasm-bindgen.exe'
 if (-not (Test-Path $bindgen) -or (& $bindgen --version) -ne "wasm-bindgen $bindgenVersion") { Install-WasmBindgen }
 
 $targetDirectory = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
-$sizeProfile = @('opt-level="s"', 'lto="fat"', 'codegen-units=1', 'panic="abort"', 'strip="debuginfo"') |
+# Small, because the window waits for it, except for our own renderer, which works out much of a picture in every frame.
+$buildProfile = @('opt-level="s"', 'package.allsmith-renderer.opt-level=3', 'lto="fat"', 'codegen-units=1', 'panic="abort"', 'strip="debuginfo"') |
     ForEach-Object { '--config', "profile.release.$_" }
 
 Push-Location $root
 try {
     # Windows PowerShell drops the inner quotes of native arguments unless they are escaped.
-    & cargo build --release --package allsmith-renderer-web --target wasm32-unknown-unknown ($sizeProfile -replace '"', '\"')
+    & cargo build --release --package allsmith-renderer-web --target wasm32-unknown-unknown ($buildProfile -replace '"', '\"')
     if ($LASTEXITCODE -ne 0) { throw 'The WASM build failed' }
     $module = Join-Path $targetDirectory 'wasm32-unknown-unknown\release\allsmith_renderer_web.wasm'
     & $bindgen --target web --remove-name-section --remove-producers-section --out-dir $output $module

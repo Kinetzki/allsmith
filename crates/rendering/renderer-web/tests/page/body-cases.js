@@ -288,6 +288,9 @@ async function runs({ viewport, graphics }, turn) {
     submitting.push(performance.now() - start);
     await gpuFinished(graphics);
     finished.push(performance.now() - start);
+    // As in the app, every frame is a task of its own. Within one, WebGL2 does not tell which frames are done with, and
+    // the module has to keep the memory of all of them.
+    await nextFrame();
   }
 
   const intervals = [];
