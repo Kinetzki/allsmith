@@ -105,6 +105,11 @@ impl Copper {
         found.filter(move |shape| shape.layers.contains(Layer::Copper(layer)))
     }
 
+    /// The same on any layer, by their position in `shapes`.
+    pub fn within(&self, bounds: Bounds) -> Vec<usize> {
+        self.laid.places.within(bounds)
+    }
+
     pub fn holes(&self) -> &[Hole] {
         &self.laid.holes
     }
@@ -169,10 +174,6 @@ impl Copper {
 
     pub(crate) fn middle_of(&self, shape: usize) -> Option<Point> {
         self.laid.middles[shape]
-    }
-
-    pub(crate) fn within(&self, bounds: Bounds) -> Vec<usize> {
-        self.laid.places.within(bounds)
     }
 }
 

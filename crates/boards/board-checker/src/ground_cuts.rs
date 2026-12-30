@@ -59,11 +59,16 @@ pub fn not_judged(board: &Board) -> Option<String> {
 }
 
 /// The tracks that cuts are looked for below, with their nets.
-fn checked(board: &Board) -> impl Iterator<Item = (&NetName, &Track)> {
+fn checked<'a>(board: &'a Board) -> impl Iterator<Item = (&'a NetName, &'a Track)> {
     let class_of = classes_of(&board.rules);
     let has_layer = board.copper_layers >= LAYERS_FOR_GROUND;
-    let is_checked = move |net: &&NetName| (has_layer || class_of(net).needs_ground) && !net.is_ground();
-    board.tracks.iter().filter_map(move |track| Some((track.net.as_ref().filter(&is_checked)?, &**track)))
+    // To tell ground by its name takes longer than all that is asked about most tracks.
+    let mut known: HashMap<&NetName, bool> = HashMap::new();
+    let mut is_checked = move |net: &&'a NetName| {
+        let is_checked = || (has_layer || class_of(net).needs_ground) && !net.is_ground();
+        *known.entry(*net).or_insert_with(is_checked)
+    };
+    board.tracks.iter().filter_map(move |track| Some((track.net.as_ref().filter(&mut is_checked)?, &**track)))
 }
 
 /// The layers above and below this one.
@@ -131,17 +136,22 @@ fn planes<'a>(ground: &'a Ground) -> BTreeMap<CopperLayer, Plane<'a>> {
 impl Plane<'_> {
     /// How far it is at least from one place on the edge of the ground to another one. If the same edge leads there,
     /// it goes around what lies between them, and so does the way, on one side or the other. Infinite if it does not.
-    fn way_around(&self, [from, to]: [Point; 2]) -> f64 {
+    /// A way below `least` can be even shorter than told.
+    fn way_around(&self, [from, to]: [Point; 2], least: f64) -> f64 {
         let straight = from.distance(to);
+        let around = |corner: &Point| from.distance(*corner) + corner.distance(to);
         let rings = self.rings.iter().filter(|(bounds, _)| bounds.contains(from) && bounds.contains(to));
         let mut ways = rings.filter_map(|(_, ring)| {
             let place = |point| (0..ring.len()).find(|at| lies_on(point, [ring[*at], ring[(at + 1) % ring.len()]]));
             let (one, other) = (place(from)?, place(to)?);
             let (first, last) = (one.min(other), one.max(other));
-            let around = |corner: &Point| from.distance(*corner) + corner.distance(to);
-            let between = ring[first + 1..=last].iter().map(around).fold(straight, f64::max);
-            let beyond = ring[last + 1..].iter().chain(&ring[..=first]).map(around).fold(straight, f64::max);
-            Some(between.min(beyond))
+            // The edge of a large area has thousands of corners, and mostly the few on one side tell enough.
+            let mut sides = [[&ring[first + 1..=last], &[]], [&ring[last + 1..], &ring[..=first]]];
+            sides.sort_by_key(|side| side.iter().map(|corners| corners.len()).sum::<usize>());
+            let [few, mut many] = sides.map(|side| side.into_iter().flatten().map(around));
+            let way = few.fold(straight, f64::max);
+            let shorter = |far: f64, corner: f64| (corner < way).then_some(far.max(corner));
+            Some(if way < least { way } else { many.try_fold(straight, shorter).unwrap_or(way) })
         });
         ways.next().unwrap_or(f64::INFINITY)
     }
@@ -242,12 +252,16 @@ impl<'a> Cut<'a> {
         let ends: Vec<_> = ends.take(MOST_ENDS).collect();
         let pairs =
             ends.iter().enumerate().flat_map(|(index, one)| ends[index + 1..].iter().map(|other| [*one, *other]));
-        let shortest = |ends| next.iter().map(|plane| plane.way_around(ends)).fold(f64::INFINITY, f64::min);
-        let (ends, way) = pairs.map(|ends| (ends, shortest(ends))).max_by(|(_, a), (_, b)| a.total_cmp(b))?;
+        let longest = pairs.fold(None, |longest, ends| {
+            let least = longest.map_or(LEAST_WAY, |(_, way)| way);
+            let way = next.iter().map(|plane| plane.way_around(ends, least)).fold(f64::INFINITY, f64::min);
+            if way >= least { Some((ends, way)) } else { longest }
+        });
+        let (ends, way) = longest?;
         let mut tracks: Vec<_> = gaps.iter().map(|gap| gap.track).collect();
         tracks.dedup_by_key(|track| track.id);
         let layers = next.iter().map(|plane| plane.layer).collect();
-        (way >= LEAST_WAY).then_some(Self { net: gaps[0].net, tracks, layers, ends, way })
+        Some(Self { net: gaps[0].net, tracks, layers, ends, way })
     }
 
     /// The ground keeps away from every hole with copper in it. So a track over a row of those of its own net leaves it

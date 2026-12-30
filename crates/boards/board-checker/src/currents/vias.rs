@@ -104,7 +104,8 @@ fn together(mut joints: Vec<Joint>) -> Vec<Vec<Joint>> {
 /// The copper of a net that stays together without its vias, by number.
 #[derive(Default)]
 struct Islands {
-    shapes: HashMap<(BoardItem, CopperLayer), usize>,
+    /// By their position in `Copper::shapes`, without the vias.
+    shapes: HashMap<usize, usize>,
     pieces: HashMap<Piece, usize>,
 }
 
@@ -119,10 +120,8 @@ impl Islands {
     fn of(copper: &Copper, net: &NetName) -> Self {
         let mut islands = Self::default();
         for (number, group) in copper.groups_apart(net, &is_via).into_iter().enumerate() {
-            for shape in group.shapes.iter().map(|shape| &copper.shapes()[*shape]) {
-                let layers = shape.layers.iter().filter_map(Layer::copper);
-                islands.shapes.extend(layers.map(|layer| ((shape.item, layer), number)));
-            }
+            let shapes = group.shapes.into_iter().filter(|shape| !is_via(copper.shapes()[*shape].item));
+            islands.shapes.extend(shapes.map(|shape| (shape, number)));
             islands.pieces.extend(group.pieces.into_iter().map(|piece| (piece, number)));
         }
         islands
@@ -133,11 +132,15 @@ impl Islands {
         let ring = Patch::disc(via.at, via.diameter.nm() / 2);
         let Some(bounds) = ring.bounds() else { return sides };
         let (state, copper) = (ground.state, ground.copper);
+        let near = copper.within(bounds).into_iter().filter_map(|shape| {
+            let island = *self.shapes.get(&shape)?;
+            let shape = &copper.shapes()[shape];
+            shape.patches.iter().any(|patch| distance(patch, &ring) == 0.0).then_some((island, shape.layers))
+        });
+        let near: Vec<_> = near.collect();
         for layer in CopperLayer::stack(state.board.copper_layers).filter(|layer| state.has_ring(via, *layer)) {
-            let near = copper.near(layer, bounds);
-            let near = near.filter(|shape| shape.net.as_ref() == Some(demand.net) && !is_via(shape.item));
-            let touched = near.filter(|shape| shape.patches.iter().any(|patch| distance(patch, &ring) == 0.0));
-            let shapes = touched.filter_map(|shape| Some((*self.shapes.get(&(shape.item, layer))?, false)));
+            let shapes = near.iter().filter(|(_, layers)| layers.contains(Layer::Copper(layer)));
+            let shapes = shapes.map(|(island, _)| (*island, false));
             let pieces = copper.pieces_touched(demand.net, layer, &ring).into_iter();
             let pieces = pieces.filter_map(|piece| Some((*self.pieces.get(&piece)?, true)));
             let needed = demand.section_on(layer);
