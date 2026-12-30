@@ -78,7 +78,7 @@ describe("edges in views", () => {
   });
   const show = (info: EdgeInfo, placement?: Transform, axes = TOP): ViewEdge[] => {
     const topology: Topology = {
-      bodies: [{ body: { feature: "f", index: 0 }, volume: 0, area: 0, bounds_min: [0, 0, 0], bounds_max: [0, 0, 0], faces: [], edges: [info] }],
+      bodies: [{ body: { feature: "f", index: 0 }, volume: 0, area: 0, center: [0, 0, 0], bounds_min: [0, 0, 0], bounds_max: [0, 0, 0], faces: [], edges: [info] }],
     };
     return viewEdges({ axes, section: undefined, members: [{ instance: null, member: { part: "p" }, placement }], topologies: { p: topology } });
   };

@@ -147,6 +147,7 @@ fn shapes_are_found_in_any_body() {
         body: BodyId { feature: FeatureId::new(), index: 0 },
         volume: 1.0,
         area: 1.0,
+        center: [0.0; 3],
         bounds_min: [0.0; 3],
         bounds_max: [1.0; 3],
         faces,

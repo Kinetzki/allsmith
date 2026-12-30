@@ -5,8 +5,8 @@ pub(crate) use allsmith_doc_checks::{
 };
 
 use crate::{
-    ShapeKind, ShapeRef, Transform,
-    limits::{MAX_LENGTH_MM, MAX_SHAPE_NAME_CHARS},
+    Material, ShapeKind, ShapeRef, Transform,
+    limits::{MAX_DENSITY, MAX_LENGTH_MM, MAX_SHAPE_NAME_CHARS},
 };
 
 /// Rotations typed with a few digits are accepted and normalized when stored.
@@ -36,6 +36,14 @@ pub(crate) fn point(field: &str, coordinates: &[f64]) -> Check {
 
 pub(crate) fn turn(field: &str, degrees: f64) -> Check {
     ensure(degrees > 0.0 && degrees <= 360.0, field, "must be above 0 and at most 360 degrees")
+}
+
+pub(crate) fn material(material: &Material) -> Check {
+    name("name", &material.name)?;
+    if material.density > 0.0 && material.density <= MAX_DENSITY {
+        return Ok(());
+    }
+    Err(invalid("density", format!("must be above 0 and at most {MAX_DENSITY} kg/m³")))
 }
 
 pub(crate) fn transform(field: &str, transform: &Transform) -> Check {

@@ -3,6 +3,8 @@
 pub use allsmith_doc_checks::{MAX_NAME_CHARS, MAX_TEXT_CHARS};
 
 pub const MAX_LENGTH_MM: f64 = 1_000_000.0;
+/// In kilograms per cubic metre. Osmium, the densest thing there is, has 22,590.
+pub const MAX_DENSITY: f64 = 25_000.0;
 pub const MAX_NUMBERS: usize = 1000;
 pub const MAX_PATTERN_COUNT: u32 = 1000;
 /// Nothing can stop the solver, so no sketch may keep it busy for long.

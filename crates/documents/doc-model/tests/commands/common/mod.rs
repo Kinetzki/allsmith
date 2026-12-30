@@ -51,7 +51,7 @@ pub fn feature(id: u128, name: &str, kind: FeatureKind) -> Feature {
 }
 
 fn entity(id: u128, geometry: SketchGeometry) -> SketchEntity {
-    SketchEntity { id: entity_id(id), construction: false, geometry }
+    SketchEntity { id: entity_id(id), ..SketchEntity::new(geometry) }
 }
 
 /// Points 11 to 14, lines 21 and 22, arc 23 and circle 24, with one constraint of every type.
@@ -242,7 +242,7 @@ pub fn full_project() -> Project {
         name: "Getriebe – 変速機".into(),
         units: DisplayUnits::Inches,
         numbers: Vec::new(),
-        parts: vec![Part { id: PART, name: "Gehäuse".into(), left_out_of_export: false, features: every_feature() }],
+        parts: vec![Part { features: every_feature(), ..Part::new(PART, "Gehäuse") }],
         assemblies: vec![Assembly {
             id: ASSEMBLY,
             name: "Main".into(),

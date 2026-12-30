@@ -113,6 +113,7 @@ impl Block {
             body: self.body,
             volume: self.volume,
             area: 2.0 * (0..3).map(area_of).sum::<f64>(),
+            center: self.min.midpoint(self.max).to_array(),
             bounds_min: self.min.to_array(),
             bounds_max: self.max.to_array(),
             faces: faces.collect(),

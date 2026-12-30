@@ -25,7 +25,7 @@ fn t_occt_01_an_oversized_fillet_is_an_error_and_the_process_lives_on() {
     let rounded = fillet(&block, &[edge], 2.0).unwrap().shape;
     assert_volume(&rounded, expected);
 
-    let step = write_step(&[PlacedShape { shape: rounded, name: "Block".into(), matrix: IDENTITY }]).unwrap();
+    let step = write_step(&[PlacedShape { shape: rounded, name: "Block".into(), matrix: IDENTITY }], &[]).unwrap();
     let text = String::from_utf8_lossy(&step);
     assert!(text.starts_with("ISO-10303-21;") && text.contains("'Block'"), "{}", &text[..200]);
     let back = read_step(&step).unwrap();

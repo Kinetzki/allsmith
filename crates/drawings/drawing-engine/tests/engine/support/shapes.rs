@@ -36,6 +36,7 @@ pub fn topology(faces: Vec<FaceInfo>, mut edges: Vec<EdgeInfo>) -> Topology {
             body,
             volume: 1.0,
             area: 1.0,
+            center: bounds,
             bounds_min: bounds,
             bounds_max: bounds,
             faces,

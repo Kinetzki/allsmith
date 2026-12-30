@@ -56,13 +56,14 @@ export function formatLength(mm: number, units: DisplayUnits): string {
 }
 
 /** With a space at which no line breaks. */
-const withUnit = (amount: string, unit: string) => `${amount}\u00a0${unit}`;
+export const withUnit = (amount: string, unit: string) => `${amount}\u00a0${unit}`;
 
 export const formatLengthWithUnit = (mm: number, units: DisplayUnits) =>
   withUnit(formatLength(mm, units), unitSymbol(units));
 
-export const formatPosition = ([x, y]: [number, number], units: DisplayUnits) =>
-  `${formatLength(x, units)}, ${formatLengthWithUnit(y, units)}`;
+/** On a plane or in space. */
+export const formatPosition = (point: readonly number[], units: DisplayUnits) =>
+  withUnit(point.map((along) => formatLength(along, units)).join(", "), unitSymbol(units));
 
 export function formatArea(mm2: number, units: DisplayUnits): string {
   return units === "inches" ? withUnit(trimmed(mm2 / MM_PER_INCH ** 2, 4), "in²") : withUnit(trimmed(mm2, 2), "mm²");

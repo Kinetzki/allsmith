@@ -12,7 +12,7 @@ use allsmith_electronics_model::{
 };
 use allsmith_electronics_state::{FootprintOwner, PlacedFootprint};
 use allsmith_kernel_proto::{
-    BodyTopology, ExchangeFormat, Kernel, KernelRequest, KernelResponse, PlacedState, StateId, Topology,
+    BodyTopology, ColoredState, ExchangeFormat, Kernel, KernelRequest, KernelResponse, PlacedState, StateId, Topology,
 };
 use allsmith_sketch_outline::{Curve, Loop, Region, Segment};
 use glam::{DQuat, DVec3};
@@ -108,6 +108,7 @@ pub fn topology(kernel: &dyn Kernel, state: StateId) -> Topology {
 }
 
 pub fn step(kernel: &dyn Kernel, items: Vec<PlacedState>) -> Vec<u8> {
+    let items = items.into_iter().map(ColoredState::from).collect();
     match kernel.call(KernelRequest::Export { items, format: ExchangeFormat::Step }).unwrap() {
         KernelResponse::File(file) => file,
         other => panic!("{other:?}"),

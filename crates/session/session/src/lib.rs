@@ -37,6 +37,7 @@ mod shape_loader;
 mod simulation_models;
 mod sketching;
 mod solids;
+mod taking_edges;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod transaction;
@@ -67,7 +68,7 @@ pub use moving::{movable, moved};
 pub use own_shapes::{PlacedShape, ShapeRequest, ShapeTurn};
 pub use problems::{CheckedItem, Problem, ProblemCounts, Problems};
 pub use project_view::{
-    LARGEST_GAP, Lifted, LooseLine, MeasuredPair, MeasuredThing, ProjectView, TrackEnd, TrackPreview,
+    LARGEST_GAP, Lifted, LooseLine, MeasuredPair, MeasuredThing, ProjectView, TrackEnd, TrackPreview, Weight,
 };
 pub use reservation::{Laid, Reservation};
 pub use session::{Session, SessionDeps};
@@ -76,4 +77,5 @@ pub use simulation_models::{
     StatedPins, UnmatchedPins,
 };
 pub use sketching::{SketchPreview, Sketched};
+pub use taking_edges::{LeftOutEdge, TakenEdges};
 pub use transaction::Transaction;

@@ -11,6 +11,7 @@ export function AssemblyToolbar({ project, assembly }: { project: Project; assem
     ...insertions(project),
     { icon: "joint", label: "Joint", task: { type: "add_joint" }, missing: count < 2 && "Needs two parts" },
     { icon: "interference", label: "Interference", task: { type: "interference" }, missing: count < 2 && "Needs two parts" },
+    { icon: "weight", label: "Weight", task: { type: "weight" }, missing: false },
     { icon: "list", label: "Materials", task: { type: "bill_of_materials" }, missing: false },
   ];
   return (

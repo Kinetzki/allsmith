@@ -1,6 +1,9 @@
-//! Distances between parts, faces and edges, and parts that come too close to each other.
+//! Distances between parts, faces and edges, parts that come too close to each other, and where bodies balance.
 
-use std::time::{Duration, Instant};
+use std::{
+    f64::consts::PI,
+    time::{Duration, Instant},
+};
 
 use allsmith_doc_model::{AxisRef, BodyOperation, FeatureId, FeatureKind, PlaneRef, Point3, ShapeRef, Transform};
 use allsmith_kernel_proto::{
@@ -10,13 +13,49 @@ use allsmith_kernel_proto::{
 use glam::{DQuat, DVec3};
 
 use crate::{
-    part::{GROUND, Kernel, Part},
+    part::{GROUND, Kernel, Part, near},
     shapes::{CUT, add_block, block, extrude},
 };
 
 const NEW: BodyOperation = BodyOperation::NewBody;
 const UP: Point3 = [0.0, 0.0, 1.0];
 const DOWN: Point3 = [0.0, 0.0, -1.0];
+
+#[test]
+fn t_worker_30_every_body_tells_where_it_balances() {
+    let kernel = Kernel::default();
+    let assert_centers = |part: &Part, expected: &[Point3]| {
+        let centers: Vec<Point3> = part.topology().bodies.iter().map(|body| body.center).collect();
+        let fits = centers.len() == expected.len() && centers.iter().zip(expected).all(|(a, b)| near(*a, *b));
+        assert!(fits, "{centers:?}, expected {expected:?}");
+    };
+
+    let mut half_a_ball = Part::on(&kernel);
+    let sketch = half_a_ball.sketch(PlaneRef::Xz { offset: 0.0 }, |draw| {
+        draw.line([0.0, 0.0], [8.0, 0.0]);
+        draw.arc([0.0, 0.0], [8.0, 0.0], [0.0, 8.0]);
+        draw.line([0.0, 8.0], [0.0, 0.0]);
+    });
+    half_a_ball.add(FeatureKind::Revolve { sketch, axis: AxisRef::Z, angle: 360.0, operation: NEW });
+    assert_centers(&half_a_ball, &[[0.0, 0.0, 8.0 * 3.0 / 8.0]]);
+
+    let mut drilled = cuboid(&kernel, [10.0, 0.0], [20.0, 20.0], 30.0);
+    let hole = drilled.sketch(GROUND, |draw| {
+        draw.circle([13.0, 10.0], 2.0);
+    });
+    drilled.add(extrude(hole, 30.0, CUT));
+    let hole = PI * 4.0;
+    let drilled_at = (200.0 * 15.0 - hole * 13.0) / (200.0 - hole);
+    assert_centers(&drilled, &[[drilled_at, 10.0, 15.0]]);
+
+    let mut wedges = Part::on(&kernel);
+    let sketch = wedges.sketch(GROUND, |draw| {
+        draw.polygon(&[[10.0, 0.0], [22.0, 0.0], [10.0, 6.0]]);
+    });
+    let source = wedges.add(extrude(sketch, 5.0, NEW));
+    wedges.add(FeatureKind::Mirror { source, plane: PlaneRef::Yz { offset: 0.0 } });
+    assert_centers(&wedges, &[[14.0, 2.0, 2.5], [-14.0, 2.0, 2.5]]);
+}
 
 /// Its middle is the origin.
 fn ball(kernel: &Kernel, radius: f64) -> Part {

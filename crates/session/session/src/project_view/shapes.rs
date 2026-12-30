@@ -30,8 +30,8 @@ impl ProjectView<'_> {
 
     /// Bodies ready to draw.
     pub fn part_scene(&self, part: PartId) -> Result<Vec<SceneBody>, SessionError> {
-        let bodies = self.bodies(part)?;
-        Ok(bodies.iter().map(|body| scene::of_part(None, body, &Transform::IDENTITY)).collect())
+        let (bodies, color) = (self.bodies(part)?, self.model().color_of(Member::Part(part)));
+        Ok(bodies.iter().map(|body| scene::of_part(None, body, color, &Transform::IDENTITY)).collect())
     }
 
     /// A board by itself, at the origin, or why it has no body. Components whose 3D shapes are still loading are boxes,
@@ -101,10 +101,10 @@ impl ProjectView<'_> {
     fn bodies_of<'a>(&self, model: &Model, assembly: impl Iterator<Item = Placed<'a>>) -> Vec<SceneBody> {
         let mut scene = Vec::new();
         for Placed { instance, shown, transform } in assembly {
-            let instance = Some(instance.id);
+            let (instance, color) = (Some(instance.id), model.color_of(instance.member));
             match shown {
                 Shown::Part(built) => {
-                    scene.extend(built.bodies.iter().map(|body| scene::of_part(instance, body, &transform)));
+                    scene.extend(built.bodies.iter().map(|body| scene::of_part(instance, body, color, &transform)));
                 }
                 Shown::Board(board) => scene.extend(self.bodies_on_board(model, instance, board, &transform)),
             }

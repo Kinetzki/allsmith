@@ -1,6 +1,9 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use crate::{OcctError, PlacedShape, Shape, ffi::bridge};
+use crate::{
+    OcctError, PlacedShape, Shape,
+    ffi::bridge::{self, ItemColor},
+};
 
 /// OCCT keeps the settings for STEP files in tables that all threads share, and fills them on first use without a
 /// lock. Two threads at that moment can end the process.
@@ -9,11 +12,14 @@ fn one_at_a_time() -> MutexGuard<'static, ()> {
     TURN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Writes one product, or an assembly when there are several items or the item is placed.
-pub fn write_step(items: &[PlacedShape]) -> Result<Vec<u8>, OcctError> {
+/// Writes one product, or an assembly when there are several items or the item is placed. `colors` are those of the
+/// items in sRGB. Items with the same shape are one product, which has the colour of the last of them.
+pub fn write_step(items: &[PlacedShape], colors: &[Option<[u8; 3]>]) -> Result<Vec<u8>, OcctError> {
     let named = |item: &PlacedShape| PlacedShape { name: step_text(&item.name), ..item.clone() };
+    let items = PlacedShape::to_ffi(&items.iter().map(named).collect::<Vec<_>>());
+    let colors = (0..).zip(colors).filter_map(|(item, color)| Some(ItemColor { item, color: (*color)? }));
     let _turn = one_at_a_time();
-    Ok(bridge::write_step(&PlacedShape::to_ffi(&items.iter().map(named).collect::<Vec<_>>()))?)
+    Ok(bridge::write_step(&items, &colors.collect::<Vec<_>>())?)
 }
 
 /// OCCT escapes quotes but writes other alphabets as UTF-8, which older readers garble. STEP

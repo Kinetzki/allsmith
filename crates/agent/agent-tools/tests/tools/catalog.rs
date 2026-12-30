@@ -44,6 +44,7 @@ fn the_catalog_is_complete() {
         ("edit_feature", false),
         ("delete_feature", false),
         ("make_part", false),
+        ("set_look", false),
         ("edit_assembly", false),
         ("check_interference", true),
         ("get_bom", true),

@@ -55,6 +55,7 @@ import { FakeModels, type WantedModel } from "./simulationModels";
 import { drawnWith, previewOf, sketchIn } from "./sketchTools";
 import { completeUpdate } from "./snapshotUpdate";
 import { trackTo } from "./tracking";
+import { weightIn } from "./weighing";
 
 type Args = Record<string, unknown>;
 type Part = [from: number, to: number] | null;
@@ -324,6 +325,8 @@ export class FakeBackend extends FakeSession {
         const { model, a, b } = args as { model: ModelRef; a: MeasuredThing; b: MeasuredThing };
         return measuredIn(this.project, model, [a, b], this.loading);
       }
+      case "query_weight":
+        return weightIn(this.project, args.model as ModelRef);
       case "query_jlcpcb_kinds": {
         const { board, despiteProblems } = args as { board: string; despiteProblems: boolean };
         this.checkCanBeMade({ type: "board", id: board }, despiteProblems);

@@ -7,7 +7,7 @@ use allsmith_electronics_model::NetName;
 use allsmith_kernel_proto::Topology;
 use allsmith_session::{
     BoardFigures, BomRow, BoxedComponent, CheckedItem, InterferenceReport, JlcpcbKind, Lifted, MeasuredPair,
-    MeasuredThing, ProblemCounts, Problems, SceneRequest, SessionError, TrackPreview, TrackRequest,
+    MeasuredThing, ProblemCounts, Problems, SceneRequest, SessionError, TrackPreview, TrackRequest, Weight,
 };
 use serde::Serialize;
 use tauri::State;
@@ -53,6 +53,12 @@ pub async fn query_measure(
 ) -> Result<MeasuredPair, SessionError> {
     let session = desktop.projects.session()?;
     background::run(move || session.view().measure(model, &a, &b)).await
+}
+
+#[tauri::command]
+pub async fn query_weight(desktop: State<'_, Arc<Desktop>>, model: ModelRef) -> Result<Weight, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || session.view().weight(model)).await
 }
 
 /// The components on a board, or on the boards of an assembly, that a box stands in for, and why.

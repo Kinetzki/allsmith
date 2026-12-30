@@ -49,6 +49,10 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
             optional_name("name", given)?;
             project::part(&copy_of(project, part(*id)?, *copy, given))
         }
+        Command::SetPartLook { part: id, color: _, material } => {
+            part(*id)?;
+            material.as_ref().map_or(Ok(()), values::material).within("material")
+        }
         Command::ChooseForExport { items, chosen: _ } => {
             ensure(!items.is_empty(), "items", "must not be empty")?;
             items.iter().try_for_each(|item| match item {

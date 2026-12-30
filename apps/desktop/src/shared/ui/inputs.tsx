@@ -6,6 +6,7 @@ import { countIn, formulaIn, startOf, workOut } from "../formula/workOut";
 import { formatAngle, parseAngle } from "../units/angle";
 import { formatLength, type Parsed, parseLength, trimmed, unitSymbol, withinReach } from "../units/length";
 import { formatQuantity, parseQuantity } from "../units/quantity";
+import { formatDensity, parseDensity } from "../units/weight";
 import { Field } from "./Field";
 import { useOfferedNames } from "./useOfferedNames";
 
@@ -156,6 +157,16 @@ export const ElectricInput = ({ unit, ...rest }: QuantityInputProps & { unit: st
     suffix=""
     format={(value) => formatQuantity(value, unit, TYPED_DIGITS).replace("\u00a0", " ")}
     parse={(text) => parseQuantity(text, unit)}
+  />
+);
+
+/** Of a material. Reports kilograms per cubic metre. */
+export const DensityInput = (props: QuantityInputProps) => (
+  <QuantityInput
+    {...props}
+    suffix=""
+    format={(density) => formatDensity(density).replace("\u00a0", " ")}
+    parse={parseDensity}
   />
 );
 

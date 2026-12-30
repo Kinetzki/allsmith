@@ -40,9 +40,9 @@ impl LiveKernel<'_> {
     }
 
     fn restore(&self, needed: &[StateId]) -> Result<(), KernelError> {
-        let is_needed = |state: Option<StateId>| state.is_some_and(|state| needed.contains(&state));
-        let mut parts = self.model.parts().filter(|(_, built)| is_needed(built.final_state));
-        parts.try_for_each(|(part, built)| self.workshop.rebuilder.restore(part, built))?;
+        let mut parts =
+            self.model.parts().filter(|(_, built)| built.states.values().any(|state| needed.contains(state)));
+        parts.try_for_each(|(part, built)| self.workshop.rebuilder.restore(part, built, needed))?;
         let mut boards = self.model.built.solids.values().flatten();
         boards.try_for_each(|board| board.restore(needed, self.workshop.loader.shapes()))
     }
@@ -50,11 +50,14 @@ impl LiveKernel<'_> {
 
 fn states(request: &KernelRequest) -> Vec<StateId> {
     match request {
-        KernelRequest::Interference { items, .. }
-        | KernelRequest::ProjectView { items, .. }
-        | KernelRequest::Export { items, .. } => items.iter().map(|item| item.state).collect(),
+        KernelRequest::Interference { items, .. } | KernelRequest::ProjectView { items, .. } => {
+            items.iter().map(|item| item.state).collect()
+        }
+        KernelRequest::Export { items, .. } => items.iter().map(|colored| colored.item.state).collect(),
         KernelRequest::Measure { pieces } => pieces.iter().map(|piece| piece.item.state).collect(),
-        KernelRequest::Tessellate { state, .. } | KernelRequest::Topology { state } => vec![*state],
+        KernelRequest::Tessellate { state, .. }
+        | KernelRequest::Topology { state }
+        | KernelRequest::Outline { state, .. } => vec![*state],
         KernelRequest::Build { input, .. } => input.iter().copied().collect(),
         KernelRequest::Ping | KernelRequest::LoadShape { .. } => Vec::new(),
     }

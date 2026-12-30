@@ -6,17 +6,31 @@
 use allsmith_doc_model::Point2;
 
 use crate::{
-    points::{cross, distance, way},
+    points::{cross, distance, moved, way},
     segment::{Segment, SegmentKind},
 };
 
 /// Positive for a counter-clockwise loop.
 pub fn signed_area<'a>(segments: impl IntoIterator<Item = &'a Segment>) -> f64 {
-    let cap = |segment: &Segment| {
-        let turn = segment.turn();
-        segment.radius * segment.radius * (turn - turn.sin()) / 2.0
-    };
     segments.into_iter().map(|segment| cross(segment.start, segment.end) / 2.0 + cap(segment)).sum()
+}
+
+fn cap(segment: &Segment) -> f64 {
+    let turn = segment.turn();
+    segment.radius * segment.radius * (turn - turn.sin()) / 2.0
+}
+
+/// The area that a loop encloses, times where the middle of that area is.
+pub fn moment<'a>(segments: impl IntoIterator<Item = &'a Segment>) -> Point2 {
+    segments.into_iter().fold([0.0; 2], |sum, segment| {
+        let below_line = cross(segment.start, segment.end) / 6.0;
+        let sum = moved(moved(sum, segment.start, below_line), segment.end, below_line);
+        if segment.kind == SegmentKind::Line {
+            return sum;
+        }
+        let from_center = 2.0 / 3.0 * segment.radius.powi(2) * (segment.turn() / 2.0).sin().powi(3);
+        moved(moved(sum, segment.center, cap(segment)), way(segment.center, segment.middle()), from_center)
+    })
 }
 
 /// Whether `point` lies inside a closed loop, which it must not lie on.

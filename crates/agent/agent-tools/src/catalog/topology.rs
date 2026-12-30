@@ -14,8 +14,8 @@ use crate::{
 };
 
 const GET_TOPOLOGY: &str = "\
-Lists the bodies of a part with volume, area and bounding box, and their faces and edges. Use it to check sizes and to \
-get a `reference` for fillets, chamfers, shells, sketch planes, axes, joints and dimensions. Pass a reference on exactly \
+Lists the bodies of a part with volume, area, `center` of gravity and bounding box, and their faces and edges. Use it \
+to check sizes and to get a `reference` for fillets, chamfers, shells, sketch planes, axes, joints and dimensions. Pass a reference on exactly \
 as it is. It stays valid when the part is rebuilt. With `board` instead of `part` it shows the plate of a board that \
 stands in an assembly, for joints at its edges and holes.
 
@@ -100,6 +100,7 @@ fn get_topology(view: &ProjectView<'_>, arguments: GetTopology) -> Outcome {
             "body": body.body,
             "volume": body.volume,
             "area": body.area,
+            "center": body.center,
             "bounds_min": body.bounds_min,
             "bounds_max": body.bounds_max,
         })

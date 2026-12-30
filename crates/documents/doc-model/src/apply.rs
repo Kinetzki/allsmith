@@ -10,7 +10,7 @@ mod views;
 pub(crate) use copies::copy_of;
 pub(crate) use electronics::{edited_board, edited_circuit, edited_footprint, edited_symbol};
 pub(crate) use numbers::{follow, with_edited_numbers, work_out};
-pub use sketch::edited_sketch;
+pub use sketch::{edited_sketch, settle};
 pub(crate) use steps::moved;
 pub(crate) use views::with_edited_view;
 
@@ -20,7 +20,7 @@ use allsmith_electronics_model::{Circuit, ComponentId};
 
 use crate::{
     Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Formulas, Instance, Joint,
-    JointMotion, Part, PartId, Project, TitleBlock, Transform,
+    JointMotion, Material, Part, PartId, Project, TitleBlock, Transform,
     formulas::{self, Results},
     lookup::{find, find_mut, member_name, position, remove},
     naming::name_or_next,
@@ -45,8 +45,7 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
         Command::EditNumbers { edits } => *project = with_edited_numbers(project, edits)?,
 
         Command::AddPart { id, name } => {
-            let name = name.trim().to_owned();
-            project.parts.push(Part { id: *id, name, left_out_of_export: false, features: Vec::new() });
+            project.parts.push(Part::new(*id, name.trim()));
         }
         Command::RenamePart { part, name } => rename(&mut find_mut(&mut project.parts, *part)?.name, name),
         Command::DeletePart { part } => drop(remove(&mut project.parts, *part)?),
@@ -54,6 +53,11 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
             let at = position(&project.parts, *part)?;
             let copy = copy_of(project, &project.parts[at], *id, name);
             project.parts.insert(at + 1, copy);
+        }
+        Command::SetPartLook { part, color, material } => {
+            let part = find_mut(&mut project.parts, *part)?;
+            part.color = *color;
+            part.material = material.clone().map(|own| Material { name: own.name.trim().to_owned(), ..own });
         }
         Command::ChooseForExport { items, chosen } => {
             for item in items {

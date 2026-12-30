@@ -10,6 +10,7 @@ mod scene;
 mod shapes;
 mod sheets;
 mod tracks;
+mod weights;
 
 use std::{sync::Arc, time::Instant};
 
@@ -18,6 +19,7 @@ pub use interference::LARGEST_GAP;
 pub use lifting::{Lifted, LooseLine};
 pub use measuring::{MeasuredPair, MeasuredThing};
 pub use tracks::{TrackEnd, TrackPreview};
+pub use weights::Weight;
 
 use crate::{
     Actor, Session, SessionError, Snapshot, Transaction,

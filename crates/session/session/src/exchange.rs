@@ -9,7 +9,9 @@ use allsmith_doc_model::{
     AssemblyId, Command, ExportItem, Feature, FeatureKind, Member, ModelRef, Part, PartId, Project, Transform,
     name_from,
 };
-use allsmith_kernel_proto::{ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, PlacedState};
+use allsmith_kernel_proto::{
+    ColoredState, ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, PlacedState,
+};
 use allsmith_kicad_format::LeftOut;
 use allsmith_project_store::{ExportScope, FolderFiles, StoredImport};
 use serde_json::{Value, json};
@@ -17,7 +19,7 @@ use serde_json::{Value, json};
 use crate::{
     Actor, BoxedComponent, ChangeOutcome, CopperToOrder, ErrorCode, ExportFormat, ExportRequest, ExportTarget,
     Exported, ProjectView, Session, SessionError, SwitchedOff, TooFine,
-    bodies::AssemblyBodies,
+    bodies::{AssemblyBodies, AssemblyBody},
     error_mapping::{while_importing, while_writing},
     model::{Model, not_found},
     session::logged,
@@ -353,17 +355,21 @@ fn switched_off(project: &Project, model: ModelRef) -> Vec<SwitchedOff> {
 }
 
 /// The bodies in a file, and what the user has to know about it.
-fn items(current: &Model, model: ModelRef) -> Result<(Vec<PlacedState>, Contents), SessionError> {
+fn items(current: &Model, model: ModelRef) -> Result<(Vec<ColoredState>, Contents), SessionError> {
     match model {
         ModelRef::Part(id) => {
             let part = current.project.part(id).ok_or_else(|| not_found("part", id))?;
-            let placed = |state| PlacedState { name: part.name.clone(), state, transform: Transform::IDENTITY };
+            let placed = |state| {
+                let item = PlacedState { name: part.name.clone(), state, transform: Transform::IDENTITY };
+                ColoredState { item, color: part.color }
+            };
             Ok((current.built_part(id)?.final_state.map(placed).into_iter().collect(), Contents::default()))
         }
         ModelRef::Assembly(id) => {
             let AssemblyBodies { bodies, unknown_heights, boxes } = current.assembly_bodies(id)?;
             let contents = Contents { unknown_heights, boxes, ..Contents::default() };
-            Ok((bodies.into_iter().map(|body| body.placed).collect(), contents))
+            let colored = |body: AssemblyBody| ColoredState { item: body.placed, color: body.color };
+            Ok((bodies.into_iter().map(colored).collect(), contents))
         }
     }
 }

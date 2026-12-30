@@ -1,9 +1,14 @@
 //! Makes the next version of a model. Nothing here changes the open project.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 use allsmith_board_solid::Shapes;
-use allsmith_doc_model::{Command, EntityId, Feature, FeatureId, Part, PartId, Project, Sketch, SketchEdit, apply};
+use allsmith_doc_model::{
+    Command, EntityId, Feature, FeatureId, FeatureKind, Part, PartId, Project, Sketch, SketchEdit, apply,
+};
 use allsmith_electronics_builder as electronics;
 use allsmith_kernel_proto::Kernel;
 use allsmith_part_library::PartSource;
@@ -84,9 +89,9 @@ impl Workshop {
                     may_go_on()?;
                 }
                 let mut built = rebuilt?;
-                for step in &changed {
-                    project = settled(project, id, step.id, &mut built)?;
-                }
+                let followers = part.features.iter().filter(|step| follows_edges(step)).map(|step| step.id);
+                let solved: BTreeSet<_> = changed.iter().map(|step| step.id).chain(followers).collect();
+                solved.into_iter().try_for_each(|sketch| settle(&mut project, id, sketch, &mut built))?;
                 parts.insert(id, Arc::new(built));
             }
         }
@@ -125,21 +130,25 @@ fn solved(parts: &BTreeMap<PartId, Arc<BuiltPart>>, part: PartId, sketch: &Featu
     parts.get(&part).ok_or("its part was not built")?.solved_sketch(sketch)
 }
 
-/// Stores where the solver put the sketch's points, so that the next edit starts from what the
-/// user sees. Otherwise geometry jumps back to where it was drawn first.
-fn settled(project: Project, id: PartId, sketch: FeatureId, built: &mut BuiltPart) -> Result<Project, SessionError> {
-    let find = |project: &Project| project.part(id)?.features.iter().find(|feature| feature.id == sketch).cloned();
-    let Some(edits) = find(&project).map(|drawn| built.settling_edits(&drawn)).filter(|edits| !edits.is_empty()) else {
-        return Ok(project);
+fn follows_edges(step: &Feature) -> bool {
+    matches!(&step.kind, FeatureKind::Sketch { sketch } if sketch.followers().next().is_some())
+}
+
+/// Stores where the solver and the edges that it follows put the sketch's points, so that the next edit starts from
+/// what the user sees. Otherwise geometry jumps back to where it was drawn first.
+fn settle(project: &mut Project, part: PartId, sketch: FeatureId, built: &mut BuiltPart) -> Result<(), SessionError> {
+    let (Some(points), Some(radii)) = (built.sketch_points.get(&sketch), built.sketch_radii.get(&sketch)) else {
+        return Ok(());
     };
-    let project = apply(&project, &Command::EditSketch { part: id, sketch, edits }).map_err(|error| {
+    let has_moved = allsmith_doc_model::settle(project, part, sketch, points, radii).map_err(|error| {
         tracing::warn!(%error, "a solved sketch cannot be stored");
         SessionError::new(ErrorCode::InvalidArgs, "the constraints make the sketch larger than a sketch can be")
     })?;
-    if let Some(feature) = find(&project) {
-        built.accept_settled(&feature);
+    let step = project.part(part).and_then(|part| part.features.iter().find(|step| step.id == sketch));
+    if let Some(step) = step.filter(|_| has_moved) {
+        built.accept_settled(step);
     }
-    Ok(project)
+    Ok(())
 }
 
 /// The points and circles that a command puts somewhere.
@@ -186,6 +195,7 @@ fn rebuilds(
         Command::RenameProject { .. }
         | Command::SetUnits { .. }
         | Command::RenamePart { .. }
+        | Command::SetPartLook { .. }
         | Command::ChooseForExport { .. }
         | Command::RenameFeature { .. }
         | Command::AddAssembly { .. }

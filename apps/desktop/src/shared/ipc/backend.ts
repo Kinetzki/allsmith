@@ -83,6 +83,7 @@ import type {
   TrackRequest,
   Turn,
   Warning,
+  Weight,
   WindowAnswer,
 } from "../contract";
 import { toFailure } from "./failure";
@@ -167,6 +168,8 @@ export const backend = {
     /** How two faces, edges, parts or components lie to each other. */
     measure: (model: ModelRef, a: MeasuredThing, b: MeasuredThing) =>
       call<MeasuredPair>("query_measure", { model, a, b }),
+    /** Of all parts that have a material. */
+    weight: (model: ModelRef) => call<Weight>("query_weight", { model }),
     /** The components on a board, or on those of an assembly, that a box stands in for, because their 3D shapes are missing. */
     boxedComponents: (model: ShownModel) => call<BoxedComponent[]>("query_boxed_components", { model }),
     billOfMaterials: (assembly: AssemblyId) => call<BomRow[]>("query_bill_of_materials", { assembly }),

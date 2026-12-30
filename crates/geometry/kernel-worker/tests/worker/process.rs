@@ -76,7 +76,7 @@ fn t_seam_13_good_and_bad_requests_get_a_result_or_an_error() {
 fn occt_messages_stay_out_of_the_protocol() {
     let kernel = client(PATIENCE);
     let part = block(&kernel);
-    let items = vec![part.placed("block", [0.0; 3])];
+    let items = vec![part.placed("block", [0.0; 3]).into()];
     let Ok(KernelResponse::File(bytes)) = kernel.call(KernelRequest::Export { items, format: ExchangeFormat::Step })
     else {
         panic!("no file")

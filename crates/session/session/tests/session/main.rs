@@ -34,6 +34,8 @@ mod simulation_models;
 mod sketching;
 mod steps;
 mod storage;
+mod taking_edges;
 mod transactions;
 mod turned_shapes;
 mod views;
+mod weights;

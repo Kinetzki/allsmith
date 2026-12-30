@@ -4,7 +4,8 @@ use crate::{
     bounds::Bounds,
     crossing,
     curves::Curve,
-    inside::{contains, signed_area},
+    inside::{contains, moment, signed_area},
+    points::moved,
     segment::Segment,
 };
 
@@ -57,6 +58,12 @@ impl Region {
     /// Without what is cut out.
     pub fn area(&self) -> f64 {
         self.loops().map(|line| signed_area(line.segments())).sum()
+    }
+
+    /// Where it would balance, without what is cut out.
+    pub fn center(&self) -> Point2 {
+        let moment = self.loops().fold([0.0; 2], |sum, line| moved(sum, moment(line.segments()), 1.0));
+        moment.map(|along| along / self.area())
     }
 
     /// Where one of its lines crosses or touches itself or another one.

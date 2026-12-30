@@ -9,6 +9,7 @@ pub(crate) const ADD_SIMULATION_MODEL: &str = "Add simulation model";
 pub(crate) const ARRANGE: &str = "Suggest placement";
 pub(crate) const EDIT_CIRCUIT: &str = "Edit circuit";
 pub(crate) const MOVE_ON_BOARD: &str = "Move on board";
+pub(crate) const TAKE_EDGES: &str = "Take edges";
 
 pub(crate) fn label(commands: &[Command]) -> String {
     match commands {
@@ -50,6 +51,7 @@ fn describe(command: &Command) -> String {
         Command::RenamePart { .. } => "Rename part",
         Command::DeletePart { .. } => "Delete part",
         Command::DuplicatePart { .. } => "Duplicate part",
+        Command::SetPartLook { .. } => "Set color and material",
         Command::ChooseForExport { .. } => "Choose what to export",
         Command::RenameFeature { .. } => "Rename feature",
         Command::DeleteFeature { .. } => "Delete feature",

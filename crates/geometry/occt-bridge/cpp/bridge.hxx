@@ -75,6 +75,7 @@ struct StepContent;
 struct ColoredContent;
 struct FaceData;
 struct EdgeData;
+struct ItemColor;
 struct Measures;
 struct MeshData;
 struct ViewData;
@@ -116,7 +117,7 @@ std::shared_ptr<Shape> meshed(const Shape& shape, double linear, double degrees)
 std::shared_ptr<Shape> without_triangles(const Shape& shape);
 MeshData stored_mesh(rust::Slice<const Operand> bodies);
 
-rust::Vec<std::uint8_t> write_step(rust::Slice<const Placed> items);
+rust::Vec<std::uint8_t> write_step(rust::Slice<const Placed> items, rust::Slice<const ItemColor> colors);
 StepContent read_step(rust::Slice<const std::uint8_t> bytes);
 ColoredContent read_colored_step(rust::Slice<const std::uint8_t> bytes, const Point& scale);
 std::unique_ptr<std::string> write_meshed(rust::Slice<const Operand> bodies);

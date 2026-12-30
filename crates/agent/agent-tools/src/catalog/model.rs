@@ -6,6 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::looks::with_look;
 use crate::{
     changes::{problems, to_json},
     errors,
@@ -20,7 +21,7 @@ named `numbers` of edit_numbers, and `problems`: every feature, joint and instan
 and boards that choose_for_export has left out.
 
 With `item` it returns one of them in full. For circuits and boards use get_circuit and get_board.
-- part: its features in build order with all parameters (`kind`), their `status` (ok, failed with a reason, skipped because \
+- part: its `color` and `material` of set_look, and its features in build order with all parameters (`kind`), their `status` (ok, failed with a reason, skipped because \
 an earlier feature failed, or off `because_of` a feature that edit_feature has switched off) and its bodies. `formulas` stand at features with numbers that follow one. For sketches, `solved` holds the real positions of points and radii \
 of circles after the constraints were applied, by entity id, and the `plane` in the model that they are measured on. \
 `status.under_constrained` lists entities that can still move, which is allowed. `status.remark` tells what is odd \
@@ -68,7 +69,7 @@ fn overview(snapshot: &Snapshot) -> Outcome {
     let parts = project.parts.iter().map(|part| {
         let (features, bodies) = (part.features.len(), bodies(part));
         let shown = json!({ "id": part.id, "name": part.name, "features": features, "bodies": bodies });
-        with_choice(part.left_out_of_export, shown)
+        with_look(part, with_choice(part.left_out_of_export, shown))
     });
     let assemblies = project.assemblies.iter().map(|assembly| {
         let (instances, joints) = (assembly.instances.len(), assembly.joints.len());
@@ -130,7 +131,7 @@ fn part(snapshot: &Snapshot, part: &Part) -> Outcome {
         "features": features.collect::<Vec<_>>(),
         "bodies": state.bodies,
     });
-    Ok(with_choice(part.left_out_of_export, shown))
+    Ok(with_look(part, with_choice(part.left_out_of_export, shown)))
 }
 
 /// Few parts and boards are left out, or nobody has chosen yet, so only those that are say something.

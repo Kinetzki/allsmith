@@ -16,11 +16,12 @@ use allsmith_mesh_data::Mesh;
 use super::{
     fake_block::Block,
     fake_measure::{Thing, measure, nearest, shared_volume},
+    fake_outline::outline,
     fake_part::{FakePart, block_of_file},
 };
 use crate::{
-    ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, Measurement, Near, Overlap, Piece, PlacedState,
-    ProjectedView, ShapeFile, StateId, Topology, ViewRequest,
+    ColoredState, ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, Measurement, Near, NotDrawn,
+    Overlap, Piece, PlacedState, ProjectedView, ShapeFile, StateId, Topology, ViewRequest,
 };
 
 /// Every solid is a box: the bounds of its sketch, extruded. Names of faces and edges look like
@@ -70,6 +71,7 @@ struct Hold {
 struct State {
     parts: HashMap<StateId, FakePart>,
     broken: BTreeMap<FeatureId, KernelError>,
+    spoiled: BTreeMap<String, NotDrawn>,
     next: Option<KernelError>,
     hold: Option<Hold>,
     built: Vec<FeatureId>,
@@ -89,6 +91,11 @@ impl FakeKernel {
 
     pub fn repair(&self, feature: FeatureId) {
         self.state().broken.remove(&feature);
+    }
+
+    /// Makes it impossible to draw the edge with this name in a plane.
+    pub fn spoil(&self, edge: &str, reason: NotDrawn) {
+        self.state().spoiled.insert(edge.to_owned(), reason);
     }
 
     /// Makes only the next call fail, whatever it asks.
@@ -187,6 +194,9 @@ impl State {
             KernelRequest::Topology { state } => KernelResponse::Topology(Topology {
                 bodies: self.part(state)?.blocks.iter().map(Block::topology).collect(),
             }),
+            KernelRequest::Outline { state, plane, shapes } => {
+                KernelResponse::Outline(outline(self.part(state)?, &plane, &shapes, &self.spoiled)?)
+            }
             KernelRequest::Interference { items, groups, gap, from } => self.overlaps(&items, &groups, gap, from)?,
             KernelRequest::Measure { pieces } => KernelResponse::Measured(self.measured(&pieces)?),
             KernelRequest::ProjectView { items, view } => KernelResponse::View(self.outlines(&items, &view)?),
@@ -294,12 +304,14 @@ impl State {
         Ok(projected)
     }
 
-    fn listing(&self, items: &[PlacedState], format: ExchangeFormat) -> Result<Vec<u8>, KernelError> {
+    fn listing(&self, items: &[ColoredState], format: ExchangeFormat) -> Result<Vec<u8>, KernelError> {
         let mut text = format!("fake {format:?}\n");
-        for item in items {
+        for ColoredState { item, color } in items {
+            let color = color.filter(|_| format == ExchangeFormat::Step).map(|color| format!(" {color}"));
             for block in self.placed_blocks(item)? {
+                let (min, max, color) = (block.min.to_array(), block.max.to_array(), color.as_deref().unwrap_or(""));
                 // Writing to a string cannot fail.
-                let _ = writeln!(text, "{} {:?} {:?}", item.name, block.min.to_array(), block.max.to_array());
+                let _ = writeln!(text, "{} {min:?} {max:?}{color}", item.name);
             }
         }
         Ok(text.into_bytes())

@@ -7,6 +7,7 @@ import type { Circuit } from "./Circuit";
 import type { CircuitEdit } from "./CircuitEdit";
 import type { CircuitId } from "./CircuitId";
 import type { CircuitSymbol } from "./CircuitSymbol";
+import type { Color } from "./Color";
 import type { Dimension } from "./Dimension";
 import type { DimensionId } from "./DimensionId";
 import type { DisplayUnits } from "./DisplayUnits";
@@ -23,6 +24,7 @@ import type { Instance } from "./Instance";
 import type { InstanceId } from "./InstanceId";
 import type { Joint } from "./Joint";
 import type { JointId } from "./JointId";
+import type { Material } from "./Material";
 import type { NumberEdit } from "./NumberEdit";
 import type { PartId } from "./PartId";
 import type { Sheet } from "./Sheet";
@@ -47,7 +49,7 @@ id: PartId,
 /**
  * Made up from the name of the part when empty.
  */
-name: string, } | { "type": "choose_for_export", items: Array<ExportItem>, chosen: boolean, } | { "type": "add_feature", part: PartId, feature: Feature, 
+name: string, } | { "type": "set_part_look", part: PartId, color: Color | null, material: Material | null, } | { "type": "choose_for_export", items: Array<ExportItem>, chosen: boolean, } | { "type": "add_feature", part: PartId, feature: Feature, 
 /**
  * Inserts after this feature. Appends when left out.
  */

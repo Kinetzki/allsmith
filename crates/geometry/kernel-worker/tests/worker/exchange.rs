@@ -1,16 +1,23 @@
 use std::f64::consts::PI;
 
-use allsmith_doc_model::{BodyOperation, Feature, FeatureId, FeatureKind};
-use allsmith_kernel_proto::{ExchangeFormat, KernelError, KernelRequest, KernelResponse, PlacedState, StateId};
+use allsmith_doc_model::{BodyOperation, Color, Feature, FeatureId, FeatureKind};
+use allsmith_kernel_proto::{
+    ColoredState, ExchangeFormat, KernelError, KernelRequest, KernelResponse, PlacedState, StateId,
+};
 use uuid::Uuid;
 
 use crate::{
     checks::{assert_close, assert_part},
-    part::{GROUND, Part, near},
+    components::{AS_IT_IS, colored_faces, faces, load, step},
+    part::{GROUND, Kernel, Part, near},
     shapes::{CUT, add_block, block, extrude},
 };
 
 pub fn export(part: &Part, items: Vec<PlacedState>, format: ExchangeFormat) -> Vec<u8> {
+    export_colored(part, items.into_iter().map(ColoredState::from).collect(), format)
+}
+
+fn export_colored(part: &Part, items: Vec<ColoredState>, format: ExchangeFormat) -> Vec<u8> {
     match part.kernel.call(KernelRequest::Export { items, format }).unwrap() {
         KernelResponse::File(bytes) => bytes,
         other => panic!("{other:?}"),
@@ -102,6 +109,45 @@ fn t_worker_06_a_part_of_several_bodies_is_written_once_however_often_it_is_plac
     let text = String::from_utf8_lossy(&bytes);
     assert_eq!(text.matches("= PRODUCT(").count(), 2, "the assembly and the bracket");
     assert_part(&import(&bytes).unwrap(), 6, 3.0 * volume);
+}
+
+#[test]
+fn t_worker_31_a_step_file_has_the_colour_of_each_part() {
+    const UNPAINTED: [u8; 3] = [153; 3];
+    let (painted, _) = block();
+    let mut plain = Part::on(&painted.kernel);
+    add_block(&mut plain, [20.0, 0.0], [25.0, 5.0], 5.0, BodyOperation::NewBody);
+    let written = |color: Option<[u8; 3]>| {
+        let colored = ColoredState { item: painted.placed("Painted", [0.0; 3]), color: color.map(Color) };
+        let items = vec![colored, plain.placed("Plain", [0.0; 3]).into()];
+        export_colored(&painted, items, ExchangeFormat::Step)
+    };
+    for color in [[200, 30, 41], [255, 0, 0], [0, 0, 0]] {
+        let file = written(Some(color));
+        let mut expected = [
+            faces([[0.0, 0.0, 0.0], [10.0, 20.0, 30.0]], [color; 3]),
+            faces([[20.0, 0.0, 0.0], [25.0, 5.0, 5.0]], [UNPAINTED; 3]),
+        ]
+        .concat();
+        expected.sort_unstable();
+        assert_eq!(colored_faces(&load(&Kernel::default(), step(&file, AS_IT_IS)).unwrap()), expected);
+        assert_part(&import(&file).unwrap(), 2, 6000.0 + 125.0);
+    }
+    let words = ["COLOUR", "STYLED_ITEM"];
+    let has_colors = |file: Vec<u8>| words.map(|word| String::from_utf8_lossy(&file).contains(word));
+    assert_eq!(has_colors(written(Some([200, 30, 41]))), [true; 2]);
+    assert_eq!(has_colors(written(None)), [false; 2]);
+}
+
+#[test]
+fn t_worker_31_a_part_that_stands_in_two_places_keeps_its_colour() {
+    let (part, _) = block();
+    let at = |x: f64| ColoredState { item: part.placed("Leg", [x, 0.0, 0.0]), color: Some(Color([20, 180, 90])) };
+    let file = export_colored(&part, vec![at(0.0), at(50.0)], ExchangeFormat::Step);
+    let shape = load(&Kernel::default(), step(&file, AS_IT_IS)).unwrap();
+    assert_eq!(shape.colors, [[20, 180, 90]; 12]);
+    let stl = |color| export_colored(&part, vec![ColoredState { color, ..at(0.0) }], ExchangeFormat::Stl);
+    assert!(stl(None) == stl(Some(Color([20, 180, 90]))), "an STL file knows no colours");
 }
 
 /// Turns the last solid of a STEP file into a mere surface.
@@ -217,7 +263,7 @@ fn exporting_nothing_is_refused() {
     let mut part = Part::new();
     part.sketch(GROUND, |_| {});
     for format in [ExchangeFormat::Step, ExchangeFormat::Stl] {
-        for items in [vec![], vec![part.placed("empty", [0.0; 3])]] {
+        for items in [vec![], vec![part.placed("empty", [0.0; 3]).into()]] {
             let answer = part.kernel.call(KernelRequest::Export { items, format });
             assert!(matches!(answer, Err(KernelError::Rejected { .. })), "{answer:?}");
         }

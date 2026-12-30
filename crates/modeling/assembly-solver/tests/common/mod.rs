@@ -35,6 +35,7 @@ impl Fixture {
             body: BodyId { feature: FeatureId::new(), index: 0 },
             volume: 4000.0,
             area: 1600.0,
+            center: [0.0, 0.0, 5.0],
             bounds_min: [-10.0, -10.0, 0.0],
             bounds_max: [10.0; 3],
             faces,

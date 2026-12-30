@@ -8,6 +8,7 @@ import { ComponentInfo, type ShowOnBoard } from "./assembly/ComponentInfo";
 import { InsertForm, PlacementForm } from "./assembly/InstanceForms";
 import { InterferencePanel } from "./assembly/Interference";
 import { JointForm } from "./assembly/JointForm";
+import { WeightPanel } from "./assembly/WeightPanel";
 import { hasForm } from "./forms/definitions";
 import { FeatureEditor, FeatureForm } from "./forms/FeatureForm";
 import { SelectionInfo } from "./project/SelectionInfo";
@@ -62,6 +63,8 @@ function AssemblyTask({ project, assembly, state, onShowOnBoard }: AssemblyTaskP
       return <InterferencePanel {...common} />;
     case "boxed_components":
       return <BoxesPanel project={project} model={{ type: "assembly", id: assembly.id }} />;
+    case "weight":
+      return <WeightPanel {...common} />;
     case "bill_of_materials":
       return <BillOfMaterialsPanel assembly={assembly} />;
     default:

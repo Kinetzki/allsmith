@@ -84,10 +84,14 @@ impl Plane {
     /// The line in which the plane goes through a triangle.
     pub fn line_in(&self, corners: [DVec3; 3]) -> Option<[DVec3; 2]> {
         let heights = corners.map(|corner| self.height(corner));
-        let is_above = heights.map(|height| height > 0.0);
-        let has_a_side_to_itself =
-            |corner: &usize| (1..3).all(|step| is_above[(corner + step) % 3] != is_above[*corner]);
-        let lone = (0..3).find(has_a_side_to_itself)?;
+        let [a, b, c] = heights.map(|height| height > 0.0);
+        // The corner that has a side of the plane to itself.
+        let lone = match (a == b, b == c) {
+            (true, true) => return None,
+            (true, false) => 2,
+            (false, true) => 0,
+            (false, false) => 1,
+        };
         let [start, end] = [1, 2].map(|step| {
             let other = (lone + step) % 3;
             corners[lone].lerp(corners[other], heights[lone] / (heights[lone] - heights[other]))

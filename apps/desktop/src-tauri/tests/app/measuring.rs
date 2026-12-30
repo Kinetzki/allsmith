@@ -1,4 +1,4 @@
-//! What the window asks about two things, and about parts that are too close to each other.
+//! What the window asks about two things, about parts that are too close to each other, and about weights.
 
 use allsmith_doc_model::{AssemblyId, Command, Instance, InstanceId, Member, PartId, Transform};
 use serde_json::{Value, json};
@@ -65,4 +65,22 @@ fn t_shell_61_the_window_asks_for_parts_that_are_too_close() {
     let error = rig.window.refusal("query_interference", question(-1.0));
     assert_eq!((&error["code"], &error["details"]), (&json!("INVALID_ARGS"), &json!({ "field": "gap" })), "{error}");
     rig.window.refusal("query_interference", json!({ "assembly": assembly }));
+}
+
+#[test]
+fn t_shell_61_the_window_asks_what_a_part_weighs() {
+    let rig = Rig::new();
+    let part = rig.sample.part;
+    let question = json!({ "model": { "type": "part", "id": part } });
+    let unknown = json!({ "grams": 0.0, "center": null, "without_material": [part], "boards": [] });
+    assert_eq!(rig.window.call("query_weight", question.clone()), unknown);
+
+    let material = json!({ "name": "Water", "density": 1000.0 });
+    let look = json!({ "type": "set_part_look", "part": part, "color": "#1e90ff", "material": material });
+    rig.window.call("change_apply", json!({ "commands": [look], "label": "Set material" }));
+    let expected = json!({ "grams": 6.0, "center": [15.0, 10.0, 5.0], "without_material": [], "boards": [] });
+    assert_eq!(rig.window.call("query_weight", question), expected);
+    let nobody = json!({ "model": { "type": "part", "id": PartId::new() } });
+    assert_eq!(rig.window.refusal("query_weight", nobody)["code"], "NOT_FOUND");
+    rig.window.refusal("query_weight", json!({}));
 }

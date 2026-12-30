@@ -103,11 +103,11 @@ function outlineOf({ pads }: Footprint): Vec2[] {
 
 function raised({ topology, positions, edgePoints, ...rest }: Solid, by: number): Solid {
   const raise = (coordinates: number[]) => coordinates.map((value, index) => (index % 3 === 2 ? value + by : value));
-  const [low, high] = [topology.bounds_min, topology.bounds_max];
+  const { center, bounds_min: low, bounds_max: high } = topology;
   const bounds = { bounds_min: [low[0], low[1], low[2] + by], bounds_max: [high[0], high[1], high[2] + by] } as const;
   return {
     ...rest,
-    topology: { ...topology, bounds_min: [...bounds.bounds_min], bounds_max: [...bounds.bounds_max] },
+    topology: { ...topology, center: [center[0], center[1], center[2] + by], bounds_min: [...bounds.bounds_min], bounds_max: [...bounds.bounds_max] },
     positions: raise(positions),
     edgePoints: raise(edgePoints),
   };

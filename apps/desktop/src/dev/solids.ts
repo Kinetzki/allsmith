@@ -14,6 +14,16 @@ export interface Solid {
 
 const STEPS = 48;
 
+/** As the picture needs it: the light, and not what a screen is told. Nothing for the usual gray. */
+export function paintOf({ color }: Part): { color?: [number, number, number, number] } {
+  if (!color) return {};
+  const light = (at: number) => {
+    const part = Number.parseInt(color.slice(at, at + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  };
+  return { color: [light(1), light(3), light(5), 1] };
+}
+
 /** Plates with through holes are all that the stand-in for the geometry kernel can build. */
 export function solidsOf(part: Part): Solid[] {
   const off = switchedOff(part);
@@ -48,6 +58,14 @@ export interface Hole {
   radius: number;
 }
 
+/** Where a plate lies in balance that has holes. */
+function balanced([area, middle]: [number, Vec2], holes: Hole[], height: number): Vec3 {
+  const pieces: [number, Vec2][] = [[area, middle], ...holes.map(({ radius, at }): [number, Vec2] => [-Math.PI * radius ** 2, at])];
+  const whole = pieces.reduce((sum, [piece]) => sum + piece, 0);
+  const along = (axis: 0 | 1) => pieces.reduce((sum, [piece, at]) => sum + piece * at[axis], 0) / whole;
+  return [along(0), along(1), height / 2];
+}
+
 export function plate(feature: FeatureId, corners: Vec2[], height: number, holes: Hole[]): Solid {
   const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -59,6 +77,7 @@ export function plate(feature: FeatureId, corners: Vec2[], height: number, holes
       body: { feature, index: 0 },
       volume: (width * depth - holeArea) * height,
       area: 2 * (width * depth - holeArea) + (2 * (width + depth) + rims) * height,
+      center: balanced([width * depth, [(x0 + x1) / 2, (y0 + y1) / 2]], holes, height),
       bounds_min: [x0, y0, 0],
       bounds_max: [x1, y1, height],
       faces: [],

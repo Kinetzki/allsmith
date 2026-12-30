@@ -68,6 +68,7 @@ pub fn build<R: Runtime>(
             queries::query_jlcpcb_kinds,
             queries::query_lifted,
             queries::query_measure,
+            queries::query_weight,
             queries::query_nets,
             queries::query_problem_counts,
             queries::query_problems,

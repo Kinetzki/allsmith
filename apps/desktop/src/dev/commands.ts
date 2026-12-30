@@ -31,6 +31,14 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
       project.parts.splice(project.parts.indexOf(original) + 1, 0, copy);
       return [{ type: "part", id: command.id }];
     }
+    case "set_part_look": {
+      const part = find(project.parts, command.part);
+      const { color, material } = command;
+      delete part.color;
+      delete part.material;
+      Object.assign(part, color && { color }, material && { material });
+      return [{ type: "part", id: command.part }];
+    }
     case "choose_for_export":
       for (const { type, id } of command.items) {
         const item = type === "part" ? find(project.parts, id) : find(project.boards, id);
@@ -203,6 +211,9 @@ function editSketch(sketch: Sketch, edit: SketchEdit): void {
       return;
     case "set_construction":
       find(sketch.entities, edit.entity).construction = edit.construction;
+      return;
+    case "let_go":
+      delete find(sketch.entities, edit.entity).follows;
       return;
     case "add_constraint":
       sketch.constraints.push(edit.constraint);

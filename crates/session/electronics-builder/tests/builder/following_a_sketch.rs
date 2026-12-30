@@ -26,7 +26,7 @@ fn plate(corners: &[Point2], hole: Point2) -> Sketch {
     let mut entities = Vec::new();
     let mut add = |geometry| {
         let id = EntityId::new();
-        entities.push(SketchEntity { id, construction: false, geometry });
+        entities.push(SketchEntity { id, ..SketchEntity::new(geometry) });
         id
     };
     let points: Vec<_> = corners.iter().map(|at| add(SketchGeometry::Point { at: *at })).collect();
@@ -59,7 +59,7 @@ impl Bench {
         let mut board = sample.board();
         board.tracks = track("SDA", CopperLayer::FRONT, &[Point::um(30_000, 5_000), Point::um(45_000, 25_000)]);
         let mut project = Project::new("Test");
-        let part = Part { id: PartId::new(), name: "Case".into(), left_out_of_export: false, features: vec![feature] };
+        let part = Part { features: vec![feature], ..Part::new(PartId::new(), "Case") };
         board.outline = BoardOutline::Sketch { part: part.id, sketch: part.features[0].id };
         project.parts.push(part);
         project.circuits.push(Arc::new(sample.circuit));

@@ -71,6 +71,7 @@ fn t_tools_02_every_changing_tool_insists_on_a_revision() {
         ),
         ("delete_feature", json!({ "part": NOWHERE, "feature": NOWHERE })),
         ("make_part", json!({ "what": { "type": "copy", "part": NOWHERE } })),
+        ("set_look", json!({ "part": NOWHERE, "color": "#ff8000" })),
         ("edit_assembly", json!({ "assembly": NOWHERE, "edits": edits })),
         ("edit_drawing", json!({ "drawing": NOWHERE, "edits": edits })),
         ("add_circuit", json!({ "name": "a" })),

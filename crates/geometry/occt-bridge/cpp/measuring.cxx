@@ -15,7 +15,10 @@ Measures measure(const Shape& shape)
   GProp_GProps surface;
   BRepGProp::SurfaceProperties(shape.get(), surface);
   measures.area = surface.Mass();
-  measures.volume = volume_of(shape.get());
+  GProp_GProps solids;
+  BRepGProp::VolumeProperties(shape.get(), solids);
+  measures.volume = solids.Mass();
+  measures.center = from_xyz(solids.CentreOfMass().XYZ());
   Bnd_Box box;
   BRepBndLib::AddOptimal(shape.get(), box, false, false);
   measures.bounds_min = from_xyz(box.CornerMin().XYZ());

@@ -163,6 +163,7 @@ fn t_script_06_scripts_get_no_scripts_files_pictures_or_history() {
             "project_info",
             "rename_item",
             "search_library",
+            "set_look",
             "set_units",
             "use_board_tool",
             "use_sketch_tool"

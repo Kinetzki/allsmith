@@ -29,7 +29,7 @@ fn step_of(shapes: &[(&Shape, [f64; 3])]) -> Vec<u8> {
         name: "part".into(),
         matrix: moved(*at),
     };
-    write_step(&shapes.iter().map(placed).collect::<Vec<_>>()).unwrap()
+    write_step(&shapes.iter().map(placed).collect::<Vec<_>>(), &[]).unwrap()
 }
 
 #[test]

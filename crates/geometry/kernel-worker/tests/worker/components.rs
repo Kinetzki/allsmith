@@ -68,10 +68,10 @@ fn kicad_shape(name: &str) -> Vec<u8> {
 }
 
 /// The lowest and highest corner of a box in thousandths of a millimetre.
-type Extent = [[i64; 3]; 2];
+pub type Extent = [[i64; 3]; 2];
 
 /// Where each face of the mesh lies, with its colour, in a fixed order.
-fn colored_faces(shape: &Loaded) -> Vec<(Extent, [u8; 3])> {
+pub fn colored_faces(shape: &Loaded) -> Vec<(Extent, [u8; 3])> {
     let Mesh { positions, indices, faces, .. } = &shape.mesh;
     assert_eq!(faces.len(), shape.colors.len());
     let extent = |face: &IndexRange| {
@@ -90,7 +90,7 @@ fn colored_faces(shape: &Loaded) -> Vec<(Extent, [u8; 3])> {
 
 /// The faces of a block between two corners in millimetres: the one below, the one on top, and
 /// the four around it.
-fn faces([low, high]: [[f64; 3]; 2], colors: [[u8; 3]; 3]) -> [(Extent, [u8; 3]); 6] {
+pub fn faces([low, high]: [[f64; 3]; 2], colors: [[u8; 3]; 3]) -> [(Extent, [u8; 3]); 6] {
     std::array::from_fn(|face| {
         let mut ends = [low, high].map(|corner| corner.map(|at| (at * 1e3).round() as i64));
         let axis = face / 2;

@@ -87,7 +87,7 @@ fn refusal(error: RebuildError) -> FeatureFailure {
 }
 
 pub fn part(features: impl IntoIterator<Item = Feature>) -> Part {
-    Part { id: PartId::new(), name: "P".into(), left_out_of_export: false, features: features.into_iter().collect() }
+    Part { features: features.into_iter().collect(), ..Part::new(PartId::new(), "P") }
 }
 
 pub fn feature(kind: FeatureKind) -> Feature {

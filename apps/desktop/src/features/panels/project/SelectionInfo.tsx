@@ -1,11 +1,12 @@
 import type { DisplayUnits, EdgeInfo, FaceInfo, MeasuredThing, ModelRef, Part } from "../../../shared/contract";
 import { bodyName } from "../../../shared/model/lookup";
 import { clearSelection, type PickedShape, useSelection } from "../../../shared/state/selection";
-import { useProject } from "../../../shared/state/session";
+import { useProject, useSession } from "../../../shared/state/session";
 import { usePartTopology } from "../../../shared/state/topology";
 import { formatArea, formatLengthWithUnit, formatVolume } from "../../../shared/units/length";
 import { type Fact, Facts, IconButton, Section } from "../../../shared/ui";
 import { Between } from "./Between";
+import { Look } from "./Look";
 
 const SURFACES: Record<FaceInfo["surface"], string> = {
   plane: "Flat",
@@ -60,8 +61,9 @@ function ShapeFacts({ shape: { info }, units }: { shape: PickedShape; units: Dis
 
 function PartInfo({ part, units }: { part: Part; units: DisplayUnits }) {
   const topology = usePartTopology(part.id);
-  if (!topology || topology.bodies.length === 0) return null;
-  return topology.bodies.map(({ body, volume, area, bounds_min: min, bounds_max: max }) => {
+  // The topology is away for a moment after every change, and what is being entered has to stay.
+  const hasBody = useSession(({ snapshot }) => (snapshot?.parts[part.id]?.bodies.length ?? 0) > 0);
+  const bodies = topology?.bodies.map(({ body, volume, area, bounds_min: min, bounds_max: max }) => {
     const size = [0, 1, 2].map((axis) => formatLengthWithUnit((max[axis] ?? 0) - (min[axis] ?? 0), units));
     return (
       <Section key={`${body.feature}:${body.index}`} title={`Body from ${bodyName(part.features, body)}`}>
@@ -75,4 +77,10 @@ function PartInfo({ part, units }: { part: Part; units: DisplayUnits }) {
       </Section>
     );
   });
+  return (
+    <>
+      {hasBody && <Look key={part.id} part={part} />}
+      {bodies}
+    </>
+  );
 }

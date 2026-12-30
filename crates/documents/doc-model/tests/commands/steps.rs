@@ -50,7 +50,7 @@ fn ten_steps() -> Project {
         feature(DRILLED, "Drilled", hole),
         feature(ROW, "Row", row),
     ];
-    let part = Part { id: PART, name: "Lid".into(), left_out_of_export: false, features: steps };
+    let part = Part { features: steps, ..Part::new(PART, "Lid") };
     Project { parts: vec![part], ..Project::new("Test") }
 }
 

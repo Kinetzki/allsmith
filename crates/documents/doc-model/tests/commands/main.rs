@@ -3,6 +3,8 @@ mod commands;
 mod common;
 mod electronics;
 mod files;
+mod following;
+mod looks;
 mod numbers;
 mod steps;
 mod validation;

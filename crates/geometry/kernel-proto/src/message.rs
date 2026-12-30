@@ -1,10 +1,10 @@
 use std::fmt;
 
-use allsmith_doc_model::{BodyId, Feature, Point3, ShapeRef, Transform};
+use allsmith_doc_model::{BodyId, Color, Feature, PlaneRef, Point3, ShapeRef, Transform};
 use allsmith_mesh_data::Mesh;
 use serde::{Deserialize, Serialize};
 
-use crate::{KernelError, Measurement, ProjectedView, SketchPlane, Topology, ViewRequest};
+use crate::{KernelError, Measurement, OutlinedEdge, ProjectedView, SketchPlane, Topology, ViewRequest};
 
 /// Identifies a part after some of its features were built. It is a hash of everything that
 /// led there, so the same id always means the same geometry.
@@ -22,6 +22,20 @@ pub struct PlacedState {
     pub name: String,
     pub state: StateId,
     pub transform: Transform,
+}
+
+/// A placed item in the colour that its part has.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ColoredState {
+    pub item: PlacedState,
+    /// Only STEP files keep it (A748).
+    pub color: Option<Color>,
+}
+
+impl From<PlacedState> for ColoredState {
+    fn from(item: PlacedState) -> Self {
+        Self { item, color: None }
+    }
 }
 
 /// A placed item, or only a face or edge of it.
@@ -75,6 +89,12 @@ pub enum KernelRequest {
     Topology {
         state: StateId,
     },
+    /// Draws edges in a plane. A face stands for all of its edges.
+    Outline {
+        state: StateId,
+        plane: PlaneRef,
+        shapes: Vec<ShapeRef>,
+    },
     /// Reports overlapping volume between items of different groups, and which of the others come closer to each
     /// other than `gap` millimetres. Touching is neither. Stops after a few seconds; the answer then says where the
     /// next request goes on.
@@ -95,7 +115,7 @@ pub enum KernelRequest {
         view: ViewRequest,
     },
     Export {
-        items: Vec<PlacedState>,
+        items: Vec<ColoredState>,
         format: ExchangeFormat,
     },
 }
@@ -159,6 +179,9 @@ pub enum KernelResponse {
     },
     Meshes(Vec<BodyMesh>),
     Topology(Topology),
+    /// In the order of the shapes. An edge that was asked for by itself is a ring of its own, and a face gives one ring
+    /// for each of its closed borders, in which one edge follows the other.
+    Outline(Vec<Vec<OutlinedEdge>>),
     /// `next` is the first pair that is still to be compared.
     Overlaps {
         found: Vec<Overlap>,

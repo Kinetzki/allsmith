@@ -32,6 +32,7 @@ export type Task =
   | { type: "edit_joint"; joint: JointId }
   | { type: "interference" }
   | { type: "boxed_components" }
+  | { type: "weight" }
   | { type: "bill_of_materials" };
 
 interface Pane {

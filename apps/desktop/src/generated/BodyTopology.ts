@@ -3,4 +3,8 @@ import type { BodyId } from "./BodyId";
 import type { EdgeInfo } from "./EdgeInfo";
 import type { FaceInfo } from "./FaceInfo";
 
-export type BodyTopology = { body: BodyId, volume: number, area: number, bounds_min: [number, number, number], bounds_max: [number, number, number], faces: Array<FaceInfo>, edges: Array<EdgeInfo>, };
+export type BodyTopology = { body: BodyId, volume: number, area: number, 
+/**
+ * Where it would balance, if all of it is of the same material.
+ */
+center: [number, number, number], bounds_min: [number, number, number], bounds_max: [number, number, number], faces: Array<FaceInfo>, edges: Array<EdgeInfo>, };

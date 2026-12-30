@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    AssemblyId, BoardId, CircuitId, Dimension, DimensionId, DisplayUnits, DrawingId, DrawingView, Feature, FeatureId,
-    FeatureKind, FootprintId, Formulas, Instance, InstanceId, Joint, JointId, NumberEdit, PartId, Sheet,
-    SimulationModelId, SketchEdit, SymbolId, TitleBlock, Transform, ViewId,
+    AssemblyId, BoardId, CircuitId, Color, Dimension, DimensionId, DisplayUnits, DrawingId, DrawingView, Feature,
+    FeatureId, FeatureKind, FootprintId, Formulas, Instance, InstanceId, Joint, JointId, Material, NumberEdit, PartId,
+    Sheet, SimulationModelId, SketchEdit, SymbolId, TitleBlock, Transform, ViewId,
 };
 
 /// What people export several of at once.
@@ -60,6 +60,14 @@ pub enum Command {
         /// Made up from the name of the part when empty.
         #[serde(default)]
         name: String,
+    },
+    /// Sets both. Without a color the part is grey, and without a material it has no weight.
+    SetPartLook {
+        part: PartId,
+        #[serde(default)]
+        color: Option<Color>,
+        #[serde(default)]
+        material: Option<Material>,
     },
     /// Says which of these get a file when several are exported at once. All others keep their choice.
     ChooseForExport {

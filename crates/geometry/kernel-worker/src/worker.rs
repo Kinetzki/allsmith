@@ -12,6 +12,7 @@ use crate::{
     export, features, interference,
     measure::{Thing, measure},
     mesh,
+    outline::outline,
     state::{PartState, PlacedSketch},
     view,
 };
@@ -51,6 +52,9 @@ impl Worker {
             KernelRequest::Topology { state } => {
                 Ok(KernelResponse::Topology((*self.state(state)?.topology()?).clone()))
             }
+            KernelRequest::Outline { state, plane, shapes } => {
+                Ok(KernelResponse::Outline(outline(&*self.state(state)?, &plane, &shapes)?))
+            }
             KernelRequest::Interference { items, groups, gap, from } => {
                 interference::overlaps(&self.placed(&items)?, &groups, gap, from, interference::PATIENCE)
             }
@@ -64,9 +68,10 @@ impl Worker {
                 Ok(KernelResponse::View(view::project(&items, &view)?))
             }
             KernelRequest::Export { items, format } => {
+                let (items, colors): (Vec<_>, Vec<_>) = items.into_iter().map(|part| (part.item, part.color)).unzip();
                 let items = self.placed(&items)?;
                 Ok(KernelResponse::File(match format {
-                    ExchangeFormat::Step => export::step(&items)?,
+                    ExchangeFormat::Step => export::step(&items, &colors)?,
                     ExchangeFormat::Stl => export::stl(&items)?,
                 }))
             }

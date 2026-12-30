@@ -6,6 +6,7 @@ export {
   AngleInput,
   Checkbox,
   CountInput,
+  DensityInput,
   ElectricInput,
   LengthInput,
   type Option,

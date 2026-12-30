@@ -18,7 +18,7 @@ struct Drawing(Vec<SketchEntity>);
 impl Drawing {
     fn add(&mut self, geometry: SketchGeometry) -> EntityId {
         let id = EntityId::new();
-        self.0.push(SketchEntity { id, construction: false, geometry });
+        self.0.push(SketchEntity { id, ..SketchEntity::new(geometry) });
         id
     }
 
@@ -94,6 +94,13 @@ fn t_seam_36_a_board_and_a_part_have_the_same_loops() {
         assert_eq!(board.faces.len(), faces, "{name}");
         assert_eq!(references(&board), references(&part), "{name}");
         assert!((board.volume / part.volume - 1.0).abs() < 1e-9, "{name}: {} and {} mm³", board.volume, part.volume);
+        let centers = board.center.into_iter().zip(part.center);
+        assert!(
+            centers.into_iter().all(|(a, b)| (a - b).abs() < 1e-7),
+            "{name}: {:?} and {:?}",
+            board.center,
+            part.center
+        );
     }
 }
 

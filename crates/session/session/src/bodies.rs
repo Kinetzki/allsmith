@@ -1,7 +1,7 @@
 //! What stands in an assembly, body by body, as the geometry worker needs it.
 
 use allsmith_board_solid::{BoardSolid, Body, ComponentSolid, HeightOrigin, Reason, StandIn};
-use allsmith_doc_model::{AssemblyId, InstanceId, Transform};
+use allsmith_doc_model::{AssemblyId, Color, InstanceId, Transform};
 use allsmith_kernel_proto::PlacedState;
 use glam::{DQuat, DVec3};
 
@@ -15,6 +15,8 @@ pub(crate) struct AssemblyBody {
     pub instance: InstanceId,
     /// `None` for a part and for the plate of a board.
     pub component: Option<ComponentName>,
+    /// That of the part.
+    pub color: Option<Color>,
     pub placed: PlacedState,
 }
 
@@ -36,7 +38,8 @@ impl Model {
                 Shown::Part(built) => all.bodies.extend(built.final_state.map(|state| {
                     let name = placed.instance.name.clone();
                     let body = PlacedState { name, state, transform: placed.transform };
-                    AssemblyBody { instance: placed.instance.id, component: None, placed: body }
+                    let color = self.color_of(placed.instance.member);
+                    AssemblyBody { instance: placed.instance.id, component: None, color, placed: body }
                 })),
                 Shown::Board(board) => all.add_board(&placed, board),
             }
@@ -77,7 +80,7 @@ impl AssemblyBodies {
         let (instance, own_name) = (placed.instance.id, &placed.instance.name);
         let state = board.plate.solid.state;
         let plate = PlacedState { name: own_name.clone(), state, transform: placed.transform };
-        self.bodies.push(AssemblyBody { instance, component: None, placed: plate });
+        self.bodies.push(AssemblyBody { instance, component: None, color: None, placed: plate });
         for component in &board.components {
             if let Some(stand_in) = &component.stand_in {
                 let boxed = || boxed_component(Some(instance), component, stand_in);
@@ -93,7 +96,7 @@ impl AssemblyBodies {
             for Body { solid, transform } in component.bodies() {
                 let transform = within(&placed.transform, transform);
                 let placed = PlacedState { name: name.clone(), state: solid.state, transform };
-                self.bodies.push(AssemblyBody { instance, component: Some(name_of(component)), placed });
+                self.bodies.push(AssemblyBody { instance, component: Some(name_of(component)), color: None, placed });
             }
         }
     }

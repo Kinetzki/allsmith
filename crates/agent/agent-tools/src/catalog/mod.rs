@@ -11,6 +11,7 @@ pub mod history;
 pub mod items;
 pub mod library;
 pub mod log;
+pub mod looks;
 pub mod make_part;
 pub mod measure;
 pub mod model;

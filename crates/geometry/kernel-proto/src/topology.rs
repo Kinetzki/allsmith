@@ -15,6 +15,8 @@ pub struct BodyTopology {
     pub body: BodyId,
     pub volume: f64,
     pub area: f64,
+    /// Where it would balance, if all of it is of the same material.
+    pub center: Point3,
     pub bounds_min: Point3,
     pub bounds_max: Point3,
     pub faces: Vec<FaceInfo>,

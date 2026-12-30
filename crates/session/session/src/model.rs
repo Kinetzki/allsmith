@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_board_solid::BoardSolid;
 use allsmith_doc_model::{
-    Assembly, AssemblyId, DocError, FeatureId, Instance, Member, Part, PartId, Project, Transform,
+    Assembly, AssemblyId, Color, DocError, FeatureId, Instance, Member, Part, PartId, Project, Transform,
 };
 use allsmith_electronics_builder::ElectronicsState;
 use allsmith_kernel_proto::Topology;
@@ -65,6 +65,14 @@ impl Model {
 
     pub fn assembly(&self, assembly: AssemblyId) -> Result<&Assembly, SessionError> {
         self.project.assembly(assembly).ok_or_else(|| not_found("assembly", assembly))
+    }
+
+    /// A board has the colours of what is on it, and none of its own.
+    pub fn color_of(&self, member: Member) -> Option<Color> {
+        match member {
+            Member::Part(part) => self.project.part(part)?.color,
+            Member::Board(_) => None,
+        }
     }
 
     /// Leaves out instances of what was deleted, and boards that have no body.
@@ -154,6 +162,7 @@ pub(crate) fn part_state(built: &BuiltPart) -> PartState {
         sketch_points: built.sketch_points.clone(),
         sketch_radii: built.sketch_radii.clone(),
         sketch_planes: built.sketch_planes.clone(),
+        strays: built.strays.clone(),
     }
 }
 

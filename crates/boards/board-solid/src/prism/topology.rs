@@ -28,10 +28,12 @@ impl Prism<'_> {
         let area = self.area.area();
         let sides: f64 = self.area.loops().flat_map(Loop::segments).map(Segment::length).sum();
         let [(left, right), (front, back)] = self.extent();
+        let [x, y] = self.area.center();
         let body = BodyTopology {
             body: BodyId { feature, index: 0 },
             volume: area * self.height,
             area: 2.0 * area + sides * self.height,
+            center: [x, y, self.height / 2.0],
             bounds_min: [left, front, 0.0],
             bounds_max: [right, back, self.height],
             faces,

@@ -89,6 +89,12 @@ pub(crate) mod bridge {
         matrix: [f64; 12],
     }
 
+    /// sRGB, for one of several items.
+    struct ItemColor {
+        item: u32,
+        color: [u8; 3],
+    }
+
     struct StepContent {
         solids: Vec<Operand>,
         left_out: u32,
@@ -163,6 +169,8 @@ pub(crate) mod bridge {
     struct Measures {
         volume: f64,
         area: f64,
+        /// Of gravity.
+        center: [f64; 3],
         bounds_min: [f64; 3],
         bounds_max: [f64; 3],
     }
@@ -254,7 +262,7 @@ pub(crate) mod bridge {
         fn without_triangles(shape: &Shape) -> Result<SharedPtr<Shape>>;
         fn stored_mesh(bodies: &[Operand]) -> Result<MeshData>;
 
-        fn write_step(items: &[Placed]) -> Result<Vec<u8>>;
+        fn write_step(items: &[Placed], colors: &[ItemColor]) -> Result<Vec<u8>>;
         fn read_step(bytes: &[u8]) -> Result<StepContent>;
         fn read_colored_step(bytes: &[u8], scale: &[f64; 3]) -> Result<ColoredContent>;
         fn write_meshed(bodies: &[Operand]) -> Result<UniquePtr<CxxString>>;

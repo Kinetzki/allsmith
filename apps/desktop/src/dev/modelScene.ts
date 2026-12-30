@@ -3,7 +3,7 @@ import { bodiesIn, wayOf } from "./assemblyBodies";
 import { bodiesOfBoard, obstacleOf } from "./boardBodies";
 import { encodeSceneChanges, type PlacedSolid } from "./encodeScene";
 import { find } from "./lists";
-import { solidsOf } from "./solids";
+import { paintOf, solidsOf } from "./solids";
 
 /**
  * The bodies of a model that are not known yet, as the app sends them to the 3D view. `loading` are the footprints whose
@@ -43,9 +43,10 @@ function bodiesOf(project: Project, model: ShownModel, loading: ReadonlySet<stri
     const bodies = bodiesOfBoard(project, find(project.boards, model.id), loading);
     return bodies.map(({ name, solid, color }) => ({ id: name, solid, color, placement: undefined }));
   }
-  return solidsOf(find(project.parts, model.id)).map((solid) => {
+  const part = find(project.parts, model.id);
+  return solidsOf(part).map((solid) => {
     const { feature, index } = solid.topology.body;
-    return { id: `${feature}:${index}`, solid, placement: undefined };
+    return { id: `${feature}:${index}`, solid, placement: undefined, ...paintOf(part) };
   });
 }
 

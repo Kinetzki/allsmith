@@ -12,7 +12,7 @@ import { add, subtract, type Vec3 } from "../shared/geometry/vector";
 import { boardAt, partAt } from "../shared/model/members";
 import { bodiesOfBoard, type BoardBody, obstacleOf } from "./boardBodies";
 import { find } from "./lists";
-import { solidsOf } from "./solids";
+import { paintOf, solidsOf } from "./solids";
 
 type Loading = ReadonlySet<string>;
 
@@ -28,9 +28,10 @@ export const bodiesIn = (project: Project, { instances }: Assembly, loading: Loa
     const { id: instance, placement } = member;
     const [part, board] = [partAt(project, member), boardAt(project, member)];
     if (board) return bodiesOfBoard(project, board, loading).map((body) => ({ ...body, instance, placement }));
-    return (part ? solidsOf(part) : []).map((solid) => {
+    if (!part) return [];
+    return solidsOf(part).map((solid) => {
       const { feature, index } = solid.topology.body;
-      return { name: `${feature}:${index}`, solid, component: null, instance, placement };
+      return { name: `${feature}:${index}`, solid, component: null, instance, placement, ...paintOf(part) };
     });
   });
 

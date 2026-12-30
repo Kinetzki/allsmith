@@ -37,6 +37,7 @@ fn body(body: &Body, turns: &mut Vec<String>) -> std::result::Result<BodyTopolog
         body: body.id,
         volume: measures.volume,
         area: measures.area,
+        center: measures.center,
         bounds_min: measures.bounds_min,
         bounds_max: measures.bounds_max,
         faces: shape.faces()?.iter().zip(names.iter()).map(|(data, name)| face(data, name, names)).collect(),

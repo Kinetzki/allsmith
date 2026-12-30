@@ -58,6 +58,7 @@ export const ICON_PATHS = {
   joint: "M5 6.5a1.5 1.5 0 1 0 .01 0M6.5 8H11M2 3v10M14 3v10M11 6v4h3",
   ground: "M8 2v6M3 8h10M5 10.5h6M7 13h2",
   interference: "M6 3a4.5 4.5 0 1 0 .01 0M10 3.5a4.5 4.5 0 1 1-.01 0M8 5.3v4.9",
+  weight: "M4.5 6.5h7l2 7h-11zM8 2.5a2 2 0 1 0 .01 0",
   list: "M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.5M2.5 8h.5M2.5 12h.5",
   base_view: "M2.5 3.5h7v7h-7zM12 3.5v7M2.5 13h7",
   projected_view: "M2 3h5v5H2zM10.5 3H14v5h-3.5zM2 11h5v2.5H2z",

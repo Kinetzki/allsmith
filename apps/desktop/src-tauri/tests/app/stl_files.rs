@@ -20,10 +20,7 @@ use crate::support::{Window, on_disk};
 
 fn project(names: &[&str]) -> Project {
     let mut project = Project::new("Parts");
-    project.parts = names
-        .iter()
-        .map(|name| Part { id: PartId::new(), name: (*name).to_owned(), left_out_of_export: false, features: vec![] })
-        .collect();
+    project.parts = names.iter().map(|name| Part::new(PartId::new(), *name)).collect();
     project
 }
 

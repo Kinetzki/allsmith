@@ -1,4 +1,6 @@
 import colors from "../generated/layerColors.json";
+import type { Material } from "../generated/Material";
+import listed from "../generated/materials.json";
 
 /** Every type that crosses the IPC boundary, exported from the Rust crates. */
 export type { Actor } from "../generated/Actor";
@@ -126,6 +128,7 @@ export type { Lifted } from "../generated/Lifted";
 export type { Load } from "../generated/simulation/Load";
 export type { LooseFootprint } from "../generated/LooseFootprint";
 export type { LooseLine } from "../generated/LooseLine";
+export type { Material } from "../generated/Material";
 export type { Measurand } from "../generated/simulation/Measurand";
 export type { Measured } from "../generated/simulation/Measured";
 export type { MeasuredPair } from "../generated/MeasuredPair";
@@ -296,7 +299,11 @@ export type { Tolerated } from "../generated/simulation/Tolerated";
 export type { UnreadTolerance } from "../generated/simulation/UnreadTolerance";
 export type { Variation } from "../generated/simulation/Variation";
 export type { Way } from "../generated/simulation/Way";
+export type { Weight } from "../generated/Weight";
 export type { WindowAnswer } from "../generated/desktop/WindowAnswer";
 
 /** By KiCad's name for the layer and in KiCad's order, and one for the background. */
 export const layerColors: Record<string, string> = colors;
+
+/** What parts are usually made of. */
+export const materials: readonly (Material & { group: string })[] = listed;

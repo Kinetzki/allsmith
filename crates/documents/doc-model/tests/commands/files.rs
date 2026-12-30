@@ -397,12 +397,7 @@ fn t_doc_03_missing_and_unlisted_files_are_named() {
 
 #[test]
 fn t_doc_08_files_from_two_versions_make_a_project_of_every_document_that_is_there() {
-    let part = |number: u128, name: &str| Part {
-        id: PartId(Uuid::from_u128(number)),
-        name: name.to_owned(),
-        left_out_of_export: false,
-        features: vec![],
-    };
+    let part = |number: u128, name: &str| Part::new(PartId(Uuid::from_u128(number)), name);
     let with = |parts: &[(u128, &str)]| {
         let mut project = full_project();
         project.parts.extend(parts.iter().map(|(number, name)| part(*number, name)));

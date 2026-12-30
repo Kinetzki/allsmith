@@ -4,7 +4,7 @@ use glam::{DVec3, Vec3};
 use super::{Bounds, Plane};
 
 /// Few enough that a plane passes over most of a body, and enough that the boxes take little memory.
-const TRIANGLES: usize = 64;
+const TRIANGLES: usize = 16;
 
 /// A box around every so many triangles of a mesh in a row. A mesh lists the triangles of a face one after another, so
 /// the boxes are small. They are made in one go through the mesh, much faster than a hierarchy.

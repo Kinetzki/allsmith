@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    sync::{Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -153,9 +154,13 @@ fn t_render_08_a_shape_is_in_graphics_memory_once_and_as_long_as_a_body_has_it()
     assert_eq!(held(&viewport), [0; 5]);
 }
 
+/// The graphics device is shared, so tests of the speed would slow each other down.
+static SPEED: Mutex<()> = Mutex::new(());
+
 /// `turn` changes the picture from one frame to the next. It is told which part of the way through it is, from 0 to 1.
 fn runs_at_60_fps(bodies: Vec<SceneBody>, turn: impl Fn(&mut Viewport, f64)) {
     const FRAMES: u32 = 60;
+    let _turn = SPEED.lock().unwrap_or_else(PoisonError::into_inner);
     let mut stage = Stage::new((1920, 1080));
     let triangles: usize = bodies.iter().map(|body| body.shape.mesh().indices.len() / 3).sum();
     let one = shapes::moved(bodies[1].clone(), [1.0, 0.0, 0.0]);

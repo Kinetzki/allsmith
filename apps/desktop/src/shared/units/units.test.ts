@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { formatAngle, parseAngle } from "./angle";
 import { namesInWords } from "./count";
-import { formatArea, formatLength, formatLengthWithUnit, formatVolume, parseLength } from "./length";
+import { formatArea, formatLength, formatLengthWithUnit, formatPosition, formatVolume, parseLength } from "./length";
+import { formatDensity, formatWeight, parseDensity } from "./weight";
 
 describe("lengths", () => {
   it.each([
@@ -63,6 +64,47 @@ describe("lengths", () => {
     expect(formatArea(645.16, "inches")).toBe("1\u00a0in²");
     expect(formatVolume(16387.064, "inches")).toBe("1\u00a0in³");
     expect(formatVolume(1234.567, "millimeters")).toBe("1234.57\u00a0mm³");
+    expect(formatPosition([12.7, 25.4], "inches")).toBe("0.5, 1\u00a0in");
+    expect(formatPosition([1, 2.5, -3], "millimeters")).toBe("1, 2.5, -3\u00a0mm");
+  });
+});
+
+describe("weights", () => {
+  it.each([
+    [47.1, "47.1 g", "1.661 oz"],
+    [0.0123456, "0.01235 g", "0.0004355 oz"],
+    [999.94, "999.9 g", "2.204 lb"],
+    [999.96, "1 kg", "2.205 lb"],
+    [453.59, "453.6 g", "1 lb"],
+    [1284.32, "1.284 kg", "2.831 lb"],
+    [0, "0 g", "0 oz"],
+  ])("tells %d g with four digits", (grams, metric, imperial) => {
+    const shown = (["millimeters", "inches"] as const).map((units) => formatWeight(grams, units).replace("\u00a0", " "));
+    expect(shown).toEqual([metric, imperial]);
+  });
+
+  it.each([
+    ["1.24", 1240],
+    [".7", 700],
+    ["7.85 g/cm³", 7850],
+    ["7.85\u00a0g/cm3", 7850],
+    ["1.005g/cm^3", 1005],
+    ["25", 25_000],
+  ])("reads the density %s", (text, density) => {
+    expect(parseDensity(text)).toEqual({ ok: true, value: density });
+    expect(parseDensity(formatDensity(density))).toEqual({ ok: true, value: density });
+  });
+
+  it.each([
+    ["", "Enter a number such as 1.24."],
+    ["1,24", "Enter a number such as 1.24."],
+    ["-1", "Enter a number such as 1.24."],
+    ["1240 kg/m³", "Enter a number such as 1.24."],
+    ["0", "Enter a density above 0 and up to 25\u00a0g/cm³."],
+    ["25.1", "Enter a density above 0 and up to 25\u00a0g/cm³."],
+    ["9".repeat(400), "Enter a density above 0 and up to 25\u00a0g/cm³."],
+  ])("explains what is wrong with the density %j", (text, reason) => {
+    expect(parseDensity(text)).toEqual({ ok: false, reason });
   });
 });
 
