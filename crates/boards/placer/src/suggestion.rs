@@ -67,15 +67,7 @@ fn component(placed: &PlacedFootprint) -> Option<ComponentId> {
 }
 
 fn placement(placed: &PlacedFootprint, at: Point, turn: usize) -> Option<Placement> {
-    Some(Placement {
-        component: component(placed)?,
-        at,
-        angle: Angle::from_degrees(90 * turn as i32),
-        side: placed.side,
-        locked: placed.is_locked,
-        reference_text: placed.reference_place,
-        value_text: placed.value_place,
-    })
+    Some(Placement { at, angle: Angle::from_degrees(90 * turn as i32), ..placed.placement()? })
 }
 
 /// Puts the middle of a block that nothing holds in its place there.

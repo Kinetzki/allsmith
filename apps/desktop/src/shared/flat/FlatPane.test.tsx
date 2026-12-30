@@ -215,6 +215,25 @@ describe("the pointer", () => {
     expect(renderer.last("setHighlight")).toEqual([undefined, []]);
   });
 
+  it("T-BOARDUI-43 finds what lies below a line that is no thing of the project", async () => {
+    const { renderer } = await show();
+    renderer.under = ["open:GND", "wire:a"];
+    fireEvent.pointerMove(picture(), { clientX: 100, clientY: 100 });
+    expect(renderer.last("setHighlight")).toEqual(["wire:a", []]);
+  });
+
+  it("T-BOARDUI-43 keeps lit what is meant, also on another page, until nothing is meant any more", async () => {
+    const { renderer, view } = await show();
+    const lit = ["wire:a", "open:GND"];
+    view.rerender(<Pane request={PAGE} lit={lit} />);
+    expect(renderer.last("setLit")).toEqual([lit]);
+    view.rerender(<Pane request={OTHER_PAGE} lit={lit} />);
+    expect(renderer.names().lastIndexOf("setLit")).toBeGreaterThan(renderer.names().lastIndexOf("clear"));
+    expect(renderer.last("setLit")).toEqual([lit]);
+    view.rerender(<Pane request={OTHER_PAGE} />);
+    expect(renderer.last("setLit")).toEqual([[]]);
+  });
+
   it("selects what is clicked, and nothing with a click beside everything", async () => {
     const { renderer } = await show();
     await click(renderer, "wire:a");

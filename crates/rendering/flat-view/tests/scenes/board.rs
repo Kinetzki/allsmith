@@ -79,11 +79,12 @@ fn t_flat_02_only_the_chosen_layers_are_drawn_in_order() {
     let front = |layer| BoardView { top: Some(layer), ..showing(&["F.Cu", "F.SilkS", "F.Mask", "Edge.Cuts"]) };
     let back = |layer| BoardView { top: Some(layer), ..showing(&["B.Cu", "B.SilkS", "B.Mask", "Edge.Cuts"]) };
     let none = Vec::new;
+    let net = vec!["open:SDA".to_owned()];
     let holes = [
         ("holes/pad walls", pads(&through)),
         ("holes/pads", pads(&through)),
-        ("holes/via walls", none()),
-        ("holes/vias", none()),
+        ("holes/via walls", vias.clone()),
+        ("holes/vias", vias.clone()),
     ];
     let cases = [
         (
@@ -130,10 +131,10 @@ fn t_flat_02_only_the_chosen_layers_are_drawn_in_order() {
     ];
     for (name, view, of_layers) in cases {
         let scene = board(&state, &view);
-        let expected = of_layers.into_iter().chain(holes.clone()).chain([("open connections", none())]);
+        let expected = of_layers.into_iter().chain(holes.clone()).chain([("open connections", net.clone())]);
         let drawn = scene.pieces.iter().map(|piece| (piece.name.as_str(), piece.items.clone()));
         assert_eq!(drawn.collect::<Vec<_>>(), expected.collect::<Vec<_>>(), "{name}");
-        assert_near(&strokes(piece(&scene, "open connections"), ""), &[[10.0, 15.0, 20.0, 16.27, 0.0]]);
+        assert_near(&strokes(piece(&scene, "open connections"), &net[0]), &[[10.0, 15.0, 20.0, 16.27, 0.0]]);
     }
 
     let scene = board(&state, &BoardView { open_connections: false, ..showing(&["F.Cu"]) });
@@ -216,15 +217,19 @@ fn the_same_board_gives_the_same_marks() {
 }
 
 #[test]
-fn open_connections_between_layers_are_marked_by_a_cross() {
+fn t_flat_08_open_connections_have_the_name_of_their_net_and_a_cross_between_layers() {
     let mut state = empty_state();
-    let items = [CopperLayer::FRONT, CopperLayer::BACK].map(|_| BoardItem::Track(TrackId::new()));
-    let place = mm(10.0, 10.0);
-    state.open_connections = vec![OpenConnection { net: "SDA".into(), from: place, to: place, items }];
+    let open = |net: &str, from, to| {
+        let items = [CopperLayer::FRONT, CopperLayer::BACK].map(|_| BoardItem::Track(TrackId::new()));
+        OpenConnection { net: net.into(), from, to, items }
+    };
+    let (place, beside) = (mm(10.0, 10.0), mm(20.0, 10.0));
+    state.open_connections = vec![open("SDA", place, place), open("5V: main", place, beside)];
     let scene = board(&state, &showing(&[]));
-    let cross = piece(&scene, "open connections");
-    assert_eq!(cross.color, [0, 97, 112, 255]);
-    assert_near(&strokes(cross, ""), &[[9.8, 9.8, 10.2, 10.2, 0.0], [9.8, 10.2, 10.2, 9.8, 0.0]]);
+    let lines = piece(&scene, "open connections");
+    assert_eq!((lines.color, items(lines)), ([0, 97, 112, 255], vec!["open:SDA", "open:5V: main"]));
+    assert_near(&strokes(lines, "open:SDA"), &[[9.8, 9.8, 10.2, 10.2, 0.0], [9.8, 10.2, 10.2, 9.8, 0.0]]);
+    assert_near(&strokes(lines, "open:5V: main"), &[[10.0, 10.0, 20.0, 10.0, 0.0]]);
 }
 
 #[test]

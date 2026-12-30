@@ -84,7 +84,8 @@ function surroundingsOn(open: OpenBoard): Surrounding[] {
 
 type IsShown = (...layers: string[]) => boolean;
 
-const shownIn = ({ board, view }: OpenBoard): IsShown => (...layers) =>
+/** Tells whether one of these layers can be seen. */
+export const shownIn = ({ board, view }: OpenBoard): IsShown => (...layers) =>
   layersIn(layers, board).some((layer) => view.layers.includes(layer));
 
 /** What a footprint reaches to on the layers that are shown, as it has it itself. Without reference and value. */
@@ -97,13 +98,13 @@ function seenOf({ stand, footprint }: Standing, isShown: IsShown): Vec2[] {
 }
 
 /** The layer of the board on which something of a footprint lies. */
-const asSeen = ({ side }: Stand, layer: string): string => (side === "front" ? layer : turnedOver(layer));
+export const asSeen = ({ side }: Stand, layer: string): string => (side === "front" ? layer : turnedOver(layer));
 
 const hasLines = (shape: Shape): shape is Extract<Shape, { type: "lines" | "polygon" }> =>
   shape.type === "lines" || shape.type === "polygon";
 
 /** From each point to the next, and back to the first one. */
-const linesOf = (points: Vec2[], isClosed: boolean): [Vec2, Vec2][] =>
+export const linesOf = (points: Vec2[], isClosed: boolean): [Vec2, Vec2][] =>
   points.flatMap((from, index): [Vec2, Vec2][] => {
     const to = points[index + 1] ?? (isClosed ? points[0] : undefined);
     return to ? [[from, to]] : [];

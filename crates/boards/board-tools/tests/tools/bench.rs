@@ -1,0 +1,146 @@
+//! A board with components of any size, and what becomes of it.
+
+use std::sync::Arc;
+
+use allsmith_board_tools::{BoardTool, Outcome, ToolError, work_out};
+use allsmith_copper_geometry::testing::{Scene, footprint, mm, placed, rectangle, round, surface_pad};
+use allsmith_electronics_model::{
+    Angle, BoardEdit, Bounds, ComponentId, Layer, LayerDrawing, Length, LooseFootprint, LooseId, Point, Shape, Side,
+};
+use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, PlacedFootprint};
+
+pub struct Bench {
+    pub scene: Scene,
+}
+
+impl Bench {
+    /// 100 x 100 mm with two layers.
+    pub fn new() -> Self {
+        let mut scene = Scene::new(2);
+        scene.edge(&rectangle([0.0, 0.0], [100.0, 100.0]), &[]);
+        Self { scene }
+    }
+
+    /// Its courtyard has this width and height, with the origin in its middle.
+    pub fn component(&mut self, reference: &str, [width, height]: [f64; 2], at: [f64; 2]) -> &mut PlacedFootprint {
+        self.with_courtyard(reference, [-width / 2.0, -height / 2.0], [width / 2.0, height / 2.0], at)
+    }
+
+    /// From one corner to the opposite one, as seen from the origin of the footprint.
+    pub fn with_courtyard(
+        &mut self,
+        reference: &str,
+        from: [f64; 2],
+        to: [f64; 2],
+        at: [f64; 2],
+    ) -> &mut PlacedFootprint {
+        let mut own = footprint(vec![surface_pad(round(0.2))]);
+        own.drawings.push(LayerDrawing {
+            layer: Layer::Courtyard(Side::Front),
+            shape: Shape::Rectangle { from: mm(from[0], from[1]), to: mm(to[0], to[1]) },
+            width: Length::from_um(50),
+            filled: false,
+        });
+        self.scene.footprint(PlacedFootprint {
+            reference: reference.into(),
+            ..placed(own, mm(at[0], at[1]), 0, Side::Front)
+        });
+        Arc::make_mut(self.scene.footprints.last_mut().expect("one was just set down"))
+    }
+
+    /// The same without a component of the circuit.
+    pub fn loose(&mut self, reference: &str, size: [f64; 2], at: [f64; 2]) -> LooseId {
+        let id = LooseId::new();
+        let placed = self.component(reference, size, at);
+        placed.owner = FootprintOwner::Loose(id);
+        let loose = LooseFootprint {
+            id,
+            reference: reference.into(),
+            value: String::new(),
+            footprint: placed.footprint.id,
+            at: placed.at,
+            angle: placed.angle,
+            side: placed.side,
+            locked: false,
+            fitted: true,
+            presence: placed.presence,
+            pads: Default::default(),
+            reference_text: None,
+            value_text: None,
+        };
+        self.scene.board.loose.push(Arc::new(loose));
+        id
+    }
+
+    pub fn state(&self) -> BoardState {
+        BoardState {
+            board: Arc::new(self.scene.board.clone()),
+            outline: self.scene.outline.clone(),
+            footprints: self.scene.footprints.clone(),
+            open_connections: Vec::new(),
+            areas: Vec::new(),
+            bare_vias: Default::default(),
+            problems: Vec::new(),
+            is_settled: true,
+        }
+    }
+
+    pub fn work_out(&self, tool: &BoardTool) -> Result<Outcome, ToolError> {
+        work_out(&self.state(), tool)
+    }
+
+    /// The board once the tool was used, and what came of it.
+    pub fn used(&self, tool: &BoardTool) -> (BoardState, Outcome) {
+        let mut state = self.state();
+        let outcome = work_out(&state, tool).expect("the tool can be used");
+        for (owner, at, angle) in outcome.edits.iter().flat_map(places) {
+            let mut standing = state.footprints.iter_mut().filter(|placed| placed.owner == owner);
+            let placed = Arc::make_mut(standing.next().expect("only what is on the board is moved"));
+            (placed.at, placed.angle, placed.is_placed) = (at, angle, true);
+        }
+        (state, outcome)
+    }
+}
+
+fn places(edit: &BoardEdit) -> Vec<(FootprintOwner, Point, Angle)> {
+    match edit {
+        BoardEdit::Place { placement } => {
+            vec![(FootprintOwner::Component(placement.component), placement.at, placement.angle)]
+        }
+        BoardEdit::Draw { loose, .. } => {
+            loose.iter().map(|loose| (FootprintOwner::Loose(loose.id), loose.at, loose.angle)).collect()
+        }
+        edit => panic!("components are only placed, but there is {edit:?}"),
+    }
+}
+
+pub fn names(references: &[&str]) -> Vec<String> {
+    references.iter().map(|reference| (*reference).to_owned()).collect()
+}
+
+pub fn found<'a>(state: &'a BoardState, reference: &str) -> &'a PlacedFootprint {
+    state.footprints.iter().find(|placed| placed.reference == reference).expect("the component is on the board")
+}
+
+pub fn component_of(state: &BoardState, reference: &str) -> ComponentId {
+    match found(state, reference).owner {
+        FootprintOwner::Component(id) => id,
+        FootprintOwner::Loose(_) => panic!("{reference} is no component"),
+    }
+}
+
+/// Around its courtyard as it lies on the board.
+pub fn room(state: &BoardState, reference: &str) -> Bounds {
+    let placed = found(state, reference);
+    let corners = placed.footprint.drawings[0].shape.path();
+    Bounds::of(corners.into_iter().map(|corner| placed.frame().point(corner))).expect("it has a courtyard")
+}
+
+pub fn item(state: &BoardState, reference: &str) -> BoardItem {
+    BoardItem::Footprint(found(state, reference).owner)
+}
+
+/// Of the remarks as whole sentences.
+pub fn sentences(remarks: &[allsmith_board_tools::Remark]) -> Vec<String> {
+    remarks.iter().map(|remark| format!("{} {}", remark.what, remark.reason)).collect()
+}

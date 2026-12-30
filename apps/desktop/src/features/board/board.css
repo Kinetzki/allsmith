@@ -1,12 +1,24 @@
-/* With all names, the tools would not fit beside each other. The longest one gives way first. The tooltip still says
-   what they are called. */
-@media (max-width: 1340px) {
+/* With all names, the tools would not fit beside each other. They move together first, and then the longest names give
+   way. The tooltip still says what they are called. */
+@media (max-width: 1445px) {
+  .bd-toolbar .ui-tool-button {
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 1365px) {
   .bd-toolbar > .ui-tool-button:last-of-type > span {
     display: none;
   }
 }
 
-@media (max-width: 1270px) {
+@media (max-width: 1290px) {
+  .bd-toolbar > .ui-menu + .ui-tool-button > span {
+    display: none;
+  }
+}
+
+@media (max-width: 1220px) {
   .bd-toolbar .ui-tool-button {
     position: relative;
     min-width: 34px;
@@ -233,6 +245,51 @@
 .bd-result {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
+}
+
+/* As wide as the note. A long list scrolls, so that the board stays in sight. */
+.bd-remarks {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 2px;
+}
+
+.bd-remarks h3 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.bd-remarks ul {
+  overflow: hidden auto;
+  max-height: 24vh;
+  margin: 0 calc(-1 * var(--gap-2));
+}
+
+.bd-remarks li button,
+.bd-figures td button {
+  width: 100%;
+  padding: 3px var(--gap-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+
+.bd-remarks li button:hover,
+.bd-figures td button:hover {
+  background: var(--surface-hover);
+}
+
+/* Its text stands below the title of the column. */
+.bd-figures td button {
+  width: calc(100% + 2 * var(--gap-2));
+  margin: 0 calc(-1 * var(--gap-2));
+}
+
+.bd-remark {
+  color: var(--text-muted);
 }
 
 .bd-choices {

@@ -7,7 +7,7 @@ use allsmith_electronics_model::{
     Area, AreaKind, BoardOutline, Caption, LayerText, NetName, Point, Region, Rules, same_reference,
 };
 use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, Outline, PlacedFootprint};
-use allsmith_session::ProjectView;
+use allsmith_session::{BoardFigures, ProjectView};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -34,6 +34,7 @@ enum List {
     Texts,
     Drawings,
     Outline,
+    Figures,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -51,10 +52,12 @@ pub struct GetBoard {
 pub fn get_board(view: &ProjectView<'_>, arguments: GetBoard) -> Outcome {
     let state = workspace::board(view, arguments.board)?;
     let of = arguments.of.as_deref();
+    let mut reply = overview(&state);
+    reply["revision"] = json!(view.revision());
     let (name, items) = match arguments.list {
         List::Components => ("components", footprints(&state, of).map(component).collect()),
         List::Pads => ("pads", footprints(&state, of).flat_map(pads).collect()),
-        List::Nets => ("nets", nets(&state, of)),
+        List::Nets => ("nets", nets(&state, &view.board_figures(arguments.board)?, of)),
         List::Open => ("open", open_connections(&state, of)),
         List::Tracks => ("tracks", tracks(&state, of)?),
         List::Vias => ("vias", vias(&state, of)?),
@@ -62,9 +65,11 @@ pub fn get_board(view: &ProjectView<'_>, arguments: GetBoard) -> Outcome {
         List::Texts => ("texts", texts(&state, of)),
         List::Drawings => ("drawings", drawings(&state, of)?),
         List::Outline => ("outline", outline(&state)),
+        List::Figures => {
+            reply["figures"] = figures(&view.board_figures(arguments.board)?)?;
+            return Ok(reply);
+        }
     };
-    let mut reply = overview(&state);
-    reply["revision"] = json!(view.revision());
     pages::add(&mut reply, name, items, arguments.start);
     Ok(reply)
 }
@@ -136,7 +141,7 @@ fn component(placed: &PlacedFootprint) -> Value {
 }
 
 /// Something without a reference, such as a mounting hole, is called by its item.
-fn name(placed: &PlacedFootprint) -> String {
+pub(super) fn name(placed: &PlacedFootprint) -> String {
     if placed.reference.is_empty() { placed.owner.to_string() } else { placed.reference.clone() }
 }
 
@@ -157,7 +162,7 @@ fn pads(placed: &PlacedFootprint) -> impl Iterator<Item = Value> {
     })
 }
 
-fn nets(state: &BoardState, of: Option<&str>) -> Vec<Value> {
+fn nets(state: &BoardState, figures: &BoardFigures, of: Option<&str>) -> Vec<Value> {
     let mut nets: BTreeMap<&NetName, Vec<String>> = BTreeMap::new();
     for footprint in &state.footprints {
         for (pad, net) in footprint.footprint.pads.iter().zip(&footprint.nets) {
@@ -170,8 +175,16 @@ fn nets(state: &BoardState, of: Option<&str>) -> Vec<Value> {
     let classes = state.board.rules.classes.iter().rev();
     let classes: BTreeMap<&NetName, &str> =
         classes.flat_map(|named| named.nets.iter().map(|net| (net, named.name.as_str()))).collect();
+    let figures: BTreeMap<_, _> = figures.nets.iter().map(|figures| (&figures.net, figures)).collect();
     let show = |(net, pads): (&NetName, Vec<String>)| {
         let mut shown = json!({ "net": net, "pads": pads });
+        if let Some(figures) = figures.get(net) {
+            shown["length"] = json!(figures.length);
+            shown["vias"] = json!(figures.vias);
+            if figures.has_areas {
+                shown["has_areas"] = json!(true);
+            }
+        }
         if let Some(class) = classes.get(net) {
             shown["class"] = json!(class);
         }
@@ -308,6 +321,15 @@ fn open_connections(state: &BoardState, of: Option<&str>) -> Vec<Value> {
         |open| json!({ "net": open.net, "from": end(open.from, &open.items[0]), "to": end(open.to, &open.items[1]) }),
     );
     shown.collect()
+}
+
+/// Without the nets, which have a list of their own.
+fn figures(figures: &BoardFigures) -> Outcome {
+    let mut shown = to_json(figures)?;
+    if let Value::Object(fields) = &mut shown {
+        fields.remove("nets");
+    }
+    Ok(shown)
 }
 
 fn outline(state: &BoardState) -> Vec<Value> {

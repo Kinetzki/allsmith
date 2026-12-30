@@ -1,7 +1,16 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
 
 export type MenuEntry =
-  | { type: "item"; label: string; shortcut?: string; disabled?: boolean; checked?: boolean; run(): void }
+  | {
+      type: "item";
+      label: string;
+      shortcut?: string;
+      disabled?: boolean;
+      /** What is missing before it can be chosen, such as `needs 2 components`. */
+      lack?: string | undefined;
+      checked?: boolean;
+      run(): void;
+    }
   | { type: "separator" };
 
 interface MenuListProps {
@@ -40,7 +49,7 @@ export function MenuList({ accessibleName, entries, className = "", onClose }: M
             type="button"
             role={entry.checked === undefined ? "menuitem" : "menuitemcheckbox"}
             aria-checked={entry.checked}
-            disabled={entry.disabled}
+            disabled={entry.disabled || entry.lack !== undefined}
             onClick={() => {
               onClose(false);
               entry.run();
@@ -48,6 +57,7 @@ export function MenuList({ accessibleName, entries, className = "", onClose }: M
           >
             <span>{entry.label}</span>
             {entry.shortcut && <kbd>{entry.shortcut}</kbd>}
+            {entry.lack && <small>{entry.lack}</small>}
           </button>
         ),
       )}

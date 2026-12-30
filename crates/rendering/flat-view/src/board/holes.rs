@@ -14,8 +14,7 @@ use crate::{
 /// How thick KiCad draws the metal on the wall of a hole.
 const WALL: i64 = 30_000;
 
-/// Those of pads belong to their pad and move along with it. Those of vias have no item, so that a click on one finds
-/// the via beneath it.
+/// Each belongs to its pad or via, so that it moves and lights up together with it.
 pub struct Holes {
     unplated: Pen,
     pad_walls: Pen,
@@ -53,13 +52,13 @@ impl Holes {
         cover(hand_to(&mut self.pads, item.as_ref()), slice::from_ref(hole));
     }
 
-    pub fn drill_via(&mut self, via: &Via) {
+    pub fn drill_via(&mut self, via: &Via, item: Option<impl Display>) {
         let radius = via.hole.nm() / 2;
         let wall = (radius + WALL).min(via.diameter.nm() / 2);
-        cover(&mut self.via_walls, &[Patch::disc(via.at, wall)]);
+        cover(hand_to(&mut self.via_walls, item.as_ref()), &[Patch::disc(via.at, wall)]);
         let (upper, lower) = (via.from.min(via.to), via.from.max(via.to));
         if (upper, lower) == (CopperLayer::FRONT, CopperLayer::BACK) {
-            cover(&mut self.vias, &[Patch::disc(via.at, radius)]);
+            cover(hand_to(&mut self.vias, item.as_ref()), &[Patch::disc(via.at, radius)]);
             return;
         }
         for (layer, top) in [(upper, radius), (lower, -radius)] {
@@ -69,7 +68,8 @@ impl Holes {
                 end: via.at + Point::nm(radius, 0),
             };
             let new = || Pen::new(format!("holes/blind vias {layer}"), colors::layer(Layer::Copper(layer)));
-            cover(self.blind_vias.entry(layer).or_insert_with(new), &[Patch::polygon(half.path())]);
+            let pen = self.blind_vias.entry(layer).or_insert_with(new);
+            cover(hand_to(pen, item.as_ref()), &[Patch::polygon(half.path())]);
         }
     }
 

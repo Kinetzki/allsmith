@@ -7,6 +7,7 @@ import type {
   Component,
   LayerText,
   LooseFootprint,
+  NetName,
   Pad,
   Placement,
   Project,
@@ -17,7 +18,7 @@ import { captionOf } from "./captions";
 import { componentsOn, footprintOf } from "./lookup";
 import type { Footing } from "./stands";
 
-/** What can be pointed at on a board. */
+/** What can be selected on a board. */
 export type BoardItem =
   | { type: "component"; component: Component; placement: Placement | undefined }
   | { type: "loose"; loose: LooseFootprint }
@@ -28,7 +29,9 @@ export type BoardItem =
   | { type: "via"; via: Via }
   | { type: "area"; area: Area }
   | { type: "text"; text: BoardText }
-  | { type: "drawing"; drawing: BoardDrawing };
+  | { type: "drawing"; drawing: BoardDrawing }
+  /** All that is connected. In the picture it is many things, and nothing in it has this name. */
+  | { type: "net"; net: NetName };
 
 /** The reference or value that a footprint shows. It can be moved without it. */
 export interface CaptionItem {
@@ -43,7 +46,10 @@ export interface CaptionItem {
   text: LayerText;
 }
 
-/** Finds what the picture calls by this name, as long as it belongs to the board. */
+/**
+ * Finds what the picture calls by this name, as long as it belongs to the board. Of a net only the app knows whether
+ * it is still there.
+ */
 export function itemOf(project: Project, board: Board, name: string): BoardItem | undefined {
   const [type, ...path] = name.split(":");
   const [id] = path;
@@ -83,6 +89,8 @@ export function itemOf(project: Project, board: Board, name: string): BoardItem 
       const drawing = board.drawings.find(isMeant);
       return drawing && { type, drawing };
     }
+    case "net":
+      return { type, net: path.join(":") };
     default:
       return undefined;
   }

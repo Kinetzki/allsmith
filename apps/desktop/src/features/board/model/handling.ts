@@ -14,12 +14,13 @@ export function ownerOf(project: Project, board: Board, name: string): string | 
   return item && name;
 }
 
-/** Each once. The reference and value of a footprint go where it goes. */
+/** Each once. The reference and value of a footprint go where it goes. A net is only looked at. */
 const owners = (project: Project, board: Board, names: string[]): { name: string; item: BoardItem }[] => {
   const all = new Set(names.flatMap((name) => ownerOf(project, board, name) ?? []));
   return [...all].flatMap((name) => {
     const item = itemOf(project, board, name);
-    return !item || (item.type === "caption" && all.has(item.owner)) ? [] : [{ name, item }];
+    if (!item || item.type === "net" || (item.type === "caption" && all.has(item.owner))) return [];
+    return [{ name, item }];
   });
 };
 

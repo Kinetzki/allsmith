@@ -84,6 +84,31 @@ fn the_nets_of_several_things_come_in_their_order() {
 }
 
 #[test]
+fn t_shell_61_components_are_arranged_by_the_user_in_one_step() {
+    let layout = Layout::new();
+    let window = &layout.rig.window;
+    let align = |components: Value| {
+        let tool = json!({ "type": "align", "components": components, "to": "column" });
+        json!({ "board": layout.board, "tool": tool })
+    };
+    let work = window.call("tool_use_on_board", align(json!(["R1", layout.r2])));
+    assert_eq!((work["done"].as_array().unwrap().len(), &work["left_out"]), (2, &json!([])), "{work}");
+    let shown = layout.rig.snapshot();
+    assert_eq!(shown["undo"], json!({ "label": "Align components", "actor": "user" }));
+    let missing = window.refusal("tool_use_on_board", align(json!(["R1", "R9"])));
+    assert_eq!(missing["code"], "NOT_FOUND", "{missing}");
+    assert_eq!(layout.rig.snapshot()["revision"], shown["revision"]);
+}
+
+#[test]
+fn t_shell_61_the_window_reads_a_board_in_numbers() {
+    let layout = Layout::new();
+    let figures = layout.rig.window.call("query_board_figures", json!({ "board": layout.board }));
+    assert_eq!((&figures["size"], &figures["components"]["front"]), (&json!([50.0, 30.0]), &json!(2)), "{figures}");
+    assert_eq!((&figures["nets"][0]["net"], &figures["nets"][0]["length"]), (&json!("A"), &json!(8.35)));
+}
+
+#[test]
 fn the_window_learns_what_jlcpcb_can_solder() {
     let layout = Layout::new();
     let window = &layout.rig.window;

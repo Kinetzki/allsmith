@@ -2,11 +2,24 @@
 
 use std::sync::Arc;
 
-use allsmith_doc_model::{FeatureId, PartId, SketchEdit};
-use allsmith_session::{Actor, SessionError, SketchPreview, SketchTool, SketchToolRequest, Sketched};
+use allsmith_doc_model::{BoardId, FeatureId, PartId, SketchEdit};
+use allsmith_session::{
+    Actor, BoardTool, BoardToolRequest, BoardWork, SessionError, SketchPreview, SketchTool, SketchToolRequest, Sketched,
+};
 use tauri::State;
 
 use crate::{background, state::Desktop};
+
+#[tauri::command]
+pub async fn tool_use_on_board(
+    desktop: State<'_, Arc<Desktop>>,
+    board: BoardId,
+    tool: BoardTool,
+) -> Result<BoardWork, SessionError> {
+    let session = desktop.projects.session()?;
+    let request = BoardToolRequest { actor: Actor::User, base_revision: None, board, tool };
+    background::run(move || session.use_board_tool(request)).await
+}
 
 /// `points` are drawn before, for the tool to go around.
 #[tauri::command]

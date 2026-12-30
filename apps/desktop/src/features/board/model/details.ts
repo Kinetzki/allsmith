@@ -102,6 +102,8 @@ export function detailsOf(project: Project, board: Board, item: BoardItem): Deta
         ],
       };
     }
+    case "net":
+      return { title: "Net", facts: [["Name", item.net]] };
   }
 }
 

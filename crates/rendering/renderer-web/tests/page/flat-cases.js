@@ -16,7 +16,10 @@ export { FlatViewport as View } from "/wasm/allsmith_renderer_web.js";
 
 const center = [SIZE.width / 2, SIZE.height / 2];
 
-/** A pad beside an area with a track, first as it is, then with highlights, then with the track in another place. */
+/**
+ * A pad beside an area with a track, first as it is, then with highlights, then with nothing but the track lit, and at
+ * last with the track in another place.
+ */
 export async function draws(opened) {
   const { viewport } = opened;
   const places = { background: [5, 5], pad: [500, 450], track: [1200, 450], area: [1200, 600], later: [1200, 300] };
@@ -27,6 +30,9 @@ export async function draws(opened) {
   viewport.setHighlight(first.picks.track[0], first.picks.pad);
   const highlighted = look(opened, places);
   viewport.setHighlight(undefined, []);
+  viewport.setLit(first.picks.track.slice(0, 1));
+  const lit = look(opened, places);
+  viewport.setLit([]);
 
   const unreadable = refusal(() => viewport.update(new Uint8Array([1, 2, 3])));
   const strange = await fetchScene("strange");
@@ -46,7 +52,7 @@ export async function draws(opened) {
   const fitted = Array.from(viewport.position(...center));
   viewport.clear();
   const cleared = { pixels: look(opened, places), picks: pick(), marks: viewport.marks() };
-  return { backend: viewport.backend, first, highlighted, refused, next, middle, moved, shown, fitted, cleared };
+  return { backend: viewport.backend, first, highlighted, lit, refused, next, middle, moved, shown, fitted, cleared };
 }
 
 /** Takes the graphics device away from a picture with everything that it can consist of. */

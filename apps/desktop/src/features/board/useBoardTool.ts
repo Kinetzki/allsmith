@@ -8,10 +8,12 @@ import { closeArea, findNet } from "./areas";
 import { withMovesNoted } from "./connections";
 import { closeEdge } from "./drawing";
 import { type BoardTool, editor, useEditor } from "./editor";
+import { presentOutline } from "./followed";
 import { trackerOf, viaPlacerOf } from "./laying";
 import { bringToTop } from "./layers/choice";
 import { layerKeys } from "./layers/keys";
 import { addDrawing, addFootprint, addText } from "./marks";
+import { catchesOn } from "./model/catches";
 import { EDGE } from "./model/edge";
 import { colorOf } from "./model/looks";
 import type { OpenBoard } from "./model/open";
@@ -20,6 +22,7 @@ import { areaTool } from "./tools/area";
 import { cornersTool } from "./tools/corners";
 import { drawTool } from "./tools/draw";
 import { footprintTool } from "./tools/footprint";
+import { measureTool } from "./tools/measure";
 import { selectTool } from "./tools/select";
 import { textTool } from "./tools/text";
 import { trackTool } from "./tools/track";
@@ -78,6 +81,12 @@ function toolOf(tool: BoardTool, open: OpenBoard, picture: Uint8Array | undefine
         color: colorOf(EDGE),
         hint: "Click the corners of the board, one after the other.",
         close: (corners) => closeEdge(open, corners),
+      });
+    case "measure":
+      return measureTool(tool.doing, (doing) => become({ type: "measure", doing }), {
+        grid: open.grid,
+        units: open.project.units,
+        places: catchesOn(open, presentOutline(open.board)),
       });
   }
 }

@@ -1,8 +1,8 @@
 use allsmith_csv_table as csv;
-use allsmith_electronics_model::Side;
+use allsmith_electronics_model::{Side, reading_order};
 use allsmith_electronics_state::PlacedFootprint;
 
-use crate::{numbers::mm, package::File, references::reading_order};
+use crate::{numbers::mm, package::File};
 
 /// Where a machine puts which component, with the columns and the order of KiCad's list: first the back, then the
 /// front.

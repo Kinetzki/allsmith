@@ -67,7 +67,7 @@ impl<'a> Ground<'a> {
     }
 
     pub fn courtyards(&self) -> &[Result<Courtyard, Malformed>] {
-        self.courtyards.get_or_init(|| courtyards(self.state))
+        self.courtyards.get_or_init(|| courtyards(&self.state.footprints))
     }
 }
 

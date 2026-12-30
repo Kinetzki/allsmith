@@ -44,6 +44,11 @@ fn a_page_is_drawn_and_picked(backend: &str) {
         [("background", BACKGROUND), ("pad", selected), ("track", hovered), ("area", area), ("later", area)];
     assert_colors(&result["highlighted"], highlighted);
 
+    // Three quarters of the background over everything but the track.
+    let (dim_pad, dim_area) = ([50, 25, 39, 255], [0, 46, 31, 255]);
+    let lit = [("background", BACKGROUND), ("pad", dim_pad), ("track", TRACK), ("area", dim_area), ("later", dim_area)];
+    assert_colors(&result["lit"], lit);
+
     let refused = &result["refused"];
     let says = |refusal: &str, reason: &str| refused[refusal].as_str().is_some_and(|text| text.starts_with(reason));
     assert!(says("unreadable", "the drawing cannot be read: "), "{refused}");

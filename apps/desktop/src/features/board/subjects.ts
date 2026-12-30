@@ -14,6 +14,7 @@ import { areLocked, lockEdits } from "./model/locking";
 import type { OpenBoard } from "./model/open";
 import { placeOfItem } from "./model/places";
 import { removal } from "./model/removing";
+import { showNetOf } from "./nets/show";
 import { reach } from "./reaching";
 import type { Shaped } from "./tools/reshape";
 import type { BoardSubjects } from "./tools/select";
@@ -49,6 +50,7 @@ export function subjectsOf(open: OpenBoard): BoardSubjects {
         : (items) =>
             change(board.id, lockEdits(board, movable(project, board, items), !isLocked), isLocked ? "Unlock" : "Lock"),
     connected: hasCopper ? (items) => connectedCopper(project, board, items) : undefined,
+    showNetOf: (item) => void showNetOf(open, item),
     unplaced: unplacedAmong(open, selected),
     shaped: shapedIn(open, selected),
     corners: {

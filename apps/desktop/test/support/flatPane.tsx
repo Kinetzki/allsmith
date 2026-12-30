@@ -27,9 +27,9 @@ export const ADD_R3: Command = {
 const WIRES = ["wire:a", "wire:b"];
 
 /** The view alone. The project has only the given items for it. */
-export function Pane({ request, items = WIRES }: { request: SceneRequest; items?: string[] }) {
+export function Pane({ request, items = WIRES, lit }: { request: SceneRequest; items?: string[]; lit?: string[] }) {
   const has = useCallback((item: string) => items.includes(item), [items]);
-  return <FlatPane request={request} label="Shown" has={has} emptyHint={undefined} />;
+  return <FlatPane request={request} label="Shown" has={has} lit={lit} emptyHint={undefined} />;
 }
 
 export async function show(request: SceneRequest = PAGE, prepare?: (project: Project) => void) {

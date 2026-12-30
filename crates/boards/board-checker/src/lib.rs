@@ -22,14 +22,15 @@ mod sizes;
 mod spokes;
 mod too_fine;
 
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 
 use allsmith_copper_geometry::Copper;
 use allsmith_electronics_model::{CopperLayer, Length, Track, Via};
-use allsmith_electronics_state::{BoardProblem, BoardState};
+use allsmith_electronics_state::{BoardProblem, BoardState, FootprintOwner, PlacedFootprint};
 
 use crate::{findings::Findings, ground::Ground};
 
+pub use dangling::LeadingNowhere;
 pub use too_fine::TooFine;
 
 /// Every rule that the board breaks, without the links that lead nowhere. Errors come first. The same board always gives
@@ -59,6 +60,11 @@ pub fn check(state: &BoardState, copper: &Copper) -> Vec<BoardProblem> {
 /// already lie on the board, or be about to. A warning is only given for a piece without any error.
 pub fn check_new(state: &BoardState, copper: &Copper, tracks: &[Arc<Track>], vias: &[Arc<Via>]) -> Vec<BoardProblem> {
     new_pieces::check(&Ground::new(state, copper), tracks, vias)
+}
+
+/// Pairs of footprints whose courtyards overlap, each once and with the smaller owner first.
+pub fn overlapping(footprints: &[Arc<PlacedFootprint>]) -> BTreeSet<[FootprintOwner; 2]> {
+    components::overlapping(footprints)
 }
 
 /// What a manufacturer cannot make who needs at least this width for tracks and gaps on each layer.

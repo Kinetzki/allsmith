@@ -2,13 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use allsmith_electronics_model::Angle;
+use allsmith_electronics_model::{Angle, reading_order};
 use allsmith_electronics_state::{BoardState, CircuitState, FootprintOwner, PlacedFootprint};
 use serde::Serialize;
 use ts_rs::TS;
 
 use super::turns;
-use crate::{FabricationError, package::on_board, references::reading_order};
+use crate::{FabricationError, package::on_board};
 
 /// The field of a component that replaces the usual turn of its package (A534).
 const TURN_FIELD: &str = "JLCPCB turn";

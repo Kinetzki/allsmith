@@ -1,6 +1,7 @@
 import type { AreaFill, AreaJoin, AreaKind, Islands } from "../../../shared/contract";
 import { CountProperty, LengthProperty, type Option, SelectProperty, type Send } from "../../../shared/ui";
 import type { OpenBoard } from "../model/open";
+import { NetButton } from "../nets/NetButton";
 import { NetProperty } from "./NetProperty";
 
 type Copper = Extract<AreaKind, { type: "copper" }>;
@@ -33,6 +34,7 @@ export function CopperFields({ open, kind, send }: { open: OpenBoard; kind: Copp
   return (
     <>
       <NetProperty open={open} value={net} send={(next) => send({ ...kind, net: next })} />
+      <NetButton net={net} />
       <CountProperty
         label="Priority"
         value={priority}

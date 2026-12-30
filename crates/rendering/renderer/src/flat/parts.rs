@@ -25,7 +25,7 @@ impl Parts {
 }
 
 /// The shapes of a piece whose items fulfil a condition.
-fn extract(piece: &Piece, is_wanted: impl Fn(u32) -> bool) -> Piece {
+pub(super) fn extract(piece: &Piece, is_wanted: impl Fn(u32) -> bool) -> Piece {
     let strokes = piece.strokes.iter().zip(&piece.stroke_items).filter(|(_, [item])| is_wanted(*item));
     let strokes: Vec<_> = strokes.map(|(stroke, _)| *stroke).collect();
     let triangles = piece.triangles.iter().zip(&piece.triangle_items).filter(|(_, [item])| is_wanted(*item));

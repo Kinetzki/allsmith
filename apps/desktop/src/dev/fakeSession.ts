@@ -4,6 +4,8 @@ import type {
   Actor,
   Arranged,
   BoardId,
+  BoardTool,
+  BoardWork,
   ChangedItem,
   ChangeOutcome,
   CheckedItem,
@@ -33,6 +35,7 @@ import { boardAt, partAt } from "../shared/model/members";
 import { countsInWords } from "../shared/units/count";
 import { suggestPlaces } from "./arranging";
 import { obstaclesIn } from "./assemblyBodies";
+import { BOARD_TOOL_LABELS, workedOut } from "./boardTools";
 import { applyCommand } from "./commands";
 import { draft } from "./drafting";
 import { find } from "./lists";
@@ -111,6 +114,16 @@ export class FakeSession {
         ? this.change(actor, [{ type: "edit_board", board: id, edits }], "Suggest placement")
         : this.unchanged();
     return { outcome, placed: edits.length, without_room };
+  }
+
+  /** The same for a tool of a board. */
+  workOn(actor: Actor, id: BoardId, tool: BoardTool): BoardWork {
+    const { edits, ...work } = workedOut(this.project, find(this.project.boards, id), tool);
+    const outcome =
+      edits.length > 0
+        ? this.change(actor, [{ type: "edit_board", board: id, edits }], BOARD_TOOL_LABELS[tool.type])
+        : this.unchanged();
+    return { outcome, ...work };
   }
 
   /** The same for a tool of a sketch, after the points that it goes around. */

@@ -7,6 +7,7 @@ mod grid;
 mod guides;
 mod highlight;
 mod index;
+mod lit;
 mod names;
 mod parts;
 mod pick;

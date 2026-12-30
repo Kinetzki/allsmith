@@ -18,7 +18,10 @@ export const LOOKING: FlatTool = {
 
 /** What the tools have to know of the page or board that the picture shows. */
 export interface Shown {
-  /** Whether the project has what the picture calls by this name. The picture can be a moment older. */
+  /**
+   * Whether the project has what the picture calls by this name. The picture can be a moment older, and it has names
+   * for lines that are no things of the project.
+   */
   has(item: string): boolean;
   /** These items and those that are marked with them, because the picture has other names for their parts. */
   withParts?: ((items: string[]) => string[]) | undefined;
@@ -53,9 +56,7 @@ export function useFlatTool(controller: FlatController | undefined, { request, h
     if (!controller || !pixel) return undefined;
     const at = controller.position(...pixel);
     if (!at) return undefined;
-    const drawn = controller.pick(...pixel);
-    const item = drawn !== undefined && has(drawn) ? drawn : undefined;
-    return { at, item, perPixel: controller.perPixel(), isStraight: hasShift.current };
+    return { at, item: controller.pick(...pixel, has), perPixel: controller.perPixel(), isStraight: hasShift.current };
   };
 
   const show = () => {

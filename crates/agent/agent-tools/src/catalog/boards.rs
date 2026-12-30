@@ -3,6 +3,7 @@
 mod arrange;
 mod edits;
 mod reading;
+mod tools;
 
 use std::sync::Arc;
 
@@ -65,16 +66,44 @@ The reply counts the `placed` ones and names those `without_room`. They stay bes
 
 Example: arrange_board {base_revision, board: \"<uuid>\", components: [\"U1\", \"C1\", \"C2\"]}";
 
+const USE_BOARD_TOOL: &str = "\
+Arranges components on a board as one change, where edit_board would need a place for each. `components` takes \
+references, and `tool` says how:
+- align puts edges in one line, or middles: `to` left, right, top, bottom, column (middles above each other) or row \
+(beside each other). The outermost component gives the line.
+- spread leaves equal gaps `along` x, or along y from the top down. The two outermost stay. With a `gap` only the \
+first one stays, and the others follow.
+- grid fills rows from the top left in the order of the references, R2 before R10. `across` and `down` go from middle \
+to middle, `at` is the middle of the first one.
+- circle sets them at equal angles from `start` on, where 0 is right of the center and 90 above it. They turn along \
+with the circle unless `turn` is false.
+
+Edges and gaps are those of the courtyards. A grid or circle without sizes is as small as they fit with 0.5 mm \
+between them. Without a place, the first one of a grid stays, and a circle goes around the middle of them all. Locked \
+components stay where they are, and others line up with them. Tracks do not follow, so arrange before you lay them.
+
+`done` says where each one stands now that was moved. `left_out` names those that are locked, `to_check` pairs that \
+overlap now, which is not prevented, and `not_judged` those without a courtyard. How large the board is and what is \
+on it, get_board tells under `figures`.
+
+Examples:
+use_board_tool {base_revision, board: \"<uuid>\", tool: {type: \"align\", components: [\"R1\", \"R2\"], to: \"bottom\"}}
+use_board_tool {base_revision, board: \"<uuid>\", tool: {type: \"circle\", components: [\"R1\", \"R2\"], center: [25, 15], \
+radius: 10}}";
+
 const GET_BOARD: &str = "\
 Shows a board, its rules and the current `revision`. `list` selects what to show:
 - components (when left out): reference, value, footprint, position, and `height` if somebody has entered one. Those \
 that are not `placed` yet lie beside the board. Footprints without a component have an `item`.
 - pads: middle, size, net and layers of each. Tracks begin and end here.
-- nets: the pads of each, and its net class if it has one. The classes stand among the rules.
+- nets: the pads of each, and its net class if it has one. The classes stand among the rules. `length` is that of its \
+tracks and of the way through its `vias`. Copper areas are not in it, `has_areas` says that there are some.
 - open: the connections that still need copper, from point to point.
 - tracks, vias, areas, texts, drawings: each with the `item` that edits take. For an area, `filled` gives the \
 square millimetres of copper on each layer. The texts with `which` belong to components, `place_text` moves them.
 - outline: the shapes of the edge and the cutouts.
+- figures: size and area of the board, how many components, tracks, vias and holes there are, the finest track, and \
+what JLCPCB charges extra for.
 
 `of` narrows components, pads and texts to one reference, the others to one net. A long list goes on with `start` set \
 to the `next_start` of the reply. What is wrong with a board is told by get_problems.
@@ -99,6 +128,7 @@ pub fn tools() -> Vec<Tool> {
         Tool::design("add_board", ADD_BOARD, add_board).additive(),
         Tool::design("edit_board", EDIT_BOARD, edits::edit_board),
         Tool::design("arrange_board", ARRANGE_BOARD, arrange::arrange_board),
+        Tool::design("use_board_tool", USE_BOARD_TOOL, tools::use_board_tool),
         Tool::reading("get_board", GET_BOARD, reading::get_board),
     ]
 }

@@ -11,6 +11,7 @@ import type { Answer, FlatTool, Spot } from "../../../shared/flat/tool";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { itemSelection } from "../../../shared/state/itemSelection";
 import { isChanging } from "../../../shared/state/session";
+import { conducts } from "../model/nets";
 import { type ReshapeActions, type Reshaping, reshapingTool, type Shaped, withCorners } from "./reshape";
 
 /** What the user wants to move, until the app has said where it lies. They can go on meanwhile. */
@@ -32,6 +33,8 @@ export interface BoardSubjects extends Subjects {
   toggleLock?: ((items: string[]) => Answer) | undefined;
   /** All copper that hangs together with these. Missing when none of them is a track or via. */
   connected?: ((items: string[]) => string[]) | undefined;
+  /** Selects everything that has the same net as this. */
+  showNetOf(item: string): void;
   /** Those among them that lie beside the board. */
   unplaced: string[];
   /** The area that is selected, if nothing else is. */
@@ -49,9 +52,13 @@ export function selectTool(state: SelectingOnBoard, become: Become, subjects: Bo
   return subjects.shaped ? withCorners(idle, subjects.shaped, become, subjects.corners) : idle;
 }
 
-function keysFor({ toggleLock, connected, unplaced, reach }: BoardSubjects): FlatTool["keys"] {
+function keysFor({ toggleLock, connected, unplaced, reach, showNetOf }: BoardSubjects): FlatTool["keys"] {
   const { selected } = itemSelection.get();
   return {
+    n: (pointer) => {
+      const item = selected.find(conducts) ?? pointer?.item;
+      return item !== undefined && conducts(item) && showNetOf(item);
+    },
     ...(toggleLock && { l: () => !isChanging() && toggleLock(selected) }),
     ...(connected && {
       u: () => itemSelection.set({ selected: [...new Set([...selected, ...connected(selected)])], sought: null, origin: null }),

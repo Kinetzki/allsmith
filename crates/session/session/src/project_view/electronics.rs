@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use allsmith_board_tools::{BoardFigures, figures};
 use allsmith_doc_model::{BoardId, CircuitId};
 use allsmith_electronics_model::{LibraryRef, Turn};
 use allsmith_electronics_state::{BoardState, CircuitState};
@@ -29,6 +30,12 @@ impl<'a> ProjectView<'a> {
     pub fn settled_board(&self, board: BoardId) -> Result<Arc<BoardState>, SessionError> {
         self.settle(board)?;
         self.board(board)
+    }
+
+    /// What there is on it in numbers. Its copper areas do not count, so nobody waits for them.
+    pub fn board_figures(&self, board: BoardId) -> Result<BoardFigures, SessionError> {
+        let version = self.model().board_version(board)?;
+        Ok(figures(version.state(), &version.copper()))
     }
 
     /// What JLCPCB can solder, for the user to choose from (D125). A board that cannot be made is refused as in an

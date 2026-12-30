@@ -1,0 +1,25 @@
+[package]
+name = "allsmith-board-tools"
+description = "Turns a wish for a board, such as components in a row, into edits, and tells its figures."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-board-checker.workspace = true
+allsmith-copper-geometry.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-electronics-state.workspace = true
+schemars.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+allsmith-copper-geometry = { workspace = true, features = ["testing"] }
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+serde_json.workspace = true

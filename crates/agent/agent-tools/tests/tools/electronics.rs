@@ -197,7 +197,8 @@ fn a_board_is_placed_connected_and_exported() {
     assert_eq!(laid["open_connections"], 0);
     let tracks = read("tracks");
     assert_eq!((&tracks["tracks"][0]["width"], &tracks["total"]), (&json!(0.2), &json!(1)), "the rules set the width");
-    assert_eq!(read("nets")["nets"], json!([{ "net": "MID", "pads": ["R1.2", "R2.1"] }]));
+    let mid = json!({ "net": "MID", "pads": ["R1.2", "R2.1"], "length": 8.35, "vias": 0 });
+    assert_eq!(read("nets")["nets"], json!([mid]));
 
     let item = json!({ "type": "board", "id": board });
     let export = |path: &str| {

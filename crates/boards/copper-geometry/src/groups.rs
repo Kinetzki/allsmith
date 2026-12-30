@@ -1,6 +1,6 @@
 //! Finds what touches, and what is still to be connected.
 
-use allsmith_electronics_model::{Layer, NetName};
+use allsmith_electronics_model::{CopperLayer, Layer, NetName, Patch};
 use allsmith_electronics_state::{BoardItem, OpenConnection};
 
 use crate::{
@@ -30,8 +30,8 @@ impl Copper {
         self.groups_apart(net, &|_| false)
     }
 
-    /// What is apart touches only what is apart, too.
-    fn groups_apart(&self, net: &NetName, is_apart: &dyn Fn(BoardItem) -> bool) -> Vec<Group> {
+    /// The same if what is apart touched only what is apart, too.
+    pub fn groups_apart(&self, net: &NetName, is_apart: &dyn Fn(BoardItem) -> bool) -> Vec<Group> {
         let shapes = self.shapes_of(net);
         let areas: Vec<_> =
             self.areas().enumerate().filter(|(_, area)| area.filled.net.as_ref() == Some(net)).collect();
@@ -69,6 +69,18 @@ impl Copper {
             }
         });
         groups.collect()
+    }
+
+    /// The pieces of filled areas of a net that this touches on a layer.
+    pub fn pieces_touched(&self, net: &NetName, layer: CopperLayer, patch: &Patch) -> Vec<Piece> {
+        let Some(bounds) = patch.bounds() else { return Vec::new() };
+        let of_net = self.areas().enumerate().filter(|(_, area)| {
+            area.filled.layer == layer && area.filled.net.as_ref() == Some(net) && area.reaches(bounds)
+        });
+        let touched = of_net.flat_map(|(area, copper)| {
+            copper.touched_by(&patch.core, patch.radius).into_iter().map(move |piece| Piece { area, piece })
+        });
+        touched.collect()
     }
 
     /// Joins the groups of every net with as few and short lines as possible.

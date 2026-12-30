@@ -1,6 +1,7 @@
 import type {
   Axis,
   BoardId,
+  BoardTool,
   ChangedItem,
   ChangeOutcome,
   CheckedItem,
@@ -256,6 +257,8 @@ export const moveOnBoard = (board: BoardId, items: string[], motion: Motion, lab
 /** Finds places for components, or for all that have none. */
 export const arrange = (board: BoardId, components: ComponentId[] | null) =>
   userChange(() => inTurn(() => backend.change.arrange(board, components)));
+export const workOnBoard = (board: BoardId, tool: BoardTool) =>
+  userChange(() => inTurn(() => backend.tools.useOnBoard(board, tool)));
 /** Uses a tool in a sketch, after `points` for it to go around. */
 export const drawWithTool = (part: PartId, sketch: FeatureId, points: SketchEdit[], tool: SketchTool) =>
   userChange(() => inTurn(() => backend.tools.useInSketch(part, sketch, points, tool)));

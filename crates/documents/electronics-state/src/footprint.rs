@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    Angle, Caption, Footprint, Frame, Layer, LayerSet, LayerText, NetName, Pad, Patch, Point, Presence, Side, TextPlace,
+    Angle, Caption, Footprint, Frame, Layer, LayerSet, LayerText, NetName, Pad, Patch, Placement, Point, Presence,
+    Side, TextPlace,
 };
 
 use crate::{BoardItem, FootprintOwner};
@@ -50,6 +51,20 @@ pub struct PlacedPad<'a> {
 impl PlacedFootprint {
     pub fn frame(&self) -> Frame {
         Frame::on_board(self.at, self.angle, self.side)
+    }
+
+    /// How it stands, if it belongs to a component. One without a place would stand where it is shown beside the board.
+    pub fn placement(&self) -> Option<Placement> {
+        let FootprintOwner::Component(component) = self.owner else { return None };
+        Some(Placement {
+            component,
+            at: self.at,
+            angle: self.angle,
+            side: self.side,
+            locked: self.is_locked,
+            reference_text: self.reference_place,
+            value_text: self.value_place,
+        })
     }
 
     /// Where something on this layer of the footprint comes to lie.

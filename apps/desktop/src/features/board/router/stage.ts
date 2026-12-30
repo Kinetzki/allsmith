@@ -21,7 +21,7 @@ export function useRouterStage(board: BoardId): RouterStage | undefined {
 export function prepareRoute(): void {
   if (!isRouting(routing.get().report)) dismissRouting();
   chooseTool(SELECT);
-  editor.set({ isPreparingRoute: true, suggested: undefined });
+  editor.set({ isPreparingRoute: true, suggested: undefined, arranging: undefined });
 }
 
 export const closeRoute = () => editor.set({ isPreparingRoute: false });

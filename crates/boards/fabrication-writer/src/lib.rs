@@ -14,7 +14,6 @@ mod numbers;
 mod package;
 mod pads;
 mod placements;
-mod references;
 mod zip;
 
 pub use jlcpcb::{JlcpcbCopper, JlcpcbKind, JlcpcbOrder, JlcpcbPart, Weight, jlcpcb, jlcpcb_kinds};

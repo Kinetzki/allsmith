@@ -4,6 +4,7 @@ import { type Fact, Facts, LengthProperty, SelectProperty } from "../../../share
 import { correct } from "../corrections";
 import { RINGS } from "../model/details";
 import type { OpenBoard } from "../model/open";
+import { NetButton } from "../nets/NetButton";
 import { NetProperty } from "./NetProperty";
 
 interface CopperDetailsProps {
@@ -17,6 +18,7 @@ interface CopperDetailsProps {
 /** One or several tracks and vias. To change them is to lay them anew, which can be refused (A183). */
 export function CopperDetails({ open, tracks, vias, facts }: CopperDetailsProps) {
   const { units } = open.project;
+  const net = commonTo([...tracks, ...vias].map((piece) => piece.net));
   const lay = (changed: { tracks?: Track[]; vias?: Via[] }, label: string) =>
     correct(open.board.id, [{ type: "lay", tracks: [], vias: [], ...changed }], label);
   const setVias = (changed: Partial<Via>, label = "Change via size") => lay({ vias: withChange(vias, changed) }, label);
@@ -55,10 +57,11 @@ export function CopperDetails({ open, tracks, vias, facts }: CopperDetailsProps)
       )}
       <NetProperty
         open={open}
-        value={commonTo([...tracks, ...vias].map(({ net }) => net))}
-        send={(net) => lay({ tracks: withChange(tracks, { net }), vias: withChange(vias, { net }) }, "Change net")}
+        value={net}
+        send={(next) => lay({ tracks: withChange(tracks, { net: next }), vias: withChange(vias, { net: next }) }, "Change net")}
       />
       {facts && <Facts facts={facts} />}
+      <NetButton net={net} />
     </div>
   );
 }

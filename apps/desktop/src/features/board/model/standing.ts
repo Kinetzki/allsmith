@@ -64,6 +64,15 @@ export const turnedOver = (layer: string): string => layer.replace(/^[FB](?=\.)/
 /** The pads of a footprint, whether it stands anywhere or not. */
 export const padsOf = (project: Project, footprint: FootprintId | null): Pad[] => footprintOf(project, footprint)?.pads ?? [];
 
+/** What the picture calls all pads on a board and beside it. */
+export function padNames(project: Project, board: Board): string[] {
+  const all = [
+    ...componentsOn(project, board).map(({ id, footprint }) => ({ item: `component:${id}`, footprint })),
+    ...board.loose.map(({ id, footprint }) => ({ item: `loose:${id}`, footprint })),
+  ];
+  return all.flatMap(({ item, footprint }) => padsOf(project, footprint).map((_, index) => padName(item, index)));
+}
+
 /** Those pads that can have a net, by the name of the first with each number. */
 export function numberedPads(project: Project, item: string, footprint: FootprintId | null) {
   const pads = new Map<string, string>();

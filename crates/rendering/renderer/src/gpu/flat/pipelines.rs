@@ -42,6 +42,7 @@ const REFILL: BlendState = BlendState {
 pub(super) struct Pipelines {
     pub uniforms: UniformLayout,
     pub shapes: ShapePipelines,
+    pub veil: RenderPipeline,
     pub grid: RenderPipeline,
     pub masks: ShapePipelines,
     pub tint: RenderPipeline,
@@ -81,6 +82,7 @@ impl Pipelines {
                 surfaces: shaders.pipeline(surfaces("filled")),
                 strokes: shaders.pipeline(strokes("rounded")),
             },
+            veil: shaders.pipeline(recipe("everywhere", "filled", &[])),
             grid: shaders.pipeline(recipe("everywhere", "grid_points", &[])),
             masks: ShapePipelines { surfaces: mask(surfaces("filled_mask")), strokes: mask(strokes("rounded_mask")) },
             tint: shaders.pipeline(Recipe { blend: Some(REFILL), ..recipe("everywhere", "tint", &[]) }),

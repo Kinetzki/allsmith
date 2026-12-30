@@ -26,6 +26,7 @@ const subjects: BoardSubjects = {
   },
   flip: { key: "f", label: "Flip" },
   unplaced: [],
+  showNetOf: () => undefined,
   corners: { grid: 1, change: () => undefined, refuse: () => undefined },
 };
 
@@ -82,5 +83,18 @@ describe("the tool that selects on a board", () => {
     expect(itemSelection.get().selected).toEqual(["a", "b", "c"]);
     void tool(all).keys?.t?.(undefined);
     expect(wanted.map(({ items }) => items)).toEqual([["b"]]);
+  });
+
+  it("T-BOARDUI-43 shows with N the net of what is selected, or else of what lies under the pointer", () => {
+    const asked: string[] = [];
+    const press = (selected: string[], pointer?: Spot) => {
+      itemSelection.set({ selected });
+      return tool({ showNetOf: (item) => void asked.push(item) }).keys?.n?.(pointer);
+    };
+    void press(["component:a", "track:b"], at(0, 0, "via:c"));
+    void press([], at(0, 0, "pad:component:a:1"));
+    expect(asked).toEqual(["track:b", "pad:component:a:1"]);
+    expect([press(["component:a"]), press([], at(0, 0, "text:d")), press([], at(0, 0))]).toEqual([false, false, false]);
+    expect(asked).toHaveLength(2);
   });
 });

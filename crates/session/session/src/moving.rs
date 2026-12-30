@@ -171,14 +171,5 @@ fn placement_of(state: &BoardState, board: &Board, component: ComponentId) -> Op
     if let Some(placement) = board.placement(component) {
         return Some(Placement::clone(placement));
     }
-    let shown = state.footprint(FootprintOwner::Component(component))?;
-    Some(Placement {
-        component,
-        at: shown.at,
-        angle: shown.angle,
-        side: shown.side,
-        locked: false,
-        reference_text: None,
-        value_text: None,
-    })
+    state.footprint(FootprintOwner::Component(component))?.placement()
 }

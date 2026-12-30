@@ -1,13 +1,13 @@
 //! Components that take each other's room.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, sync::Arc};
 
 use allsmith_copper_geometry::Hole;
 use allsmith_electronics_model::{Bounds, Layer, Side};
-use allsmith_electronics_state::{BoardItem, BoardRule, FootprintOwner};
+use allsmith_electronics_state::{BoardItem, BoardRule, FootprintOwner, PlacedFootprint};
 
 use crate::{
-    courtyard::{Courtyard, SHRINK},
+    courtyard::{Courtyard, SHRINK, courtyards, overlaps},
     findings::{Finding, Findings, MOST_COUNTED},
     ground::Ground,
     off_limits::OffLimits,
@@ -26,6 +26,13 @@ struct Covered<'g> {
     hole: &'g Hole,
     owner: FootprintOwner,
     side: Side,
+}
+
+/// Those that have no courtyard, or one that makes no sense, are in no pair.
+pub fn overlapping(footprints: &[Arc<PlacedFootprint>]) -> BTreeSet<[FootprintOwner; 2]> {
+    let courtyards = courtyards(footprints);
+    let sound: Vec<&Courtyard> = courtyards.iter().flatten().collect();
+    overlaps(&sound).map(|(own, other, _)| pair(own.owner, other.owner)).collect()
 }
 
 pub fn check(ground: &Ground, findings: &mut Findings) {
@@ -49,26 +56,19 @@ pub fn check(ground: &Ground, findings: &mut Findings) {
 fn check_courtyards(ground: &Ground, courtyards: &[&Courtyard], findings: &mut Findings) -> Overlapping {
     let mut overlapping = Overlapping::new();
     let mut count = 0;
-    for (index, own) in courtyards.iter().enumerate() {
-        for other in &courtyards[index + 1..] {
-            if own.side != other.side || !own.bounds.overlaps(&other.bounds) {
-                continue;
-            }
-            let Some(at) = own.shares(other, 2.0 * SHRINK) else { continue };
-            findings.add(BoardRule::CourtyardsOverlap, || Finding {
-                items: vec![BoardItem::Footprint(own.owner), BoardItem::Footprint(other.owner)],
-                at,
-                layer: Some(Layer::Courtyard(own.side)),
-                sizes: None,
-                text: format!("{} and {} overlap", ground.component(own.owner), ground.component(other.owner)),
-            });
-            overlapping.insert(pair(own.owner, other.owner));
-            count += 1;
-            if count == MOST_COUNTED {
-                findings.cut_short(BoardRule::CourtyardsOverlap);
-                return overlapping;
-            }
-        }
+    for (own, other, at) in overlaps(courtyards).take(MOST_COUNTED) {
+        findings.add(BoardRule::CourtyardsOverlap, || Finding {
+            items: vec![BoardItem::Footprint(own.owner), BoardItem::Footprint(other.owner)],
+            at,
+            layer: Some(Layer::Courtyard(own.side)),
+            sizes: None,
+            text: format!("{} and {} overlap", ground.component(own.owner), ground.component(other.owner)),
+        });
+        overlapping.insert(pair(own.owner, other.owner));
+        count += 1;
+    }
+    if count == MOST_COUNTED {
+        findings.cut_short(BoardRule::CourtyardsOverlap);
     }
     overlapping
 }

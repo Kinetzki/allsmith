@@ -29,6 +29,8 @@ interface FlatPaneProps extends Shown {
   isSettling?: boolean;
   /** What the pointer and the keys do. Without one, things can only be selected. */
   tool?: FlatTool;
+  /** What stays as it is while everything else is dimmed. */
+  lit?: string[] | undefined;
   /** Distance of the points of a grid in millimetres, to show it. */
   grid?: number;
   /** What became of the last thing that was tried, such as why it was refused. */
@@ -45,7 +47,8 @@ interface FlatPaneProps extends Shown {
 
 /** Shows a page or a board. */
 export function FlatPane(props: FlatPaneProps) {
-  const { request: wanted, label, has, withParts, emptyHint, isSettling, grid, note, controls, options, popup, memory } = props;
+  const { request: wanted, label, has, withParts, emptyHint, isSettling, lit, grid, note } = props;
+  const { controls, options, popup, memory } = props;
   // The tools reach for the selection themselves, which is that of another pane while this one is only watched.
   const tool = useIsActivePane() && props.tool ? props.tool : LOOKING;
   const request = useSteady(wanted);
@@ -67,6 +70,8 @@ export function FlatPane(props: FlatPaneProps) {
   useEffect(() => {
     if (sought) controller?.lookAt(sought);
   }, [controller, sought]);
+  // Also with a new request, because opening another page forgets what was lit.
+  useEffect(() => controller?.light(lit ?? []), [controller, lit, request]);
   useEffect(() => controller?.setGrid(grid), [controller, grid]);
 
   return (

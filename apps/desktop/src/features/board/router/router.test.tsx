@@ -76,8 +76,8 @@ async function type(label: string, text: string): Promise<void> {
 
 const enabled = (names: string[]) => names.filter((name) => !screen.getByRole<HTMLButtonElement>("button", { name }).disabled);
 
-const TOOLS = ["Track", "Via", "Copper area", "Footprint", "Text", "Draw"];
-const FOR_EDITING = [...TOOLS, "Move", "Turn", "Flip", "Lock", "Delete"];
+const TOOLS = ["Track", "Via", "Copper area", "Footprint", "Text", "Draw", "Measure"];
+const FOR_EDITING = [...TOOLS, "Move", "Turn", "Flip", "Lock", "Delete", "Arrange"];
 
 describe("what the router is to do", () => {
   it("T-BOARDUI-03 is all open connections of the board, with their number", async () => {

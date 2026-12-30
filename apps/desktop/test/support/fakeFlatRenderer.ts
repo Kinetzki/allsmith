@@ -50,6 +50,7 @@ export class FakeFlatRenderer extends CallRecorder implements FlatRenderer {
   resize = this.record("resize");
   pan = this.record("pan");
   setHighlight = this.record("setHighlight");
+  setLit = this.record("setLit");
   placePreview = this.record("placePreview");
   setGrid = this.record("setGrid");
   setGuides = this.record("setGuides");

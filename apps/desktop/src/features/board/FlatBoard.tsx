@@ -11,13 +11,12 @@ import { useFlatSight } from "./look/flatSights";
 import { withParts } from "./model/handling";
 import { itemOf } from "./model/items";
 import { type OpenBoard, requestFor } from "./model/open";
-import { optionsOf, popupOf } from "./options";
-import { SuggestedNote } from "./placement/SuggestedNote";
-import { useSuggested } from "./placement/suggest";
-import { RouterPanel } from "./router/RouterPanel";
+import { useLitNet } from "./nets/useLitNet";
+import { popupOf } from "./options";
 import { useRouterStage } from "./router/stage";
 import { useBoardTool } from "./useBoardTool";
 import { useFootprintPicture } from "./useFootprintPicture";
+import { usePanels } from "./usePanels";
 
 /** A board with the layers that the user wants to see, to work on. `controls` stand in its upper right corner. */
 export function FlatBoard({ open, controls }: { open: OpenBoard; controls: ReactNode }) {
@@ -28,14 +27,10 @@ export function FlatBoard({ open, controls }: { open: OpenBoard; controls: React
   const picture = useFootprintPicture(chosen.type === "footprint" ? chosen.doing.chosen?.name : undefined);
   const tool = useBoardTool(open, picture);
   const { Escape: putAway = stepBack } = tool.keys ?? {};
+  const panels = usePanels(open, () => void putAway(undefined));
   const stage = useRouterStage(board.id);
-  const options = stage ? (
-    <RouterPanel open={open} stage={stage} />
-  ) : (
-    optionsOf(chosen, open, () => void putAway(undefined))
-  );
-  const suggested = useSuggested();
   const sight = useFlatSight(board.id);
+  const lit = useLitNet(open);
   const isSettled = useProblemCounts(board.id)?.is_settled ?? true;
   const has = useCallback((item: string) => itemOf(project, board, item) !== undefined, [project, board]);
   const marked = useCallback((items: string[]) => withParts(project, board, items), [project, board]);
@@ -58,19 +53,11 @@ export function FlatBoard({ open, controls }: { open: OpenBoard; controls: React
       emptyHint={edgeHint(project, board)}
       isSettling={!isSettled}
       tool={tool}
+      lit={lit}
       grid={open.grid}
       note={note}
       controls={controls}
-      options={
-        suggested ? (
-          <>
-            {options}
-            <SuggestedNote open={open} suggested={suggested} />
-          </>
-        ) : (
-          options
-        )
-      }
+      options={panels}
       popup={popupOf(chosen, open)}
       memory={sight}
     />

@@ -5,6 +5,7 @@ import { Button, Dialog, LockedWhen, Tabs } from "../../../shared/ui";
 import { openSettings, type SettingsTab } from "../editor";
 import type { OpenBoard } from "../model/open";
 import { EdgeTab } from "./EdgeTab";
+import { FiguresTab } from "./FiguresTab";
 import { LayersTab } from "./LayersTab";
 import { OpeningsTab } from "./OpeningsTab";
 import { RulesTab } from "./RulesTab";
@@ -36,6 +37,7 @@ export function BoardSettings({ open, tab }: { open: OpenBoard; tab: SettingsTab
           { name: "layers", title: "Layers", content: lockable(<LayersTab {...open} />) },
           { name: "rules", title: "Rules", content: lockable(<RulesTab {...open} />) },
           { name: "openings", title: "Openings", content: lockable(<OpeningsTab {...open} />) },
+          { name: "figures", title: "Figures", content: <FiguresTab open={open} isShown={tab === "figures"} /> },
         ]}
       />
     </Dialog>

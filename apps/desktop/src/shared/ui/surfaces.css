@@ -68,6 +68,13 @@
   bottom: calc(100% + 2px);
 }
 
+/* A toolbar that is wider than the window scrolls, and would cut off a list that is not fixed. */
+.ui-toolbar .ui-menu-list {
+  position: fixed;
+  top: auto;
+  margin-top: 2px;
+}
+
 .ui-menu-list hr {
   margin: 4px;
   border: 0;
@@ -94,7 +101,9 @@
   background: var(--surface-active);
 }
 
-.ui-menu-list button:disabled {
+/* Why something cannot be chosen has to stay readable. */
+.ui-menu-list button:disabled > :not(small),
+.ui-menu-list button:disabled::before {
   opacity: 0.45;
 }
 
@@ -109,7 +118,8 @@
   content: "";
 }
 
-.ui-menu-list kbd {
+.ui-menu-list kbd,
+.ui-menu-list small {
   color: var(--text-faint);
   font: inherit;
 }

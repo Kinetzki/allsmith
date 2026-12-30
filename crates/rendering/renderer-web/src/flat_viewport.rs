@@ -48,7 +48,7 @@ impl FlatViewport {
         Object::from_entries(&entries.collect::<Array>())
     }
 
-    /// Forgets the scene, the highlight, the preview and the guides, but not the grid.
+    /// Forgets the scene, what is lit, the highlight, the preview and the guides, but not the grid.
     pub fn clear(&self) {
         self.host.borrow_mut().viewport.clear();
     }
@@ -103,6 +103,13 @@ impl FlatViewport {
         selected: Vec<String>,
     ) {
         self.host.borrow_mut().viewport.set_highlight(hover, selected);
+    }
+
+    /// Dims everything but these items, until there are none. Items that are not in the scene are left out, until an
+    /// update brings them.
+    #[wasm_bindgen(js_name = setLit)]
+    pub fn set_lit(&self, items: Vec<String>) {
+        self.host.borrow_mut().viewport.set_lit(items);
     }
 
     /// Shows an encoded scene above the picture, until `clearPreview`. Replaces the last preview and its pose. Its

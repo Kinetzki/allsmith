@@ -6,12 +6,15 @@ use glam::DVec2;
 use crate::{
     camera::Size,
     flat::{FlatCamera, Grid, GuideStroke, Highlight, Pose},
+    theme::{self, DIMMED},
 };
 
 /// Everything that decides how a frame looks, from the bottom to the top.
 pub(crate) struct FlatPicture<'a> {
     pub background: Color,
     pub scene: Vec<&'a Arc<Piece>>,
+    /// What is drawn once more after the scene was dimmed. Nothing when it is not.
+    pub lit: Option<Vec<&'a Arc<Piece>>>,
     pub grid: Option<Grid>,
     pub highlight: &'a Highlight,
     pub preview: Vec<&'a Arc<Piece>>,
@@ -29,6 +32,12 @@ impl FlatPicture<'_> {
     pub fn is_on_paper(&self) -> bool {
         let [red, green, blue, _] = self.background.map(u32::from);
         red + green + blue > 3 * 128
+    }
+
+    /// What dims the scene when it lies over it.
+    pub fn veil(&self) -> theme::Color {
+        let [red, green, blue, _] = self.background.map(|channel| f32::from(channel) / 255.0);
+        [red, green, blue, DIMMED]
     }
 
     /// Width and height in device pixels.

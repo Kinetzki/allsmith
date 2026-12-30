@@ -6,7 +6,7 @@ import { backend } from "../../../shared/ipc/backend";
 import { useItemSelection } from "../../../shared/state/itemSelection";
 import { useReply } from "../../../shared/state/useReply";
 import { withParts } from "../model/handling";
-import { netsOf } from "../model/nets";
+import { netAmong, netsOf } from "../model/nets";
 import type { OpenBoard } from "../model/open";
 
 export interface ChosenNets {
@@ -22,12 +22,12 @@ export interface ChosenNets {
 interface Changes {
   typed: NetName[];
   removed: NetName[];
-  selection: string | undefined;
+  selection: string;
 }
 
 export function useChosenNets({ project, board, view }: OpenBoard, isWanted: boolean): ChosenNets {
   const selected = useItemSelection((state) => state.selected);
-  const [changes, setChanges] = useState<Changes>({ typed: [], removed: [], selection: undefined });
+  const [changes, setChanges] = useState<Changes>({ typed: [], removed: [], selection: "" });
   const known = useMemo(() => netsOf(project, board), [project, board]);
   const copper = withParts(project, board, selected).filter((item) => /^(pad|track|via|area):/.test(item));
   const question = isWanted && copper.length > 0 ? JSON.stringify(copper) : undefined;
@@ -36,8 +36,11 @@ export function useChosenNets({ project, board, view }: OpenBoard, isWanted: boo
     return backend.query.nets(request, JSON.parse(items) as string[]);
   });
 
-  const removed = changes.selection === question ? changes.removed : [];
-  const found = question === reply?.question ? (reply?.value ?? []).flatMap((net) => net ?? []) : [];
+  const selection = selected.join(" ");
+  const removed = changes.selection === selection ? changes.removed : [];
+  const found = [netAmong(selected), ...(question === reply?.question ? (reply?.value ?? []) : [])].flatMap(
+    (net) => net ?? [],
+  );
   const nets = [...new Set([...found.filter((net) => !removed.includes(net)), ...changes.typed])].toSorted(compareNames);
   return {
     nets,
@@ -48,7 +51,7 @@ export function useChosenNets({ project, board, view }: OpenBoard, isWanted: boo
       setChanges(({ typed }) => ({
         typed: [...typed, net],
         removed: removed.filter((other) => other !== net),
-        selection: question,
+        selection,
       }));
       return undefined;
     },
@@ -56,7 +59,7 @@ export function useChosenNets({ project, board, view }: OpenBoard, isWanted: boo
       setChanges(({ typed }) => ({
         typed: typed.filter((other) => other !== net),
         removed: [...removed, net],
-        selection: question,
+        selection,
       })),
   };
 }

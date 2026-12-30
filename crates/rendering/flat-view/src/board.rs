@@ -182,14 +182,16 @@ fn drill<N: Display>(
         }
     }
     for via in state.board.vias.iter().filter(|via| shown.iter().any(|layer| via.reaches(*layer))) {
-        holes.drill_via(via);
+        holes.drill_via(via, name(BoardItem::Via(via.id)));
     }
     holes.finish().into_iter().map(|piece| (Level::Holes, piece)).collect()
 }
 
+/// Each bears the name of its net, so that it can light up together with it. It is no item of the board.
 fn draw_open(connections: &[OpenConnection]) -> Option<Arc<Piece>> {
     let mut pen = Pen::new("open connections", colors::OPEN_CONNECTION);
     for connection in connections {
+        pen.item(format!("open:{}", connection.net));
         let (from, to) = (connection.from, connection.to);
         if from == to {
             let (rising, falling) = (Point::nm(CROSS_SIZE, CROSS_SIZE), Point::nm(CROSS_SIZE, -CROSS_SIZE));

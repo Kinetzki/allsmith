@@ -1,10 +1,12 @@
 import type { Board, Component, FootprintId, Project } from "../../../shared/contract";
+import { boxAround, boxCorners, grown } from "../../../shared/flat/box";
 import { compareNames, type ListedComponent } from "../../../shared/flat/listing";
 import { reachOf } from "../../../shared/flat/reach";
-import type { Vec2 } from "../../../shared/geometry/vector";
+import { middle2, type Vec2 } from "../../../shared/geometry/vector";
 import { type Place, showItems } from "../../../shared/state/itemSelection";
 import { itemOf } from "./items";
 import { componentsOn, footprintOf } from "./lookup";
+import type { OpenBoard } from "./open";
 
 /** So much is seen around a small footprint, in millimetres. */
 const LEAST_REACH = 5;
@@ -34,15 +36,27 @@ export function unplacedOn(project: Project, board: Board): Component[] {
 
 /** Selects a component and turns to it. One without a place lies somewhere beside the board, so all is shown. */
 export function showComponent(project: Project, board: Board, name: string): void {
-  const item = itemOf(project, board, name);
-  if (item?.type === "loose") showItems([name], placeOf(project, item.loose.footprint, item.loose.at));
-  if (item?.type === "component") {
-    const { component, placement } = item;
-    showItems([name], placement ? placeOf(project, component.footprint, placement.at) : "everything");
-  }
+  if (itemOf(project, board, name)) showItems([name], placeOf(project, board, name) ?? "everything");
 }
 
-function placeOf(project: Project, footprint: FootprintId | null, at: Vec2): Place {
-  const pads = footprintOf(project, footprint)?.pads ?? [];
-  return { at, radius: reachOf(pads.map((pad) => pad.at), LEAST_REACH) };
+/** Selects what is still there of these, and comes so close that it fills the view. */
+export function showAmong({ project, board }: OpenBoard, names: string[]): void {
+  const present = names.filter((name) => itemOf(project, board, name) !== undefined);
+  const places = present.map((name) => placeOf(project, board, name)).filter((place) => place !== undefined);
+  const box = boxAround(places.flatMap(({ at, radius }) => boxCorners(grown({ min: at, max: at }, radius))));
+  if (!box) return showItems(present, "everything");
+  const { min, max } = box;
+  showItems(present, { at: middle2(min, max), radius: Math.max(max[0] - min[0], max[1] - min[1]) / 2, isClose: true });
+}
+
+/** Nothing for what lies beside the board or is no footprint. */
+function placeOf(project: Project, board: Board, name: string): Place | undefined {
+  const item = itemOf(project, board, name);
+  const around = (footprint: FootprintId | null, at: Vec2): Place => {
+    const pads = footprintOf(project, footprint)?.pads ?? [];
+    return { at, radius: reachOf(pads.map((pad) => pad.at), LEAST_REACH) };
+  };
+  if (item?.type === "loose") return around(item.loose.footprint, item.loose.at);
+  if (item?.type === "component" && item.placement) return around(item.component.footprint, item.placement.at);
+  return undefined;
 }

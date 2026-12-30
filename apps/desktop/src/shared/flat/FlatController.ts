@@ -143,9 +143,9 @@ export class FlatController {
     this.cameraChanged();
   }
 
-  /** The uppermost item below a pixel. */
-  pick(x: number, y: number): string | undefined {
-    return this.renderer?.pick(x, y)[0];
+  /** The uppermost item below a pixel, among those that are meant. */
+  pick(x: number, y: number, isMeant: (item: string) => boolean = () => true): string | undefined {
+    return this.renderer?.pick(x, y).find(isMeant);
   }
 
   /** Where a pixel lies on the page or board, in millimetres. Nothing while there is no picture. */
@@ -168,6 +168,12 @@ export class FlatController {
 
   highlight(hover: string | undefined, selected: string[]): void {
     this.renderer?.setHighlight(hover, selected);
+    this.changed();
+  }
+
+  /** Dims everything but these items, as long as there are any. */
+  light(items: string[]): void {
+    this.renderer?.setLit(items);
     this.changed();
   }
 

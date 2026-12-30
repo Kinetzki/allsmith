@@ -30,6 +30,7 @@ fn holes_look_as_in_kicad() {
 
     let owner = state.footprints[0].owner;
     let [round, long, bare] = [0, 1, 2].map(|index| BoardItem::Pad { owner, index }.to_string());
+    let via = BoardItem::Via(state.board.vias[0].id).to_string();
     let expected = [
         ("holes/unplated", [26, 196, 210, 255], vec![(bare.as_str(), [25.0, 15.0, 25.0, 15.0, 3.2])]),
         (
@@ -42,8 +43,8 @@ fn holes_look_as_in_kicad() {
             [0, 16, 35, 255],
             vec![(round.as_str(), [20.0, 16.27, 20.0, 16.27, 1.0]), (long.as_str(), [20.0, 13.23, 20.0, 14.23, 1.0])],
         ),
-        ("holes/via walls", [236, 236, 236, 255], vec![("", [10.0, 5.0, 10.0, 5.0, 0.36])]),
-        ("holes/vias", [227, 183, 46, 255], vec![("", [10.0, 5.0, 10.0, 5.0, 0.3])]),
+        ("holes/via walls", [236, 236, 236, 255], vec![(via.as_str(), [10.0, 5.0, 10.0, 5.0, 0.36])]),
+        ("holes/vias", [227, 183, 46, 255], vec![(via.as_str(), [10.0, 5.0, 10.0, 5.0, 0.3])]),
     ];
     for shown in ["F.Cu", "In2.Cu", "B.Cu"] {
         let scene = board(&state, &showing(&[shown]));
@@ -58,12 +59,7 @@ fn holes_look_as_in_kicad() {
                 assert_near(&strokes(piece, item), &[*hole]);
             }
         }
-        // What a click on the hole of a via finds lies beneath it, all over.
-        let copper = piece(&scene, &format!("{shown}/vias"));
-        assert_near(
-            &strokes(copper, &BoardItem::Via(state.board.vias[0].id).to_string()),
-            &[[10.0, 5.0, 10.0, 5.0, 0.6]],
-        );
+        assert_near(&strokes(piece(&scene, &format!("{shown}/vias")), &via), &[[10.0, 5.0, 10.0, 5.0, 0.6]]);
         assert_eq!(items(piece(&scene, &format!("{shown}/pads"))).len(), 3);
     }
     assert_eq!(names(&board(&state, &showing(&["F.SilkS", "F.Mask"]))), ["F.SilkS/texts", "F.Mask/openings"]);
@@ -74,13 +70,12 @@ fn t_fab_07_a_layer_without_the_ring_of_a_via_shows_its_hole() {
     let mut state = empty_state();
     Arc::make_mut(&mut state.board).vias = vec![via("SDA", mm(10.0, 5.0))];
     let id = state.board.vias[0].id;
+    let item = BoardItem::Via(id).to_string();
     state.bare_vias = [(id, layers(&["In1.Cu"]))].into();
     for (shown, width) in [("F.Cu", 0.6), ("In1.Cu", 0.3), ("In2.Cu", 0.6)] {
         let scene = board(&state, &showing(&[shown]));
-        // Below the hole lies what a click on it finds.
-        let copper = piece(&scene, &format!("{shown}/vias"));
-        assert_near(&strokes(copper, &BoardItem::Via(id).to_string()), &[[10.0, 5.0, 10.0, 5.0, width]]);
-        assert_near(&strokes(piece(&scene, "holes/vias"), ""), &[[10.0, 5.0, 10.0, 5.0, 0.3]]);
+        assert_near(&strokes(piece(&scene, &format!("{shown}/vias")), &item), &[[10.0, 5.0, 10.0, 5.0, width]]);
+        assert_near(&strokes(piece(&scene, "holes/vias"), &item), &[[10.0, 5.0, 10.0, 5.0, 0.3]]);
     }
 }
 
@@ -93,10 +88,11 @@ fn a_thin_ring_leaves_no_room_for_a_whole_wall() {
         pad.layers = LayerSet::ALL_COPPER;
     });
     let thin = Via { diameter: Length::from_um(320), ..Via::clone(&via("SDA", mm(5.0, 5.0))) };
+    let item = BoardItem::Via(thin.id).to_string();
     Arc::make_mut(&mut state.board).vias = vec![Arc::new(thin)];
     let scene = board(&state, &showing(&["F.Cu"]));
     assert_near(&strokes(piece(&scene, "holes/pad walls"), &pad_item(&state)), &[[10.0, 10.0, 10.0, 10.0, 0.07]]);
-    assert_near(&strokes(piece(&scene, "holes/via walls"), ""), &[[5.0, 5.0, 5.0, 5.0, 0.32]]);
+    assert_near(&strokes(piece(&scene, "holes/via walls"), &item), &[[5.0, 5.0, 5.0, 5.0, 0.32]]);
 }
 
 #[test]
@@ -134,6 +130,7 @@ fn a_via_that_ends_inside_shows_the_colors_of_both_ends() {
     let mut state = empty_state();
     let inner = CopperLayer::inner(1).unwrap();
     let blind = Via { from: inner, to: CopperLayer::FRONT, ..Via::clone(&via("SDA", mm(10.0, 5.0))) };
+    let item = BoardItem::Via(blind.id).to_string();
     Arc::make_mut(&mut state.board).vias = vec![Arc::new(blind)];
     let scene = board(&state, &showing(&["*.Cu"]));
     let expected = ["In1.Cu/vias", "F.Cu/vias", "holes/via walls", "holes/blind vias F.Cu", "holes/blind vias In1.Cu"];
@@ -143,7 +140,7 @@ fn a_via_that_ends_inside_shows_the_colors_of_both_ends() {
         [("holes/blind vias F.Cu", [200, 52, 52, 255], true), ("holes/blind vias In1.Cu", [127, 200, 127, 255], false)]
     {
         let half = piece(&scene, name);
-        assert_eq!((half.color, items(half)), (color, vec![]));
+        assert_eq!((half.color, items(half)), (color, vec![item.as_str()]));
         assert!(half.corners.iter().all(|[_, y]| if is_upper { *y >= 5.0 } else { *y <= 5.0 }), "{name}");
         assert!(area(half) < half_disc && area(half) > 0.93 * half_disc, "{name}: {}", area(half));
     }

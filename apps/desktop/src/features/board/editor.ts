@@ -1,4 +1,5 @@
 import { IDLE, lossNote, withoutLost } from "../../shared/flat/selecting";
+import type { BoardWork } from "../../shared/contract";
 import { clearItems } from "../../shared/state/itemSelection";
 import { useStoreOfActive } from "../../shared/state/pane";
 import { createStore } from "../../shared/state/store";
@@ -7,6 +8,7 @@ import type { DrawingArea } from "./tools/area";
 import { type Corners, noCorners } from "./tools/corners";
 import type { Drawing } from "./tools/draw";
 import type { PlacingFootprint } from "./tools/footprint";
+import type { Measuring } from "./tools/measure";
 import type { SelectingOnBoard } from "./tools/select";
 import type { Writing } from "./tools/text";
 import { type Tracking, withoutLostPieces } from "./tools/track";
@@ -21,10 +23,14 @@ export type BoardTool =
   | { type: "footprint"; doing: PlacingFootprint }
   | { type: "text"; doing: Writing }
   | { type: "draw"; doing: Drawing }
-  | { type: "edge"; doing: Corners };
+  | { type: "edge"; doing: Corners }
+  | { type: "measure"; doing: Measuring };
 
-/** What the settings of a board are about, one tab for each. */
-export type SettingsTab = "edge" | "layers" | "rules" | "openings";
+/** What the settings of a board are about, one tab for each. The figures can only be read. */
+export type SettingsTab = "edge" | "layers" | "rules" | "openings" | "figures";
+
+/** What components can be set in after some sizes were asked for, each with a form of its own. */
+export type Arranging = "gap" | "grid" | "circle";
 
 interface EditorState {
   tool: BoardTool;
@@ -39,6 +45,10 @@ interface EditorState {
   /** Whether the app is looking for places of components. */
   isPlacing: boolean;
   suggested: Suggested | undefined;
+  /** The open form for arranging components. */
+  arranging: Arranging | undefined;
+  /** What a tool did, as long as there is something to say about it and the user has not closed it. */
+  work: BoardWork | undefined;
 }
 
 export const SELECT: BoardTool = { type: "select", doing: IDLE };
@@ -50,6 +60,8 @@ const INITIAL: EditorState = {
   isPreparingRoute: false,
   isPlacing: false,
   suggested: undefined,
+  arranging: undefined,
+  work: undefined,
 };
 
 export const editor = createStore<EditorState>(INITIAL);
@@ -58,8 +70,10 @@ export const useEditor = <S>(select: (state: EditorState) => S): S => useStoreOf
 export const chooseTool = (tool: BoardTool) => editor.set({ tool, note: undefined });
 
 /** What was begun on a board ends with it. What is still on its way to the app is answered all the same. */
-export const resetEditor = () =>
-  editor.set({ tool: SELECT, note: undefined, settings: undefined, isPreparingRoute: false, suggested: undefined });
+export const resetEditor = () => {
+  const { moves, isPlacing } = editor.get();
+  editor.set({ ...INITIAL, moves, isPlacing });
+};
 
 export const openSettings = (settings: SettingsTab | undefined) => editor.set({ settings });
 
@@ -69,10 +83,18 @@ export const drawEdge = () => {
   openSettings(undefined);
 };
 
+export function openArranging(arranging: Arranging): void {
+  chooseTool(SELECT);
+  editor.set({ arranging, isPreparingRoute: false, suggested: undefined });
+}
+
+export const closeArranging = () => editor.set({ arranging: undefined });
+
 /** Whether the user would lose something that they have begun, if another document was opened now. */
 export function isInUse(): boolean {
-  const { tool, settings, isPreparingRoute, isPlacing } = editor.get();
-  return !(tool.type === "select" && tool.doing.type === "idle") || settings !== undefined || isPreparingRoute || isPlacing;
+  const { tool, settings, isPreparingRoute, isPlacing, arranging } = editor.get();
+  const isIdle = tool.type === "select" && tool.doing.type === "idle";
+  return !isIdle || settings !== undefined || arranging !== undefined || isPreparingRoute || isPlacing;
 }
 
 /** Leaves the open tool, or the selection when none is open. */

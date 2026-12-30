@@ -5,8 +5,8 @@ use std::{collections::BTreeSet, sync::Arc};
 use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId, FeatureId, PartId};
 use allsmith_electronics_state::BoardState;
 use allsmith_session::{
-    Actor, ArrangeRequest, Arranged, ChangeOutcome, ChangeRequest, CircuitStep, DraftRequest, ProjectView, Session,
-    SessionError, SketchTool, SketchToolRequest, Sketched, Transaction,
+    Actor, ArrangeRequest, Arranged, BoardTool, BoardToolRequest, BoardWork, ChangeOutcome, ChangeRequest, CircuitStep,
+    DraftRequest, ProjectView, Session, SessionError, SketchTool, SketchToolRequest, Sketched, Transaction,
 };
 
 pub trait Workspace {
@@ -25,6 +25,12 @@ pub trait Workspace {
         board: BoardId,
         components: Option<BTreeSet<ComponentId>>,
     ) -> Result<Arranged, SessionError>;
+    fn use_board_tool(
+        &mut self,
+        base_revision: u64,
+        board: BoardId,
+        tool: BoardTool,
+    ) -> Result<BoardWork, SessionError>;
     fn use_sketch_tool(
         &mut self,
         base_revision: u64,
@@ -67,6 +73,16 @@ impl Workspace for Live<'_> {
     ) -> Result<Arranged, SessionError> {
         let base_revision = Some(base_revision);
         self.0.arrange(ArrangeRequest { actor: Actor::Agent, base_revision, board, components })
+    }
+
+    fn use_board_tool(
+        &mut self,
+        base_revision: u64,
+        board: BoardId,
+        tool: BoardTool,
+    ) -> Result<BoardWork, SessionError> {
+        let base_revision = Some(base_revision);
+        self.0.use_board_tool(BoardToolRequest { actor: Actor::Agent, base_revision, board, tool })
     }
 
     fn use_sketch_tool(
@@ -114,6 +130,15 @@ impl Workspace for Transaction<'_> {
         components: Option<BTreeSet<ComponentId>>,
     ) -> Result<Arranged, SessionError> {
         Transaction::arrange(self, board, components.as_ref())
+    }
+
+    fn use_board_tool(
+        &mut self,
+        _base_revision: u64,
+        board: BoardId,
+        tool: BoardTool,
+    ) -> Result<BoardWork, SessionError> {
+        Transaction::use_board_tool(self, board, &tool)
     }
 
     fn use_sketch_tool(

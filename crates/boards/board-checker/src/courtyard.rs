@@ -1,7 +1,7 @@
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, sync::Arc};
 
 use allsmith_electronics_model::{Bounds, Layer, Point, Side};
-use allsmith_electronics_state::{BoardState, FootprintOwner, PlacedFootprint};
+use allsmith_electronics_state::{FootprintOwner, PlacedFootprint};
 
 use crate::{
     lines::{Line, lines, meeting},
@@ -36,9 +36,20 @@ pub struct Malformed {
 }
 
 /// Of all components that have a place and ask for room.
-pub fn courtyards(state: &BoardState) -> Vec<Result<Courtyard, Malformed>> {
-    let placed = state.footprints.iter().filter(|footprint| footprint.is_placed);
+pub fn courtyards(footprints: &[Arc<PlacedFootprint>]) -> Vec<Result<Courtyard, Malformed>> {
+    let placed = footprints.iter().filter(|footprint| footprint.is_placed);
     placed.flat_map(|footprint| [Side::Front, Side::Back].into_iter().filter_map(|side| of(footprint, side))).collect()
+}
+
+/// All pairs that take each other's room on the same side of the board, with a place where they do.
+pub fn overlaps<'c>(courtyards: &'c [&'c Courtyard]) -> impl Iterator<Item = (&'c Courtyard, &'c Courtyard, Point)> {
+    courtyards.iter().enumerate().flat_map(move |(index, own)| {
+        courtyards[index + 1..].iter().filter_map(move |other| {
+            let is_near = own.side == other.side && own.bounds.overlaps(&other.bounds);
+            let at = is_near.then(|| own.shares(other, 2.0 * SHRINK)).flatten()?;
+            Some((*own, *other, at))
+        })
+    })
 }
 
 impl Courtyard {

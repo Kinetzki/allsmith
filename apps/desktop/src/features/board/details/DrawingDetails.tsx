@@ -4,6 +4,7 @@ import { correct } from "../corrections";
 import { shapeFact } from "../model/details";
 import { draw } from "../model/edits";
 import type { OpenBoard } from "../model/open";
+import { NetButton } from "../nets/NetButton";
 import { LayerProperty } from "./LayerProperty";
 import { NetProperty } from "./NetProperty";
 
@@ -36,6 +37,7 @@ export function DrawingDetails({ open, drawing: drawn }: { open: OpenBoard; draw
       {isCopper(drawing.layer) && (
         <NetProperty open={open} value={net} send={(next) => send({ net: next }, "Change net")} />
       )}
+      <NetButton net={net} />
     </div>
   );
 }

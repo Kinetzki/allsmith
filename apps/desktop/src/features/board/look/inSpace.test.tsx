@@ -82,8 +82,8 @@ describe("T-VIEW-27 the selection in both views", () => {
 });
 
 describe("T-BOARDUI-11 tools that rest in 3D", () => {
-  const DRAWING = ["Track", "Via", "Copper area", "Footprint", "Text", "Draw"];
-  const OTHERS = ["Move", "Turn", "Flip", "Lock", "Delete", "Suggest places (1)", "Route…"];
+  const DRAWING = ["Track", "Via", "Copper area", "Footprint", "Text", "Draw", "Measure"];
+  const OTHERS = ["Move", "Turn", "Flip", "Lock", "Delete", "Arrange", "Suggest places (1)", "Route…"];
 
   it("T-BOARDUI-11 are grey, say why, and work again in 2D", async () => {
     await openInSpace();

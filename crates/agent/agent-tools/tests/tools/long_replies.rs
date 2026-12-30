@@ -103,5 +103,6 @@ fn t_tools_10_long_lists_come_in_pages_that_say_where_the_next_one_starts() {
 
     let nets = json!({ "board": board_id, "list": "nets", "of": "PAIR_7" });
     let net: Value = bench.call("get_board", nets).unwrap()["nets"][0].clone();
-    assert_eq!(net, json!({ "net": "PAIR_7", "pads": ["R15.2", "R16.2"], "class": "Pairs" }));
+    let pads = ["R15.2", "R16.2"];
+    assert_eq!(net, json!({ "net": "PAIR_7", "pads": pads, "class": "Pairs", "length": 0.0, "vias": 0 }));
 }

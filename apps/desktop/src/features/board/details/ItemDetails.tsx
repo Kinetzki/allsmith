@@ -4,6 +4,8 @@ import { type Fact, Facts } from "../../../shared/ui";
 import { captionFacts, courseFacts, reachFact } from "../model/details";
 import type { BoardItem } from "../model/items";
 import type { OpenBoard } from "../model/open";
+import { NetButton } from "../nets/NetButton";
+import { NetDetails } from "../nets/NetDetails";
 import { AreaDetails } from "./AreaDetails";
 import { CaptionDetails } from "./CaptionDetails";
 import { ComponentDetails } from "./ComponentDetails";
@@ -32,7 +34,12 @@ export function ItemDetails({ open, name, item, facts }: ItemDetailsProps): Reac
     case "caption":
       return <CaptionDetails open={open} item={item} facts={captionFacts(open.project, item)} />;
     case "loose_pad":
-      return <Facts facts={facts} />;
+      return (
+        <div className="fl-form">
+          <Facts facts={facts} />
+          <NetButton net={item.loose.pads[item.pad.number]} />
+        </div>
+      );
     case "pad":
       return <PadDetails open={open} item={name} facts={facts} />;
     case "track":
@@ -45,5 +52,7 @@ export function ItemDetails({ open, name, item, facts }: ItemDetailsProps): Reac
       return <TextDetails open={open} text={item.text} />;
     case "drawing":
       return <DrawingDetails open={open} drawing={item.drawing} />;
+    case "net":
+      return <NetDetails open={open} net={item.net} />;
   }
 }

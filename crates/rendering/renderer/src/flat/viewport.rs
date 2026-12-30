@@ -9,6 +9,7 @@ use super::{
     camera::Spot,
     drawing::{Drawing, pieces_after},
     guides,
+    lit::Lit,
     pick::{PixelSize, pick},
     preview::Preview,
 };
@@ -21,10 +22,11 @@ use crate::{
 /// An interactive view of a flat scene, without the drawing. Points of the picture are in CSS pixels from the top left
 /// corner, places in the scene in millimetres with y pointing up.
 ///
-/// From the bottom to the top it shows the scene, a grid, the highlight, a preview and guides. The last two are only
-/// looked at: nothing else here takes notice of them.
+/// From the bottom to the top it shows the scene, what is lit in it, a grid, the highlight, a preview and guides. The
+/// last two are only looked at: nothing else here takes notice of them.
 pub struct FlatViewport {
     drawing: Drawing,
+    lit: Lit,
     highlight: Highlight,
     preview: Preview,
     /// Others after every change, so that the painter can tell when it has to upload them again.
@@ -52,6 +54,7 @@ impl Default for FlatViewport {
     fn default() -> Self {
         Self {
             drawing: Drawing::default(),
+            lit: Lit::default(),
             highlight: Highlight::default(),
             preview: Preview::default(),
             guides: Arc::default(),
@@ -70,7 +73,7 @@ impl FlatViewport {
     pub fn update(&mut self, update: SceneUpdate) -> Result<(), RenderError> {
         self.drawing.update(&update)?;
         self.preview.update(&self.drawing.pieces);
-        self.highlight.update(&self.drawing.pieces, &self.preview.lifted);
+        self.follow_items();
         self.pursue_goal();
         Ok(())
     }
@@ -83,6 +86,7 @@ impl FlatViewport {
     /// Forgets everything but the grid.
     pub fn clear(&mut self) {
         self.drawing.clear();
+        self.lit = Lit::default();
         self.highlight = Highlight::default();
         self.preview = Preview::default();
         self.guides = Arc::default();
@@ -166,6 +170,12 @@ impl FlatViewport {
         self.highlight.set(hover, selected, &self.drawing.pieces, &self.preview.lifted);
     }
 
+    /// Dims everything but these items, until there are none. Items that are not in the scene are left out, until an
+    /// update brings them.
+    pub fn set_lit(&mut self, items: Vec<String>) {
+        self.lit.set(items.into_iter().collect(), &self.drawing.pieces, &self.preview.lifted);
+    }
+
     /// Shows a scene of its own as the preview, until `clear_preview`. Replaces the last preview and its pose. The
     /// background and the view of the scene mean nothing. A damaged one changes nothing.
     pub fn set_preview(&mut self, scene: SceneUpdate) -> Result<(), RenderError> {
@@ -194,6 +204,12 @@ impl FlatViewport {
 
     fn replace_preview(&mut self, preview: Preview) {
         self.preview = preview;
+        self.follow_items();
+    }
+
+    /// Finds what is lit or marked in another scene, or after something was lifted or put back.
+    fn follow_items(&mut self) {
+        self.lit.update(&self.drawing.pieces, &self.preview.lifted);
         self.highlight.update(&self.drawing.pieces, &self.preview.lifted);
     }
 
@@ -230,6 +246,7 @@ impl Drawable for FlatViewport {
         let picture = FlatPicture {
             background: self.drawing.background,
             scene: self.preview.rest_of(&self.drawing.pieces).collect(),
+            lit: self.lit.pieces(),
             grid: self.grid,
             highlight: &self.highlight,
             preview: self.preview.pieces().collect(),

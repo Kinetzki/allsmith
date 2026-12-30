@@ -1,10 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use allsmith_csv_table as csv;
-use allsmith_electronics_model::Footprint;
+use allsmith_electronics_model::{Footprint, reading_order};
 use allsmith_electronics_state::{BoardState, CircuitState, FootprintOwner, PlacedFootprint};
 
-use crate::{package::File, references::reading_order};
+use crate::package::File;
 
 struct Part<'a> {
     reference: &'a str,

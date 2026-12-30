@@ -3,6 +3,7 @@ import type { IconName } from "../../shared/icons/paths";
 import { useItemSelection } from "../../shared/state/itemSelection";
 import { useRoutedBoard } from "../../shared/state/routing";
 import { ToolButton, useShortcuts } from "../../shared/ui";
+import { ArrangeMenu } from "./arranging/ArrangeMenu";
 import { placeFootprint } from "./choosing";
 import { type BoardTool, chooseTool, openSettings, SELECT, stepBack, useEditor } from "./editor";
 import { GridChoice } from "./GridChoice";
@@ -38,6 +39,13 @@ const TOOLS: ToolEntry[] = [
   { icon: "footprint", label: "Footprint", key: "a", type: "footprint", choose: placeFootprint },
   { icon: "text", label: "Text", key: "t", type: "text", choose: () => chooseTool({ type: "text", doing: { ...NO_TEXT } }) },
   { icon: "sketch", label: "Draw", type: "draw", choose: () => chooseTool({ type: "draw", doing: newDrawingTool() }) },
+  {
+    icon: "measure",
+    label: "Measure",
+    key: "ctrl+shift+m",
+    type: "measure",
+    choose: () => chooseTool({ type: "measure", doing: {} }),
+  },
 ];
 
 /** What is done at once with whatever is selected or follows the pointer, by the key of the open tool. */
@@ -86,7 +94,7 @@ export function BoardToolbar({ project, board }: { project: Project; board: Boar
           key={type}
           icon={icon}
           label={label}
-          shortcut={key?.toUpperCase()}
+          shortcut={key?.replace(/\b\w/g, (letter) => letter.toUpperCase())}
           active={active.type === type}
           disabled={isRouted}
           {...rest}
@@ -105,6 +113,7 @@ export function BoardToolbar({ project, board }: { project: Project; board: Boar
         />
       ))}
       <span className="ui-toolbar-divider" />
+      <ArrangeMenu open={open} rest={rest} />
       <SuggestTool open={open} />
       <ToolButton
         icon="route"
