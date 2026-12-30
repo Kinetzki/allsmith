@@ -123,8 +123,7 @@ fn t_session_113_points_to_go_around_come_in_the_same_step() {
     let rig = Rig::app();
     let part = rig.add_box("Plate", [40.0, 30.0, 10.0]);
     let (before, revision) = (sketch(&rig, &part), rig.revision());
-    let point =
-        SketchEntity { id: EntityId::new(), construction: false, geometry: SketchGeometry::Point { at: [9.0, 9.0] } };
+    let point = SketchEntity::new(SketchGeometry::Point { at: [9.0, 9.0] });
     let held = SketchConstraint::new(ConstraintRule::Fixed { point: point.id, at: [9.0, 9.0] });
     let tool = |center| SketchTool::Polygon { center, sides: 6, across: 8.0, angle: 90.0, construction: false };
     let around = |points, center| {

@@ -17,6 +17,7 @@ mod exchange;
 mod exploded;
 mod following;
 mod history;
+mod instances;
 mod kicad;
 mod kicad_parts;
 mod moving;

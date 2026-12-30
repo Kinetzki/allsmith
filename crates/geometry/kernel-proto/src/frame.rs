@@ -55,7 +55,7 @@ pub fn read_frame<T: DeserializeOwned>(reader: &mut impl Read) -> Result<T, Fram
 #[cfg(test)]
 mod tests {
     use allsmith_doc_model::{
-        BodyOperation, EntityId, ExtrudeDirection, Feature, FeatureId, FeatureKind, PlaneRef, Sketch, SketchEntity,
+        BodyOperation, ExtrudeDirection, Feature, FeatureId, FeatureKind, PlaneRef, Sketch, SketchEntity,
         SketchGeometry,
     };
 
@@ -85,11 +85,7 @@ mod tests {
         let sketch = FeatureKind::Sketch {
             sketch: Sketch {
                 plane: PlaneRef::Xy { offset: 1.5 },
-                entities: vec![SketchEntity {
-                    id: EntityId::new(),
-                    construction: false,
-                    geometry: SketchGeometry::Point { at: [1.0, 2.0] },
-                }],
+                entities: vec![SketchEntity::new(SketchGeometry::Point { at: [1.0, 2.0] })],
                 constraints: vec![],
             },
         };

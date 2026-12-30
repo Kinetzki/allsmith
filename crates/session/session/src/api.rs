@@ -10,8 +10,8 @@ use allsmith_board_tools::BoardTool;
 use allsmith_circuit_drafter::CircuitStep;
 use allsmith_doc_model::{
     AssemblyId, BoardId, BodyId, CircuitId, Command, ComponentId, DrawingId, EntityId, FeatureId, FootprintId,
-    InstanceId, JointId, Member, ModelRef, PageId, PartId, Point2, Point3, Project, SimulationModelId, SketchEdit,
-    SymbolId, Transform,
+    InstanceId, JointId, Member, ModelRef, PageId, PartId, Point2, Point3, Project, ShapeRef, SimulationModelId,
+    SketchEdit, SymbolId, Transform,
 };
 use allsmith_electronics_model::{Length, LibraryRef, Motion, Turn};
 use allsmith_flat_view::BoardView;
@@ -113,6 +113,60 @@ pub struct SketchToolRequest {
     /// Come first and in the same step, such as points for the tool to go around.
     pub points: Vec<SketchEdit>,
     pub tool: SketchTool,
+}
+
+/// Takes edges of the body over into a sketch, as curves that follow them (D147).
+#[derive(Debug, Clone)]
+pub struct TakeEdgesRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub part: PartId,
+    pub sketch: FeatureId,
+    /// Edges, or faces for all of their edges. They have to be there before the sketch.
+    pub shapes: Vec<ShapeRef>,
+    pub construction: bool,
+}
+
+/// Puts another part in the place of one (D153).
+#[derive(Debug, Clone)]
+pub struct ExchangeRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub assembly: AssemblyId,
+    pub instances: Vec<InstanceId>,
+    pub part: PartId,
+}
+
+/// Adds instances at more places like that of one.
+#[derive(Debug, Clone)]
+pub struct RepeatRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub assembly: AssemblyId,
+    pub repetition: Repetition,
+}
+
+/// Which instance is repeated, and where. Each new one is held by a joint like that of the first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct Repetition {
+    pub instance: InstanceId,
+    /// Only needed when several joints hold it.
+    #[serde(default)]
+    #[ts(optional)]
+    pub joint: Option<JointId>,
+    /// Faces or edges of what holds it. When left out, all round ones with the same radius and direction, at the same
+    /// level (A757).
+    #[serde(default)]
+    #[ts(optional)]
+    pub places: Option<Vec<ShapeRef>>,
+    /// Also on all other instances of what holds it, there with the place of the first one too.
+    #[serde(default)]
+    pub on_every_copy: bool,
 }
 
 /// How a part of the library is to be shown. It is placed at (0, 0).
@@ -259,6 +313,8 @@ pub struct PartState {
     /// Where each sketch that built lies. A sketch on a face stays where the face was at that
     /// step, whatever later steps do to it.
     pub sketch_planes: BTreeMap<FeatureId, SketchPlane>,
+    /// Curves that can no longer follow the edges they were taken from.
+    pub strays: BTreeMap<FeatureId, Vec<EntityId>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]

@@ -170,7 +170,7 @@ pub struct Drawing<'a> {
 impl Drawing<'_> {
     fn add(&mut self, geometry: SketchGeometry, construction: bool) -> EntityId {
         let id = EntityId(self.part.id());
-        self.entities.push(SketchEntity { id, construction, geometry });
+        self.entities.push(SketchEntity { id, construction, ..SketchEntity::new(geometry) });
         id
     }
 

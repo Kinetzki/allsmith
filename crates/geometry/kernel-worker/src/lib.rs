@@ -13,6 +13,7 @@ mod look;
 mod measure;
 mod mesh;
 mod named;
+mod outline;
 mod placed;
 mod placement;
 mod prepared;

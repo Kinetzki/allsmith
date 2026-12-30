@@ -45,6 +45,16 @@ fn t_sktool_04_a_rectangle_keeps_its_sharp_corners() {
 }
 
 #[test]
+fn a_copy_beside_edges_of_the_body_follows_none_itself() {
+    let mut drawing = Drawing::new();
+    let (lines, _) = drawing.outline(&RECTANGLE);
+    lines.iter().for_each(|line| drawing.follow(*line));
+    let drawn = drawing.with(offset(&lines, 2.0)).sketch;
+    assert_eq!(drawn.followers().map(|(curve, _)| curve.id).collect::<Vec<_>>(), lines);
+    near(area_of(&drawn, &new_curves(&drawing.0, &drawn)), 44.0 * 24.0, "outside");
+}
+
+#[test]
 fn t_sktool_04_corners_that_point_inwards_are_kept_too() {
     let mut drawing = Drawing::new();
     let (lines, _) = drawing.outline(&[[0.0, 0.0], [40.0, 0.0], [40.0, 10.0], [10.0, 10.0], [10.0, 30.0], [0.0, 30.0]]);

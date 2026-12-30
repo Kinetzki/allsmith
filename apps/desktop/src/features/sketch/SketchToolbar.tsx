@@ -6,6 +6,7 @@ import { chooseTool, editor, type SketchRef, type SketchTool, useEditor } from "
 import { CONSTRAINT_TOOLS } from "./model/constraints";
 import { NO_DRAFT } from "./model/drafting";
 import { WISH_TOOLS, type WishTool } from "./model/wishes";
+import { useHasBody } from "./useSketch";
 import { useSketchCommands } from "./useSketchCommands";
 
 const TOOLS: { tool: SketchTool & IconName; label: string; key: string }[] = [
@@ -17,13 +18,23 @@ const TOOLS: { tool: SketchTool & IconName; label: string; key: string }[] = [
   { tool: "point", label: "Point", key: "P" },
 ];
 
+const MORE_TOOLS: { tool: WishTool | "take_edges"; label: string; icon: IconName; key: string }[] = [
+  ...WISH_TOOLS,
+  { tool: "take_edges", label: "Take edges", icon: "take_edges", key: "E" },
+];
+
 export function SketchToolbar({ target }: { target: SketchRef }) {
   const active = useEditor((state) => state.tool);
   const construction = useEditor((state) => state.construction);
   const commands = useSketchCommands(target);
 
   const { isLocked, shapes } = commands;
-  const canUse = (tool: WishTool) => !isLocked && (tool !== "mirror" || shapes.length > 0);
+  const hasBody = useHasBody(target);
+  const missing: { [tool in SketchTool]?: string | undefined } = {
+    mirror: shapes.length > 0 ? undefined : "select what to copy first",
+    take_edges: hasBody ? undefined : "no body comes before this sketch",
+  };
+  const canUse = (tool: SketchTool) => !isLocked && !missing[tool];
 
   useEffect(() => {
     if (isLocked) editor.set({ tool: "select", draft: NO_DRAFT, input: null, isMoving: false });
@@ -32,7 +43,7 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
     ...(!isLocked && {
       ...Object.fromEntries(TOOLS.map(({ tool, key }) => [key.toLowerCase(), () => chooseTool(tool)])),
       ...Object.fromEntries(
-        WISH_TOOLS.map(({ tool, key }) => [key.toLowerCase(), () => canUse(tool) && chooseTool(tool)]),
+        MORE_TOOLS.map(({ tool, key }) => [key.toLowerCase(), () => canUse(tool) && chooseTool(tool)]),
       ),
       d: commands.addDimension,
       x: commands.toggleConstruction,
@@ -63,11 +74,11 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
         onClick={() => void commands.toggleConstruction()}
       />
       <div className="sk-tools" role="group" aria-label="More tools">
-        {WISH_TOOLS.map(({ tool, label, icon, key }) => (
+        {MORE_TOOLS.map(({ tool, label, icon, key }) => (
           <IconButton
             key={tool}
             icon={icon}
-            label={tool === "mirror" && !canUse(tool) ? `${label}: select what to copy first` : label}
+            label={missing[tool] ? `${label}: ${missing[tool]}` : label}
             shortcut={key}
             active={active === tool}
             disabled={!canUse(tool)}

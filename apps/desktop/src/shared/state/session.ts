@@ -19,6 +19,7 @@ import type {
   ProjectInfo,
   RecoveryAnswer,
   SessionEvent,
+  ShapeRef,
   SketchEdit,
   SketchTool,
   Snapshot,
@@ -262,6 +263,9 @@ export const workOnBoard = (board: BoardId, tool: BoardTool) =>
 /** Uses a tool in a sketch, after `points` for it to go around. */
 export const drawWithTool = (part: PartId, sketch: FeatureId, points: SketchEdit[], tool: SketchTool) =>
   userChange(() => inTurn(() => backend.tools.useInSketch(part, sketch, points, tool)));
+/** Lets a sketch follow edges of the body, or all edges of a face. */
+export const takeEdges = (part: PartId, sketch: FeatureId, shapes: ShapeRef[], construction: boolean) =>
+  userChange(() => inTurn(() => backend.tools.takeEdges(part, sketch, shapes, construction)));
 /** Without `pins` their names have to say which of them belong together. */
 export const giveSimulationModel = (
   circuit: CircuitId,

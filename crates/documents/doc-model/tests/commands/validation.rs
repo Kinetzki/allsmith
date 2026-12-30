@@ -18,7 +18,7 @@ fn add(kind: FeatureKind) -> Command {
 }
 
 fn new_point(at: Point2) -> SketchEntity {
-    SketchEntity { id: EntityId::new(), construction: false, geometry: SketchGeometry::Point { at } }
+    SketchEntity::new(SketchGeometry::Point { at })
 }
 
 fn point(at: Point2) -> Command {

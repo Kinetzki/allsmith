@@ -55,6 +55,18 @@ fn t_sktool_02_a_bevel_lies_equally_far_away_on_both_sides() {
 }
 
 #[test]
+fn a_corner_at_an_edge_of_the_body_is_not_cut() {
+    let (mut triangle, lines, points) = triangle(90.0);
+    triangle.follow(lines[0]);
+    for corner in [points[0], points[1]] {
+        assert_eq!(triangle.refuses(round(corner, 3.0)), ToolError::FollowsEdge);
+        assert_eq!(triangle.refuses(bevel(corner, 3.0)), ToolError::FollowsEdge);
+    }
+    // Both of its sides are drawn by hand.
+    triangle.with(round(points[2], 3.0));
+}
+
+#[test]
 fn t_sktool_02_distances_measured_to_the_corner_hold() {
     for tool in [round as fn(EntityId, f64) -> SketchTool, bevel] {
         let (mut triangle, lines, points) = triangle(90.0);

@@ -52,6 +52,7 @@ fn kind(request: &KernelRequest) -> &'static str {
         KernelRequest::LoadShape { .. } => "load shape",
         KernelRequest::Tessellate { .. } => "tessellate",
         KernelRequest::Topology { .. } => "topology",
+        KernelRequest::Outline { .. } => "outline",
         KernelRequest::Interference { .. } => "interference",
         KernelRequest::Measure { .. } => "measure",
         KernelRequest::ProjectView { .. } => "project view",

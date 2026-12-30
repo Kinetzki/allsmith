@@ -19,6 +19,9 @@ struct Cut {
 
 pub fn trim(draft: &mut Draft, curve: EntityId, at: Point2) -> Result<(), ToolError> {
     let own = draft.segment(curve).ok_or(ToolError::NothingToTrim)?;
+    if draft.follows_edge(curve) {
+        return Err(ToolError::FollowsEdge);
+    }
     let (cuts, click) = (cuts(draft, curve, &own), position(&own, at));
     let [Some(start), Some(end)] = draft.ends(curve) else {
         trim_circle(draft, curve, &cuts, click);

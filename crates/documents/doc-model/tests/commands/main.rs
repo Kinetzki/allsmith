@@ -2,6 +2,7 @@ mod boards_in_assemblies;
 mod commands;
 mod common;
 mod electronics;
+mod exchanging;
 mod files;
 mod following;
 mod looks;

@@ -5,7 +5,7 @@ mod support;
 
 use std::{process::Command as Program, thread, time::Duration};
 
-use allsmith_doc_model::{AxisRef, EntityId, FeatureKind, HoleDepth, PlaneRef, Sketch, SketchEntity, SketchGeometry};
+use allsmith_doc_model::{AxisRef, FeatureKind, HoleDepth, PlaneRef, Sketch, SketchEntity, SketchGeometry};
 use allsmith_session::{ErrorCode, HostMode, testing::samples::box_part};
 use support::*;
 
@@ -26,8 +26,7 @@ fn t_e2e_04_a_worker_that_dies_during_a_build_costs_only_that_change() {
     let session = open(folder.path(), HostMode::App);
     let part = box_part("Plate", [2100.0, 20.0, 5.0]);
     user(&session, part.commands.clone()).unwrap();
-    let at =
-        SketchEntity { id: EntityId::new(), construction: false, geometry: SketchGeometry::Point { at: [10.0, 10.0] } };
+    let at = SketchEntity::new(SketchGeometry::Point { at: [10.0, 10.0] });
     let sketch = Sketch { plane: PlaneRef::Xy { offset: 5.0 }, entities: vec![at], constraints: vec![] };
     let (sketch, draw) = add(part.part, FeatureKind::Sketch { sketch });
     let hole = FeatureKind::Hole {

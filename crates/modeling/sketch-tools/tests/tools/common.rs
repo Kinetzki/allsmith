@@ -16,7 +16,7 @@ impl Drawing {
 
     fn entity(&mut self, geometry: SketchGeometry) -> EntityId {
         let id = EntityId::new();
-        self.0.entities.push(SketchEntity { id, construction: false, geometry });
+        self.0.entities.push(SketchEntity { id, ..SketchEntity::new(geometry) });
         id
     }
 
@@ -53,6 +53,12 @@ impl Drawing {
 
     pub fn construction(&mut self, id: EntityId) {
         self.0.entities.iter_mut().find(|entity| entity.id == id).unwrap().construction = true;
+    }
+
+    /// Lets a curve follow an edge of the body, which lies where the curve is.
+    pub fn follow(&mut self, curve: EntityId) {
+        let edge = ShapeRef { kind: ShapeKind::Edge, name: "box/cap/end|box/side/1".to_owned(), neighbors: vec![] };
+        self.0.entities.iter_mut().find(|entity| entity.id == curve).unwrap().follows = Some(edge);
     }
 
     pub fn rule(&mut self, rule: ConstraintRule) -> ConstraintId {

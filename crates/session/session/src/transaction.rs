@@ -6,21 +6,27 @@ use std::{
     time::Instant,
 };
 
-use allsmith_board_tools::{BoardTool, work_out};
+use allsmith_board_tools::BoardTool;
 use allsmith_circuit_drafter::CircuitStep;
-use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId, FeatureId, PartId};
+use allsmith_doc_model::{
+    AssemblyId, BoardId, CircuitId, Command, ComponentId, FeatureId, InstanceId, PartId, ShapeRef,
+};
 use allsmith_sketch_tools::SketchTool;
 
 use crate::{
-    Actor, Arranged, BoardWork, ChangeOutcome, ErrorCode, Session, SessionError, Sketched, Snapshot,
+    Actor, Arranged, BoardWork, ChangeOutcome, ErrorCode, Exchanged, Repeated, Repetition, Session, SessionError,
+    Sketched, Snapshot, TakenEdges,
     arranging::{Suggested, suggested},
     board_tools,
     drafting::{Drafted, drafted},
+    instances::{Exchange, Repeat, exchange, repeat},
+    live_kernel::LiveKernel,
     model::Model,
     problems::check_may_decide,
     published::{Position, Published, snapshot},
     shape_files::NewCopies,
     sketching::{command, find, sketched},
+    taking_edges::{Taking, take},
     writer::outcome,
 };
 
@@ -111,7 +117,7 @@ impl<'a> Transaction<'a> {
     /// Like `Session::use_board_tool`, as part of this transaction.
     pub fn use_board_tool(&mut self, board: BoardId, tool: &BoardTool) -> Result<BoardWork, SessionError> {
         self.check_may_go_on()?;
-        let work = work_out(self.model().board(board)?, tool)?;
+        let work = board_tools::planned(self.model(), board, tool, &|| self.check_may_go_on())?;
         let outcome = self.apply_any(board_tools::commands(board, &work))?;
         Ok(BoardWork::new(outcome, work))
     }
@@ -127,6 +133,42 @@ impl<'a> Transaction<'a> {
         let before = find(self.model(), part, sketch)?.clone();
         let outcome = self.apply(vec![command(self.model(), part, sketch, &[], tool)?])?;
         Ok(sketched(outcome, &before, find(self.model(), part, sketch)?))
+    }
+
+    /// Like `Session::take_edges`, as part of this transaction.
+    pub fn take_edges(
+        &mut self,
+        part: PartId,
+        sketch: FeatureId,
+        shapes: &[ShapeRef],
+        construction: bool,
+    ) -> Result<TakenEdges, SessionError> {
+        self.check_may_go_on()?;
+        let before = find(self.model(), part, sketch)?.clone();
+        let kernel = LiveKernel { workshop: &self.session.workshop, model: self.model() };
+        let Taking { command, left_out } = take(&kernel, part, sketch, shapes, construction)?;
+        let outcome = self.apply(vec![command])?;
+        let Sketched { outcome, made, .. } = sketched(outcome, &before, find(self.model(), part, sketch)?);
+        Ok(TakenEdges { outcome, made, left_out })
+    }
+
+    /// Like `Session::exchange_part`, as part of this transaction.
+    pub fn exchange_part(
+        &mut self,
+        assembly: AssemblyId,
+        instances: &[InstanceId],
+        part: PartId,
+    ) -> Result<Exchanged, SessionError> {
+        self.check_may_go_on()?;
+        let Exchange { commands, kept, lost } = exchange(self.model(), assembly, instances, part)?;
+        Ok(Exchanged { outcome: self.apply(commands)?, kept, lost })
+    }
+
+    /// Like `Session::repeat_instance`, as part of this transaction.
+    pub fn repeat_instance(&mut self, assembly: AssemblyId, repetition: &Repetition) -> Result<Repeated, SessionError> {
+        self.check_may_go_on()?;
+        let Repeat { commands, made, taken } = repeat(self.model(), assembly, repetition)?;
+        Ok(Repeated { outcome: self.apply(commands)?, made, taken })
     }
 
     fn apply_any(&mut self, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {

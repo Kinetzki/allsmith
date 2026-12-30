@@ -18,22 +18,27 @@ pub(super) struct Footprint {
     pub free_points: usize,
 }
 
+/// Where a sketch on this plane has its origin, and its x and y directions.
+pub(super) fn frame(plane: &PlaneRef, part: &FakePart) -> Result<[DVec3; 3], KernelError> {
+    Ok(match plane {
+        PlaneRef::Xy { offset } => [DVec3::Z * *offset, DVec3::X, DVec3::Y],
+        PlaneRef::Xz { offset } => [DVec3::NEG_Y * *offset, DVec3::X, DVec3::Z],
+        PlaneRef::Yz { offset } => [DVec3::X * *offset, DVec3::Y, DVec3::Z],
+        PlaneRef::Face { face } => {
+            let lost = || KernelError::RefLost { reference: face.clone() };
+            let (origin, normal, across) = part.face_frame(&face.name).ok_or_else(lost)?;
+            [origin, across, normal.cross(across)]
+        }
+    })
+}
+
 impl Footprint {
     pub fn plane(&self) -> SketchPlane {
         SketchPlane { origin: self.origin.to_array(), x_direction: self.x.to_array(), normal: self.normal.to_array() }
     }
 
     pub fn new(sketch: &Sketch, part: &FakePart) -> Result<Self, KernelError> {
-        let (origin, x, y) = match &sketch.plane {
-            PlaneRef::Xy { offset } => (DVec3::Z * *offset, DVec3::X, DVec3::Y),
-            PlaneRef::Xz { offset } => (DVec3::NEG_Y * *offset, DVec3::X, DVec3::Z),
-            PlaneRef::Yz { offset } => (DVec3::X * *offset, DVec3::Y, DVec3::Z),
-            PlaneRef::Face { face } => {
-                let lost = || KernelError::RefLost { reference: face.clone() };
-                let (origin, normal, across) = part.face_frame(&face.name).ok_or_else(lost)?;
-                (origin, across, normal.cross(across))
-            }
-        };
+        let [origin, x, y] = frame(&sketch.plane, part)?;
         let position = |id| {
             sketch.entities.iter().find(|entity| entity.id == id).and_then(|entity| match entity.geometry {
                 SketchGeometry::Point { at } => Some(DVec2::from_array(at)),

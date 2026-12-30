@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { Feature, FeatureStatus, Sketch, SketchPlane } from "../../shared/contract";
+import type { EntityId, Feature, FeatureStatus, Sketch, SketchPlane } from "../../shared/contract";
 import { type Focus, planePoint, type PlaneFrame } from "../../shared/geometry/camera";
 import { frameOf } from "../../shared/geometry/planes";
 import { session, useSession } from "../../shared/state/session";
@@ -12,6 +12,8 @@ export interface OpenSketch extends SketchRef {
   sketch: Sketch;
   formulas: Feature["formulas"];
   status: FeatureStatus | undefined;
+  /** Curves whose edges of the body are gone. */
+  strays: EntityId[];
   figure: Figure;
 }
 
@@ -28,9 +30,18 @@ export function useSketch({ part, feature }: SketchRef): OpenSketch | undefined 
     // A preview says where things are. What can still move stays what the session reported.
     const figure = buildFigure(sketch, preview && solved ? { ...preview, features: solved.features } : solved, feature);
     const { name, formulas } = step;
-    return { part, feature, name, sketch, formulas, status: solved?.features[feature], figure };
+    const [status, strays] = [solved?.features[feature], solved?.strays[feature] ?? []];
+    return { part, feature, name, sketch, formulas, status, strays, figure };
   }, [step, solved, preview, part, feature]);
 }
+
+/** Whether there can be edges for the sketch to take. */
+export const useHasBody = ({ part, feature }: SketchRef): boolean =>
+  useSession(({ snapshot }) => {
+    const steps = snapshot?.project.parts.find(({ id }) => id === part)?.features ?? [];
+    const own = steps.findIndex(({ id }) => id === feature);
+    return steps.slice(0, Math.max(0, own)).some(({ kind }) => kind.type !== "sketch");
+  });
 
 /**
  * Where the sketch lies. Undefined when it could not be built, such as after its face was lost.

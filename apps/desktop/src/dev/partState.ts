@@ -12,6 +12,7 @@ export function partStateOf(part: Part, statuses: ReadonlyMap<string, FeatureSta
     sketch_points: {},
     sketch_radii: {},
     sketch_planes: {},
+    strays: {},
   };
   const off = switchedOff(part);
   for (const { id, kind } of part.features) {
@@ -20,7 +21,9 @@ export function partStateOf(part: Part, statuses: ReadonlyMap<string, FeatureSta
     if (kind.type !== "sketch" || because_of) continue;
     const { entities, constraints } = kind.sketch;
     if (constraints.length === 0 && !statuses.has(id)) {
-      state.features[id] = { type: "ok", under_constrained: entities.map((entity) => entity.id) };
+      const taken = new Set(entities.flatMap(({ id, geometry, follows }) => (follows ? [id, ...Object.values(geometry)] : [])));
+      const free = entities.filter((entity) => !taken.has(entity.id));
+      state.features[id] = { type: "ok", under_constrained: free.map((entity) => entity.id) };
     }
     const plane = sketchPlane(kind.sketch.plane, { bodies });
     if (plane) state.sketch_planes[id] = plane;

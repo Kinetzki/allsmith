@@ -116,7 +116,10 @@ impl FeatureKind {
     pub fn references(&self) -> Vec<FeatureId> {
         let mut found = Vec::new();
         match self {
-            Self::Sketch { sketch } => found.extend(plane(&sketch.plane)),
+            Self::Sketch { sketch } => {
+                found.extend(plane(&sketch.plane));
+                found.extend(sketch.followers().flat_map(|(_, edge)| edge.features()));
+            }
             Self::Extrude { sketch, operation, .. } => {
                 found.push(*sketch);
                 found.extend(body(operation.target()));

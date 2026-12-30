@@ -1,17 +1,5 @@
-import type { EntityId, SketchEdit, SketchEntity, SketchGeometry } from "../../../shared/contract";
-
-function pointsOf(geometry: SketchGeometry): EntityId[] {
-  switch (geometry.type) {
-    case "point":
-      return [];
-    case "line":
-      return [geometry.start, geometry.end];
-    case "circle":
-      return [geometry.center];
-    case "arc":
-      return [geometry.center, geometry.start, geometry.end];
-  }
-}
+import type { EntityId, SketchEdit, SketchEntity } from "../../../shared/contract";
+import { pointsOf } from "./figure";
 
 /**
  * Removes the chosen entities, the curves that need a chosen point, and the points that only a

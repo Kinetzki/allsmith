@@ -151,7 +151,7 @@ fn t_sketch_05_random_sketches_never_panic_or_hang() {
                 let again = solve(&drawing.stored(&shape), &[]);
                 assert_eq!(again, Ok(shape), "seed {seed} solved again");
             }
-            Err(SketchError::Conflict { constraints }) => assert!(!constraints.is_empty(), "seed {seed}"),
+            Err(SketchError::Conflict { constraints, .. }) => assert!(!constraints.is_empty(), "seed {seed}"),
             Err(SketchError::Unsolvable { reason }) => assert!(!reason.is_empty(), "seed {seed}"),
         }
     }

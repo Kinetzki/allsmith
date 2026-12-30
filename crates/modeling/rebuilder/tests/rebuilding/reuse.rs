@@ -120,7 +120,7 @@ fn t_rebuild_06_a_restarted_worker_gets_everything_from_the_first_step() {
     assert!(built.failures.is_empty());
 
     rig.kernel.restart();
-    rig.rebuilder.restore(&changed, &built).unwrap();
+    rig.rebuilder.restore(&changed, &built, built.final_state.as_slice()).unwrap();
     let third = extrude(all[2], 1.0, Default::default());
     changed.features.push(third.clone());
     let (extended, sent) = rig.edit(&changed, &built, third.id);

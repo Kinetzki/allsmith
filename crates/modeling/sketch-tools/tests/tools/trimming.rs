@@ -41,6 +41,15 @@ fn t_sktool_03_the_end_of_a_line_goes_up_to_the_next_line() {
 }
 
 #[test]
+fn an_edge_of_the_body_cuts_other_curves_and_is_not_trimmed_itself() {
+    let (mut ladder, level, [upright, _], _) = ladder();
+    ladder.follow(upright);
+    assert_eq!(ladder.refuses(trim(upright, [10.0, 1.0])), ToolError::FollowsEdge);
+    let trimmed = ladder.with(trim(level, [1.0, -0.1])).sketch;
+    assert_eq!(ends(&trimmed, level), [[10.0, 0.0], [30.0, 0.0]]);
+}
+
+#[test]
 fn t_sktool_03_a_piece_in_the_middle_leaves_two() {
     let (ladder, level, ..) = ladder();
     let trimmed = ladder.with(trim(level, [15.0, 0.0])).sketch;

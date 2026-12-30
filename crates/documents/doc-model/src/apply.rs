@@ -20,10 +20,10 @@ use allsmith_electronics_model::{Circuit, ComponentId};
 
 use crate::{
     Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Formulas, Instance, Joint,
-    JointMotion, Material, Part, PartId, Project, TitleBlock, Transform,
+    JointMotion, Material, Member, Part, PartId, Project, TitleBlock, Transform,
     formulas::{self, Results},
     lookup::{find, find_mut, member_name, position, remove},
-    naming::name_or_next,
+    naming::{name_or_next, next_name, without_number},
     validate,
     validate::values::Within,
 };
@@ -119,6 +119,18 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
             let instance = find_mut(&mut find_mut(&mut project.assemblies, *assembly)?.instances, *instance)?;
             instance.placement = normalized(placement);
             instance.grounded = *grounded;
+        }
+        Command::ExchangePart { assembly, instance, part } => {
+            let name_of = |member| member_name(project, member).map(str::to_owned);
+            let old = name_of(find(&find(&project.assemblies, *assembly)?.instances, *instance)?.member);
+            let new = name_of(Member::Part(*part))?;
+            let instances = &mut find_mut(&mut project.assemblies, *assembly)?.instances;
+            let at = position(instances, *instance)?;
+            // A name such as "Screw 3" was made from that of the part, and would be wrong from now on.
+            if old.is_ok_and(|old| without_number(&instances[at].name) == old) {
+                instances[at].name = next_name(&new, instances.iter().map(|other| other.name.as_str()));
+            }
+            instances[at].member = Member::Part(*part);
         }
         Command::AddJoint { assembly, joint } => {
             let assembly = find_mut(&mut project.assemblies, *assembly)?;

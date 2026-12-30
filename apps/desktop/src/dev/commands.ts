@@ -70,6 +70,7 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
     case "add_instance":
     case "delete_instance":
     case "place_instance":
+    case "exchange_part":
     case "add_joint":
     case "edit_joint":
     case "delete_joint":
@@ -236,7 +237,9 @@ function editSketch(sketch: Sketch, edit: SketchEdit): void {
 
 function changeAssembly(
   assembly: Project["assemblies"][number],
-  command: Of<"add_instance" | "delete_instance" | "place_instance" | "add_joint" | "edit_joint" | "delete_joint">,
+  command: Of<
+    "add_instance" | "delete_instance" | "place_instance" | "exchange_part" | "add_joint" | "edit_joint" | "delete_joint"
+  >,
 ): void {
   switch (command.type) {
     case "add_instance":
@@ -253,6 +256,9 @@ function changeAssembly(
       Object.assign(find(assembly.instances, command.instance), { placement, grounded });
       return;
     }
+    case "exchange_part":
+      Object.assign(find(assembly.instances, command.instance), { part: command.part });
+      return;
     case "add_joint":
       assembly.joints.push(command.joint);
       return;

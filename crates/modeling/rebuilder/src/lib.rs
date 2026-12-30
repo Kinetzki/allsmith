@@ -3,6 +3,7 @@
 mod blocking;
 mod failure;
 mod fingerprint;
+mod follow;
 mod geometry;
 mod rebuild;
 mod sketches;
@@ -11,8 +12,9 @@ mod worker;
 
 use std::sync::Arc;
 
-use allsmith_doc_model::{EntityId, Feature, FeatureId, FeatureKind, Part, Sketch, SketchEdit};
-use allsmith_kernel_proto::{Kernel, KernelError};
+use allsmith_doc_model::{EntityId, Feature, FeatureId, FeatureKind, Part, Sketch};
+use allsmith_kernel_proto::{Kernel, KernelError, StateId};
+pub use follow::SAME_CORNER;
 pub use status::{BuiltPart, FailureCode, FeatureFailure, FeatureStatus, ReuseKeys, ShownBody};
 use worker::Worker;
 
@@ -74,9 +76,9 @@ impl Rebuilder {
         parts.into_iter().map(|(part, previous)| rebuild::rebuild(&worker, part, previous, &[], &|| true)).collect()
     }
 
-    /// Makes the worker hold every state of `built` again, after it lost them in a restart.
-    pub fn restore(&self, part: &Part, built: &BuiltPart) -> Result<(), KernelError> {
-        rebuild::restore(&self.worker(), part, built)
+    /// Makes the worker hold those of the `needed` states again that belong to `built`, after it lost them.
+    pub fn restore(&self, part: &Part, built: &BuiltPart, needed: &[StateId]) -> Result<(), KernelError> {
+        rebuild::restore(&self.worker(), part, built, needed)
     }
 
     fn worker(&self) -> Worker<'_> {
@@ -108,20 +110,12 @@ impl BuiltPart {
         }
     }
 
-    /// The edits that would give a sketch of the document the positions it was solved to. The
-    /// next edit then starts from what the user sees.
-    pub fn settling_edits(&self, feature: &Feature) -> Vec<SketchEdit> {
-        let solved = (self.sketch_points.get(&feature.id), self.sketch_radii.get(&feature.id));
-        match (&feature.kind, solved) {
-            (FeatureKind::Sketch { sketch }, (Some(points), Some(radii))) => sketches::settling(sketch, points, radii),
-            _ => Vec::new(),
-        }
-    }
-
-    /// Says that the document holds the settled sketch, so the next rebuild need not solve it.
+    /// Says that the document holds the sketch where it was solved to, so the next rebuild need not solve it.
     pub fn accept_settled(&mut self, feature: &Feature) {
-        if let FeatureKind::Sketch { sketch } = &feature.kind {
-            self.reuse.sketches.insert(feature.id, fingerprint::of_sketch(sketch));
+        if let FeatureKind::Sketch { sketch } = &feature.kind
+            && let Some(from) = self.reuse.sketches.get_mut(&feature.id)
+        {
+            from.drawn = fingerprint::of_sketch(sketch);
         }
     }
 }

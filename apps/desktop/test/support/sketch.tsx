@@ -19,17 +19,18 @@ export const emptied = ({ parts: [bracket] }: Project) => {
   bracket!.features = [{ ...outline!, kind: { type: "sketch", sketch: { plane: { type: "xy", offset: 0 }, entities: [], constraints: [] } } }];
 };
 
-export async function open(prepare?: (project: Project) => void) {
+export async function open(prepare?: (project: Project) => void, feature = target.feature) {
   const fake = await openSample(prepare);
-  startTask({ type: "sketch", feature: target.feature });
+  const shown = { ...target, feature };
+  startTask({ type: "sketch", feature });
   const view = render(
     <>
-      <SketchToolbar target={target} />
-      <SketchOverlay target={target} plane={plane} camera={camera} />
-      <SketchPanel target={target} plane={plane} />
+      <SketchToolbar target={shown} />
+      <SketchOverlay target={shown} plane={plane} camera={camera} />
+      <SketchPanel target={shown} plane={plane} />
     </>,
   );
-  return { fake, view, canvas: screen.getByRole("group", { name: "Sketch Sketch 1" }) };
+  return { fake, view, canvas: screen.getByRole("group", { name: /^Sketch Sketch / }) };
 }
 
 export async function clickAt(canvas: HTMLElement, x: number, y: number, init = {}) {

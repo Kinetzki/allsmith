@@ -1,7 +1,16 @@
-import type { ConstraintRule, FeatureId, PartId, PartState, SketchConstraint, SketchEdit } from "../../shared/contract";
+import type {
+  ConstraintRule,
+  FeatureId,
+  LeftOutEdge,
+  PartId,
+  PartState,
+  ShapeRef,
+  SketchConstraint,
+  SketchEdit,
+} from "../../shared/contract";
 import { type Failure, toFailure } from "../../shared/ipc/failure";
 import { useStoreOfActive } from "../../shared/state/pane";
-import { apply, drawWithTool, session } from "../../shared/state/session";
+import { apply, drawWithTool, session, takeEdges } from "../../shared/state/session";
 import { createStore } from "../../shared/state/store";
 import { workspace } from "../../shared/state/workspace";
 import { conflictingConstraints } from "./model/conflicts";
@@ -15,7 +24,8 @@ export interface SketchRef {
   feature: FeatureId;
 }
 
-export type SketchTool = "select" | DrawingTool | WishTool;
+/** With "take_edges", clicks go to the model behind the sketch. */
+export type SketchTool = "select" | "take_edges" | DrawingTool | WishTool;
 
 /** A dimension whose number is being typed. `constraint` is missing while it is new. */
 export interface DimensionInput {
@@ -37,6 +47,8 @@ interface EditorState {
   options: Partial<ToolOptions>;
   /** Constraints that had to go for the last use of a tool. */
   dropped: SketchConstraint[];
+  /** Edges that could not be taken the last time. */
+  leftOut: LeftOutEdge[];
   /** Drawn points that the session has not answered yet. The next shape can already share them. */
   sent: PointShape[];
   /** The solver's answer while something is dragged. */
@@ -56,6 +68,7 @@ const INITIAL: EditorState = {
   draft: NO_DRAFT,
   options: {},
   dropped: [],
+  leftOut: [],
   sent: [],
   preview: null,
   input: null,
@@ -67,8 +80,19 @@ const INITIAL: EditorState = {
 export const editor = createStore<EditorState>(INITIAL);
 export const useEditor = <S>(select: (state: EditorState) => S): S => useStoreOfActive(editor, INITIAL, select);
 
-export const chooseTool = (tool: SketchTool) => editor.set({ tool, draft: NO_DRAFT, input: null, dropped: [] });
+/** The form for another plane asks for shapes of the model as well, so it makes way. */
+export const chooseTool = (tool: SketchTool) =>
+  editor.set(({ isMoving }) => ({
+    tool,
+    draft: NO_DRAFT,
+    input: null,
+    dropped: [],
+    leftOut: [],
+    isMoving: isMoving && tool !== "take_edges",
+  }));
 export const openInput = (input: DimensionInput) => editor.set({ input, tool: "select", draft: NO_DRAFT });
+export const togglePlaneForm = () =>
+  editor.set(({ isMoving, tool }) => ({ isMoving: !isMoving, tool: tool === "take_edges" ? "select" : tool }));
 
 export function toggleSelected(id: string, extend: boolean): void {
   editor.set(({ selected }) => {
@@ -95,6 +119,14 @@ export const commit = (target: SketchRef, edits: SketchEdit[], label: string): P
 export async function carryOut(target: SketchRef, points: SketchEdit[], wish: Wish): Promise<void> {
   const done = await send(target, () => drawWithTool(target.part, target.feature, points, wish));
   if (done && isOpen(target.feature)) editor.set({ dropped: done.dropped });
+}
+
+/** Lets the sketch follow an edge of the body, or all edges of a face. */
+export async function takeOver(target: SketchRef, shape: ShapeRef): Promise<void> {
+  const { construction } = editor.get();
+  editor.set({ leftOut: [] });
+  const done = await send(target, () => takeEdges(target.part, target.feature, [shape], construction));
+  if (done && isOpen(target.feature)) editor.set({ leftOut: done.left_out });
 }
 
 function send<T>(target: SketchRef, change: () => Promise<T>): Promise<T | undefined> {
@@ -129,7 +161,8 @@ export function draw(target: SketchRef, edits: SketchEdit[], label: string): voi
   const points = edits.flatMap((edit): PointShape[] => {
     if (edit.type !== "add_entity") return [];
     const { id, construction, geometry } = edit.entity;
-    return geometry.type === "point" ? [{ type: "point", id, at: geometry.at, isFree: true, construction }] : [];
+    if (geometry.type !== "point") return [];
+    return [{ type: "point", id, at: geometry.at, isFree: true, isTaken: false, construction }];
   });
   editor.set(({ sent }) => ({ sent: [...sent, ...points] }));
   void commit(target, edits, label).finally(() =>

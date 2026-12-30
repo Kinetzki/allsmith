@@ -82,6 +82,9 @@ fn corner(draft: &Draft, point: EntityId) -> Result<[Side; 2], ToolError> {
     if !is_corner(sides[0].away.direction(), sides[1].away.direction()) {
         return Err(ToolError::NotACorner);
     }
+    if sides.iter().any(|side| draft.follows_edge(side.curve)) {
+        return Err(ToolError::FollowsEdge);
+    }
     Ok(sides)
 }
 

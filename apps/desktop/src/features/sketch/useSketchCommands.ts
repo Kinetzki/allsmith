@@ -22,6 +22,10 @@ export function useSketchCommands(target: SketchRef) {
     ...removeEntities(open?.sketch.entities ?? [], new Set(shapes.map(({ id }) => id))),
   ];
 
+  const strays = open?.strays ?? [];
+  const taken = shapes.filter((shape) => shape.type !== "point" && shape.isTaken).map(({ id }) => id);
+  const released = strays.length > 0 ? strays : taken;
+
   /** A second press while the first is still on its way would do the same thing twice. */
   const change = async (edits: SketchEdit[], label: string): Promise<boolean> =>
     edits.length > 0 && session.get().pending === 0 && commit(target, edits, label);
@@ -50,6 +54,9 @@ export function useSketchCommands(target: SketchRef) {
     await change(edits, construction ? "Make construction geometry" : "Make profile geometry");
   };
 
+  /** All curves whose edges are gone, or else the selected ones, become ordinary ones where they are. */
+  const letGo = () => change(released.map((entity) => ({ type: "let_go", entity })), "Let go of edges");
+
   /** A refusal of what was drawn last can only be shown while the sketch is open. */
   const finish = async () => {
     const { task } = workspace.get();
@@ -74,9 +81,11 @@ export function useSketchCommands(target: SketchRef) {
     canConstrain: (tool: ConstraintTool) => !isLocked && !isWaiting && constraintsFor(tool, shapes).length > 0,
     canDimension: !isLocked && dimensionFor(shapes) !== undefined,
     canRemove: !isLocked && !isWaiting && removal.length > 0,
+    canLetGo: !isLocked && !isWaiting && released.length > 0,
     constrain,
     addDimension,
     remove,
+    letGo,
     toggleConstruction,
     finish,
     stepBack,

@@ -106,12 +106,11 @@ fn removing_a_point_removes_its_curves_and_their_constraints() {
 
 #[test]
 fn sketch_edits_see_the_ones_before_them() {
-    let new_point =
-        SketchEntity { id: entity_id(90), construction: false, geometry: SketchGeometry::Point { at: [1.0, 1.0] } };
+    let new_point = SketchEntity { id: entity_id(90), ..SketchEntity::new(SketchGeometry::Point { at: [1.0, 1.0] }) };
     let new_line = SketchEntity {
         id: entity_id(91),
         construction: true,
-        geometry: SketchGeometry::Line { start: entity_id(11), end: entity_id(90) },
+        ..SketchEntity::new(SketchGeometry::Line { start: entity_id(11), end: entity_id(90) })
     };
     let sketch = edit(vec![
         SketchEdit::AddEntity { entity: new_point },

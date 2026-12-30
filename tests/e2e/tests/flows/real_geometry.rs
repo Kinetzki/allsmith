@@ -4,9 +4,9 @@ use std::f64::consts::{FRAC_1_SQRT_2, PI};
 
 use allsmith_doc_model::{
     AssemblyId, BodyOperation, Command, Dimension, DimensionId, DimensionKind, DimensionTarget, DisplayUnits,
-    DrawingId, DrawingView, EntityId, FeatureKind, FrameRef, HoleDepth, Instance, InstanceId, Joint, JointFrame,
-    JointId, JointMotion, Member, ModelRef, PartId, PlaneRef, ShapeKind, ShapeRef, Sheet, Sketch, SketchEntity,
-    SketchGeometry, Transform, ViewDirection, ViewId, ViewKind,
+    DrawingId, DrawingView, FeatureKind, FrameRef, HoleDepth, Instance, InstanceId, Joint, JointFrame, JointId,
+    JointMotion, Member, ModelRef, PartId, PlaneRef, ShapeKind, ShapeRef, Sheet, Sketch, SketchEntity, SketchGeometry,
+    Transform, ViewDirection, ViewId, ViewKind,
 };
 use allsmith_kernel_proto::SketchPlane;
 use allsmith_session::{
@@ -95,8 +95,7 @@ fn a_hole_is_placed_from_the_middle_of_its_face() {
     let session = open(folder.path(), HostMode::App);
     let part = box_part("Base", [30.0, 20.0, 10.0]);
     user(&session, part.commands.clone()).unwrap();
-    let at =
-        SketchEntity { id: EntityId::new(), construction: false, geometry: SketchGeometry::Point { at: [-6.0, -1.0] } };
+    let at = SketchEntity::new(SketchGeometry::Point { at: [-6.0, -1.0] });
     let plane = PlaneRef::Face { face: cap(part.extrude, "end") };
     let sketch = Sketch { plane, entities: vec![at], constraints: vec![] };
     let (sketch, draw) = add(part.part, FeatureKind::Sketch { sketch });

@@ -1,20 +1,18 @@
-import type { EntityId, PartState, Sketch, SketchEntity } from "../../../shared/contract";
+import type { EntityId, PartState, Sketch, SketchEntity, SketchGeometry } from "../../../shared/contract";
 import { distance2, type Vec2 } from "../../../shared/geometry/vector";
 
-export type PointShape = { type: "point"; id: EntityId; at: Vec2; isFree: boolean; construction: boolean };
-export type LineShape = {
-  type: "line";
+interface CommonShape {
   id: EntityId;
-  start: EntityId;
-  end: EntityId;
-  from: Vec2;
-  to: Vec2;
   isFree: boolean;
+  /** It follows an edge of the body, or belongs to a curve that does. Nothing else moves it. */
+  isTaken: boolean;
   construction: boolean;
-};
-export type RoundShape = {
+}
+
+export type PointShape = CommonShape & { type: "point"; at: Vec2 };
+export type LineShape = CommonShape & { type: "line"; start: EntityId; end: EntityId; from: Vec2; to: Vec2 };
+export type RoundShape = CommonShape & {
   type: "arc" | "circle";
-  id: EntityId;
   center: EntityId;
   middle: Vec2;
   radius: number;
@@ -23,8 +21,6 @@ export type RoundShape = {
   sweep: number;
   /** The points an arc runs between. */
   ends: EntityId[];
-  isFree: boolean;
-  construction: boolean;
 };
 export type SketchShape = PointShape | LineShape | RoundShape;
 
@@ -38,12 +34,29 @@ const TURN = 2 * Math.PI;
 
 export const positiveAngle = (angle: number) => ((angle % TURN) + TURN) % TURN;
 
+/** The points that a curve is drawn with. */
+export function pointsOf(geometry: SketchGeometry): EntityId[] {
+  switch (geometry.type) {
+    case "point":
+      return [];
+    case "line":
+      return [geometry.start, geometry.end];
+    case "circle":
+      return [geometry.center];
+    case "arc":
+      return [geometry.center, geometry.start, geometry.end];
+  }
+}
+
 export function buildFigure(sketch: Sketch, state: PartState | undefined, feature: string): Figure {
   const solved = state?.sketch_points[feature] ?? {};
   const radii = state?.sketch_radii[feature] ?? {};
   const status = state?.features[feature];
   const free = new Set(status?.type === "ok" ? status.under_constrained : []);
   const drawn = new Map(sketch.entities.map((entity) => [entity.id, entity]));
+  const taken = new Set(
+    sketch.entities.flatMap(({ id, geometry, follows }) => (follows ? [id, ...pointsOf(geometry)] : [])),
+  );
 
   const position = (id: EntityId): Vec2 => {
     const geometry = drawn.get(id)?.geometry;
@@ -51,7 +64,7 @@ export function buildFigure(sketch: Sketch, state: PartState | undefined, featur
   };
 
   const build = ({ id, construction, geometry }: SketchEntity): SketchShape => {
-    const common = { id, construction };
+    const common = { id, construction, isTaken: taken.has(id) };
     switch (geometry.type) {
       case "point":
         return { type: "point", ...common, at: position(id), isFree: free.has(id) };

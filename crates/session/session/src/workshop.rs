@@ -204,6 +204,7 @@ fn rebuilds(
         | Command::AddInstance { .. }
         | Command::DeleteInstance { .. }
         | Command::PlaceInstance { .. }
+        | Command::ExchangePart { .. }
         | Command::AddJoint { .. }
         | Command::EditJoint { .. }
         | Command::DeleteJoint { .. }

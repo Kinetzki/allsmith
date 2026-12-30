@@ -8,7 +8,9 @@ use allsmith_sketch_tools::SketchTool;
 pub(crate) const ADD_SIMULATION_MODEL: &str = "Add simulation model";
 pub(crate) const ARRANGE: &str = "Suggest placement";
 pub(crate) const EDIT_CIRCUIT: &str = "Edit circuit";
+pub(crate) const EXCHANGE_PART: &str = "Exchange part";
 pub(crate) const MOVE_ON_BOARD: &str = "Move on board";
+pub(crate) const REPEAT_INSTANCE: &str = "Repeat instance";
 pub(crate) const TAKE_EDGES: &str = "Take edges";
 
 pub(crate) fn label(commands: &[Command]) -> String {
@@ -25,6 +27,11 @@ pub(crate) fn board_tool(tool: &BoardTool) -> &'static str {
         BoardTool::Spread { .. } => "Spread components",
         BoardTool::Grid { .. } => "Set in grid",
         BoardTool::Circle { .. } => "Set on circle",
+        BoardTool::Stitch { .. } => "Stitch with vias",
+        BoardTool::LineWithVias { .. } => "Line tracks with vias",
+        BoardTool::HeatVias { .. } => "Set vias under pad",
+        BoardTool::CleanUp { .. } => "Clean up tracks",
+        BoardTool::Widen { .. } => "Widen tracks",
     }
 }
 
@@ -65,6 +72,7 @@ fn describe(command: &Command) -> String {
         Command::AddInstance { .. } => "Add instance",
         Command::DeleteInstance { .. } => "Delete instance",
         Command::PlaceInstance { .. } => "Place instance",
+        Command::ExchangePart { .. } => EXCHANGE_PART,
         Command::AddJoint { .. } => "Add joint",
         Command::EditJoint { .. } => "Edit joint",
         Command::DeleteJoint { .. } => "Delete joint",

@@ -5,7 +5,7 @@ use super::{
     values::{Check, Within, coordinate, ensure, invalid, length, point, unique_ids},
 };
 use crate::{
-    ConstraintRule, EntityId, Sketch, SketchConstraint, SketchEntity, SketchGeometry,
+    ConstraintRule, EntityId, ShapeKind, Sketch, SketchConstraint, SketchEntity, SketchGeometry,
     limits::{MAX_SKETCH_CONSTRAINTS, MAX_SKETCH_ENTITIES},
     lookup,
 };
@@ -16,7 +16,7 @@ pub(crate) fn sketch(scope: Scope<'_>, sketch: &Sketch) -> Check {
     unique_ids("entities", &sketch.entities)?;
     unique_ids("constraints", &sketch.constraints)?;
     for (index, item) in sketch.entities.iter().enumerate() {
-        entity(sketch, item).within_item("entities", index)?;
+        entity(scope, sketch, item).within_item("entities", index)?;
     }
     for (index, item) in sketch.constraints.iter().enumerate() {
         constraint(sketch, item).within_item("constraints", index)?;
@@ -37,8 +37,12 @@ pub(crate) fn size(sketch: &Sketch) -> Check {
     at_most("constraints", sketch.constraints.len(), MAX_SKETCH_CONSTRAINTS, "constraints")
 }
 
-pub(crate) fn entity(sketch: &Sketch, entity: &SketchEntity) -> Check {
-    geometry(sketch, &entity.geometry).within("geometry")
+pub(crate) fn entity(scope: Scope<'_>, sketch: &Sketch, entity: &SketchEntity) -> Check {
+    geometry(sketch, &entity.geometry).within("geometry")?;
+    let Some(edge) = &entity.follows else { return Ok(()) };
+    let is_curve = !matches!(entity.geometry, SketchGeometry::Point { .. });
+    ensure(is_curve, "follows", "is only for lines, arcs and circles")?;
+    scope.shape("follows", edge, ShapeKind::Edge)
 }
 
 fn geometry(sketch: &Sketch, geometry: &SketchGeometry) -> Check {

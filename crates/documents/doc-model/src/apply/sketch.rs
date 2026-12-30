@@ -1,9 +1,12 @@
 //! Sketch edits. Each one is checked against the result of those before it.
 
-use std::{collections::BTreeSet, mem::discriminant};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    mem::discriminant,
+};
 
 use crate::{
-    DocError, EntityId, Feature, FeatureId, FeatureKind, PartId, Project, Sketch, SketchConstraint, SketchEdit,
+    DocError, EntityId, Feature, FeatureId, FeatureKind, PartId, Point2, Project, Sketch, SketchConstraint, SketchEdit,
     SketchGeometry,
     formulas::{self, Results},
     lookup::{find, find_mut, position, remove},
@@ -33,6 +36,35 @@ pub fn edited_sketch(
     Ok(step)
 }
 
+/// Puts the points and circles of a sketch where the solver found them, also those that follow edges. Says whether any
+/// of them has moved.
+pub fn settle(
+    project: &mut Project,
+    part: PartId,
+    sketch: FeatureId,
+    points: &BTreeMap<EntityId, Point2>,
+    radii: &BTreeMap<EntityId, f64>,
+) -> Result<bool, DocError> {
+    points.values().try_for_each(|at| values::point("at", at))?;
+    radii.values().try_for_each(|radius| values::length("radius", *radius))?;
+    let sketch = sketch_in(find_mut(&mut find_mut(&mut project.parts, part)?.features, sketch)?)?;
+    let mut has_moved = false;
+    for entity in &mut sketch.entities {
+        has_moved |= match &mut entity.geometry {
+            SketchGeometry::Point { at } => put(at, points.get(&entity.id)),
+            SketchGeometry::Circle { radius, .. } => put(radius, radii.get(&entity.id)),
+            SketchGeometry::Line { .. } | SketchGeometry::Arc { .. } => false,
+        };
+    }
+    Ok(has_moved)
+}
+
+fn put<T: Copy + PartialEq>(place: &mut T, found: Option<&T>) -> bool {
+    let Some(found) = found.filter(|found| *found != place) else { return false };
+    *place = *found;
+    true
+}
+
 fn sketch_in(step: &mut Feature) -> Result<&mut Sketch, DocError> {
     match &mut step.kind {
         FeatureKind::Sketch { sketch } => Ok(sketch),
@@ -50,13 +82,14 @@ fn apply_edit(scope: Scope<'_>, results: &Results<'_>, step: &mut Feature, edit:
         }
         SketchEdit::AddEntity { entity } => {
             values::unused_id("entity.id", &sketch.entities, entity.id)?;
-            check::entity(sketch, entity).within("entity")?;
+            check::entity(scope, sketch, entity).within("entity")?;
             sketch.entities.push(entity.clone());
             check::size(sketch)?;
         }
         SketchEdit::RemoveEntity { entity } => remove_entity(sketch, *entity)?,
         SketchEdit::MovePoint { point, to } => {
             values::point("to", to)?;
+            ensure_own(sketch, "point", *point)?;
             let SketchGeometry::Point { at } = &mut find_mut(&mut sketch.entities, *point)?.geometry else {
                 return Err(invalid("point", "must be a point"));
             };
@@ -64,23 +97,29 @@ fn apply_edit(scope: Scope<'_>, results: &Results<'_>, step: &mut Feature, edit:
         }
         SketchEdit::SetCircleRadius { circle, radius: new } => {
             values::length("radius", *new)?;
+            ensure_own(sketch, "circle", *circle)?;
             let SketchGeometry::Circle { radius, .. } = &mut find_mut(&mut sketch.entities, *circle)?.geometry else {
                 return Err(invalid("circle", "must be a circle"));
             };
             *radius = *new;
         }
         SketchEdit::Reshape { entity, geometry } => {
+            ensure_own(sketch, "entity", *entity)?;
             let mut changed = find(&sketch.entities, *entity)?.clone();
             let is_point = matches!(changed.geometry, SketchGeometry::Point { .. });
             values::ensure(!is_point, "entity", "must be a line, arc or circle")?;
             let is_same_type = discriminant(&changed.geometry) == discriminant(geometry);
             values::ensure(is_same_type, "geometry", "must have the same type as before")?;
             changed.geometry = geometry.clone();
-            check::entity(sketch, &changed)?;
+            check::entity(scope, sketch, &changed)?;
             *find_mut(&mut sketch.entities, *entity)? = changed;
         }
         SketchEdit::SetConstruction { entity, construction } => {
             find_mut(&mut sketch.entities, *entity)?.construction = *construction;
+        }
+        SketchEdit::LetGo { entity } => {
+            let edge = find_mut(&mut sketch.entities, *entity)?.follows.take();
+            values::ensure(edge.is_some(), "entity", "does not follow an edge")?;
         }
         SketchEdit::AddConstraint { constraint } => {
             values::unused_id("constraint.id", &sketch.constraints, constraint.id)?;
@@ -108,6 +147,12 @@ fn apply_edit(scope: Scope<'_>, results: &Results<'_>, step: &mut Feature, edit:
         }
     }
     Ok(())
+}
+
+/// The body decides where curves lie that follow its edges.
+fn ensure_own(sketch: &Sketch, field: &str, id: EntityId) -> Result<(), DocError> {
+    let reason = "follows an edge of the body, or belongs to a curve that does; let go of the edge first";
+    values::ensure(!sketch.given().contains(&id), field, reason)
 }
 
 /// `field` is what the edit calls the number of the constraint.

@@ -43,6 +43,14 @@ pub fn on_plane(frame: &Frame, at: [f64; 2]) -> DVec3 {
     DVec3::from_array(frame.origin) + x * at[0] + y * at[1]
 }
 
+/// The sketch coordinates of the place on a frame's plane that is nearest to the point.
+pub fn in_plane(frame: &Frame, point: Point3) -> [f64; 2] {
+    let x = DVec3::from_array(frame.x_direction);
+    let y = DVec3::from_array(frame.normal).cross(x);
+    let from_origin = DVec3::from_array(point) - DVec3::from_array(frame.origin);
+    [from_origin.dot(x), from_origin.dot(y)]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,6 +73,13 @@ mod tests {
         }
         let far = Transform { translation: [f64::INFINITY, 0.0, 0.0], ..Transform::IDENTITY };
         assert_eq!(rigid(&far), None);
+    }
+
+    #[test]
+    fn a_point_beside_the_plane_is_seen_from_straight_above() {
+        let frame = Frame { origin: [5.0, 1.0, 2.0], x_direction: [0.0, 1.0, 0.0], normal: [1.0, 0.0, 0.0] };
+        let above = on_plane(&frame, [3.0, -4.0]) + DVec3::X * 7.0;
+        assert_eq!(in_plane(&frame, above.to_array()), [3.0, -4.0]);
     }
 
     #[test]

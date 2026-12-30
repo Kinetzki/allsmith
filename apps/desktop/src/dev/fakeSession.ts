@@ -15,6 +15,7 @@ import type {
   ExportTarget,
   FeatureStatus,
   HistoryStep,
+  LeftOutEdge,
   Motion,
   Part,
   PartState,
@@ -24,10 +25,12 @@ import type {
   Project,
   ProjectInfo,
   SessionEvent,
+  ShapeRef,
   SketchEdit,
   Sketched,
   SketchTool,
   Snapshot,
+  TakenEdges,
   Warning,
 } from "../shared/contract";
 import { allItems } from "../shared/model/projectItems";
@@ -45,6 +48,7 @@ import { countProblems, isError, listProblems } from "./problems";
 import { refusal } from "./refusal";
 import { refuseReserved } from "./reserving";
 import { drawnWith, sketchIn, TOOL_LABELS } from "./sketchTools";
+import { takeOver } from "./takingEdges";
 
 interface Version {
   project: Project;
@@ -53,6 +57,9 @@ interface Version {
 
 /** So many errors are named when the files of a board are refused. */
 const MOST_NAMED = 20;
+
+const lacking = <T extends { id: string }>(items: T[], others: T[]): T[] =>
+  items.filter(({ id }) => !others.some((other) => other.id === id));
 
 /** Keeps documents and undo steps like the session does, and tells the window what happens to them. */
 export class FakeSession {
@@ -135,14 +142,23 @@ export class FakeSession {
       return [{ type: "part", id: part }];
     });
     const after = sketchIn(this.project, part, sketch);
-    const lacking = <T extends { id: string }>(items: T[], others: T[]) =>
-      items.filter(({ id }) => !others.some((other) => other.id === id));
     return {
       outcome,
       made: lacking(after.entities, before.entities),
       rules: lacking(after.constraints, before.constraints),
       dropped: lacking(before.constraints, after.constraints),
     };
+  }
+
+  /** The same for edges of the body that a sketch is to follow. Here it does so only once. */
+  takeEdges(actor: Actor, part: string, sketch: string, shapes: ShapeRef[], construction: boolean): TakenEdges {
+    const before = sketchIn(this.project, part, sketch);
+    let left_out: LeftOutEdge[] = [];
+    const outcome = this.changeWith(actor, "Take edges", (project) => {
+      left_out = takeOver(find(project.parts, part), sketch, shapes, construction);
+      return [{ type: "part", id: part }];
+    });
+    return { outcome, made: lacking(sketchIn(this.project, part, sketch).entities, before.entities), left_out };
   }
 
   private unchanged(): ChangeOutcome {

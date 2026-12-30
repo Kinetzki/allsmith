@@ -3,16 +3,18 @@
 use std::time::Instant;
 
 use allsmith_doc_model::{EntityId, Feature, FeatureId, FeatureKind, Part, Sketch};
-use allsmith_kernel_proto::{KernelError, StateId};
+use allsmith_kernel_proto::{KernelError, KernelRequest, KernelResponse, StateId};
+use allsmith_sketch_solver::{Edges, solve_on_edges};
 
 use crate::{
     Edit, RebuildError,
     blocking::{Inputs, inputs},
-    failure::{blocked, from_solver},
+    failure::{blocked, from_kernel, from_solver, from_strays, unexpected},
     fingerprint::{next_state, of_sketch},
+    follow::{follow, followed, orphans},
     geometry::show,
     sketches::prepared,
-    status::{BuiltPart, FailureCode, FeatureFailure, FeatureStatus},
+    status::{BuiltPart, FailureCode, FeatureFailure, FeatureStatus, SolvedFrom},
     worker::{Report, Step, StepError, Worker},
 };
 
@@ -38,7 +40,7 @@ pub(crate) fn solve_sketch(part: &Part, edit: Edit<'_>, built: &mut BuiltPart) -
     let id = edit.feature;
     let feature = part.features.iter().find(|feature| feature.id == id);
     if let Some(FeatureKind::Sketch { sketch }) = feature.map(|feature| &feature.kind) {
-        let under_constrained = solve(id, sketch, edit.placed, built)?;
+        let under_constrained = solve(id, sketch, edit.placed, &Edges::default(), built)?;
         built.statuses.insert(id, FeatureStatus::Ok { under_constrained, remark: None });
     }
     Ok(())
@@ -48,16 +50,23 @@ fn solve(
     id: FeatureId,
     sketch: &Sketch,
     placed: &[EntityId],
+    edges: &Edges,
     built: &mut BuiltPart,
 ) -> Result<Vec<EntityId>, FeatureFailure> {
-    let solved = allsmith_sketch_solver::solve(sketch, placed).map_err(|error| from_solver(id, &error))?;
+    let solved = solve_on_edges(sketch, placed, edges).map_err(|error| from_solver(id, &error))?;
     built.sketch_points.insert(id, solved.points);
     built.sketch_radii.insert(id, solved.circle_radii);
     Ok(solved.under_constrained)
 }
 
-/// Sends the features of `built` again. The solved sketch points are already known.
-pub(crate) fn restore(worker: &Worker<'_>, part: &Part, built: &BuiltPart) -> Result<(), KernelError> {
+/// Sends the features of `built` again, up to the last one whose state is needed. The solved sketch points are already
+/// known.
+pub(crate) fn restore(
+    worker: &Worker<'_>,
+    part: &Part,
+    built: &BuiltPart,
+    needed: &[StateId],
+) -> Result<(), KernelError> {
     let mut input = None;
     let mut steps = Vec::new();
     for feature in &part.features {
@@ -66,7 +75,8 @@ pub(crate) fn restore(worker: &Worker<'_>, part: &Part, built: &BuiltPart) -> Re
             input = Some(output);
         }
     }
-    worker.replay(&steps).map_err(|(_, error)| match error {
+    let last = steps.iter().rposition(|step| needed.contains(&step.output));
+    worker.replay(&steps[..last.map_or(0, |last| last + 1)]).map_err(|(_, error)| match error {
         StepError::Kernel(error) => error,
         StepError::Import(reason) => KernelError::ImportFailed { reason },
     })
@@ -91,7 +101,10 @@ impl Run<'_> {
             let started = Instant::now();
             let result = match inputs(features, index, &self.built.statuses) {
                 Inputs::Present => self.feature(feature),
-                Inputs::Deleted(failure) => Err(failure),
+                Inputs::Deleted(failure) => {
+                    self.name_orphans(feature, features);
+                    Err(failure)
+                }
                 Inputs::Off(because_of) => {
                     self.built.statuses.insert(feature.id, FeatureStatus::Off { because_of });
                     continue;
@@ -199,13 +212,16 @@ impl Run<'_> {
         (!may_have_changed).then(|| failure.clone())
     }
 
-    /// Solves the sketch, or takes the earlier result when the drawing is the same.
+    /// Solves the sketch, or takes the earlier result when the drawing is the same, and the body too if edges of it are
+    /// followed.
     fn sketch(&mut self, feature: &Feature) -> Result<Vec<EntityId>, FeatureFailure> {
         let FeatureKind::Sketch { sketch } = &feature.kind else { return Ok(Vec::new()) };
         let id = feature.id;
-        let drawn = of_sketch(sketch);
-        self.built.reuse.sketches.insert(id, drawn);
-        let known = self.previous.filter(|previous| previous.reuse.sketches.get(&id) == Some(&drawn));
+        let has_followers = sketch.followers().next().is_some();
+        let body = self.steps.last().map(|step| step.output).filter(|_| has_followers);
+        let from = SolvedFrom { drawn: of_sketch(sketch), body };
+        self.built.reuse.sketches.insert(id, from);
+        let known = self.previous.filter(|previous| previous.reuse.sketches.get(&id) == Some(&from));
         if let Some(known) = known
             && let (Some(points), Some(radii)) = (known.sketch_points.get(&id), known.sketch_radii.get(&id))
             && let Some(FeatureStatus::Ok { under_constrained, .. }) = known.statuses.get(&id)
@@ -214,8 +230,30 @@ impl Run<'_> {
             self.built.sketch_radii.insert(id, radii.clone());
             return Ok(under_constrained.clone());
         }
+        let edges = body.map(|state| self.edges(id, sketch, state)).transpose()?.unwrap_or_default();
         let placed = self.edits.iter().find(|edit| edit.feature == id).map_or(&[][..], |edit| edit.placed);
-        solve(id, sketch, placed, &mut self.built)
+        solve(id, sketch, placed, &edges, &mut self.built)
+    }
+
+    /// Where the edges are that the sketch follows.
+    fn edges(&mut self, id: FeatureId, sketch: &Sketch, state: StateId) -> Result<Edges, FeatureFailure> {
+        let request = KernelRequest::Outline { state, plane: sketch.plane.clone(), shapes: followed(sketch) };
+        let outlined = match self.worker.ask(&request, &self.steps, id)? {
+            KernelResponse::Outline(rings) => rings.into_iter().flatten(),
+            other => return Err(from_kernel(id, &unexpected(&other, state))),
+        };
+        follow(sketch, outlined).map_err(|strays| {
+            self.built.strays.insert(id, strays.iter().map(|stray| stray.curve).collect());
+            from_strays(id, &strays)
+        })
+    }
+
+    fn name_orphans(&mut self, feature: &Feature, features: &[Feature]) {
+        let FeatureKind::Sketch { sketch } = &feature.kind else { return };
+        let orphans = orphans(sketch, |creator| features.iter().any(|step| step.id == *creator));
+        if !orphans.is_empty() {
+            self.built.strays.insert(feature.id, orphans);
+        }
     }
 
     /// Refuses the change if the feature has to build for it, or else flags the feature.

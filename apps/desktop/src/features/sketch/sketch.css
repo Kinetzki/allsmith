@@ -64,6 +64,10 @@ circle.sk-construction {
   stroke-dasharray: none;
 }
 
+.sk-taken {
+  stroke: var(--sketch-taken);
+}
+
 .sk-hovered {
   stroke-width: 3;
 }

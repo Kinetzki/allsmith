@@ -81,16 +81,25 @@ pub struct BuiltPart {
     pub sketch_radii: BTreeMap<FeatureId, BTreeMap<EntityId, f64>>,
     /// Where each sketch that built lies.
     pub sketch_planes: BTreeMap<FeatureId, SketchPlane>,
+    /// Curves that can no longer follow the edges they were taken from.
+    pub strays: BTreeMap<FeatureId, Vec<EntityId>>,
     /// The details behind every `Failed` status.
     pub failures: BTreeMap<FeatureId, FeatureFailure>,
     pub reuse: ReuseKeys,
 }
 
+/// What a sketch was solved from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SolvedFrom {
+    pub drawn: Fingerprint,
+    /// The body whose edges the sketch follows, if it follows any.
+    pub body: Option<StateId>,
+}
+
 /// What the results were made from, so that the next rebuild can tell which of them still hold.
 #[derive(Debug, Clone, Default)]
 pub struct ReuseKeys {
-    /// Each solved sketch as it was drawn.
-    pub(crate) sketches: BTreeMap<FeatureId, Fingerprint>,
+    pub(crate) sketches: BTreeMap<FeatureId, SolvedFrom>,
     /// The state that each failed feature would have had.
     pub(crate) attempts: BTreeMap<FeatureId, StateId>,
     /// The state that bodies and topology show, even when it holds none.

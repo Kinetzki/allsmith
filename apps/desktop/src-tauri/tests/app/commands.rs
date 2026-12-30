@@ -1,9 +1,9 @@
 use allsmith_desktop_lib::exchange::export_as_user;
 use allsmith_doc_model::{
-    Command, DisplayUnits, DrawingId, DrawingView, FeatureKind, ModelRef, Sheet, SketchGeometry, ViewDirection, ViewId,
-    ViewKind,
+    AssemblyId, Command, DisplayUnits, DrawingId, DrawingView, FeatureKind, InstanceId, JointId, ModelRef, Sheet,
+    SketchGeometry, ViewDirection, ViewId, ViewKind,
 };
-use allsmith_session::{ErrorCode, ExportFormat, ExportTarget};
+use allsmith_session::{ErrorCode, ExportFormat, ExportTarget, testing::samples::box_part};
 use serde_json::{Value, json};
 
 use crate::support::{Rig, Window, on_disk};
@@ -167,6 +167,81 @@ fn t_seam_25_a_sketch_tool_previews_without_a_trace_and_is_one_undo_step() {
     let with_point =
         json!({ "points": [{ "type": "add_entity", "entity": center }], "part": part, "sketch": sketch, "tool": slot });
     assert_eq!(rig.window.call("tool_use_in_sketch", with_point)["made"][0], center);
+    rig.window.call("change_undo", json!({}));
+    rig.window.call("change_undo", json!({}));
+    assert_eq!(rig.snapshot()["project"], before["project"]);
+}
+
+#[test]
+fn t_seam_25_edges_taken_into_a_sketch_are_one_undo_step() {
+    let rig = Rig::new();
+    let part = rig.sample.part;
+    let sketch = allsmith_doc_model::FeatureId::new();
+    let top = json!({ "kind": "face", "name": format!("{}/cap/end", rig.sample.extrude), "neighbors": [] });
+    let drawn = json!({ "plane": { "type": "face", "face": &top }, "entities": [], "constraints": [] });
+    let step = json!({ "id": sketch, "name": "Lid", "kind": { "type": "sketch", "sketch": drawn } });
+    let add = json!([{ "type": "add_feature", "part": part, "feature": step, "after": null }]);
+    rig.window.call("change_apply", json!({ "commands": add, "label": null }));
+    let before = rig.snapshot();
+
+    let args = |face: &Value| json!({ "part": part, "sketch": sketch, "shapes": [face], "construction": true });
+    let mut lost = top.clone();
+    lost["name"] = json!(format!("{}/cap/middle", rig.sample.extrude));
+    let refusal = rig.window.refusal("tool_take_edges", args(&lost));
+    assert_eq!((&refusal["code"], &refusal["details"]), (&json!("REF_LOST"), &json!({ "reference": lost })));
+    assert_eq!(rig.snapshot(), before);
+
+    let taken = rig.window.call("tool_take_edges", args(&top));
+    let followed = taken["made"].as_array().unwrap().iter().filter(|entity| entity["follows"]["kind"] == "edge");
+    assert_eq!(followed.filter(|entity| entity["construction"] == true).count(), 4, "{taken}");
+    assert_eq!(taken["left_out"], json!([]));
+    let after = rig.snapshot();
+    assert_eq!(after["undo"], json!({ "label": "Take edges", "actor": "user" }));
+    assert_eq!(after["parts"][part.to_string()]["strays"], json!({}));
+    rig.window.call("change_undo", json!({}));
+    assert_eq!(rig.snapshot()["project"], before["project"]);
+}
+
+#[test]
+fn t_seam_26_a_part_is_exchanged_and_repeated_in_one_step_each() {
+    let rig = Rig::new();
+    let twin = box_part("Twin", [30.0, 20.0, 10.0]);
+    rig.window.call("change_apply", json!({ "commands": twin.commands, "label": null }));
+    let assembly = AssemblyId::new();
+    let [on, above, beside] = [InstanceId::new(), InstanceId::new(), InstanceId::new()];
+    let put = |id: InstanceId, x: f64| {
+        let placement = json!({ "translation": [x, 0, 0], "rotation": [0, 0, 0, 1] });
+        let instance = json!({ "id": id, "part": rig.sample.part, "grounded": true, "placement": placement });
+        json!({ "type": "add_instance", "assembly": assembly, "instance": instance })
+    };
+    let face = |instance: InstanceId, end: &str| {
+        let shape = json!({ "kind": "face", "name": format!("{}/cap/{end}", rig.sample.extrude), "neighbors": [] });
+        json!({ "instance": instance, "at": { "type": "shape", "shape": shape } })
+    };
+    let seat = json!({ "id": JointId::new(), "parent": face(on, "end"), "child": face(above, "start"), "flip": true, "motion": { "type": "rigid" } });
+    let commands = json!([
+        { "type": "add_assembly", "id": assembly, "name": "Tower" },
+        put(on, 0.0), put(above, 100.0), put(beside, 200.0),
+        { "type": "add_joint", "assembly": assembly, "joint": seat },
+    ]);
+    rig.window.call("change_apply", json!({ "commands": commands, "label": null }));
+    let before = rig.snapshot();
+
+    let into = |part: Value| json!({ "assembly": assembly, "instances": [above], "part": part });
+    let refusal = rig.window.refusal("tool_exchange_part", into(json!(rig.sample.part)));
+    assert_eq!((&refusal["code"], rig.snapshot() == before), (&json!("INVALID_ARGS"), true), "{refusal}");
+    let exchanged = rig.window.call("tool_exchange_part", into(json!(twin.part)));
+    assert_eq!((&exchanged["kept"], &exchanged["lost"]), (&json!([seat["id"]]), &json!([])));
+    assert_eq!(rig.snapshot()["undo"], json!({ "label": "Exchange part", "actor": "user" }));
+
+    let wish = json!({ "instance": above, "on_every_copy": true });
+    let repeated = rig.window.call("tool_repeat_instance", json!({ "assembly": assembly, "repetition": wish }));
+    let made = repeated["made"].as_array().unwrap();
+    assert_eq!((made.len(), &repeated["taken"]), (1, &json!([])));
+    let after = rig.snapshot();
+    assert_eq!(after["undo"], json!({ "label": "Repeat instance", "actor": "user" }));
+    let place = &after["assemblies"][assembly.to_string()]["placements"][made[0].as_str().unwrap()]["translation"];
+    assert_eq!(place, &json!([200.0, 0.0, 10.0]), "on the other one, as high as the first");
     rig.window.call("change_undo", json!({}));
     rig.window.call("change_undo", json!({}));
     assert_eq!(rig.snapshot()["project"], before["project"]);

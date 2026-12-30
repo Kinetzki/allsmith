@@ -37,6 +37,7 @@ export const ICON_PATHS = {
   polygon: "M4.9 2.6h6.2L14.2 8l-3.1 5.4H4.9L1.8 8z",
   offset: "M2.5 13.5v-11h11M6.5 13.5v-7h7",
   trim: "M1.5 8H8M8 2v12M10 8h1.6M13.2 8h1.3",
+  take_edges: "M3 2.5h10M8 4.7v5.6M5.6 7.9 8 10.3l2.4-2.4M3 13.5h10",
   construction: "M2 14 4.5 11.5M6.2 9.8l3.6-3.6M11.5 4.5 14 2",
   coincident: "M8 5.5a2.5 2.5 0 1 0 .01 0M2 14l4-4M10 6l4-4",
   point_on: "M2 13c3-8 9-8 12-10M7 5.8a1.7 1.7 0 1 0 .01 0",

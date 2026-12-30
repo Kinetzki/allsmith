@@ -14,4 +14,8 @@ sketch_points: { [key in FeatureId]: { [key in EntityId]: [number, number] } }, 
  * Where each sketch that built lies. A sketch on a face stays where the face was at that
  * step, whatever later steps do to it.
  */
-sketch_planes: { [key in FeatureId]: SketchPlane }, };
+sketch_planes: { [key in FeatureId]: SketchPlane }, 
+/**
+ * Curves that can no longer follow the edges they were taken from.
+ */
+strays: { [key in FeatureId]: Array<EntityId> }, };

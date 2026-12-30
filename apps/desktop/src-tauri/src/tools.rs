@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use allsmith_doc_model::{BoardId, FeatureId, PartId, SketchEdit};
+use allsmith_doc_model::{AssemblyId, BoardId, FeatureId, InstanceId, PartId, ShapeRef, SketchEdit};
 use allsmith_session::{
-    Actor, BoardTool, BoardToolRequest, BoardWork, SessionError, SketchPreview, SketchTool, SketchToolRequest, Sketched,
+    Actor, BoardTool, BoardToolRequest, BoardWork, ExchangeRequest, Exchanged, RepeatRequest, Repeated, Repetition,
+    SessionError, SketchPreview, SketchTool, SketchToolRequest, Sketched, TakeEdgesRequest, TakenEdges,
 };
 use tauri::State;
 
@@ -33,6 +34,44 @@ pub async fn tool_use_in_sketch(
     let session = desktop.projects.session()?;
     let request = SketchToolRequest { actor: Actor::User, base_revision: None, part, sketch, points, tool };
     background::run(move || session.use_sketch_tool(request)).await
+}
+
+/// Lets a sketch follow edges of the body, or all edges of a face.
+#[tauri::command]
+pub async fn tool_take_edges(
+    desktop: State<'_, Arc<Desktop>>,
+    part: PartId,
+    sketch: FeatureId,
+    shapes: Vec<ShapeRef>,
+    construction: bool,
+) -> Result<TakenEdges, SessionError> {
+    let session = desktop.projects.session()?;
+    let request = TakeEdgesRequest { actor: Actor::User, base_revision: None, part, sketch, shapes, construction };
+    background::run(move || session.take_edges(request)).await
+}
+
+/// Puts another part in the place of these instances.
+#[tauri::command]
+pub async fn tool_exchange_part(
+    desktop: State<'_, Arc<Desktop>>,
+    assembly: AssemblyId,
+    instances: Vec<InstanceId>,
+    part: PartId,
+) -> Result<Exchanged, SessionError> {
+    let session = desktop.projects.session()?;
+    let request = ExchangeRequest { actor: Actor::User, base_revision: None, assembly, instances, part };
+    background::run(move || session.exchange_part(request)).await
+}
+
+#[tauri::command]
+pub async fn tool_repeat_instance(
+    desktop: State<'_, Arc<Desktop>>,
+    assembly: AssemblyId,
+    repetition: Repetition,
+) -> Result<Repeated, SessionError> {
+    let session = desktop.projects.session()?;
+    let request = RepeatRequest { actor: Actor::User, base_revision: None, assembly, repetition };
+    background::run(move || session.repeat_instance(request)).await
 }
 
 /// What the tool would do. Changes nothing.

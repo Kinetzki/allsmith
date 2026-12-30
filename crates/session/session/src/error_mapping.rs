@@ -44,7 +44,7 @@ impl From<allsmith_board_tools::ToolError> for SessionError {
     fn from(error: allsmith_board_tools::ToolError) -> Self {
         use allsmith_board_tools::ToolError;
         let (code, details) = match &error {
-            ToolError::NotThere { name } => (ErrorCode::NotFound, json!({ "what": "component", "id": name })),
+            ToolError::NotThere { what, name } => (ErrorCode::NotFound, json!({ "what": what, "id": name })),
             ToolError::Several { .. } | ToolError::TooFew { .. } => {
                 (ErrorCode::InvalidArgs, json!({ "field": "components" }))
             }
@@ -60,7 +60,9 @@ impl From<ToolError> for SessionError {
             ToolError::Invalid { field, .. } => json!({ "field": field }),
             ToolError::TooLarge { at_most } => json!({ "at_most": at_most }),
             ToolError::Crosses { at } => json!({ "at": at }),
-            ToolError::NotACorner | ToolError::NothingToTrim | ToolError::NotOneChain => Value::Null,
+            ToolError::NotACorner | ToolError::NothingToTrim | ToolError::FollowsEdge | ToolError::NotOneChain => {
+                Value::Null
+            }
         };
         Self::new(ErrorCode::InvalidArgs, error.to_string()).with_details(details)
     }
@@ -201,7 +203,13 @@ impl From<KernelError> for SessionError {
             KernelError::Timeout => ErrorCode::KernelTimeout,
             KernelError::Unavailable { .. } => ErrorCode::KernelUnavailable,
         };
-        Self::new(code, error.to_string())
+        let details = match &error {
+            KernelError::RefLost { reference } | KernelError::RefAmbiguous { reference } => {
+                json!({ "reference": reference })
+            }
+            _ => Value::Null,
+        };
+        Self::new(code, error.to_string()).with_details(details)
     }
 }
 

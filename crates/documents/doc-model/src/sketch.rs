@@ -1,8 +1,10 @@
+use std::collections::BTreeSet;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{ConstraintId, EntityId, Formulas, PlaneRef, Point2};
+use crate::{ConstraintId, EntityId, Formulas, PlaneRef, Point2, ShapeRef};
 
 /// Closed loops of non-construction curves form the profile. Loops inside a loop are holes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
@@ -16,6 +18,18 @@ pub struct Sketch {
     pub constraints: Vec<SketchConstraint>,
 }
 
+impl Sketch {
+    /// The curves that follow edges of the body, each with its edge.
+    pub fn followers(&self) -> impl Iterator<Item = (&SketchEntity, &ShapeRef)> {
+        self.entities.iter().filter_map(|entity| Some((entity, entity.follows.as_ref()?)))
+    }
+
+    /// The curves that follow edges, and the points that they need. All of them lie where the body wants them.
+    pub fn given(&self) -> BTreeSet<EntityId> {
+        self.followers().flat_map(|(curve, _)| curve.geometry.points().into_iter().chain([curve.id])).collect()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export)]
@@ -25,6 +39,16 @@ pub struct SketchEntity {
     #[serde(default)]
     pub construction: bool,
     pub geometry: SketchGeometry,
+    /// The edge of the body that a line, arc or circle follows. It is put where the edge is, whatever `geometry` says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub follows: Option<ShapeRef>,
+}
+
+impl SketchEntity {
+    pub fn new(geometry: SketchGeometry) -> Self {
+        Self { id: EntityId::new(), construction: false, geometry, follows: None }
+    }
 }
 
 /// Curves refer to point entities, so shared corners move together.
@@ -218,6 +242,10 @@ pub enum SketchEdit {
     SetConstruction {
         entity: EntityId,
         construction: bool,
+    },
+    /// Lets go of the edge that a curve follows. The curve stays where it is, and can be changed from then on.
+    LetGo {
+        entity: EntityId,
     },
     AddConstraint {
         constraint: SketchConstraint,

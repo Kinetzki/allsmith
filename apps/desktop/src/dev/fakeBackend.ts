@@ -25,6 +25,7 @@ import type {
   SceneRequest,
   Settings,
   SessionError,
+  ShapeRef,
   ShownModel,
   SketchEdit,
   SketchTool,
@@ -305,6 +306,13 @@ export class FakeBackend extends FakeSession {
         this.refuseBeforeRecovery();
         const { part, sketch, points, tool } = args as { part: string; sketch: string; points: SketchEdit[]; tool: SketchTool };
         return this.drawWith("user", part, sketch, points, tool);
+      }
+      case "tool_take_edges": {
+        this.refuseBeforeRecovery();
+        const { part, sketch, shapes, construction } = args as {
+          part: string; sketch: string; shapes: ShapeRef[]; construction: boolean;
+        };
+        return this.takeEdges("user", part, sketch, shapes, construction);
       }
       case "tool_use_on_board":
         this.refuseBeforeRecovery();

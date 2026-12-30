@@ -12,6 +12,8 @@ pub enum ToolError {
     TooLarge { at_most: f64 },
     #[error("only a line, an arc or a circle can be trimmed")]
     NothingToTrim,
+    #[error("a curve that follows an edge of the body cannot be changed; let go of the edge first")]
+    FollowsEdge,
     #[error("choose one closed outline, or one open chain of lines and arcs without a branch")]
     NotOneChain,
     #[error("the result would cross itself at ({:.3}, {:.3})", at[0], at[1])]

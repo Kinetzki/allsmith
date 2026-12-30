@@ -5,16 +5,17 @@ use std::sync::Arc;
 use allsmith_electronics_model::{Board, testing::Sample};
 
 use crate::{
-    BodyOperation, Command, EntityId, ExtrudeDirection, Feature, FeatureId, FeatureKind, PartId, PlaneRef, Point2,
-    Sketch, SketchEntity, SketchGeometry,
+    BodyOperation, Command, ExtrudeDirection, Feature, FeatureId, FeatureKind, PartId, PlaneRef, Point2, Sketch,
+    SketchEntity, SketchGeometry,
 };
 
 /// A fully drawn but unconstrained rectangle with one corner at the plane's origin.
 pub fn rectangle(plane: PlaneRef, width: f64, height: f64) -> Sketch {
-    let entity = |geometry| SketchEntity { id: EntityId::new(), construction: false, geometry };
     let corners: [Point2; 4] = [[0.0, 0.0], [width, 0.0], [width, height], [0.0, height]];
-    let points = corners.map(|at| entity(SketchGeometry::Point { at }));
-    let line = |from: usize| entity(SketchGeometry::Line { start: points[from].id, end: points[(from + 1) % 4].id });
+    let points = corners.map(|at| SketchEntity::new(SketchGeometry::Point { at }));
+    let line = |from: usize| {
+        SketchEntity::new(SketchGeometry::Line { start: points[from].id, end: points[(from + 1) % 4].id })
+    };
     let lines = [0, 1, 2, 3].map(line);
     Sketch { plane, entities: points.into_iter().chain(lines).collect(), constraints: Vec::new() }
 }

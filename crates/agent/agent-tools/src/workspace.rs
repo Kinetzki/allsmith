@@ -2,11 +2,14 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId, FeatureId, PartId};
+use allsmith_doc_model::{
+    AssemblyId, BoardId, CircuitId, Command, ComponentId, FeatureId, InstanceId, PartId, ShapeRef,
+};
 use allsmith_electronics_state::BoardState;
 use allsmith_session::{
     Actor, ArrangeRequest, Arranged, BoardTool, BoardToolRequest, BoardWork, ChangeOutcome, ChangeRequest, CircuitStep,
-    DraftRequest, ProjectView, Session, SessionError, SketchTool, SketchToolRequest, Sketched, Transaction,
+    DraftRequest, ExchangeRequest, Exchanged, ProjectView, RepeatRequest, Repeated, Repetition, Session, SessionError,
+    SketchTool, SketchToolRequest, Sketched, TakeEdgesRequest, TakenEdges, Transaction,
 };
 
 pub trait Workspace {
@@ -38,6 +41,28 @@ pub trait Workspace {
         sketch: FeatureId,
         tool: SketchTool,
     ) -> Result<Sketched, SessionError>;
+    /// Edges, or faces for all of their edges.
+    fn take_edges(
+        &mut self,
+        base_revision: u64,
+        part: PartId,
+        sketch: FeatureId,
+        shapes: &[ShapeRef],
+        construction: bool,
+    ) -> Result<TakenEdges, SessionError>;
+    fn exchange_part(
+        &mut self,
+        base_revision: u64,
+        assembly: AssemblyId,
+        instances: Vec<InstanceId>,
+        part: PartId,
+    ) -> Result<Exchanged, SessionError>;
+    fn repeat_instance(
+        &mut self,
+        base_revision: u64,
+        assembly: AssemblyId,
+        repetition: Repetition,
+    ) -> Result<Repeated, SessionError>;
     fn apply(&mut self, base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError>;
 }
 
@@ -103,6 +128,39 @@ impl Workspace for Live<'_> {
         })
     }
 
+    fn take_edges(
+        &mut self,
+        base_revision: u64,
+        part: PartId,
+        sketch: FeatureId,
+        shapes: &[ShapeRef],
+        construction: bool,
+    ) -> Result<TakenEdges, SessionError> {
+        let (base_revision, shapes) = (Some(base_revision), shapes.to_vec());
+        self.0.take_edges(TakeEdgesRequest { actor: Actor::Agent, base_revision, part, sketch, shapes, construction })
+    }
+
+    fn exchange_part(
+        &mut self,
+        base_revision: u64,
+        assembly: AssemblyId,
+        instances: Vec<InstanceId>,
+        part: PartId,
+    ) -> Result<Exchanged, SessionError> {
+        let base_revision = Some(base_revision);
+        self.0.exchange_part(ExchangeRequest { actor: Actor::Agent, base_revision, assembly, instances, part })
+    }
+
+    fn repeat_instance(
+        &mut self,
+        base_revision: u64,
+        assembly: AssemblyId,
+        repetition: Repetition,
+    ) -> Result<Repeated, SessionError> {
+        let base_revision = Some(base_revision);
+        self.0.repeat_instance(RepeatRequest { actor: Actor::Agent, base_revision, assembly, repetition })
+    }
+
     fn apply(&mut self, base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {
         self.0.apply(ChangeRequest { actor: Actor::Agent, base_revision: Some(base_revision), commands, label: None })
     }
@@ -149,6 +207,36 @@ impl Workspace for Transaction<'_> {
         tool: SketchTool,
     ) -> Result<Sketched, SessionError> {
         Transaction::use_sketch_tool(self, part, sketch, &tool)
+    }
+
+    fn take_edges(
+        &mut self,
+        _base_revision: u64,
+        part: PartId,
+        sketch: FeatureId,
+        shapes: &[ShapeRef],
+        construction: bool,
+    ) -> Result<TakenEdges, SessionError> {
+        Transaction::take_edges(self, part, sketch, shapes, construction)
+    }
+
+    fn exchange_part(
+        &mut self,
+        _base_revision: u64,
+        assembly: AssemblyId,
+        instances: Vec<InstanceId>,
+        part: PartId,
+    ) -> Result<Exchanged, SessionError> {
+        Transaction::exchange_part(self, assembly, &instances, part)
+    }
+
+    fn repeat_instance(
+        &mut self,
+        _base_revision: u64,
+        assembly: AssemblyId,
+        repetition: Repetition,
+    ) -> Result<Repeated, SessionError> {
+        Transaction::repeat_instance(self, assembly, &repetition)
     }
 
     fn apply(&mut self, _base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {

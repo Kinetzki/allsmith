@@ -24,7 +24,7 @@ impl Drawing {
 
     fn entity(&mut self, geometry: SketchGeometry) -> EntityId {
         let id = EntityId(self.id());
-        self.sketch.entities.push(SketchEntity { id, construction: false, geometry });
+        self.sketch.entities.push(SketchEntity { id, ..SketchEntity::new(geometry) });
         id
     }
 
@@ -90,7 +90,7 @@ impl Drawing {
 
     pub fn conflict(&self) -> Vec<ConstraintId> {
         match solve(&self.sketch, &[]) {
-            Err(SketchError::Conflict { constraints }) => constraints,
+            Err(SketchError::Conflict { constraints, .. }) => constraints,
             other => panic!("expected a conflict, got {other:?}"),
         }
     }

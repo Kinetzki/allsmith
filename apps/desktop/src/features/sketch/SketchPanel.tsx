@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import type { DisplayUnits, FeatureStatus, PlaneRef } from "../../shared/contract";
+import type { DisplayUnits, PlaneRef } from "../../shared/contract";
 import { isCompletePlane, PlaneField } from "../../shared/fields/PlaneField";
 import { useLostShapes } from "../../shared/fields/useLostShapes";
 import { withFormulas } from "../../shared/formula/following";
@@ -11,7 +11,16 @@ import { useProject, useSession } from "../../shared/state/session";
 import { formatAngle } from "../../shared/units/angle";
 import { formatLengthWithUnit } from "../../shared/units/length";
 import { Button, DeleteButton, ErrorNote, Section } from "../../shared/ui";
-import { commit, editor, openInput, resetEditor, type SketchRef, toggleSelected, useEditor } from "./editor";
+import {
+  commit,
+  editor,
+  openInput,
+  resetEditor,
+  type SketchRef,
+  togglePlaneForm,
+  toggleSelected,
+  useEditor,
+} from "./editor";
 import { followed, RULE_LABELS, ruleValue } from "./model/constraints";
 import { TOOL_HINTS } from "./model/drafting";
 import { WISH_HINTS } from "./model/wishes";
@@ -28,24 +37,31 @@ interface SketchPanelProps {
 export const SketchPanel = (props: SketchPanelProps) => <Panel key={props.target.feature} {...props} />;
 
 function Panel({ target, plane }: SketchPanelProps) {
-  const { open, isLocked, canRemove, remove } = useSketchCommands(target);
+  const { open, isLocked, canRemove, remove, canLetGo, letGo } = useSketchCommands(target);
   const units = useProject()?.units ?? "millimeters";
   const failure = useEditor((state) => state.failure);
   const isMoving = useEditor((state) => state.isMoving);
   useEffect(() => resetEditor, []);
   if (!open) return null;
+  const isFollowing = open.sketch.entities.some(({ follows }) => follows !== undefined);
   return (
     <>
       <Section title={open.name}>
         <div className="sk-status">
           <Freedom open={open} />
+          {isFollowing && plane && <p>Purple geometry follows edges of the body.</p>}
           <Hint />
           {failure && <ErrorNote>{fieldReason(failure)}</ErrorNote>}
-          {!plane && <p>{missingPlaneHint(open.status)}</p>}
+          {!plane && <p>{missingPlaneHint(open)}</p>}
           <div className="sk-actions">
-            <Button disabled={isLocked} onClick={() => editor.set({ isMoving: !isMoving })}>
+            <Button disabled={isLocked} onClick={togglePlaneForm}>
               Change plane
             </Button>
+            {isFollowing && (
+              <Button disabled={!canLetGo} onClick={() => void letGo()}>
+                {open.strays.length > 0 ? "Let go of lost edges" : "Let go of edges"}
+              </Button>
+            )}
             <Button icon="delete" disabled={!canRemove} onClick={() => void remove()}>
               Delete selected
             </Button>
@@ -74,8 +90,9 @@ function Freedom({ open: { status, sketch } }: { open: OpenSketch }) {
 }
 
 /** A sketch that could not be built has no place in the model to draw on. */
-function missingPlaneHint(status: FeatureStatus | undefined): string {
+function missingPlaneHint({ status, strays }: OpenSketch): string {
   if (status?.type === "off") return "The sketch can be drawn on again once the step is switched on.";
+  if (strays.length > 0) return "Let go of the lost edges to draw on it again. Their lines stay where they were.";
   const isFaceLost = status?.type === "failed" && (status.code === "REF_LOST" || status.code === "REF_AMBIGUOUS");
   return isFaceLost
     ? "The face this sketch lies on cannot be found. Choose another plane to draw on it again."
@@ -86,6 +103,7 @@ function Hint() {
   const tool = useEditor((state) => state.tool);
   const clicks = useEditor((state) => state.draft.anchors.length);
   if (tool === "select") return <p>Select geometry to constrain it, or drag it. Double-click a dimension to edit it.</p>;
+  if (tool === "take_edges") return <p>Click an edge of the body, or a face for all its edges.</p>;
   return <p>{{ ...TOOL_HINTS, ...WISH_HINTS }[tool][clicks]}</p>;
 }
 
@@ -151,7 +169,7 @@ interface PlaneChangeProps {
 function PlaneChange({ open, units, onDone }: PlaneChangeProps) {
   const [chosen, setChosen] = useState<{ plane: PlaneRef | undefined }>();
   const isWaiting = useSession((state) => state.pending > 0);
-  const isLost = useLostShapes(open.part, open.status);
+  const isLost = useLostShapes(open.part, open.strays.length > 0 ? undefined : open.status);
   const { plane: draft, formulas, slot } = usePlaneFormula(chosen ? chosen.plane : open.sketch.plane, open.formulas);
   return (
     <form

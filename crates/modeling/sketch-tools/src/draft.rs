@@ -32,7 +32,7 @@ impl Draft {
 
     pub fn add(&mut self, geometry: SketchGeometry) -> EntityId {
         let id = EntityId::new();
-        self.sketch.entities.push(SketchEntity { id, construction: false, geometry });
+        self.sketch.entities.push(SketchEntity { id, ..SketchEntity::new(geometry) });
         id
     }
 
@@ -63,6 +63,11 @@ impl Draft {
 
     pub fn entity(&self, id: EntityId) -> Option<&SketchEntity> {
         self.sketch.entities.iter().find(|entity| entity.id == id)
+    }
+
+    /// Whether the body decides where the curve lies.
+    pub fn follows_edge(&self, curve: EntityId) -> bool {
+        self.entity(curve).is_some_and(|curve| curve.follows.is_some())
     }
 
     fn entity_mut(&mut self, id: EntityId) -> Option<&mut SketchEntity> {

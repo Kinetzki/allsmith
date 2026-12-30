@@ -36,7 +36,7 @@ pub use feature::*;
 pub use formulas::Formulas;
 pub use geometry::*;
 pub use look::*;
-pub use naming::name_from;
+pub use naming::{name_from, next_name, without_number};
 pub use number::*;
 pub use part::*;
 pub use project::*;

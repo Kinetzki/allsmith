@@ -5,7 +5,10 @@ use allsmith_kernel_proto::{KernelError, KernelResponse, StateId};
 use allsmith_sketch_solver::SketchError;
 use serde_json::{Value, json};
 
-use crate::status::{FailureCode, FeatureFailure};
+use crate::{
+    follow::Stray,
+    status::{FailureCode, FeatureFailure},
+};
 
 pub(crate) fn failed(feature: FeatureId, code: FailureCode, message: impl Into<String>) -> FeatureFailure {
     FeatureFailure { feature, code, message: message.into(), details: Value::Null }
@@ -27,12 +30,26 @@ pub(crate) fn from_kernel(feature: FeatureId, error: &KernelError) -> FeatureFai
 
 pub(crate) fn from_solver(feature: FeatureId, error: &SketchError) -> FeatureFailure {
     match error {
-        SketchError::Conflict { constraints } => FeatureFailure {
+        SketchError::Conflict { constraints, .. } => FeatureFailure {
             details: json!({ "constraints": constraints }),
             ..failed(feature, FailureCode::SketchConflict, error.to_string())
         },
         SketchError::Unsolvable { .. } => failed(feature, FailureCode::BuildFailed, error.to_string()),
     }
+}
+
+/// Names all of the edges, so that all of them can be let go at once.
+pub(crate) fn from_strays(sketch: FeatureId, strays: &[Stray]) -> FeatureFailure {
+    let is_any = |code: &FailureCode| strays.iter().any(|stray| stray.code == *code);
+    let code = [FailureCode::RefLost, FailureCode::RefAmbiguous].into_iter().find(is_any);
+    let message = match strays {
+        [only] => format!("an edge that the sketch follows {}", only.reason),
+        _ => format!("{} edges that the sketch follows are gone or have another form", strays.len()),
+    };
+    let named =
+        strays.iter().map(|stray| json!({ "entity": stray.curve, "reference": stray.edge, "reason": stray.reason }));
+    let details = json!({ "edges": named.collect::<Vec<_>>() });
+    FeatureFailure { details, ..failed(sketch, code.unwrap_or(FailureCode::BuildFailed), message) }
 }
 
 /// Why a feature cannot be edited on top of a broken one.

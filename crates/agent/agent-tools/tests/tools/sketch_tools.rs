@@ -102,7 +102,9 @@ fn t_tools_105_a_refusal_says_why() {
     let no_corner = refused(json!({ "type": "round_corner", "point": plate.labels["base.top"], "radius": 3 }));
     assert_eq!(no_corner.details["field"], "point");
     let unknown_tool = refused(json!({ "type": "star", "center": [0, 0] }));
-    assert!(unknown_tool.message.contains("polygon"), "it lists what there is: {}", unknown_tool.message);
+    for known in ["polygon", "take_edges"] {
+        assert!(unknown_tool.message.contains(known), "it lists what there is: {}", unknown_tool.message);
+    }
     let without_size = refused(json!({ "type": "slot", "from": [0, 0], "to": [9, 0] }));
     assert!(without_size.message.contains("width"), "{}", without_size.message);
 }
@@ -123,4 +125,80 @@ fn t_tools_105_a_script_can_round_all_corners_in_one_step() {
     bench.change("run_script", json!({ "code": code }));
     assert_eq!(bench.revision(), before + 1);
     assert_eq!(ids_in_sketch(&bench, &plate).len(), 8 + 4 * 4);
+}
+
+/// A plate of 40 x 30 x 10 mm, and what takes edges of it over into a sketch at the height of its top.
+fn sketch_on_plate(bench: &Bench) -> (BoxIds, Value, impl Fn(Value) -> Value + use<>) {
+    let plate = bench.add_box("Plate", [40.0, 30.0, 10.0]);
+    let empty = json!({ "part": plate.part, "plane": { "type": "xy", "offset": 10 } });
+    let sketch = bench.change("add_sketch", empty)["sketch"].clone();
+    let (part, drawn) = (plate.part.clone(), sketch.clone());
+    let take = move |shapes: Value| json!({ "part": part, "sketch": drawn, "tool": { "type": "take_edges", "shapes": shapes } });
+    (plate, sketch, take)
+}
+
+#[test]
+fn t_tools_106_edges_are_taken_by_their_references_and_those_that_cannot_be_are_named() {
+    let bench = Bench::new();
+    let (plate, sketch, take) = sketch_on_plate(&bench);
+    let edges = |direction: [i32; 3]| bench.shapes(&plate.part, json!({ "kind": "edge", "direction": direction }));
+    let upright = edges([0, 0, 1])[0]["reference"].clone();
+    let face = bench.face(&plate.part, [0, 0, 1]);
+
+    let reply = bench.change("use_sketch_tool", take(json!([upright, face])));
+    assert_eq!(kinds(&reply["made"]), [4, 4, 0, 0], "{reply}");
+    let lines = reply["made"]["first"].as_array().unwrap().iter().filter(|entity| entity.get("follows").is_some());
+    assert_eq!(lines.count(), 4);
+    let left_out = json!([{ "edge": upright, "reason": "stands at a right angle to the sketch" }]);
+    assert_eq!((&reply["left_out"]["first"], &reply["under_constrained"]), (&left_out, &json!([])));
+
+    let again = bench.refused("use_sketch_tool", take(json!([face])));
+    assert_eq!(again.code, "INVALID_ARGS");
+    assert!(again.message.contains("is followed already"), "{}", again.message);
+    let line = reply["made"]["first"].as_array().unwrap().last().unwrap()["id"].clone();
+    let trim = json!({ "part": plate.part, "sketch": sketch, "tool": { "type": "trim", "curve": line, "at": [0, 5] } });
+    let held = bench.refused("use_sketch_tool", trim);
+    assert!(held.message.contains("let go of the edge first"), "{}", held.message);
+    let let_go = json!({ "part": plate.part, "sketch": sketch, "edits": [{ "type": "let_go", "entity": line }] });
+    bench.change("edit_sketch", let_go);
+    let taken_again = bench.change("use_sketch_tool", take(json!([face])));
+    assert_eq!(kinds(&taken_again["made"]), [0, 1, 0, 0], "its corners are still there: {taken_again}");
+}
+
+#[test]
+fn t_tools_106_an_old_reference_and_a_mistake_are_refused() {
+    let bench = Bench::new();
+    let (plate, _, take) = sketch_on_plate(&bench);
+    let mut old = bench.shapes(&plate.part, json!({ "kind": "edge" }))[0]["reference"].clone();
+    old["name"] = json!(old["name"].as_str().unwrap().replace("/side/", "/side/9"));
+    let lost = bench.refused("use_sketch_tool", take(json!([old])));
+    assert_eq!((&*lost.code, &lost.details["reference"]), ("REF_LOST", &old));
+
+    let nothing = bench.refused("use_sketch_tool", take(json!([])));
+    assert_eq!(nothing.details["field"], "shapes");
+    let mut without = take(json!([]));
+    without["tool"].as_object_mut().unwrap().remove("shapes");
+    let without = bench.refused("use_sketch_tool", without);
+    assert!(without.message.contains("tool: missing field `shapes`"), "{}", without.message);
+    let mut with_more = take(json!([old]));
+    with_more["tool"]["radius"] = json!(3);
+    let with_more = bench.refused("use_sketch_tool", with_more);
+    assert!(with_more.message.contains("unknown field `radius`"), "{}", with_more.message);
+}
+
+#[test]
+fn t_tools_106_a_script_takes_edges_and_draws_beside_them_in_one_step() {
+    let bench = Bench::new();
+    let (plate, sketch, _) = sketch_on_plate(&bench);
+    let face = bench.face(&plate.part, [0, 0, 1]);
+    let before = bench.revision();
+    let code = format!(
+        "const at = {{ part: {part}, sketch: {sketch} }};
+        const taken = design.use_sketch_tool({{ ...at, tool: {{ type: 'take_edges', shapes: [{face}], construction: true }} }});
+        const curves = taken.made.first.filter((entity) => entity.follows).map((entity) => entity.id);
+        return design.use_sketch_tool({{ ...at, tool: {{ type: 'offset', curves, distance: -3 }} }}).made.total;",
+        part = plate.part,
+    );
+    let ran = bench.change("run_script", json!({ "code": code }));
+    assert_eq!((bench.revision(), &ran["result"]), (before + 1, &json!(12)), "{ran}");
 }

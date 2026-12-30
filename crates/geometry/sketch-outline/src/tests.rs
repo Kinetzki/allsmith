@@ -18,7 +18,7 @@ struct Drawing(Vec<SketchEntity>);
 impl Drawing {
     fn add(&mut self, geometry: SketchGeometry) -> EntityId {
         let id = EntityId::new();
-        self.0.push(SketchEntity { id, construction: false, geometry });
+        self.0.push(SketchEntity { id, ..SketchEntity::new(geometry) });
         id
     }
 

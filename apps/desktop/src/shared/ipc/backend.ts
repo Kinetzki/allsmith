@@ -65,6 +65,7 @@ import type {
   SearchPage,
   SessionEvent,
   Settings,
+  ShapeRef,
   ShownCurves,
   ShownModel,
   ShownTopology,
@@ -78,6 +79,7 @@ import type {
   Snapshot,
   SnapshotUpdate,
   TestSetupId,
+  TakenEdges,
   Theme,
   TrackPreview,
   TrackRequest,
@@ -150,6 +152,9 @@ export const backend = {
     /** Draws or changes something in a sketch. `points` come first and in the same step, for the tool to go around. */
     useInSketch: (part: PartId, sketch: FeatureId, points: SketchEdit[], tool: SketchTool) =>
       call<Sketched>("tool_use_in_sketch", { part, sketch, points, tool }),
+    /** Lets a sketch follow edges of the body, or all edges of a face. */
+    takeEdges: (part: PartId, sketch: FeatureId, shapes: ShapeRef[], construction: boolean) =>
+      call<TakenEdges>("tool_take_edges", { part, sketch, shapes, construction }),
     /** What the tool would do, without doing it. */
     previewInSketch: (part: PartId, sketch: FeatureId, tool: SketchTool) =>
       call<SketchPreview>("tool_preview_in_sketch", { part, sketch, tool }),

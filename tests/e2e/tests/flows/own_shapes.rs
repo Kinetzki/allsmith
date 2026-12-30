@@ -8,8 +8,8 @@ use std::{
 };
 
 use allsmith_doc_model::{
-    BoardId, BodyOperation, Command, EntityId, ExtrudeDirection, Feature, FeatureId, FeatureKind, ModelRef, PartId,
-    PlaneRef, Point2, Sketch, SketchEntity, SketchGeometry,
+    BoardId, BodyOperation, Command, ExtrudeDirection, Feature, FeatureId, FeatureKind, ModelRef, PartId, PlaneRef,
+    Point2, Sketch, SketchEntity, SketchGeometry,
 };
 use allsmith_electronics_model::{
     Angle, Footprint, Frame, Layer, LayerDrawing, LayerSet, Length, Pad, PadKind, PadRules, PadShape, Point, Shape,
@@ -40,7 +40,7 @@ fn switch(folder: &Path) -> PathBuf {
     fs::create_dir(&workshop).unwrap();
     let session = open(&workshop, HostMode::App);
     let (part, plane) = (PartId::new(), PlaneRef::Xz { offset: 0.0 });
-    let entity = |geometry| SketchEntity { id: EntityId::new(), construction: false, geometry };
+    let entity = SketchEntity::new;
     let pins = PINS.iter().flat_map(|pin| {
         let at: Point2 = pin.map(|place| place as f64 / 1e3 + SIDE / 2.0);
         let center = entity(SketchGeometry::Point { at });

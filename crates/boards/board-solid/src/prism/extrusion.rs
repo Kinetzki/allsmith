@@ -58,7 +58,7 @@ fn drawn(prism: Prism<'_>) -> Sketch {
     for Curve { entity, segment } in prism.area.loops().flat_map(|line| &line.curves) {
         let mut point = |at: Point2| {
             let id = EntityId(Uuid::from_u128(entities.len() as u128 + 1));
-            entities.push(SketchEntity { id, construction: false, geometry: SketchGeometry::Point { at } });
+            entities.push(SketchEntity { id, ..SketchEntity::new(SketchGeometry::Point { at }) });
             id
         };
         let geometry = match segment.kind {
@@ -71,7 +71,7 @@ fn drawn(prism: Prism<'_>) -> Sketch {
                 SketchGeometry::Arc { center, start, end }
             }
         };
-        entities.push(SketchEntity { id: *entity, construction: false, geometry });
+        entities.push(SketchEntity { id: *entity, ..SketchEntity::new(geometry) });
     }
     Sketch { plane: PlaneRef::Xy { offset: 0.0 }, entities, constraints: Vec::new() }
 }

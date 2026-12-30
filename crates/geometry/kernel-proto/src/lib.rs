@@ -4,6 +4,7 @@ mod error;
 mod frame;
 mod measurement;
 mod message;
+mod outline;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod topology;
@@ -13,6 +14,7 @@ pub use error::KernelError;
 pub use frame::{FrameError, MAX_FRAME_BYTES, read_frame, write_frame};
 pub use measurement::*;
 pub use message::*;
+pub use outline::*;
 pub use topology::*;
 pub use view::*;
 

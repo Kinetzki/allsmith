@@ -83,8 +83,10 @@ impl<'a> Problem<'a> {
     fn solve(&self, placed: &[EntityId]) -> Result<Shape, Vec<SourcedRule>> {
         let rules = &self.cluster.rules;
         let drawn = self.drawn_part();
-        if self.obeys(rules, &drawn) {
-            return Ok(drawn);
+        let on_edges = self.drawn.reread(drawn.clone());
+        // When an edge has moved, the rules can hold on the wrong side of it by chance.
+        if self.obeys(rules, &drawn) && self.obeys(rules, &on_edges) {
+            return Ok(on_edges);
         }
         let pins = self.unknowns.pins(&self.to_working_units(&drawn), placed);
         let all_pins = pins.concat();

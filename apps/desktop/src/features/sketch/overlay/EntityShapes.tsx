@@ -13,13 +13,14 @@ interface EntityShapesProps {
   hovered: string | undefined;
 }
 
-/** Blue while it can still move, dark once fully constrained. */
+/** Blue while it can still move, dark once fully constrained, and purple where it follows the body. */
 export function EntityShapes({ figure, view, selected, conflicting, going, hovered }: EntityShapesProps) {
   const classFor = (shape: SketchShape) =>
     [
       "sk-entity",
       shape.isFree ? "sk-free" : "sk-fixed",
       shape.construction && "sk-construction",
+      shape.isTaken && "sk-taken",
       hovered === shape.id && "sk-hovered",
       selected.includes(shape.id) && "sk-selected",
       conflicting.has(shape.id) && "sk-conflict",

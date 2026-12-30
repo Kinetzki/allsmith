@@ -19,6 +19,7 @@ import { DimensionInput } from "./overlay/DimensionInput";
 import { DimensionMarks } from "./overlay/DimensionMarks";
 import { EntityShapes, path } from "./overlay/EntityShapes";
 import { ProposedShapes } from "./overlay/ProposedShapes";
+import { TakingEdges } from "./overlay/TakingEdges";
 import { usePointer } from "./overlay/usePointer";
 import { useProposal } from "./overlay/useProposal";
 import { WishOptions } from "./overlay/WishOptions";
@@ -43,7 +44,7 @@ function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; c
   const editing = useEditor((state) => state);
   const { tool: chosen, selected, draft, input } = editing;
   const isPicking = useSelection((state) => state.request !== null);
-  const tool = isPicking ? "select" : chosen;
+  const tool = isPicking || chosen === "take_edges" ? "select" : chosen;
   const isLocked = useRoutedBoard({ type: "sketch", part: open.part, feature: open.feature }) !== undefined;
   const { pointer, hovered, handlers } = usePointer(open, view, units, isLocked);
   const situation = { ...editing, figure, options: optionsIn(units, editing.options) };
@@ -72,7 +73,7 @@ function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; c
       >
         <rect className="sk-ground" width={camera.width} height={camera.height} />
         <Origin view={view} />
-        <EntityShapes {...{ figure, view, selected, conflicting, going, hovered }} />
+        <EntityShapes {...{ figure, view, selected, conflicting, going }} hovered={isPicking ? undefined : hovered} />
         <g pointerEvents={isPicking || tool !== "select" ? "none" : undefined}>
           <ConstraintMarks {...{ sketch, figure, view, selected, conflicts }} />
           <DimensionMarks {...{ sketch, figure, view, centre, units, selected, conflicts, isLocked }} />
@@ -84,6 +85,7 @@ function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; c
         {snapped && <circle className="sk-snap" cx={snapped[0]} cy={snapped[1]} r={6} />}
       </svg>
       {isWishTool(tool) && <WishOptions key={tool} {...{ tool, units, refusal }} />}
+      {chosen === "take_edges" && <TakingEdges part={open.part} feature={open.feature} />}
       {input && inputAt && (
         <DimensionInput key={JSON.stringify(input.rule)} target={open} input={input} at={inputAt} units={units} />
       )}

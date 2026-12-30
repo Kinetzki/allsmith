@@ -100,12 +100,12 @@ export function usePointer(open: OpenSketch, view: SketchView, units: DisplayUni
   };
 
   const onPointerDown = (event: PointerEvent<Element>) => {
-    // A form is asking for a face of the model behind the sketch.
-    if (selection.get().request) return;
+    const { tool, draft, construction } = editor.get();
+    // A form or a tool is asking for a shape of the model behind the sketch.
+    if (selection.get().request || tool === "take_edges") return;
     const place = event.button === 0 ? locate(event) : undefined;
     if (!place) return;
     event.stopPropagation();
-    const { tool, draft, construction } = editor.get();
     if (isWishTool(tool)) return useTool(tool, place);
     if (tool !== "select") {
       const { drawn, draft: next } = click(tool, draft, snapAt(place.at), construction);
@@ -120,7 +120,7 @@ export function usePointer(open: OpenSketch, view: SketchView, units: DisplayUni
       return;
     }
     toggleSelected(shape.id, extend);
-    if (isLocked) return;
+    if (isLocked || moveShape(shape, place.at, place.at, figure).length === 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { shape, figure, from: place.at, screen: place.screen, edits: null };
   };
