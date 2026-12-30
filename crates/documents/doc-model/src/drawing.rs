@@ -1,8 +1,10 @@
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{AssemblyId, DimensionId, DrawingId, Fit, InstanceId, PartId, Point2, Point3, ShapeRef, ViewId};
+use crate::{AssemblyId, DimensionId, DrawingId, Fit, InstanceId, Note, PartId, Point2, Point3, ShapeRef, ViewId};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
@@ -18,6 +20,13 @@ pub struct Drawing {
     pub views: Vec<DrawingView>,
     #[serde(default)]
     pub dimensions: Vec<Dimension>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<Note>>")]
+    pub notes: Vec<Note>,
+    /// Lists every part of the assembly that the first view of one shows, above the title block.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub parts_list: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema, TS)]
@@ -87,11 +96,18 @@ pub struct DrawingView {
     #[serde(default, skip_serializing_if = "ViewLines::is_usual")]
     #[ts(optional, as = "Option<ViewLines>")]
     pub lines: ViewLines,
+    /// Only for an assembly: numbers in circles that point to its parts, the same as in the bill of materials. `{}`
+    /// shows them where there is room for them. An instance named here has its number at that place, counted from the
+    /// centre of the view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub part_numbers: Option<BTreeMap<InstanceId, Point2>>,
 }
 
 impl DrawingView {
     pub fn new(kind: ViewKind, position: Point2) -> Self {
-        Self { id: ViewId::new(), name: String::new(), position, kind, lines: ViewLines::USUAL }
+        let (id, name) = (ViewId::new(), String::new());
+        Self { id, name, position, kind, lines: ViewLines::USUAL, part_numbers: None }
     }
 }
 

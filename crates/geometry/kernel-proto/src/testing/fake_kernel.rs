@@ -10,7 +10,7 @@ use std::{
     time::Duration,
 };
 
-use allsmith_doc_model::{Feature, FeatureId};
+use allsmith_doc_model::{Feature, FeatureId, Point2};
 use allsmith_mesh_data::Mesh;
 
 use super::{
@@ -200,6 +200,9 @@ impl State {
             KernelRequest::Interference { items, groups, gap, from } => self.overlaps(&items, &groups, gap, from)?,
             KernelRequest::Measure { pieces } => KernelResponse::Measured(self.measured(&pieces)?),
             KernelRequest::ProjectView { items, view } => KernelResponse::View(self.outlines(&items, &view)?),
+            KernelRequest::Sightings { items, groups, view } => {
+                KernelResponse::Sightings(self.middles(&items, &groups, &view)?)
+            }
             KernelRequest::Export { items, format } => KernelResponse::File(self.listing(&items, format)?),
         })
     }
@@ -302,6 +305,23 @@ impl State {
             }
         }
         Ok(projected)
+    }
+
+    /// Of the boxes in each group. Here nothing hides anything else.
+    fn middles(
+        &self,
+        items: &[PlacedState],
+        groups: &[u32],
+        view: &ViewRequest,
+    ) -> Result<Vec<Vec<Point2>>, KernelError> {
+        let count = groups.iter().max().map_or(0, |last| *last as usize + 1);
+        let mut found = vec![Vec::new(); count];
+        for (item, group) in items.iter().zip(groups) {
+            let outlines = self.placed_blocks(item)?.into_iter().map(|block| block.outline(view));
+            found[*group as usize]
+                .extend(outlines.map(|corners| [0, 1].map(|axis| (corners[0][axis] + corners[2][axis]) / 2.0)));
+        }
+        Ok(found)
     }
 
     fn listing(&self, items: &[ColoredState], format: ExchangeFormat) -> Result<Vec<u8>, KernelError> {

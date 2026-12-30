@@ -31,7 +31,7 @@ fn shown_in(
 ) -> DimensionOutcome {
     let dimension = Dimension { tolerance: Some(tolerance), ..dimension(1, text_at, kind) };
     let drawing = drawing(vec![view(1, [0.0, 0.0], base(direction))], vec![dimension]);
-    let sheet = render(&drawing, units, model, &FakeKernel::of(model));
+    let sheet = render(&drawing, units, model, &FakeKernel::of(model)).unwrap();
     let ViewOutcome::Drawn { dimensions, .. } = &sheet.views[0].outcome else { panic!("{sheet:?}") };
     dimensions[0].outcome.clone()
 }

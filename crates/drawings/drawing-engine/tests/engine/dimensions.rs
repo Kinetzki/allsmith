@@ -57,7 +57,8 @@ fn t_draw_03_lengths_are_shown_in_the_units_of_the_project() {
     ];
     let dimensions = expected.iter().map(|(kind, ..)| dimension(1, [0.0, -30.0], kind.clone())).collect();
     let drawing = drawing(vec![view(1, [0.0, 0.0], base(ViewDirection::Top))], dimensions);
-    let sheet = allsmith_drawing_engine::render(&drawing, DisplayUnits::Inches, &model, &FakeKernel::of(&model));
+    let sheet =
+        allsmith_drawing_engine::render(&drawing, DisplayUnits::Inches, &model, &FakeKernel::of(&model)).unwrap();
 
     assert_eq!(sheet.units, DisplayUnits::Inches);
     let ViewOutcome::Drawn { dimensions, .. } = &sheet.views[0].outcome else { panic!("the view failed") };

@@ -15,7 +15,7 @@ use allsmith_doc_model::{
     InstanceId, ModelRef, PartId, Point2, Point3, ShapeRef, Sheet, TitleBlock, Transform, ViewDirection, ViewId,
     ViewKind, ViewSide,
 };
-use allsmith_drawing_engine::{ModelSource, PlacedPart, render};
+use allsmith_drawing_engine::{ListedPart, ModelSource, PlacedPart, render};
 use allsmith_kernel_proto::{StateId, Topology};
 use allsmith_sheet_model::{CuttingLine, DimensionOutcome, RenderedSheet, RenderedView, TextPiece, ViewOutcome};
 use uuid::Uuid;
@@ -34,6 +34,9 @@ pub struct Model {
     pub features: Vec<Feature>,
     /// How far an instance goes until the model is fully apart.
     pub ways: BTreeMap<InstanceId, Point3>,
+    pub listed: Vec<ListedPart>,
+    /// Of the parts, those that others hide completely.
+    pub hidden: Vec<usize>,
     pub error: Option<String>,
 }
 
@@ -60,6 +63,10 @@ impl ModelSource for Model {
         });
         Ok(parts.collect())
     }
+
+    fn listed_parts(&self, _assembly: AssemblyId) -> Result<Vec<ListedPart>, String> {
+        self.error.clone().map_or_else(|| Ok(self.listed.clone()), Err)
+    }
 }
 
 pub fn state(index: usize) -> StateId {
@@ -68,7 +75,7 @@ pub fn state(index: usize) -> StateId {
 
 pub fn render_with(drawing: &Drawing, model: &Model) -> (RenderedSheet, FakeKernel) {
     let kernel = FakeKernel::of(model);
-    (render(drawing, DisplayUnits::Millimeters, model, &kernel), kernel)
+    (render(drawing, DisplayUnits::Millimeters, model, &kernel).unwrap(), kernel)
 }
 
 pub fn drawing(views: Vec<DrawingView>, dimensions: Vec<Dimension>) -> Drawing {
@@ -79,6 +86,8 @@ pub fn drawing(views: Vec<DrawingView>, dimensions: Vec<Dimension>) -> Drawing {
         title_block: TitleBlock::default(),
         views,
         dimensions,
+        notes: vec![],
+        parts_list: false,
     }
 }
 

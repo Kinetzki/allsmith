@@ -1,7 +1,7 @@
 use allsmith_sheet_model::{DIMENSION_TEXT_HEIGHT, PIECE_GAP, ROW_PITCH, SMALL_TEXT_HEIGHT, STACK_GAP, TextPiece};
 use glam::{DVec2, dvec2};
 
-use crate::text::Row;
+use crate::{area::Area, text::Row};
 
 /// Average advance of a character in proportion to the height of a capital. Viewers draw the
 /// text in different fonts, so this errs on the wide side.
@@ -31,6 +31,10 @@ impl TextBox {
 
     fn with_margin(centre: DVec2, size: DVec2) -> Self {
         Self { centre, half: size / 2.0 + MARGIN }
+    }
+
+    pub fn area(&self) -> Area {
+        Area { low: self.centre - self.half, high: self.centre + self.half }
     }
 
     /// Distance from the centre to the border along a unit direction.

@@ -11,6 +11,8 @@ pub fn empty_sheet() -> RenderedSheet {
         units: DisplayUnits::Millimeters,
         title_block: TitleBlock::default(),
         views: Vec::new(),
+        notes: Vec::new(),
+        parts_list: None,
     }
 }
 
@@ -84,6 +86,8 @@ pub fn plate_at(scale: f64) -> RenderedSheet {
             hatch: vec![[at(-20.0, -5.0), at(-10.0, 5.0)]],
             dimensions: vec![dimension([100.0, 180.0], width)],
             cutting_lines: vec![cutting_line("A", [[90.0, 182.0], [90.0, 218.0]])],
+            notes: vec![],
+            part_numbers: None,
         },
     )]);
     sheet.sheet = Sheet { width: 297.0, height: 420.0, scale, projection: ProjectionAngle::Third };

@@ -1,6 +1,6 @@
 use std::fmt;
 
-use allsmith_doc_model::{BodyId, Color, Feature, PlaneRef, Point3, ShapeRef, Transform};
+use allsmith_doc_model::{BodyId, Color, Feature, PlaneRef, Point2, Point3, ShapeRef, Transform};
 use allsmith_mesh_data::Mesh;
 use serde::{Deserialize, Serialize};
 
@@ -114,6 +114,13 @@ pub enum KernelRequest {
         items: Vec<PlacedState>,
         view: ViewRequest,
     },
+    /// Where things can be seen in a view, from the triangles that the states keep.
+    Sightings {
+        items: Vec<PlacedState>,
+        /// The group of each item, counted from 0. Items of one group are one thing.
+        groups: Vec<u32>,
+        view: ViewRequest,
+    },
     Export {
         items: Vec<ColoredState>,
         format: ExchangeFormat,
@@ -190,6 +197,8 @@ pub enum KernelResponse {
     },
     Measured(Measurement),
     View(ProjectedView),
+    /// For each group, points spread over what shows of it, in the coordinates of the view. None for what is hidden.
+    Sightings(Vec<Vec<Point2>>),
     File(#[serde(with = "serde_bytes")] Vec<u8>),
 }
 

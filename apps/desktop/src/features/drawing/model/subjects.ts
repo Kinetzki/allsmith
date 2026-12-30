@@ -22,3 +22,5 @@ export function subjectOf(drawing: Drawing, id: ViewId, seen: ViewId[] = []): Su
   if (!parent) return undefined;
   return { model: parent.model, section: kind.type === "section" ? { origin: kind.origin, normal: kind.normal } : undefined };
 }
+
+export const showsAssembly = (drawing: Drawing, id: ViewId): boolean => subjectOf(drawing, id)?.model.type === "assembly";

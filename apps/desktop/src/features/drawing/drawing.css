@@ -115,17 +115,27 @@
   fill: #14181c;
 }
 
-.dw-canvas .dw-dimension rect {
+.dw-canvas .dw-dimension rect,
+.dw-canvas .dw-note rect {
   fill: transparent;
 }
 
-.dw-dimension:hover rect {
+.dw-dimension:hover rect,
+.dw-note:hover rect {
   stroke: #1f6fb8;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 
-.dw-selected .dw-dimension-lines {
+.dw-canvas .dw-number-circle {
+  fill: transparent;
+  stroke: #14181c;
+  stroke-width: 0.25;
+}
+
+.dw-selected .dw-dimension-lines,
+.dw-canvas .dw-part-number:hover .dw-number-circle,
+.dw-canvas .dw-selected .dw-number-circle {
   stroke: #1f6fb8;
 }
 
@@ -222,6 +232,7 @@
 
 .dw-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 

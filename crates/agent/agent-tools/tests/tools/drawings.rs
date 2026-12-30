@@ -240,6 +240,138 @@ fn t_tools_113_a_view_shows_the_lines_that_are_asked_for() {
 }
 
 #[test]
+fn t_tools_114_notes_and_marks_are_added_changed_and_deleted() {
+    let bench = Bench::new();
+    let (part, drawing, ids) = sheet_with_one_view(&bench);
+    let edge = bench.shapes(&part, json!({ "kind": "edge", "near": [20, 0, 10], "limit": 1 }))[0]["reference"].clone();
+    let edit = |edits: Value| json!({ "drawing": drawing, "edits": edits });
+    let words = json!({ "type": "text", "text": "Deburr all edges\nBag and label" });
+    let mark = json!({ "type": "surface", "removal": "required", "ra": 1.6 });
+    let on = json!({ "shape": edge });
+    let added = bench.change(
+        "edit_drawing",
+        edit(json!([
+            { "type": "add_note", "note": { "id": "remark", "at": [30, 60], "kind": words } },
+            { "type": "add_note", "note": { "id": "mark", "view": ids["front"], "on": on, "at": [30, 25], "kind": mark } },
+        ])),
+    );
+    let ids_of_notes = &added["ids"];
+    let shown = || bench.call("get_drawing", json!({ "drawing": drawing })).unwrap();
+    let (sheet, view) = (shown()["notes"].clone(), shown()["views"][0]["outcome"]["notes"].clone());
+    let remark = json!([{
+        "id": ids_of_notes["remark"], "at": [30.0, 60.0], "text": "Deburr all edges Bag and label", "problem": null
+    }]);
+    let marked = json!([{ "id": ids_of_notes["mark"], "at": [130.0, 125.0], "text": "Ra 1.6", "problem": null }]);
+    assert_eq!((sheet, view), (remark, marked), "how they are drawn is left out");
+
+    let rougher = json!({ "type": "surface", "ra": 6.3 });
+    let changed = json!({ "id": ids_of_notes["mark"], "at": [40, 70], "kind": rougher });
+    bench.change(
+        "edit_drawing",
+        edit(json!([
+            { "type": "edit_note", "note": changed },
+            { "type": "delete_note", "note": ids_of_notes["remark"] },
+        ])),
+    );
+    let after = shown();
+    assert_eq!(after["views"][0]["outcome"]["notes"], json!([]), "without a view it stands on the sheet");
+    assert_eq!(after["notes"].as_array().unwrap().len(), 1);
+    assert_eq!((&after["notes"][0]["text"], &after["notes"][0]["at"]), (&json!("Ra 6.3"), &json!([40.0, 70.0])));
+}
+
+#[test]
+fn t_tools_114_a_note_that_makes_no_sense_is_refused_with_its_field() {
+    let bench = Bench::new();
+    let (_, drawing, ids) = sheet_with_one_view(&bench);
+    let add = |note: Value| json!({ "drawing": drawing, "edits": [{ "type": "add_note", "note": note }] });
+    let text = |text: &str| json!({ "type": "text", "text": text });
+    let on = json!({ "shape": { "kind": "edge", "name": "nothing", "neighbors": [] } });
+    for (note, words) in [
+        (json!({ "at": [0, 0], "kind": text(&"x".repeat(501)) }), "note.kind.text"),
+        (json!({ "at": [0, 0], "kind": text(&"x\n".repeat(11)) }), "note.kind.text"),
+        (json!({ "at": [0, 0], "kind": { "type": "surface", "ra": 0 } }), "note.kind.ra"),
+        (json!({ "at": [0, 0], "on": on, "kind": text("Glue here") }), "note.view"),
+        (json!({ "at": [0, 0], "kind": { "type": "surface", "removal": "maybe", "ra": 1 } }), "`not_allowed`"),
+    ] {
+        let refused = bench.refused("edit_drawing", add(note));
+        assert_eq!((&*refused.code, refused.message.contains(words)), ("INVALID_ARGS", true), "{words}: {refused}");
+    }
+    let mut late = add(json!({ "view": ids["front"], "at": [0, 0], "kind": text("Glue here") }));
+    late["base_revision"] = json!(bench.revision() - 1);
+    assert_eq!(bench.call("edit_drawing", late).unwrap_err().code, "STALE_REVISION");
+}
+
+#[test]
+fn t_tools_114_parts_have_the_numbers_of_the_bill_of_materials() {
+    let bench = Bench::new();
+    let assembly = base_and_lid(&bench);
+    let drawing = bench.change("add_drawing", json!({ "name": "Sheet" }))["drawing"].clone();
+    let kind = json!({ "type": "base", "model": assembly, "direction": "front", "exploded": 1 });
+    let view =
+        |id: &Value, numbers: Value| json!({ "id": id, "position": [210, 160], "kind": kind, "part_numbers": numbers });
+    let edits = json!([
+        { "type": "add_view", "view": view(&json!("front"), json!({})) },
+        { "type": "set_parts_list", "shown": true },
+    ]);
+    let added = bench.change("edit_drawing", json!({ "drawing": drawing, "edits": edits }));
+    let bill = bench.call("get_bom", json!({ "assembly": assembly["id"] })).unwrap();
+    let expected = [(json!(1), json!("Base")), (json!(2), json!("Lid"))];
+    let rows = bill["rows"].as_array().unwrap().iter().map(|row| (row["number"].clone(), row["name"].clone()));
+    assert_eq!(rows.collect::<Vec<_>>(), expected);
+
+    let shown = || bench.call("get_drawing", json!({ "drawing": drawing })).unwrap();
+    let numbers = |shown: &Value| shown["views"][0]["outcome"]["part_numbers"].clone();
+    let before = shown();
+    assert_eq!(before["parts_list"], json!({ "left_out": [], "problem": null }));
+    let of_the_view = numbers(&before);
+    assert_eq!((&of_the_view["left_out"], &of_the_view["problem"]), (&json!([]), &json!(null)));
+    let circles = of_the_view["numbers"].as_array().unwrap();
+    let named = circles.iter().map(|circle| (circle["number"].clone(), circle["name"].clone()));
+    assert_eq!(named.collect::<Vec<_>>(), expected);
+    let mut fields: Vec<_> = circles[0].as_object().unwrap().keys().cloned().collect();
+    fields.sort();
+    assert_eq!(fields, ["at", "instance", "name", "number"]);
+
+    let lid = circles[1]["instance"].as_str().unwrap();
+    let edits = json!([{ "type": "edit_view", "view": view(&added["ids"]["front"], json!({ lid: [60, 40] })) }]);
+    bench.change("edit_drawing", json!({ "drawing": drawing, "edits": edits }));
+    assert_eq!(numbers(&shown())["numbers"][1]["at"], json!([270.0, 200.0]), "it stands where the agent put it");
+
+    let written = |name: &str| {
+        let item = json!({ "type": "drawing", "id": drawing });
+        bench.call("export_file", json!({ "item": item, "format": "dxf", "path": name })).unwrap();
+        String::from_utf8(bench.repository.export(name).unwrap()).unwrap()
+    };
+    let has_list = |file: &str| file.contains("\r\nQty\r\n") && file.contains("\r\nLid\r\n");
+    assert!(has_list(&written("out/listed.dxf")));
+    let off = json!([
+        { "type": "set_parts_list", "shown": false },
+        { "type": "edit_view", "view": { "id": added["ids"]["front"], "position": [210, 160], "kind": kind } },
+    ]);
+    bench.change("edit_drawing", json!({ "drawing": drawing, "edits": off }));
+    let after = shown();
+    assert_eq!((&after["parts_list"], &numbers(&after)), (&json!(null), &json!(null)));
+    assert!(!has_list(&written("out/plain.dxf")));
+}
+
+#[test]
+fn t_tools_114_numbers_belong_to_assemblies() {
+    let bench = Bench::new();
+    let (part, drawing, ids) = sheet_with_one_view(&bench);
+    let kind = json!({ "type": "base", "model": part_ref(&part), "direction": "front" });
+    let view = json!({ "id": ids["front"], "position": [100, 100], "kind": kind, "part_numbers": {} });
+    let edits = json!([{ "type": "edit_view", "view": view }]);
+    let refused = bench.refused("edit_drawing", json!({ "drawing": drawing, "edits": edits }));
+    let is_named = refused.message.contains("view.part_numbers");
+    assert_eq!((&*refused.code, is_named), ("INVALID_ARGS", true), "{refused}");
+
+    let edits = json!([{ "type": "set_parts_list", "shown": true }]);
+    bench.change("edit_drawing", json!({ "drawing": drawing, "edits": edits }));
+    let shown = bench.call("get_drawing", json!({ "drawing": drawing })).unwrap();
+    assert_eq!(shown["parts_list"]["problem"], "no view shows an assembly", "it can be chosen before there is one");
+}
+
+#[test]
 fn t_tools_07_drawings_are_exported() {
     let bench = Bench::new();
     let (part, drawing, _) = sheet_with_one_view(&bench);

@@ -59,8 +59,8 @@ whose 3D shape cannot be used or is still loading, so that a simple body of that
 `without_body` lists boards without a usable outline.";
 
 const GET_BOM: &str = "\
-Returns the bill of materials of an assembly: every part and board used, with its quantity. A board is one row, \
-whatever is on it.";
+Returns the bill of materials of an assembly: every part and board used, with its number and quantity. The number also \
+stands in the circles and in the parts list of a drawing. A board is one row, whatever is on it.";
 
 /// Fields of instances, joints and edits that name an instance or joint.
 const LINKS: [&str; 2] = ["instance", "joint"];

@@ -112,7 +112,8 @@ describe("T-PANEL-06 a board in an assembly", () => {
     press("Materials");
     await settle();
     const [, ...rows] = screen.getAllByRole("row");
-    expect(rows.map(({ textContent }) => textContent)).toEqual(["Bracket plate1", "Pin block1", "Blinker board2"]);
+    const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map(({ textContent }) => textContent);
+    expect(rows.map(cells)).toEqual([["1", "Bracket plate", "1"], ["2", "Pin block", "1"], ["3", "Blinker board", "2"]]);
   });
 });
 

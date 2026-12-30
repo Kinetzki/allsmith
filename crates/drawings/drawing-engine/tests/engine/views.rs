@@ -162,7 +162,7 @@ fn t_draw_01_views_align_by_model_point_when_the_parent_shows_less() {
         ],
         vec![],
     );
-    let sheet = render(&drawing, DisplayUnits::Millimeters, &model, &kernel);
+    let sheet = render(&drawing, DisplayUnits::Millimeters, &model, &kernel).unwrap();
     assert_close(visible(&sheet.views[1])[0][0], [80.0, 97.5], "model origin in the section");
     assert_close(on_paper(&sheet.views[1], [0.0; 3], 1.0), [80.0, 97.5], "reported origin of the section");
     // The first line of the block runs along its bottom, where Z is 0.
@@ -218,7 +218,7 @@ fn t_draw_08_a_view_and_those_that_come_from_it_show_an_assembly_pulled_apart() 
             view(5, [200.0, 100.0], exploded(ViewDirection::Front, 0.0)),
         ];
         kernel.requests.lock().unwrap().clear();
-        let sheet = render(&drawing(views, vec![]), DisplayUnits::Millimeters, &model, &kernel);
+        let sheet = render(&drawing(views, vec![]), DisplayUnits::Millimeters, &model, &kernel).unwrap();
         let requests = kernel.requests.lock().unwrap();
         for (index, (items, asked)) in requests.iter().enumerate() {
             let moved = if index == 4 { 0.0 } else { 30.0 * share };

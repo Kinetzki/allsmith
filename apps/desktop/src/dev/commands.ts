@@ -98,6 +98,10 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
     case "add_dimension":
     case "edit_dimension":
     case "delete_dimension":
+    case "add_note":
+    case "edit_note":
+    case "delete_note":
+    case "set_parts_list":
       changeDrawing(find(project.drawings, command.drawing), command);
       return [{ type: "drawing", id: command.drawing }];
     case "add_circuit":
@@ -306,15 +310,26 @@ function changeDrawing(
       return;
     case "delete_dimension":
       drawing.dimensions = without(drawing.dimensions, command.dimension);
+      return;
+    case "add_note":
+      drawing.notes = [...(drawing.notes ?? []), command.note];
+      return;
+    case "edit_note":
+      drawing.notes = drawing.notes?.map((note) => (note.id === command.note.id ? command.note : note));
+      return;
+    case "delete_note":
+      drawing.notes = without(drawing.notes ?? [], command.note);
+      return;
+    case "set_parts_list":
+      drawing.parts_list = command.shown;
   }
 }
 
 /** Views projected from the edited one move along with it. */
 function editView(drawing: Drawing, edited: DrawingView): void {
-  const view = find(drawing.views, edited.id);
-  const from = drawnAt(drawing, view);
-  Object.assign(view, edited);
-  const to = drawnAt(drawing, view);
+  const from = drawnAt(drawing, find(drawing.views, edited.id));
+  drawing.views = drawing.views.map((view) => (view.id === edited.id ? edited : view));
+  const to = drawnAt(drawing, edited);
   const move = (parent: string) => {
     for (const follower of drawing.views) {
       if (follower.kind.type !== "projected" || follower.kind.parent !== parent) continue;
@@ -323,5 +338,5 @@ function editView(drawing: Drawing, edited: DrawingView): void {
       move(follower.id);
     }
   };
-  move(view.id);
+  move(edited.id);
 }

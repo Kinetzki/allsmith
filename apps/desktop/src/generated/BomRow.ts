@@ -2,4 +2,8 @@
 import type { BoardId } from "./BoardId";
 import type { PartId } from "./PartId";
 
-export type BomRow = { name: string, quantity: number, } & ({ "part": PartId } | { "board": BoardId });
+export type BomRow = { 
+/**
+ * Also stands in the circles and in the parts list of a drawing.
+ */
+number: number, name: string, quantity: number, } & ({ "part": PartId } | { "board": BoardId });

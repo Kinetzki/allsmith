@@ -17,7 +17,7 @@ use allsmith_electronics_model::{Length, LibraryRef, Motion, Turn};
 use allsmith_flat_view::BoardView;
 use allsmith_kernel_proto::SketchPlane;
 use allsmith_kicad_format::LeftOut;
-use allsmith_part_templates::StandardKind;
+use allsmith_part_templates::{CaseChoices, StandardKind};
 use allsmith_rebuilder::{FeatureFailure, FeatureStatus};
 use allsmith_sketch_tools::SketchTool;
 use schemars::JsonSchema;
@@ -140,6 +140,16 @@ pub struct StandardPartRequest {
     pub size: String,
     /// Only for kinds that are made in several lengths.
     pub length: Option<f64>,
+}
+
+/// Makes a case around a board, its lid, and an assembly in which all three stand (D156).
+#[derive(Debug, Clone)]
+pub struct CaseRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub board: BoardId,
+    pub choices: CaseChoices,
 }
 
 /// Puts another part in the place of one (D153).
@@ -411,6 +421,8 @@ pub struct BoxedComponent {
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema, TS)]
 #[ts(export)]
 pub struct BomRow {
+    /// Also stands in the circles and in the parts list of a drawing.
+    pub number: u32,
     /// A board is one row, with everything on it (A140).
     #[serde(flatten)]
     pub member: Member,

@@ -26,6 +26,11 @@ pub enum Side {
 }
 
 impl Plane {
+    /// Its normal, and how far it is from the origin along that.
+    pub fn normal_form(&self) -> (DVec3, f64) {
+        (self.normal, self.origin.dot(self.normal))
+    }
+
     /// The plane in the coordinates of a part that stands at `placement`.
     pub fn seen_from(&self, placement: &DAffine3) -> Self {
         let back = placement.inverse();

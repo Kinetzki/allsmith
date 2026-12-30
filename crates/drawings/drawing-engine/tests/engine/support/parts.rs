@@ -12,7 +12,7 @@ pub fn block([w, d, h]: [f64; 3], hole_radius: f64) -> Topology {
         plane("back", [w / 2.0, d, h / 2.0], [0.0, 1.0, 0.0]),
         plane("bottom", [w / 2.0, d / 2.0, 0.0], [0.0, 0.0, -1.0]),
         plane("top", [w / 2.0, d / 2.0, h], [0.0, 0.0, 1.0]),
-        cylinder("hole", [30.0, 5.0, h / 2.0], [0.0, 0.0, 1.0], hole_radius),
+        cylinder("hole", [30.0, 5.0, 0.0], [0.0, 0.0, 1.0], hole_radius),
     ];
     let edges = vec![
         line([0.0, 0.0, 0.0], [w, 0.0, 0.0], ["bottom", "front"]),

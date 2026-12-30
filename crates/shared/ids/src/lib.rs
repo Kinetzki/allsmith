@@ -37,7 +37,9 @@ macro_rules! ids {
     )+};
 }
 
-ids!(PartId, FeatureId, EntityId, ConstraintId, AssemblyId, InstanceId, JointId, DrawingId, ViewId, DimensionId);
+ids!(PartId, FeatureId, EntityId, ConstraintId, AssemblyId, InstanceId, JointId);
+
+ids!(DrawingId, ViewId, DimensionId, NoteId);
 
 ids!(CircuitId, PageId, ComponentId, WireId, LabelId, SupplyId, SymbolId, SimulationModelId, TestSetupId);
 

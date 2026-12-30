@@ -248,6 +248,8 @@ dependencies = [
  "allsmith-electronics-model",
  "allsmith-electronics-state",
  "allsmith-netlister",
+ "serde",
+ "ts-rs",
 ]
 
 [[package]]
@@ -734,10 +736,15 @@ version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-fasteners",
+ "allsmith-formula",
+ "allsmith-sketch-outline",
  "allsmith-sketch-solver",
  "allsmith-sketch-tools",
+ "schemars 1.2.3",
+ "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "ts-rs",
 ]
 
 [[package]]
@@ -879,6 +886,7 @@ dependencies = [
  "allsmith-board-solid",
  "allsmith-board-surface",
  "allsmith-board-tools",
+ "allsmith-circuit-checker",
  "allsmith-circuit-drafter",
  "allsmith-doc-model",
  "allsmith-drawing-engine",

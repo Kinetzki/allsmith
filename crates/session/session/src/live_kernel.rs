@@ -14,17 +14,15 @@ pub(crate) struct LiveKernel<'a> {
 
 impl Kernel for LiveKernel<'_> {
     fn call(&self, request: KernelRequest) -> Result<KernelResponse, KernelError> {
-        if !matches!(request, KernelRequest::ProjectView { .. }) {
+        if !matches!(request, KernelRequest::ProjectView { .. } | KernelRequest::Sightings { .. }) {
             return self.answer(request);
         }
-        if let Some(view) = self.workshop.views.get(&request) {
-            return Ok(KernelResponse::View(view));
+        if let Some(known) = self.workshop.views.get(&request) {
+            return Ok(known);
         }
-        let response = self.answer(request.clone())?;
-        if let KernelResponse::View(view) = &response {
-            self.workshop.views.keep(request, view.clone());
-        }
-        Ok(response)
+        let answer = self.answer(request.clone())?;
+        self.workshop.views.keep(request, &answer);
+        Ok(answer)
     }
 }
 
@@ -50,9 +48,9 @@ impl LiveKernel<'_> {
 
 fn states(request: &KernelRequest) -> Vec<StateId> {
     match request {
-        KernelRequest::Interference { items, .. } | KernelRequest::ProjectView { items, .. } => {
-            items.iter().map(|item| item.state).collect()
-        }
+        KernelRequest::Interference { items, .. }
+        | KernelRequest::ProjectView { items, .. }
+        | KernelRequest::Sightings { items, .. } => items.iter().map(|item| item.state).collect(),
         KernelRequest::Export { items, .. } => items.iter().map(|colored| colored.item.state).collect(),
         KernelRequest::Measure { pieces } => pieces.iter().map(|piece| piece.item.state).collect(),
         KernelRequest::Tessellate { state, .. }

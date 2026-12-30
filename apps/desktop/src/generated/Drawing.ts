@@ -2,7 +2,12 @@
 import type { Dimension } from "./Dimension";
 import type { DrawingId } from "./DrawingId";
 import type { DrawingView } from "./DrawingView";
+import type { Note } from "./Note";
 import type { Sheet } from "./Sheet";
 import type { TitleBlock } from "./TitleBlock";
 
-export type Drawing = { id: DrawingId, name: string, sheet: Sheet, title_block: TitleBlock, views: Array<DrawingView>, dimensions: Array<Dimension>, };
+export type Drawing = { id: DrawingId, name: string, sheet: Sheet, title_block: TitleBlock, views: Array<DrawingView>, dimensions: Array<Dimension>, notes?: Array<Note>, 
+/**
+ * Lists every part of the assembly that the first view of one shows, above the title block.
+ */
+parts_list?: boolean, };

@@ -3,9 +3,9 @@ import type { Vec2 } from "../../../shared/geometry/vector";
 import { type FittedText, fitText } from "../model/fitText";
 
 /** The measures of the exports, in millimetres. */
-const TEXT = 3.5;
+export const TEXT = 3.5;
 const SMALL_TEXT = 2.5;
-const ROW_PITCH = 5.6;
+export const ROW_PITCH = 5.6;
 const PIECE_GAP = 0.8;
 const STACK_GAP = 1;
 
@@ -13,6 +13,8 @@ export interface PlacedText extends FittedText {
   /** The left end of the line that the letters stand on. */
   at: Vec2;
 }
+
+export const cornersOf = ({ at: [x, y], width, size }: PlacedText): Vec2[] => [[x, y], [x + width, y + size]];
 
 interface PlacedPiece {
   width: number;

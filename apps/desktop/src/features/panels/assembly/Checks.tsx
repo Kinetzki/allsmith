@@ -82,6 +82,7 @@ export function BillOfMaterialsPanel({ assembly: { id } }: { assembly: Assembly 
           <table className="ui-table">
             <thead>
               <tr>
+                <th className="ui-number">No.</th>
                 <th>Part</th>
                 <th className="ui-number">Quantity</th>
               </tr>
@@ -89,6 +90,7 @@ export function BillOfMaterialsPanel({ assembly: { id } }: { assembly: Assembly 
             <tbody>
               {rows.map((row) => (
                 <tr key={memberId(row)}>
+                  <td className="ui-number">{row.number}</td>
                   <td>{row.name}</td>
                   <td className="ui-number">{row.quantity}</td>
                 </tr>

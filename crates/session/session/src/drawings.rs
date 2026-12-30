@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_board_solid::{BoardSolid, Body};
 use allsmith_doc_model::{AssemblyId, Feature, Member, ModelRef, Project, Transform};
-use allsmith_drawing_engine::{ModelSource, PlacedPart};
+use allsmith_drawing_engine::{ListedPart, ModelSource, PlacedPart};
 use allsmith_kernel_proto::Topology;
 
 use crate::{
@@ -66,6 +66,20 @@ impl ModelSource for Models<'_> {
             return Err("the model has no geometry".to_owned());
         }
         Ok(parts)
+    }
+
+    fn listed_parts(&self, assembly: AssemblyId) -> Result<Vec<ListedPart>, String> {
+        let rows = self.model.listed(assembly).map_err(|_| "the assembly was deleted")?;
+        let material = |member: Member| match member {
+            Member::Part(part) => self.model.project.part(part)?.material.as_ref(),
+            Member::Board(_) => None,
+        };
+        let listed = rows.into_iter().map(|row| ListedPart {
+            name: row.name.to_owned(),
+            material: material(row.member).map_or_else(String::new, |material| material.name.clone()),
+            instances: row.instances,
+        });
+        Ok(listed.collect())
     }
 }
 

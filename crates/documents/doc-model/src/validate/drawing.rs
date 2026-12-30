@@ -1,4 +1,4 @@
-//! Checks on sheets, views and dimensions.
+//! Checks on sheets, views, dimensions and notes.
 
 use super::{
     assembly::model_shape,
@@ -6,8 +6,10 @@ use super::{
     values::{Check, Within, ensure, invalid, length, optional_name, point, shape_ref, text, unique_ids},
 };
 use crate::{
-    Dimension, DimensionKind, DimensionTarget, DimensionTolerance, DocError, Drawing, DrawingView, Member, ModelRef,
-    Project, ShapeKind, Sheet, TitleBlock, ViewId, ViewKind, limits::MAX_LENGTH_MM, lookup,
+    Dimension, DimensionKind, DimensionTarget, DimensionTolerance, DocError, Drawing, DrawingView, InstanceId, Member,
+    ModelRef, Note, NoteKind, Project, ShapeKind, Sheet, TitleBlock, ViewId, ViewKind,
+    limits::{MAX_LENGTH_MM, MAX_NOTE_CHARS, MAX_NOTE_LINES, MAX_ROUGHNESS, MIN_ROUGHNESS},
+    lookup,
 };
 
 /// A sheet shows no tolerance finer than this, in millimetres or degrees.
@@ -18,11 +20,15 @@ pub(crate) fn drawing(project: &Project, drawing: &Drawing, links: Links) -> Che
     title_block(&drawing.title_block).within("title_block")?;
     unique_ids("views", &drawing.views)?;
     unique_ids("dimensions", &drawing.dimensions)?;
+    unique_ids("notes", &drawing.notes)?;
     for (index, item) in drawing.views.iter().enumerate() {
         view(project, drawing, item, links).within_item("views", index)?;
     }
     for (index, item) in drawing.dimensions.iter().enumerate() {
         dimension(project, drawing, item, links).within_item("dimensions", index)?;
+    }
+    for (index, item) in drawing.notes.iter().enumerate() {
+        note(project, drawing, item, links).within_item("notes", index)?;
     }
     Ok(())
 }
@@ -69,7 +75,28 @@ pub(crate) fn view(project: &Project, drawing: &Drawing, view: &DrawingView, lin
             ensure(length > 1e-9, "kind.normal", "must not be zero")?;
         }
     }
-    Ok(())
+    part_numbers(project, drawing, view)
+}
+
+/// Those that the view had before stay, also when their instance is gone. Otherwise nobody could edit it any more.
+fn part_numbers(project: &Project, drawing: &Drawing, view: &DrawingView) -> Check {
+    let Some(places) = &view.part_numbers else { return Ok(()) };
+    places.iter().try_for_each(|(instance, place)| point(&format!("part_numbers.{instance}"), place))?;
+
+    let model = shown_by(drawing, &view.kind)?;
+    let before = drawing.views.iter().find(|before| before.id == view.id);
+    let before = before.filter(|before| shown_by(drawing, &before.kind).is_ok_and(|shown| shown == model));
+    let before = before.and_then(|before| before.part_numbers.as_ref());
+    let is_new = |instance: &&InstanceId| before.is_none_or(|before| !before.contains_key(instance));
+    if before.is_some() && !places.keys().any(|instance| is_new(&instance)) {
+        return Ok(());
+    }
+    let ModelRef::Assembly(assembly) = model else {
+        return Err(invalid("part_numbers", "is only for a view of an assembly"));
+    };
+    let assembly = lookup::find(&project.assemblies, assembly)?;
+    let mut new = places.keys().filter(is_new);
+    new.try_for_each(|instance| lookup::find(&assembly.instances, *instance).map(drop))
 }
 
 fn descends_from_another(drawing: &Drawing, view: ViewId, parent: ViewId) -> Check {
@@ -89,10 +116,8 @@ fn descends_from_another(drawing: &Drawing, view: ViewId, parent: ViewId) -> Che
 pub(crate) fn dimension(project: &Project, drawing: &Drawing, dimension: &Dimension, links: Links) -> Check {
     lookup::find(&drawing.views, dimension.view)?;
     point("text_at", &dimension.text_at)?;
-    let target = |field: &str, target: &DimensionTarget| match links {
-        Links::Live => live_target(project, shown_model(drawing, dimension.view)?, field, target),
-        Links::MayBeBroken => shape_ref(&format!("{field}.shape"), &target.shape, &[ShapeKind::Face, ShapeKind::Edge]),
-    };
+    let target =
+        |field: &str, target: &DimensionTarget| shape_in_view(project, drawing, dimension.view, field, target, links);
     dimension_kind(&dimension.kind, target).within("kind")?;
     match &dimension.tolerance {
         Some(limits) => tolerance(&dimension.kind, limits).within("tolerance"),
@@ -147,6 +172,48 @@ fn dimension_kind(kind: &DimensionKind, target: impl Fn(&str, &DimensionTarget) 
     }
 }
 
+pub(crate) fn note(project: &Project, drawing: &Drawing, note: &Note, links: Links) -> Check {
+    point("at", &note.at)?;
+    note_kind(&note.kind).within("kind")?;
+    let Some(view) = note.view else {
+        return ensure(note.on.is_none(), "view", "is required for a note that points to an edge or face");
+    };
+    lookup::find(&drawing.views, view)?;
+    match &note.on {
+        Some(on) => shape_in_view(project, drawing, view, "on", on, links),
+        None => Ok(()),
+    }
+}
+
+fn note_kind(kind: &NoteKind) -> Check {
+    match kind {
+        NoteKind::Text { text } => {
+            ensure(!text.trim().is_empty(), "text", "must not be empty")?;
+            if text.chars().count() <= MAX_NOTE_CHARS && text.lines().count() <= MAX_NOTE_LINES {
+                return Ok(());
+            }
+            let most = format!("must have at most {MAX_NOTE_CHARS} characters in at most {MAX_NOTE_LINES} lines");
+            Err(invalid("text", most))
+        }
+        NoteKind::Surface { removal: _, ra } if (MIN_ROUGHNESS..=MAX_ROUGHNESS).contains(ra) => Ok(()),
+        NoteKind::Surface { .. } => Err(invalid("ra", format!("must be from {MIN_ROUGHNESS} to {MAX_ROUGHNESS} µm"))),
+    }
+}
+
+fn shape_in_view(
+    project: &Project,
+    drawing: &Drawing,
+    view: ViewId,
+    field: &str,
+    target: &DimensionTarget,
+    links: Links,
+) -> Check {
+    match links {
+        Links::Live => live_target(project, shown_model(drawing, view)?, field, target),
+        Links::MayBeBroken => shape_ref(&format!("{field}.shape"), &target.shape, &[ShapeKind::Face, ShapeKind::Edge]),
+    }
+}
+
 fn live_target(project: &Project, model: ModelRef, field: &str, target: &DimensionTarget) -> Check {
     let shown = match (model, target.instance) {
         (ModelRef::Part(part), None) => Member::Part(part),
@@ -166,11 +233,18 @@ fn live_target(project: &Project, model: ModelRef, field: &str, target: &Dimensi
 
 /// The model of the base view that `view` comes from.
 fn shown_model(drawing: &Drawing, view: ViewId) -> Result<ModelRef, DocError> {
-    let mut current = view;
+    shown_by(drawing, &lookup::find(&drawing.views, view)?.kind)
+}
+
+/// What a view of this kind would show.
+fn shown_by(drawing: &Drawing, kind: &ViewKind) -> Result<ModelRef, DocError> {
+    let mut kind = kind;
     for _ in 0..=drawing.views.len() {
-        match &lookup::find(&drawing.views, current)?.kind {
+        match kind {
             ViewKind::Base { model, .. } => return Ok(*model),
-            ViewKind::Projected { parent, .. } | ViewKind::Section { parent, .. } => current = *parent,
+            ViewKind::Projected { parent, .. } | ViewKind::Section { parent, .. } => {
+                kind = &lookup::find(&drawing.views, *parent)?.kind;
+            }
         }
     }
     Err(invalid("view", "does not lead to a base view"))

@@ -24,4 +24,5 @@ identified! {
     Drawing, DrawingId, "drawing";
     DrawingView, ViewId, "view";
     Dimension, DimensionId, "dimension";
+    Note, NoteId, "note";
 }

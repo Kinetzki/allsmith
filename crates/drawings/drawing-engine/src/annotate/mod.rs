@@ -47,7 +47,7 @@ impl PaperView {
         self.frame.project(vector) * self.map.scale
     }
 
-    fn points(&self, points: &[DVec3]) -> Vec<DVec2> {
+    pub fn points(&self, points: &[DVec3]) -> Vec<DVec2> {
         points.iter().map(|point| self.point(*point)).collect()
     }
 }

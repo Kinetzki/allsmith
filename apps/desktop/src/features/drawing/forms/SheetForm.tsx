@@ -1,9 +1,10 @@
 import { useState } from "react";
 
 import type { Command, Drawing, ProjectionAngle, Sheet } from "../../../shared/contract";
-import { Button, Section, Select, TextInput } from "../../../shared/ui";
+import { Button, Checkbox, Section, Select, TextInput } from "../../../shared/ui";
 import { commit, submit } from "../editor";
 import { formatScale, PAPERS, paperOf, parseScale, SCALES } from "../model/sheets";
+import { showsAssembly } from "../model/subjects";
 
 const ANGLES: { value: ProjectionAngle; label: string }[] = [
   { value: "first", label: "First angle (ISO)" },
@@ -13,7 +14,7 @@ const ANGLES: { value: ProjectionAngle; label: string }[] = [
 const OTHER = "other";
 
 export function SheetForm({ drawing }: { drawing: Drawing }) {
-  const { sheet } = drawing;
+  const { sheet, views, parts_list: isListed = false } = drawing;
   const [scale, setScale] = useState(formatScale(sheet.scale));
   const parsed = parseScale(scale);
   const changed = (part: Partial<Sheet>): Command => ({ type: "set_sheet", drawing: drawing.id, sheet: { ...sheet, ...part } });
@@ -75,6 +76,13 @@ export function SheetForm({ drawing }: { drawing: Drawing }) {
           options={ANGLES}
           onChange={(projection) => void commit(changed({ projection }))}
         />
+        {(isListed || views.some(({ id }) => showsAssembly(drawing, id))) && (
+          <Checkbox
+            label="Parts list above the title block"
+            value={isListed}
+            onChange={(shown) => void commit({ type: "set_parts_list", drawing: drawing.id, shown })}
+          />
+        )}
       </form>
     </Section>
   );

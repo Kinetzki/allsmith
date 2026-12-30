@@ -13,6 +13,7 @@ export {
   type Option,
   PercentInput,
   RangeInput,
+  RoughnessInput,
   Select,
   Slider,
   TextInput,

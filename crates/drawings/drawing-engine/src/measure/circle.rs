@@ -46,6 +46,15 @@ impl Circle {
         };
         (0..=STEPS).map(at).collect()
     }
+
+    /// The centre of a full circle, or the middle of an arc.
+    pub fn middle(&self) -> DVec3 {
+        let arc = self.plane.filter(|plane| !plane.is_closed());
+        arc.map_or(self.centre, |CirclePlane { x, y, start, sweep }| {
+            let (sin, cos) = (start + sweep / 2.0).sin_cos();
+            self.centre + (x * cos + y * sin) * self.radius
+        })
+    }
 }
 
 /// The circle behind a round edge or face.

@@ -92,6 +92,7 @@ export const ICON_PATHS = {
   wire: "M3 12.5h5v-9h5M2.5 11.3a1.2 1.2 0 1 0 .01 0M13.5 2.3a1.2 1.2 0 1 0 .01 0",
   net_name: "M1.5 8 5 4.5h9.5v7H5zM7 8h5",
   text: "M3 5V3h10v2M8 3v10M6 13h4",
+  surface_mark: "M2 8.5 5.2 14 11.5 3H15M2 8.5h6.4",
   leave_open: "M1.5 8h6M7.5 5l6 6M13.5 5l-6 6",
   move: "M8 1.5v13M1.5 8h13M6 3.5l2-2 2 2M6 12.5l2 2 2-2M3.5 6l-2 2 2 2M12.5 6l2 2-2 2",
   turn: "M3.5 2.5V6H7M3.9 6A5.2 5.2 0 1 1 2.9 9.5",

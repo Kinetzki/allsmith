@@ -22,6 +22,8 @@ fn with_dimensions(dimensions: Vec<RenderedDimension>) -> RenderedSheet {
         hatch: vec![],
         dimensions,
         cutting_lines: vec![],
+        notes: vec![],
+        part_numbers: None,
     };
     sheet_with(vec![view("", [100.0, 100.0], drawn)])
 }

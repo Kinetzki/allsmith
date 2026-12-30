@@ -49,6 +49,18 @@ export function DrawingToolbar({ project, drawing, onExported }: DrawingToolbarP
       start: parent ? { type: "dimension", view: undefined, picks: [], round: "hole" } : undefined,
       missing: "Needs a view",
     },
+    {
+      icon: "text",
+      label: "Note",
+      start: { type: "note", draft: { type: "text", text: "" }, view: undefined, picks: [] },
+      missing: "",
+    },
+    {
+      icon: "surface_mark",
+      label: "Surface mark",
+      start: { type: "note", draft: { type: "surface", removal: "either", ra: 3.2 }, view: undefined, picks: [] },
+      missing: "",
+    },
   ];
 
   const exportAs = (format: ExportFormat) =>
@@ -91,9 +103,11 @@ export function DrawingToolbar({ project, drawing, onExported }: DrawingToolbarP
   );
 }
 
-const isCallout = (tool: DrawingTool) => tool.type === "dimension" && tool.round === "hole";
+/** Some tools have a second button for another use of them. */
+const isSecondUse = (tool: DrawingTool) =>
+  (tool.type === "dimension" && tool.round === "hole") || (tool.type === "note" && tool.draft.type === "surface");
 
-const isSameTool = (a: DrawingTool, b: DrawingTool) => a.type === b.type && isCallout(a) === isCallout(b);
+const isSameTool = (a: DrawingTool, b: DrawingTool) => a.type === b.type && isSecondUse(a) === isSecondUse(b);
 
 const parentFor = ({ views }: Drawing, selected: ViewId | undefined): ViewId | undefined =>
   (views.find(({ id }) => id === selected) ?? views[0])?.id;

@@ -46,7 +46,7 @@ fn write_text(tags: &mut Tags, text: &Text, space: Handle) {
     tags.point(10, text.at);
     tags.number(40, text.height);
     tags.user_text(1, &text.content);
-    tags.tag(7, text_style(text.layer));
+    tags.tag(7, text_style(text));
     if text.anchor == Anchor::Middle {
         tags.tag(72, 1);
         tags.point(11, text.at);

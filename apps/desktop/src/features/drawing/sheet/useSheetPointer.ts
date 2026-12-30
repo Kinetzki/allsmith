@@ -1,20 +1,22 @@
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import type { Drawing, RenderedSheet, ViewId } from "../../../shared/contract";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { chooseTool, commit, type DrawingTool, editor, place, selectItem, type SheetItem } from "../editor";
 import { originOf } from "../model/axes";
-import { allowedShift, dimensionAt, moveItem, viewAt } from "../model/commands";
-import { pickEdge } from "../model/dimensions";
+import { allowedShift, dimensionAt, moveItem, noteAt, pointTo, viewAt } from "../model/commands";
+import { isSameEdge, pickEdge } from "../model/dimensions";
 import type { ViewEdge } from "../model/edges";
 import { cutPosition } from "../model/sections";
 import { type Box, contains } from "./geometry";
 import { type SheetView, toPaper } from "./useSheetView";
 
 const DRAG_START = 3;
+/** How wide an edge is for the pointer, in pixels. */
+export const EDGE_REACH = 9;
 
 /** Whether something follows the pointer. If not, the sheet is not drawn again for every step of it. */
-const hasGhost = ({ type }: DrawingTool) => type !== "select" && type !== "dimension";
+const hasGhost = ({ type }: DrawingTool) => type !== "select" && type !== "dimension" && type !== "leader";
 
 interface Drag {
   item: SheetItem;
@@ -53,6 +55,8 @@ export function useSheetPointer({ drawing, sheet, view, boxes }: Scene) {
     const { tool } = editor.get();
     if (tool.type === "dimension") {
       void place(sheet && dimensionAt(drawing, sheet, tool, at));
+    } else if (tool.type === "note") {
+      void place(sheet && noteAt(drawing, sheet, tool, at, (EDGE_REACH / 2) * view.perPixel));
     } else if (tool.type === "section_view" && tool.cut.at === undefined) {
       const box = boxes.get(tool.parent);
       const origin = originOf(sheet, tool.parent);
@@ -66,8 +70,12 @@ export function useSheetPointer({ drawing, sheet, view, boxes }: Scene) {
   };
 
   const itemAt = (event: PointerEvent<Element>, at: Vec2): SheetItem | null => {
-    const dimension = (event.target as Element).closest("[data-dimension]")?.getAttribute("data-dimension");
+    const named = (name: string) => (event.target as Element).closest(`[${name}]`)?.getAttribute(name);
+    const [dimension, note, instance] = [named("data-dimension"), named("data-note"), named("data-part-number")];
     if (dimension) return { type: "dimension", id: dimension };
+    if (note) return { type: "note", id: note };
+    const shownIn = named("data-view");
+    if (instance && shownIn) return { type: "part_number", id: instance, view: shownIn };
     const hit = [...boxes].filter(([, box]) => contains(box, at));
     const [smallest] = hit.sort(([, a], [, b]) => a.width * a.height - b.width * b.height);
     return smallest ? { type: "view", id: smallest[0] } : null;
@@ -117,12 +125,23 @@ export function useSheetPointer({ drawing, sheet, view, boxes }: Scene) {
     setMoving(null);
   };
 
-  const onPickEdge = (viewId: ViewId, edge: ViewEdge) => {
-    const { tool } = editor.get();
-    if (tool.type !== "dimension") return;
-    const picks = tool.view === viewId ? tool.picks : [];
-    chooseTool({ ...tool, view: viewId, picks: tool.round === "hole" ? [edge] : pickEdge(picks, edge) });
-  };
+  const onPickEdge = useCallback(
+    (viewId: ViewId, edge: ViewEdge): boolean => {
+      const { tool } = editor.get();
+      if (tool.type === "leader") void place(sheet && pointTo(drawing, sheet, tool.note, viewId, edge));
+      if (tool.type !== "dimension" && tool.type !== "note") return true;
+      const picks = tool.view === viewId ? tool.picks : [];
+      if (tool.type === "dimension") {
+        chooseTool({ ...tool, view: viewId, picks: tool.round === "hole" ? [edge] : pickEdge(picks, edge) });
+        return true;
+      }
+      const isPicked = picks.some((pick) => isSameEdge(pick, edge));
+      if (isPicked && tool.draft.type === "surface") return false;
+      chooseTool({ ...tool, view: viewId, picks: isPicked ? [] : [edge] });
+      return true;
+    },
+    [drawing, sheet],
+  );
 
   return {
     pointer,

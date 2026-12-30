@@ -194,6 +194,17 @@ export function FactorInput(props: QuantityInputProps) {
   return <QuantityInput {...props} suffix="×" format={(factor) => trimmed(factor, 6)} parse={parseFactor} />;
 }
 
+function parseRoughness(text: string): Parsed {
+  const ra = FACTOR.test(text.trim()) ? Number(text) : NaN;
+  if (ra >= 0.001 && ra <= 1000) return { ok: true, value: ra };
+  return { ok: false, reason: "Enter a number from 0.001 to 1000." };
+}
+
+/** Of a surface. Reports micrometres. */
+export const RoughnessInput = (props: QuantityInputProps) => (
+  <QuantityInput {...props} suffix="µm" format={(ra) => trimmed(ra, 3)} parse={parseRoughness} />
+);
+
 const PERCENT = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*%?$/;
 
 function parsePercent(text: string): Parsed {

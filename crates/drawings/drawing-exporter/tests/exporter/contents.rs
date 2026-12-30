@@ -17,6 +17,8 @@ fn drawn(dimensions: Vec<allsmith_sheet_model::RenderedDimension>) -> ViewOutcom
         hatch: vec![],
         dimensions,
         cutting_lines: vec![],
+        notes: vec![],
+        part_numbers: None,
     }
 }
 

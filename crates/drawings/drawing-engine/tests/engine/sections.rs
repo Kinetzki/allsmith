@@ -32,7 +32,7 @@ fn t_draw_02_a_section_cuts_the_parents_model_and_looks_against_the_normal() {
         ],
         vec![],
     );
-    let sheet = render(&drawing, DisplayUnits::Millimeters, &model, &kernel);
+    let sheet = render(&drawing, DisplayUnits::Millimeters, &model, &kernel).unwrap();
 
     let request = kernel.views()[1];
     assert_eq!(request.toward_viewer, [0.0, -1.0, 0.0]);
@@ -73,7 +73,7 @@ fn t_draw_02_holes_in_a_cut_face_are_not_hatched() {
         ],
         vec![],
     );
-    let sheet = render(&drawing, DisplayUnits::Millimeters, &model, &kernel);
+    let sheet = render(&drawing, DisplayUnits::Millimeters, &model, &kernel).unwrap();
     let (cut_faces, hatch) = drawn(&sheet.views[1]);
     let outer_corner = cut_faces[0][0][0];
     let area_hatched: f64 = hatch.iter().map(|[a, b]| (b[0] - a[0]).hypot(b[1] - a[1])).sum();

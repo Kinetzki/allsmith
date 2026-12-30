@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 allsmith-doc-model.workspace = true
 allsmith-kernel-proto.workspace = true
+allsmith-lettering.workspace = true
 allsmith-shape-refs.workspace = true
 allsmith-sheet-model.workspace = true
 glam.workspace = true

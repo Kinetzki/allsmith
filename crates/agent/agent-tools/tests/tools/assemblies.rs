@@ -37,6 +37,8 @@ fn t_tools_06_instances_interference_and_parts_list() {
     let bom = bench.call("get_bom", json!({ "assembly": assembly })).unwrap();
     assert_eq!(bom["revision"], revision);
     let mut rows = bom["rows"].as_array().unwrap().clone();
+    let numbers: Vec<_> = rows.iter_mut().map(|row| row.as_object_mut().unwrap().remove("number").unwrap()).collect();
+    assert_eq!(numbers, [1, 2]);
     rows.sort_by_key(|row| row["name"].to_string());
     assert_eq!(
         rows,

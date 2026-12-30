@@ -23,6 +23,10 @@ function drawnOf(sheet: RenderedSheet | undefined, id: ViewId): Drawn | undefine
 /** Where the model's origin lies on the paper. Undefined for a view that is not drawn. */
 export const originOf = (sheet: RenderedSheet | undefined, id: ViewId): Vec2 | undefined => drawnOf(sheet, id)?.model_origin;
 
+/** Where a view shows points of its model that are given in its own coordinates. */
+export const onPaper = (points: Vec2[], origin: Vec2, scale: number): Vec2[] =>
+  points.map(([x, y]) => [origin[0] + x * scale, origin[1] + y * scale]);
+
 /** Where a view shows the instances of its assembly. In an exploded view that is not where they stand. */
 export const placementsOf = (sheet: RenderedSheet | undefined, id: ViewId): Drawn["placements"] =>
   drawnOf(sheet, id)?.placements ?? {};

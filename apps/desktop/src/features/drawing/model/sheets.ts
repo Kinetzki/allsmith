@@ -57,7 +57,11 @@ export const CELL_PADDING = 1.5;
 export const CELL_BASELINE = 0.15;
 
 /** The border and title block at the places where PDF and DXF exports draw them. */
-export function sheetFrame({ sheet, title_block: title, units }: Omit<RenderedSheet, "views">): SheetFrame {
+export function sheetFrame({
+  sheet,
+  title_block: title,
+  units,
+}: Pick<RenderedSheet, "sheet" | "title_block" | "units">): SheetFrame {
   const { width, height } = sheet;
   const shrink = Math.min(1, Math.min(width, height) / SMALLEST_FULL_SIDE);
   const block = { x: width - 190 * shrink, y: 10 * shrink, width: 180 * shrink, height: 36 * shrink };

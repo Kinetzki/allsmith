@@ -30,6 +30,7 @@ pub(crate) fn delete_view(drawing: &mut Drawing, view: ViewId) {
     doomed.push(view);
     drawing.views.retain(|view| !doomed.contains(&view.id));
     drawing.dimensions.retain(|dimension| !doomed.contains(&dimension.view));
+    drawing.notes.retain(|note| note.view.is_none_or(|view| !doomed.contains(&view)));
 }
 
 /// Where a view lies on the sheet. A projected one shares a coordinate with its parent, whatever its own position

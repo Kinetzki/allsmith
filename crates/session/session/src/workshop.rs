@@ -219,6 +219,10 @@ fn rebuilds(
         | Command::AddDimension { .. }
         | Command::EditDimension { .. }
         | Command::DeleteDimension { .. }
+        | Command::AddNote { .. }
+        | Command::EditNote { .. }
+        | Command::DeleteNote { .. }
+        | Command::SetPartsList { .. }
         | Command::AddCircuit { .. }
         | Command::RenameCircuit { .. }
         | Command::DeleteCircuit { .. }

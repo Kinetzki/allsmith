@@ -169,18 +169,18 @@ describe("T-PANEL-04 checks", () => {
   it("T-PANEL-04 lists the quantity of every part", async () => {
     const fake = await open();
     fake.on("query_bill_of_materials", () => [
-      { part: IDS.bracket, name: "Bracket plate", quantity: 1 },
-      { part: IDS.pin, name: "Pin block", quantity: 4 },
+      { number: 1, part: IDS.bracket, name: "Bracket plate", quantity: 1 },
+      { number: 2, part: IDS.pin, name: "Pin block", quantity: 4 },
     ]);
     press("Materials");
     await settle();
-    expect(cells()).toEqual([["Bracket plate", "1"], ["Pin block", "4"]]);
+    expect(cells()).toEqual([["1", "Bracket plate", "1"], ["2", "Pin block", "4"]]);
     await act(async () => void fake.change("agent", [{ type: "rename_project", name: "New" }]));
     await settle();
     expect(screen.getByText("The assembly has changed since this list was made.")).toBeDefined();
     fake.off("query_bill_of_materials");
     await submit("Update list");
-    expect(cells()).toEqual([["Bracket plate", "1"], ["Pin block", "1"]]);
+    expect(cells()).toEqual([["1", "Bracket plate", "1"], ["2", "Pin block", "1"]]);
   });
 
   it("T-PANEL-04 shows why a check failed", async () => {

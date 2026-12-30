@@ -26,7 +26,7 @@ fn t_draw_05_a_kernel_error_fails_only_its_view() {
         let model = Model::part(block([40.0, 20.0, 10.0], 3.0));
         let mut kernel = FakeKernel::of(&model);
         kernel.answer = Box::new(move |view| (view.toward_viewer == [0.0, -1.0, 0.0]).then(|| Err(error.clone())));
-        let sheet = render(&three_views(), DisplayUnits::Millimeters, &model, &kernel);
+        let sheet = render(&three_views(), DisplayUnits::Millimeters, &model, &kernel).unwrap();
         assert_eq!(failure(&sheet.views[0]), reason);
         visible(&sheet.views[1]);
         visible(&sheet.views[2]);
@@ -47,7 +47,7 @@ fn t_draw_05_unusable_kernel_answers_fail_the_view() {
         let model = Model::part(block([40.0, 20.0, 10.0], 3.0));
         let mut kernel = FakeKernel::of(&model);
         kernel.answer = Box::new(move |_| Some(Ok(answer.clone())));
-        let sheet = render(&three_views(), DisplayUnits::Millimeters, &model, &kernel);
+        let sheet = render(&three_views(), DisplayUnits::Millimeters, &model, &kernel).unwrap();
         assert_eq!(failure(&sheet.views[0]), reason);
     }
 }

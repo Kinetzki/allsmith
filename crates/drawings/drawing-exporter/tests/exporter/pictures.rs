@@ -90,6 +90,8 @@ fn t_drawexp_04_dashes_go_on_around_corners_and_short_lines_stay_visible() {
         hatch: vec![],
         dimensions: vec![],
         cutting_lines: vec![],
+        notes: vec![],
+        part_numbers: None,
     };
     let scene = to_scene(&sheet_with(vec![view("", [50.0, 50.0], hidden)])).unwrap();
     let drawn = strokes(&scene);
@@ -133,6 +135,8 @@ fn t_drawexp_04_capitals_stand_on_the_line_and_are_as_tall_as_in_the_pdf() {
             hatch: vec![],
             dimensions: vec![],
             cutting_lines: vec![cutting_line(name, [[90.0, 100.0], [90.0, 150.0]])],
+            notes: vec![],
+            part_numbers: None,
         };
         to_scene(&sheet_with(vec![view("", [100.0, 100.0], drawn)])).unwrap()
     };
@@ -173,6 +177,8 @@ fn t_drawexp_04_a_line_with_countless_dashes_is_drawn_solid() {
         hatch: vec![],
         dimensions: vec![],
         cutting_lines: vec![],
+        notes: vec![],
+        part_numbers: None,
     };
     let scene = to_scene(&sheet_with(vec![view("", [50.0, 50.0], endless)])).unwrap();
     let empty = to_scene(&empty_sheet()).unwrap();

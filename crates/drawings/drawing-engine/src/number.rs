@@ -57,7 +57,7 @@ impl Unit {
 }
 
 /// Rounded half up, without trailing zeros. Needs at least one decimal.
-fn format_number(value: f64, decimals: usize) -> String {
+pub fn format_number(value: f64, decimals: usize) -> String {
     let steps = 10f64.powi(decimals as i32);
     // The nudge lets a measured 3.17499999999 round like the 3.175 it stands for.
     let rounded = (value * steps + 1e-6).round() / steps;

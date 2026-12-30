@@ -35,8 +35,8 @@ const SIMULATION_MODELS: &str = "simulation-models";
 
 /// Lists whose items must carry an id in a file. Commands may leave ids out, files may not,
 /// because a generated one would differ on every load. In circuits and boards ids are never optional.
-const IDENTIFIED_LISTS: [&str; 7] =
-    ["features", "entities", "constraints", "instances", "joints", "views", "dimensions"];
+const IDENTIFIED_LISTS: [&str; 8] =
+    ["features", "entities", "constraints", "instances", "joints", "views", "dimensions", "notes"];
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

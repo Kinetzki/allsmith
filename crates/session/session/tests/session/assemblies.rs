@@ -136,6 +136,7 @@ fn t_session_17_the_bill_of_materials_counts_each_part_once() {
     let bench = bench();
     let rows = |assembly| {
         let rows = bench.rig.session.view().bill_of_materials(assembly).unwrap();
+        assert!((1..).zip(&rows).all(|(number, row)| row.number == number), "{rows:?}");
         rows.into_iter().map(|row| (row.name, row.quantity)).collect::<Vec<_>>()
     };
     assert_eq!(rows(bench.assembly), [("Base".to_owned(), 2), ("Lid".to_owned(), 1)]);

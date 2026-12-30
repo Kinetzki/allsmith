@@ -3,6 +3,7 @@
 use std::{collections::BTreeMap, sync::OnceLock};
 
 use allsmith_doc_model::{AssemblyId, Drawing, DrawingId, ModelRef, ViewKind};
+use allsmith_drawing_exporter::EncodeError;
 use allsmith_flat_scene::FlatScene;
 use allsmith_kernel_proto::{Kernel, KernelError, KernelRequest, KernelResponse};
 use allsmith_sheet_model::RenderedSheet;
@@ -48,7 +49,9 @@ impl ProjectView<'_> {
                 ways.insert(assembly, self.ways_in(model, assembly)?);
             }
         }
-        Ok(allsmith_drawing_engine::render(drawing, model.project.units, &Models { model, ways }, kernel))
+        let models = Models { model, ways };
+        let sheet = allsmith_drawing_engine::render(drawing, model.project.units, &models, kernel);
+        sheet.map_err(|damaged| EncodeError::from(damaged).into())
     }
 }
 

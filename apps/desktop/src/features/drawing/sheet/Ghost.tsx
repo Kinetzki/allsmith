@@ -2,12 +2,17 @@ import type { RenderedSheet, ViewId } from "../../../shared/contract";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import type { DrawingTool } from "../editor";
 import { originOf, positionOf } from "../model/axes";
+import { fitText } from "../model/fitText";
+import { kindOf, type NoteDraft } from "../model/notes";
 import { keepInLine, sideOf } from "../model/placing";
 import { cutPosition } from "../model/sections";
+import { ROW_PITCH, TEXT } from "./dimensionText";
 import { type Box, boxAround, contains, pathOf } from "./geometry";
 
 const SIZE: Vec2 = [60, 40];
 const OVERHANG = 6;
+/** The legs of a surface mark and the line above its number, seen from its tip. */
+const MARK: Vec2[] = [[-2.9, 5], [0, 0], [6.1, 10.5], [20, 10.5]];
 
 interface GhostProps {
   tool: DrawingTool;
@@ -30,6 +35,9 @@ export function Ghost({ tool, sheet, pointer, boxes }: GhostProps) {
       </g>
     );
   }
+  if (tool.type === "note" && kindOf(tool.draft)) {
+    return <path className="dw-ghost" d={pathOf([outlineOf(tool.draft, pointer)])} />;
+  }
   if (tool.type !== "section_view") return null;
   const box = boxes.get(tool.parent);
   const line = box && cutLine({ tool, box, pointer, sheet });
@@ -39,6 +47,14 @@ export function Ghost({ tool, sheet, pointer, boxes }: GhostProps) {
       {tool.cut.at !== undefined && <rect {...boxAround(pointer, SIZE)} />}
     </g>
   );
+}
+
+function outlineOf(draft: NoteDraft, [x, y]: Vec2): Vec2[] {
+  if (draft.type === "surface") return MARK.map(([right, up]) => [x + right, y + up]);
+  const lines = draft.text.split("\n");
+  const right = x + Math.max(...lines.map((line) => fitText(line, TEXT, Infinity).width));
+  const bottom = y - TEXT - ROW_PITCH * (lines.length - 1);
+  return [[x, y], [right, y], [right, bottom], [x, bottom], [x, y]];
 }
 
 interface CutLine {

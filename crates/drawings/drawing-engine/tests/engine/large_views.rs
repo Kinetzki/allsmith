@@ -80,7 +80,7 @@ fn t_draw_23_hidden_and_smooth_lines_are_asked_for_where_they_are_wanted() {
             let lines = ViewLines { hidden, smooth };
             let shown = |kind: ViewKind| DrawingView { lines, ..view(1, [5.0, 2.0], kind) };
             let drawing = drawing(vec![shown(base(FRONT))], vec![]);
-            let sheet = allsmith_drawing_engine::render(&drawing, Default::default(), &model, &kernel);
+            let sheet = allsmith_drawing_engine::render(&drawing, Default::default(), &model, &kernel).unwrap();
             assert_eq!(kernel.views()[0].lines, lines);
             let ViewOutcome::Drawn { hidden: dashed, smooth: thin, .. } = &sheet.views[0].outcome else {
                 panic!("{sheet:?}")

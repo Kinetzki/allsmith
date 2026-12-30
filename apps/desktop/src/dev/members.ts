@@ -1,5 +1,5 @@
 import type { Assembly, BodyTopology, BomRow, EdgeInfo, FaceInfo, Member, Project, ShapeRef } from "../shared/contract";
-import { memberId } from "../shared/model/members";
+import { boardAt, memberId, memberName, memberOf, partAt } from "../shared/model/members";
 import { bodiesOfBoard, obstacleOf } from "./boardBodies";
 import { find } from "./lists";
 import { refusal } from "./refusal";
@@ -24,12 +24,12 @@ export const shapesOf = (project: Project, of: Member, loading: ReadonlySet<stri
 export const shapeIn = (shapes: ShapeInfo[], { kind, name }: ShapeRef): ShapeInfo | undefined =>
   shapes.find(({ reference }) => reference.kind === kind && reference.name === name);
 
-/** How often an assembly has each part and board. */
-export function billOf({ parts, boards }: Project, { instances }: Assembly): BomRow[] {
-  const quantity = (id: string) => instances.filter((instance) => memberId(instance) === id).length;
-  const rows: BomRow[] = [
-    ...parts.map(({ id, name }) => ({ part: id, name, quantity: quantity(id) })),
-    ...boards.map(({ id, name }) => ({ board: id, name, quantity: quantity(id) })),
-  ];
-  return rows.filter((row) => row.quantity > 0);
+/** What an assembly is made of, in the order in which each part or board first appears. */
+export function billOf(project: Project, { instances }: Assembly): BomRow[] {
+  const known = instances.filter((instance) => partAt(project, instance) ?? boardAt(project, instance));
+  return [...new Set(known.map(memberId))].map((id, index) => {
+    const same = known.filter((instance) => memberId(instance) === id);
+    const member = memberOf(same[0]!);
+    return { number: index + 1, ...member, name: memberName(project, member), quantity: same.length };
+  });
 }

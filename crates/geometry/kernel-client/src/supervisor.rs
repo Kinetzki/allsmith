@@ -116,6 +116,7 @@ fn kind(request: &KernelRequest) -> &'static str {
         KernelRequest::Interference { .. } => "interference",
         KernelRequest::Measure { .. } => "measure",
         KernelRequest::ProjectView { .. } => "project view",
+        KernelRequest::Sightings { .. } => "sightings",
         KernelRequest::Export { .. } => "export",
     }
 }

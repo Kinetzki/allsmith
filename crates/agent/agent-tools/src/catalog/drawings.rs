@@ -1,4 +1,6 @@
-use allsmith_doc_model::{Command, Dimension, DimensionId, DrawingId, DrawingView, Sheet, TitleBlock, ViewId};
+use allsmith_doc_model::{
+    Command, Dimension, DimensionId, DrawingId, DrawingView, Note, NoteId, Sheet, TitleBlock, ViewId,
+};
 use allsmith_session::ProjectView;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -14,10 +16,10 @@ use crate::{
 
 const EDIT_DRAWING: &str = "\
 Changes a 2D drawing by a list of `edits`, applied in order as one change. Sheet positions are millimetres from the \
-lower left corner of the paper.
+lower left corner.
 
 Views: start with a `base` view of a part or assembly. `projected` views sit on one `side` of their `parent` and stay \
-lined up with it, so only the free coordinate of their `position` counts. They move along when the parent is moved. A \
+lined up with it, so only the free coordinate of their `position` counts. They move along with the parent. A \
 `section` view cuts the model of its parent with the plane through `origin` with `normal`, both in model coordinates, \
 and looks against the normal. A parent that sees the plane edge-on shows the cutting line, marked A for a section named \
 \"Section A-A\". With `exploded`, from 0 to 1, a base view and those that come from it show an assembly pulled apart, \
@@ -28,7 +30,9 @@ along the viewing direction. `linear` with only `a` gives the length of an edge,
 shapes. `radial`, `diameter` and `hole` take a round edge. Shapes are references from get_topology. When the view \
 shows an assembly, name the `instance` too. `text_at` is relative to the centre of the view.
 
-New views and dimensions may get a short label as `id` that other edits in the same call can use. `ids` in the reply \
+Notes are texts or surface marks. `part_numbers` of a view number the parts of an assembly.
+
+New items may get a short label as `id` that other edits in the same call can use. `ids` in the reply \
 holds their UUIDs. get_drawing shows the measured values, export_file writes PDF or DXF.
 
 Front view of a part with one dimension, and the view from above:
@@ -40,10 +44,12 @@ a: {shape: <reference of an edge>}}, text_at: [0, -30]}}]";
 const GET_DRAWING: &str = "\
 Draws all views of a drawing and reports, for each view, whether it worked and the `value` and `text` of its \
 dimensions. A dimension without a value is `dangling`, and its `reason` says why, such as a deleted shape or a view \
-that does not show the distance. Give it another reference or another `view` with edit_dimension, or delete it.";
+that does not show the distance. Give it another reference or another `view` with edit_dimension, or delete it. A \
+note has a `problem` when nothing is left where it points to. The numbers in circles and the lines of the parts list \
+are those of get_bom, and `left_out` names the parts for which there is no room or that the view does not show.";
 
-/// Fields of views, dimensions and edits that name a view or dimension.
-const LINKS: [&str; 3] = ["view", "parent", "dimension"];
+/// Fields of views, dimensions, notes and edits that name one of them.
+const LINKS: [&str; 4] = ["view", "parent", "dimension", "note"];
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -63,7 +69,7 @@ enum DrawingEdit {
     EditView {
         view: DrawingView,
     },
-    /// Also removes the view's dimensions and the views that come from it.
+    /// Also removes the view's dimensions and notes, and the views that come from it.
     DeleteView {
         view: ViewId,
     },
@@ -76,6 +82,21 @@ enum DrawingEdit {
     },
     DeleteDimension {
         dimension: DimensionId,
+    },
+    AddNote {
+        note: Note,
+    },
+    /// Replaces the note that has the same id.
+    EditNote {
+        note: Note,
+    },
+    DeleteNote {
+        note: NoteId,
+    },
+    /// Shows or hides the table above the title block with every part of the assembly that the first view of one
+    /// shows.
+    SetPartsList {
+        shown: bool,
     },
 }
 
@@ -90,6 +111,10 @@ impl DrawingEdit {
             Self::AddDimension { dimension } => Command::AddDimension { drawing, dimension },
             Self::EditDimension { dimension } => Command::EditDimension { drawing, dimension },
             Self::DeleteDimension { dimension } => Command::DeleteDimension { drawing, dimension },
+            Self::AddNote { note } => Command::AddNote { drawing, note },
+            Self::EditNote { note } => Command::EditNote { drawing, note },
+            Self::DeleteNote { note } => Command::DeleteNote { drawing, note },
+            Self::SetPartsList { shown } => Command::SetPartsList { drawing, shown },
         }
     }
 }
@@ -131,10 +156,25 @@ fn get_drawing(view: &ProjectView<'_>, arguments: GetDrawing) -> Outcome {
     Ok(rendered)
 }
 
-/// The drawn lines and the places of the parts are many and tell an agent nothing. An exported PDF shows them.
+/// How everything is drawn is long and tells an agent nothing. An exported PDF shows it.
 fn drop_lines(rendered: &mut Value) {
-    const DRAWN: [&str; 10] =
-        ["visible", "hidden", "smooth", "cut_faces", "hatch", "lines", "arrows", "rows", "cutting_lines", "placements"];
+    const DRAWN: [&str; 15] = [
+        "visible",
+        "hidden",
+        "smooth",
+        "cut_faces",
+        "hatch",
+        "lines",
+        "arrows",
+        "rows",
+        "cutting_lines",
+        "placements",
+        "strokes",
+        "circle",
+        "leader",
+        "text_height",
+        "cells",
+    ];
     match rendered {
         Value::Object(fields) => {
             fields.retain(|name, _| !DRAWN.contains(&name.as_str()));

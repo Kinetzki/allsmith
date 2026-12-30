@@ -67,6 +67,9 @@ impl Worker {
                 let items = self.placed(&items)?;
                 Ok(KernelResponse::View(view::project(&items, &view)?))
             }
+            KernelRequest::Sightings { items, groups, view } => {
+                Ok(KernelResponse::Sightings(view::sightings(&self.placed(&items)?, &groups, &view)?))
+            }
             KernelRequest::Export { items, format } => {
                 let (items, colors): (Vec<_>, Vec<_>) = items.into_iter().map(|part| (part.item, part.color)).unzip();
                 let items = self.placed(&items)?;

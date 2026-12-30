@@ -158,6 +158,19 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
             drawing::dimension(project, drawing, dimension, links).within("dimension")
         }
         Command::DeleteDimension { drawing: id, dimension } => find(&drawing(*id)?.dimensions, *dimension).map(drop),
+        Command::AddNote { drawing: id, note } => {
+            let drawing: &Drawing = drawing(*id)?;
+            unused_id("note.id", &drawing.notes, note.id)?;
+            drawing::note(project, drawing, note, Links::Live).within("note")
+        }
+        Command::EditNote { drawing: id, note } => {
+            let drawing: &Drawing = drawing(*id)?;
+            let current = find(&drawing.notes, note.id)?;
+            let links = links_of_edit((current.view, &current.on) == (note.view, &note.on));
+            drawing::note(project, drawing, note, links).within("note")
+        }
+        Command::DeleteNote { drawing: id, note } => find(&drawing(*id)?.notes, *note).map(drop),
+        Command::SetPartsList { drawing: id, shown: _ } => drawing(*id).map(drop),
 
         Command::AddCircuit { circuit } => electronics::new_circuit(project, circuit).within("circuit"),
         Command::RenameCircuit { circuit: id, name: new } => {

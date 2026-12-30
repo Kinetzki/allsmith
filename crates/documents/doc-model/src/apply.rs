@@ -153,6 +153,8 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
             title_block: TitleBlock::default(),
             views: Vec::new(),
             dimensions: Vec::new(),
+            notes: Vec::new(),
+            parts_list: false,
         }),
         Command::RenameDrawing { drawing, name } => {
             rename(&mut find_mut(&mut project.drawings, *drawing)?.name, name);
@@ -177,6 +179,16 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
         }
         Command::DeleteDimension { drawing, dimension } => {
             remove(&mut find_mut(&mut project.drawings, *drawing)?.dimensions, *dimension)?;
+        }
+        Command::AddNote { drawing, note } => find_mut(&mut project.drawings, *drawing)?.notes.push(note.clone()),
+        Command::EditNote { drawing, note } => {
+            *find_mut(&mut find_mut(&mut project.drawings, *drawing)?.notes, note.id)? = note.clone();
+        }
+        Command::DeleteNote { drawing, note } => {
+            remove(&mut find_mut(&mut project.drawings, *drawing)?.notes, *note)?;
+        }
+        Command::SetPartsList { drawing, shown } => {
+            find_mut(&mut project.drawings, *drawing)?.parts_list = *shown;
         }
 
         Command::AddCircuit { circuit } => project.circuits.push(circuit.clone()),

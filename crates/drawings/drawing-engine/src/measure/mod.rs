@@ -5,10 +5,10 @@
 
 mod angle;
 mod callout;
-mod circle;
+pub mod circle;
 mod distance;
 mod outline;
-mod target;
+pub mod target;
 
 pub use angle::Corner;
 pub use circle::Circle;

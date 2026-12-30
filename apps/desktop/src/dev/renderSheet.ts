@@ -20,6 +20,7 @@ import type {
 import { add, dot, scale, type Vec2, type Vec3 } from "../shared/geometry/vector";
 import { formatLength } from "../shared/units/length";
 import { bodiesIn, wayOf } from "./assemblyBodies";
+import { partNumbersOf, partsListOf, renderNote } from "./sheetNotes";
 import { type Solid, solidsOf } from "./solids";
 
 const FROM_TOP: ViewAxes = { right: [1, 0, 0], up: [0, 1, 0] };
@@ -35,8 +36,12 @@ export function renderSheet(drawing: Drawing, project: Project, loading: Loading
     units: project.units,
     title_block: drawing.title_block,
     views: drawing.views.map((view) => renderView(drawing, view, project, loading)),
+    notes: notesOf(drawing, undefined).map((note) => renderNote(note, [0, 0], () => undefined)),
+    parts_list: partsListOf(drawing, project),
   };
 }
+
+const notesOf = ({ notes = [] }: Drawing, view: string | undefined) => notes.filter((note) => note.view === view);
 
 function renderView(drawing: Drawing, view: DrawingView, project: Project, loading: Loading): RenderedView {
   const { id, name, kind } = view;
@@ -64,6 +69,23 @@ function renderView(drawing: Drawing, view: DrawingView, project: Project, loadi
   const toPaper = (point: Vec3): Vec2 => {
     const [x, y] = flat(point);
     return [origin[0] + x * paperScale, origin[1] + y * paperScale];
+  };
+  const middleOf = (which: Line[]): Vec2 => {
+    const points = which.flatMap((line) => line.points.map(toPaper));
+    const mean = (axis: 0 | 1) => points.reduce((sum, point) => sum + point[axis], 0) / points.length;
+    return [mean(0), mean(1)];
+  };
+  const spotOf = ({ instance, shape }: DimensionTarget) => {
+    const line = lines.find((line) => line.instance === instance && line.edge.reference.name === shape.name);
+    return line && middleOf([line]);
+  };
+  const onPaper = {
+    assembly: model.type === "assembly" ? project.assemblies.find(({ id }) => id === model.id) : undefined,
+    centre: position,
+    top: Math.max(...lines.flatMap(({ points }) => points.map((point) => toPaper(point)[1]))),
+    middles: Object.fromEntries(
+      Object.keys(placements).map((instance) => [instance, middleOf(lines.filter((line) => line.instance === instance))]),
+    ),
   };
   const isRound = ({ edge }: Line) => edge.curve === "circle";
   const drawn = (which: Line[]) => which.map(({ points }) => points.map(toPaper));
@@ -95,6 +117,8 @@ function renderView(drawing: Drawing, view: DrawingView, project: Project, loadi
           }),
         ),
       cutting_lines: [],
+      notes: notesOf(drawing, id).map((note) => renderNote(note, position, spotOf)),
+      part_numbers: partNumbersOf(view, project, onPaper),
     },
   };
 }

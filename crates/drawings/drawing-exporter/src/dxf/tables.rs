@@ -2,15 +2,16 @@ use super::{
     structure::{Spaces, block_records, section},
     tags::{Handle, Tags},
 };
-use crate::page::{Layer, Page};
+use crate::page::{Layer, Page, Text};
 
 const BLACK_OR_WHITE: u8 = 7;
 const CONTINUOUS: &str = "Continuous";
 
-/// Arial covers the letters of most languages but not ⌀. Segoe UI Symbol is the reverse, so
-/// dimensions use that one.
+/// Arial covers the letters of most languages but not the signs of drawings. Segoe UI Symbol is the reverse, so
+/// dimensions and notes with such a sign use that one.
 const TEXT_STYLE: (&str, &str) = ("Standard", "arial.ttf");
 const DIMENSION_STYLE: (&str, &str) = ("Dimensions", "seguisym.ttf");
+const SIGNS: [char; 4] = ['⌀', '↧', '⌴', '⌵'];
 
 pub fn layer_name(layer: Layer) -> &'static str {
     match layer {
@@ -35,8 +36,9 @@ fn line_type_name(layer: Layer) -> &'static str {
     }
 }
 
-pub fn text_style(layer: Layer) -> &'static str {
-    if layer == Layer::Dimensions { DIMENSION_STYLE.0 } else { TEXT_STYLE.0 }
+pub fn text_style(text: &Text) -> &'static str {
+    let has_signs = text.layer == Layer::Notes && text.content.contains(SIGNS);
+    if has_signs || text.layer == Layer::Dimensions { DIMENSION_STYLE.0 } else { TEXT_STYLE.0 }
 }
 
 pub fn write(tags: &mut Tags, page: &Page) -> Spaces {

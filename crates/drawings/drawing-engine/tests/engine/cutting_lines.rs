@@ -16,7 +16,7 @@ fn draw(scale: f64, views: Vec<DrawingView>) -> RenderedSheet {
     kernel.cut_faces = vec![vec![vec![[0.0, 0.0, 0.0], [5.0, 5.0, 0.0], [5.0, 5.0, 5.0]]]];
     let mut drawing = drawing(views, vec![]);
     drawing.sheet.scale = scale;
-    render(&drawing, DisplayUnits::Millimeters, &model, &kernel)
+    render(&drawing, DisplayUnits::Millimeters, &model, &kernel).unwrap()
 }
 
 /// The block from above around (100, 100) at 1:1, so its left edge is at 80 and its lower one at 90.

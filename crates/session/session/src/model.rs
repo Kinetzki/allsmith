@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_board_solid::BoardSolid;
 use allsmith_doc_model::{
-    Assembly, AssemblyId, Color, DocError, FeatureId, Instance, Member, Part, PartId, Project, Transform,
+    Assembly, AssemblyId, Color, DocError, FeatureId, Instance, InstanceId, Member, Part, PartId, Project, Transform,
 };
 use allsmith_electronics_builder::ElectronicsState;
 use allsmith_kernel_proto::Topology;
@@ -39,6 +39,13 @@ pub(crate) struct Placed<'a> {
 pub(crate) enum Shown<'a> {
     Part(&'a BuiltPart),
     Board(&'a BoardSolid),
+}
+
+/// A part or board with all of its instances in one assembly.
+pub(crate) struct Listed<'a> {
+    pub member: Member,
+    pub name: &'a str,
+    pub instances: Vec<InstanceId>,
 }
 
 impl Model {
@@ -88,16 +95,27 @@ impl Model {
         })
     }
 
-    pub fn bill_of_materials(&self, assembly: AssemblyId) -> Result<Vec<BomRow>, SessionError> {
-        let mut rows: Vec<BomRow> = Vec::new();
+    /// What an assembly is made of, in the order in which each part or board first appears.
+    pub fn listed(&self, assembly: AssemblyId) -> Result<Vec<Listed<'_>>, SessionError> {
+        let mut rows: Vec<Listed<'_>> = Vec::new();
         for instance in &self.assembly(assembly)?.instances {
             if let Some(row) = rows.iter_mut().find(|row| row.member == instance.member) {
-                row.quantity += 1;
+                row.instances.push(instance.id);
             } else if let Some(name) = self.project.name_of(instance.member) {
-                rows.push(BomRow { member: instance.member, name: name.to_owned(), quantity: 1 });
+                rows.push(Listed { member: instance.member, name, instances: vec![instance.id] });
             }
         }
         Ok(rows)
+    }
+
+    pub fn bill_of_materials(&self, assembly: AssemblyId) -> Result<Vec<BomRow>, SessionError> {
+        let rows = (1..).zip(self.listed(assembly)?).map(|(number, Listed { member, name, instances })| BomRow {
+            number,
+            member,
+            name: name.to_owned(),
+            quantity: instances.len() as u32,
+        });
+        Ok(rows.collect())
     }
 
     /// Every part with its geometry, in document order.

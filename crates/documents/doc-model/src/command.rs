@@ -9,8 +9,8 @@ use ts_rs::TS;
 
 use crate::{
     AssemblyId, BoardId, CircuitId, Color, Dimension, DimensionId, DisplayUnits, DrawingId, DrawingView, Feature,
-    FeatureId, FeatureKind, FootprintId, Formulas, Instance, InstanceId, Joint, JointId, Material, NumberEdit, PartId,
-    Sheet, SimulationModelId, SketchEdit, SymbolId, TitleBlock, Transform, ViewId,
+    FeatureId, FeatureKind, FootprintId, Formulas, Instance, InstanceId, Joint, JointId, Material, Note, NoteId,
+    NumberEdit, PartId, Sheet, SimulationModelId, SketchEdit, SymbolId, TitleBlock, Transform, ViewId,
 };
 
 /// What people export several of at once.
@@ -200,7 +200,7 @@ pub enum Command {
         drawing: DrawingId,
         view: DrawingView,
     },
-    /// Also removes the view's dimensions and the views projected from it.
+    /// Also removes the view's dimensions and notes and the views projected from it.
     DeleteView {
         drawing: DrawingId,
         view: ViewId,
@@ -217,6 +217,23 @@ pub enum Command {
     DeleteDimension {
         drawing: DrawingId,
         dimension: DimensionId,
+    },
+    AddNote {
+        drawing: DrawingId,
+        note: Note,
+    },
+    /// Replaces the note with the same id.
+    EditNote {
+        drawing: DrawingId,
+        note: Note,
+    },
+    DeleteNote {
+        drawing: DrawingId,
+        note: NoteId,
+    },
+    SetPartsList {
+        drawing: DrawingId,
+        shown: bool,
     },
 
     AddCircuit {

@@ -3,11 +3,15 @@
 mod joined;
 mod lines;
 mod section;
+mod seen;
+mod sightings;
 
 use allsmith_doc_model::ViewLines;
 use allsmith_kernel_proto::{Polyline, ProjectedView, ViewRequest};
 use allsmith_occt_bridge::{Frame, Meshed, MoreLines, PlacedShape, Shape, View, bounds, outline, transformed};
 use glam::{DAffine3, DVec3};
+
+pub use sightings::sightings;
 
 use self::{
     joined::joined,

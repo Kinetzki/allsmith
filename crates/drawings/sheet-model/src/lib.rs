@@ -2,15 +2,21 @@
 //!
 //! All coordinates are millimetres on the paper from the sheet's lower-left corner.
 
+mod frame;
+
 use std::collections::BTreeMap;
 
-use allsmith_doc_model::{DimensionId, DisplayUnits, InstanceId, Point2, Point3, Sheet, TitleBlock, Transform, ViewId};
+use allsmith_doc_model::{
+    DimensionId, DisplayUnits, InstanceId, NoteId, Point2, Point3, Sheet, TitleBlock, Transform, ViewId,
+};
 use serde::Serialize;
 use ts_rs::TS;
 
-/// Height of a capital in dimension text. Dimension lines leave a gap for text of this size.
+pub use frame::{Rectangle, SheetFrame};
+
+/// Height of a capital in dimensions and notes. Dimension lines leave a gap for text of this size.
 pub const DIMENSION_TEXT_HEIGHT: f64 = 3.5;
-/// From the middle of one row of a dimension's text to that of the next.
+/// From one row of a dimension or note to the next.
 pub const ROW_PITCH: f64 = 5.6;
 /// Between two pieces of a row.
 pub const PIECE_GAP: f64 = 0.8;
@@ -22,6 +28,8 @@ pub const STACK_GAP: f64 = 1.0;
 pub const ARROW_LENGTH: f64 = 3.0;
 /// Height of a capital in the label of a cutting line.
 pub const CUTTING_LABEL_HEIGHT: f64 = 5.0;
+/// Of the circle around the number of a part.
+pub const PART_NUMBER_RADIUS: f64 = 4.5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -31,6 +39,10 @@ pub struct RenderedSheet {
     pub units: DisplayUnits,
     pub title_block: TitleBlock,
     pub views: Vec<RenderedView>,
+    /// Those that belong to no view.
+    pub notes: Vec<RenderedNote>,
+    /// `None` when the drawing does not show it.
+    pub parts_list: Option<RenderedPartsList>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -55,6 +67,7 @@ pub struct ViewAxes {
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[ts(export)]
+#[expect(clippy::large_enum_variant, reason = "nearly every view is drawn")]
 pub enum ViewOutcome {
     Drawn {
         /// Where the model's origin lies on the paper. Every other model point is found from here
@@ -73,6 +86,9 @@ pub enum ViewOutcome {
         dimensions: Vec<RenderedDimension>,
         /// Where sections of this view cut it.
         cutting_lines: Vec<CuttingLine>,
+        notes: Vec<RenderedNote>,
+        /// `None` when the view does not show them.
+        part_numbers: Option<PartNumbers>,
     },
     Failed {
         reason: String,
@@ -144,4 +160,109 @@ pub struct CuttingLineEnd {
     pub head: [Point2; 3],
     /// The middle of the label, which is always horizontal.
     pub label_at: Point2,
+}
+
+/// A text or a surface mark.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct RenderedNote {
+    pub id: NoteId,
+    /// The upper left corner of its text, or the tip of its mark.
+    pub at: Point2,
+    /// In one line, for lists and for agents.
+    pub text: String,
+    pub rows: Vec<NoteRow>,
+    /// The lines of a surface mark.
+    pub strokes: Vec<[Point2; 2]>,
+    /// In a surface mark that forbids to take material off.
+    pub circle: Option<PaperCircle>,
+    pub leader: Option<Leader>,
+    /// Why its leader points to nothing.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct NoteRow {
+    /// The left end of its baseline.
+    pub at: Point2,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct PaperCircle {
+    pub center: Point2,
+    pub radius: f64,
+}
+
+/// Runs from a note to what it points to.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Leader {
+    pub line: Vec<Point2>,
+    pub end: LeaderEnd,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[ts(export)]
+pub enum LeaderEnd {
+    /// On an edge or outline.
+    Arrow,
+    /// Inside of a face.
+    Dot,
+    /// What it pointed to is gone. A question mark stands there, with its middle at `mark_at`.
+    Lost { mark_at: Point2 },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct PartNumbers {
+    pub numbers: Vec<PartNumber>,
+    /// Parts without a number, because the view does not show them or has no room for more.
+    pub left_out: Vec<String>,
+    /// Why there are no numbers at all.
+    pub problem: Option<String>,
+}
+
+/// A number in a circle, the same as in the bill of materials.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct PartNumber {
+    pub number: u32,
+    /// The one that it points to. There may be more of the same part.
+    pub instance: InstanceId,
+    /// Of the part.
+    pub name: String,
+    /// The middle of the circle.
+    pub at: Point2,
+    /// Of a digit.
+    pub text_height: f64,
+    /// From the circle to a dot on the part. There is none where the circle covers that place.
+    pub leader: Option<[Point2; 2]>,
+}
+
+/// The table above the title block.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct RenderedPartsList {
+    /// Row by row from the heading at the bottom up.
+    pub cells: Vec<SheetCell>,
+    /// Parts for which there was no room.
+    pub left_out: Vec<String>,
+    /// Why it is empty.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct SheetCell {
+    /// The lower left corner.
+    pub at: Point2,
+    pub size: Point2,
+    /// Shrinks to fit and is cut off if that is not enough.
+    pub text: String,
+    /// Of a capital.
+    pub text_height: f64,
 }

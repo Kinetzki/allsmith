@@ -52,8 +52,8 @@ fn a_board_stands_in_an_assembly_like_a_part() {
     assert_eq!((&lamp["id"], &lamp["board"], lamp.get("part")), (&edited["ids"]["lamp"], &board, None));
     let bill = bench.call("get_bom", json!({ "assembly": assembly })).unwrap();
     let rows = json!([
-        { "part": case.part, "name": "Case", "quantity": 1 },
-        { "board": board, "name": "Divider", "quantity": 1 },
+        { "number": 1, "part": case.part, "name": "Case", "quantity": 1 },
+        { "number": 2, "board": board, "name": "Divider", "quantity": 1 },
     ]);
     assert_eq!(bill["rows"], rows);
 

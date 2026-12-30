@@ -41,9 +41,22 @@ export const withLines = (view: DrawingView, lines: ViewLines): DrawingView => (
 
 const isIsometric = (kind: ViewKind) => kind.type === "base" && kind.direction === "isometric";
 
+/** Places of numbers belong to the parts of one assembly, and a view of a part has no numbers. */
+function numbersFor({ kind, part_numbers }: DrawingView, next: ViewKind): DrawingView["part_numbers"] {
+  const [before, after] = [kind, next].map((kind) => (kind.type === "base" ? kind.model : undefined));
+  if (modelKey(before) === modelKey(after)) return part_numbers;
+  return part_numbers && after?.type === "assembly" ? {} : undefined;
+}
+
+/** Shows or hides the numbers in a draft. Those that were dragged in the saved view are at their places again. */
+export const withNumbers = (draft: DrawingView, saved: DrawingView, isOn: boolean): DrawingView => ({
+  ...draft,
+  part_numbers: isOn ? numbersFor({ ...saved, part_numbers: saved.part_numbers ?? {} }, draft.kind) : undefined,
+});
+
 /** Hidden lines make an isometric view hard to read, so a view that is turned to it or from it switches them. */
 export function withKind(view: DrawingView, kind: ViewKind): DrawingView {
-  const changed = { ...view, kind };
+  const changed = { ...view, kind, part_numbers: numbersFor(view, kind) };
   const is = isIsometric(kind);
   return is === isIsometric(view.kind) ? changed : withLines(changed, { ...linesOf(view), hidden: !is });
 }
