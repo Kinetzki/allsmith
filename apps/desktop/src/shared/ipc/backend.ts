@@ -8,7 +8,10 @@ import type {
   Arranged,
   AssemblyId,
   Axis,
+  BoardFigures,
   BoardId,
+  BoardTool,
+  BoardWork,
   BomRow,
   BoxedComponent,
   ChangeOutcome,
@@ -36,7 +39,10 @@ import type {
   LibraryItem,
   LibraryRef,
   Lifted,
+  MeasuredPair,
+  MeasuredThing,
   Member,
+  ModelRef,
   ModelSource,
   Motion,
   NetName,
@@ -139,6 +145,7 @@ export const backend = {
     cancelTransaction: () => call<null>("change_cancel_transaction"),
   },
   tools: {
+    useOnBoard: (board: BoardId, tool: BoardTool) => call<BoardWork>("tool_use_on_board", { board, tool }),
     /** Draws or changes something in a sketch. `points` come first and in the same step, for the tool to go around. */
     useInSketch: (part: PartId, sketch: FeatureId, points: SketchEdit[], tool: SketchTool) =>
       call<Sketched>("tool_use_in_sketch", { part, sketch, points, tool }),
@@ -154,8 +161,12 @@ export const backend = {
     },
     /** That of a board is its plate alone. */
     topology: (of: Member) => call<ShownTopology>("query_topology", { of }),
-    /** Can take up to a minute with a large board. */
-    interference: (assembly: AssemblyId) => call<InterferenceReport>("query_interference", { assembly }),
+    /** Also lists what is closer than `gap` millimetres, unless that is 0. Can take up to a minute with a large board. */
+    interference: (assembly: AssemblyId, gap: number) =>
+      call<InterferenceReport>("query_interference", { assembly, gap }),
+    /** How two faces, edges, parts or components lie to each other. */
+    measure: (model: ModelRef, a: MeasuredThing, b: MeasuredThing) =>
+      call<MeasuredPair>("query_measure", { model, a, b }),
     /** The components on a board, or on those of an assembly, that a box stands in for, because their 3D shapes are missing. */
     boxedComponents: (model: ShownModel) => call<BoxedComponent[]>("query_boxed_components", { model }),
     billOfMaterials: (assembly: AssemblyId) => call<BomRow[]>("query_bill_of_materials", { assembly }),
@@ -180,6 +191,8 @@ export const backend = {
     nets: (request: SceneRequest, items: string[]) => call<Array<string | null>>("query_nets", { request, items }),
     /** What has to be known of things on a board while they are moved. Refused when one of them is locked. */
     lifted: (board: BoardId, items: string[]) => call<Lifted>("query_lifted", { board, items }),
+    /** What there is on a board in numbers. */
+    boardFigures: (board: BoardId) => call<BoardFigures>("query_board_figures", { board }),
     /** What a click with the track tool would lay. */
     track: (board: BoardId, request: TrackRequest) => call<TrackPreview>("query_track", { board, request }),
   },

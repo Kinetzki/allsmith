@@ -24,6 +24,16 @@ impl Shape {
         Ok(bridge::describe_edges(&self.0)?)
     }
 
+    /// One of the `faces` as a shape of its own.
+    pub fn face(&self, index: usize) -> Result<Self, OcctError> {
+        Ok(Self(bridge::face_of(&self.0, index as u32)?))
+    }
+
+    /// One of the `edges` as a shape of its own.
+    pub fn edge(&self, index: usize) -> Result<Self, OcctError> {
+        Ok(Self(bridge::edge_of(&self.0, index as u32)?))
+    }
+
     pub fn measure(&self) -> Result<Measures, OcctError> {
         Ok(bridge::measure(&self.0)?)
     }

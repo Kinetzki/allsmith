@@ -11,6 +11,7 @@ mod folders;
 mod installer;
 mod library;
 mod logs;
+mod measuring;
 mod own_shapes;
 mod port;
 mod problems;

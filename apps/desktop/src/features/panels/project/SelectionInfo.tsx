@@ -1,10 +1,11 @@
-import type { DisplayUnits, EdgeInfo, FaceInfo, Part } from "../../../shared/contract";
+import type { DisplayUnits, EdgeInfo, FaceInfo, MeasuredThing, ModelRef, Part } from "../../../shared/contract";
 import { bodyName } from "../../../shared/model/lookup";
 import { clearSelection, type PickedShape, useSelection } from "../../../shared/state/selection";
 import { useProject } from "../../../shared/state/session";
 import { usePartTopology } from "../../../shared/state/topology";
 import { formatArea, formatLengthWithUnit, formatVolume } from "../../../shared/units/length";
 import { type Fact, Facts, IconButton, Section } from "../../../shared/ui";
+import { Between } from "./Between";
 
 const SURFACES: Record<FaceInfo["surface"], string> = {
   plane: "Flat",
@@ -17,16 +18,27 @@ const SURFACES: Record<FaceInfo["surface"], string> = {
 
 const CURVES: Record<EdgeInfo["curve"], string> = { line: "Straight", circle: "Round", other: "Freeform" };
 
-/** Measurements of what is selected, or of the whole part. */
-export function SelectionInfo({ part }: { part: Part | undefined }) {
+const toThing = ({ instance, info }: PickedShape): MeasuredThing => ({ instance, component: null, shape: info.reference });
+
+interface SelectionInfoProps {
+  /** Where things are selected. */
+  model: ModelRef;
+  /** Has its measurements shown as long as nothing is selected. */
+  part?: Part;
+}
+
+/** Measurements of what is selected, and between two shapes, or of the whole part. */
+export function SelectionInfo({ model, part }: SelectionInfoProps) {
   const units = useProject()?.units ?? "millimeters";
   const shapes = useSelection((state) => state.shapes);
   if (shapes.length === 0) return part ? <PartInfo part={part} units={units} /> : null;
+  const [first, second, ...others] = shapes.map(toThing);
   return (
     <Section
       title={shapes.length === 1 ? "Selection" : `Selection (${shapes.length})`}
       actions={<IconButton icon="close" label="Clear the selection" onClick={clearSelection} />}
     >
+      {first && second && others.length === 0 && <Between model={model} a={first} b={second} />}
       {shapes.map((shape) => (
         <ShapeFacts key={`${shape.sceneBody}/${shape.kind}/${shape.index}`} shape={shape} units={units} />
       ))}

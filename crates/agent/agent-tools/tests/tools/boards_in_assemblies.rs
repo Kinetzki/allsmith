@@ -135,6 +135,15 @@ fn t_tools_15_a_board_is_joined_and_compared_with_the_case_around_it() {
     // They have no 3D shape, so nothing better than a box could have been compared.
     assert_eq!((&checked["unknown_heights"], &checked["boxes"]), (&json!([]), &json!([])));
     assert_eq!(with_lid(&checked), ["R1", "R2"], "one footprint, one height: {checked}");
+    let from_lid = |component: &str| {
+        let resistor = json!({ "instance": ids["board"], "component": component });
+        let model = json!({ "type": "assembly", "id": assembly });
+        bench.call("measure", json!({ "model": model, "a": { "instance": ids["lid"] }, "b": resistor }))
+    };
+    let measured = from_lid("R1").unwrap();
+    let told = ["distance", "points", "shares_space"].map(|name| measured[name].clone());
+    assert_eq!(json!(told), json!([0.0, null, true]), "{measured}");
+    assert_eq!(from_lid("R9").unwrap_err().code, "NOT_FOUND");
 
     let refused = bench.refused("edit_board", json!({ "board": board, "edits": set_height(json!(-1)) }));
     assert_eq!((&*refused.code, refused.message.contains("height")), ("INVALID_ARGS", true), "{refused}");

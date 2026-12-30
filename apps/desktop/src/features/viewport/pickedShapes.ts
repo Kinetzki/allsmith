@@ -3,7 +3,7 @@ import { componentOn } from "../../shared/model/boardComponents";
 import { assemblyOf } from "../../shared/model/lookup";
 import { boardAt, hasBody, instanceIn, memberId, memberOf } from "../../shared/model/members";
 import type { Highlight, Pick } from "../../shared/renderer/types";
-import { isSameRef, type PickedComponent, type PickedShape } from "../../shared/state/selection";
+import { isSameRef, type PickedComponent, type PickedShape, type PickedThing } from "../../shared/state/selection";
 import { session } from "../../shared/state/session";
 import { bodyTopology, topologyOf } from "../../shared/state/topology";
 import type { DocumentRef } from "../../shared/state/workspace";
@@ -26,11 +26,13 @@ export function describePick(
   return info && { ...owner, sceneBody: pick.body, kind: pick.kind, index: pick.index, info };
 }
 
-/** Whether the project still has this component on the board at this place. */
-export function isStillThere({ instance, item }: PickedComponent, document: DocumentRef): boolean {
+/** Whether the project still has this part or board at this place, or this component on the board there. */
+export function isStillThere({ instance, item }: PickedThing, document: DocumentRef): boolean {
   const project = session.get().snapshot?.project;
-  if (!project) return false;
-  const board = boardAt(project, memberAt(document, instance));
+  const member = memberAt(document, instance);
+  if (!project || !member) return false;
+  if (item === null) return true;
+  const board = boardAt(project, member);
   return board !== undefined && componentOn(project, board, item) !== undefined;
 }
 
@@ -52,8 +54,12 @@ export const toPick = ({ sceneBody, kind, index }: PickedShape): Pick => ({ body
 
 const wholeBody = (body: string): Highlight => ({ body, kind: "body", index: 0 });
 
-export const bodiesOf = (component: PickedComponent, controller: ViewportController): Highlight[] =>
-  controller.bodiesOf(startOfBodies(component)).map(wholeBody);
+/** Of a board that is meant itself, only the plate lights up. */
+export const bodiesOf = (thing: PickedThing, controller: ViewportController): Highlight[] =>
+  controller
+    .bodiesOf(startOfBodies(thing))
+    .filter((body) => thing.item !== null || !isOnBoard(body))
+    .map(wholeBody);
 
 /** What a click would select there: a component as a whole, otherwise the shape. */
 export const reachOf = (pick: Pick): Highlight => (isOnBoard(pick.body) ? wholeBody(pick.body) : pick);

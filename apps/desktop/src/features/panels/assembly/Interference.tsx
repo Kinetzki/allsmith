@@ -7,11 +7,12 @@ import { componentIn, nameOnBoard } from "../../../shared/model/boardComponents"
 import { whyNoBody } from "../../../shared/model/boxes";
 import { instanceName } from "../../../shared/model/lookup";
 import { boardAt, instanceIn } from "../../../shared/model/members";
-import { isSameComponent, type PickedComponent, selectComponent, useSelection } from "../../../shared/state/selection";
+import { createProjectMemory } from "../../../shared/state/projectMemory";
+import { isSameThing, selectPair, useSelection } from "../../../shared/state/selection";
 import { openDocument } from "../../../shared/state/workspace";
-import { Button } from "../../../shared/ui";
+import { Button, OptionalLengthProperty } from "../../../shared/ui";
 import { countsInWords } from "../../../shared/units/count";
-import { formatVolume } from "../../../shared/units/length";
+import { formatLengthWithUnit, formatVolume } from "../../../shared/units/length";
 import { CheckPanel } from "./Checks";
 
 const TEXTS = {
@@ -20,42 +21,71 @@ const TEXTS = {
   outdated: "The assembly has changed since this was checked.",
 };
 
+/** In millimetres. The session looks no further either. */
+const LARGEST_GAP = 10;
+
+/** What counts as too close in an assembly. Nothing is looked for as long as there is no value. */
+const gaps = createProjectMemory<number>();
+
 interface InAssembly {
   project: Project;
   assembly: Assembly;
 }
 
+interface Checked {
+  report: InterferenceReport;
+  gap: number;
+}
+
 export function InterferencePanel({ project, assembly }: InAssembly) {
   const { id } = assembly;
-  const ask = useCallback(() => backend.query.interference(id), [id]);
+  const { units } = project;
+  const gap = gaps.useValue(id) ?? 0;
+  const ask = useCallback(async () => ({ report: await backend.query.interference(id, gap), gap }), [id, gap]);
+  const send = async (wanted: number | null) => {
+    const isPossible = wanted === null || (wanted >= 0 && wanted <= LARGEST_GAP);
+    if (!isPossible) return `Enter a length up to ${formatLengthWithUnit(LARGEST_GAP, units)}.`;
+    gaps.set(id, wanted ?? 0);
+    return undefined;
+  };
+  const setting = (
+    <OptionalLengthProperty
+      label="Also list parts closer than"
+      units={units}
+      value={gap === 0 ? null : gap}
+      placeholder="Off"
+      send={send}
+    />
+  );
   return (
-    <CheckPanel<InterferenceReport> title="Interference" texts={TEXTS} ask={ask}>
-      {(report) => <Report project={project} assembly={assembly} report={report} />}
+    <CheckPanel<Checked> title="Interference" texts={TEXTS} setting={setting} ask={ask}>
+      {(checked) => <Report project={project} assembly={assembly} {...checked} />}
     </CheckPanel>
   );
 }
 
-function Report({ project, assembly, report }: InAssembly & { report: InterferenceReport }) {
-  const { overlaps, unknown_heights, boxes, without_body } = report;
+function Report({ project, assembly, report, gap }: InAssembly & Checked) {
+  const { overlaps, too_close, unknown_heights, boxes, without_body } = report;
   const inAssembly = { project, assembly };
+  const length = (mm: number) => formatLengthWithUnit(mm, project.units);
+  const colliding = overlaps.length === 0 ? nothingFound(report) : `${pairsThat(overlaps.length, "overlaps", "overlap")}.`;
+  const close = too_close.length === 0 ? "No gaps below" : `${pairsThat(too_close.length, "is", "are")} closer than`;
   return (
     <>
-      {overlaps.length === 0 ? (
-        <p className="ui-empty">{nothingFound(report)}</p>
-      ) : (
-        <table className="ui-table">
-          <thead>
-            <tr>
-              <th>Parts</th>
-              <th className="ui-number">Overlap</th>
-            </tr>
-          </thead>
-          <tbody>
-            {overlaps.map((overlap) => (
-              <Overlap key={keyOf(overlap)} {...inAssembly} overlap={overlap} />
-            ))}
-          </tbody>
-        </table>
+      <p className="ui-empty">{gap === 0 ? colliding : `${colliding} ${close} ${length(gap)}.`}</p>
+      {overlaps.length > 0 && (
+        <Pairs
+          {...inAssembly}
+          heads={["Parts", "Overlap"]}
+          lines={overlaps.map((overlap) => [overlap, formatVolume(overlap.volume, project.units)])}
+        />
+      )}
+      {too_close.length > 0 && (
+        <Pairs
+          {...inAssembly}
+          heads={["Too close", "Distance"]}
+          lines={too_close.map((found) => [found, length(found.distance)])}
+        />
       )}
       {boxes.length > 0 && <p className="ui-empty">{`${amountOf(boxes.length)} compared as ${standIns(boxes.length)}`}</p>}
       {unknown_heights.length > 0 && (
@@ -81,6 +111,9 @@ const standIns = (components: number) =>
 const amountOf = (components: number) =>
   `${countsInWords([[components, "component"]])} ${components === 1 ? "was" : "were"}`;
 
+const pairsThat = (amount: number, one: string, several: string) =>
+  `${countsInWords([[amount, "pair"]])} ${amount === 1 ? one : several}`;
+
 function nothingFound({ unknown_heights, without_body }: InterferenceReport): string {
   const [components, boards] = [unknown_heights.length, Object.keys(without_body).length];
   if (components + boards === 0) return "No parts overlap.";
@@ -88,43 +121,61 @@ function nothingFound({ unknown_heights, without_body }: InterferenceReport): st
   return `No overlaps found. ${missing.join(" and ")} ${components + boards === 1 ? "was" : "were"} not compared.`;
 }
 
-const keyOf = ({ a, a_component, b, b_component }: Interference) =>
+type Pair = Pick<Interference, "a" | "a_component" | "b" | "b_component">;
+
+const keyOf = ({ a, a_component, b, b_component }: Pair) =>
   [a, a_component?.item, b, b_component?.item].join("/");
+
+interface PairsProps extends InAssembly {
+  heads: [string, string];
+  /** What was found together, and how much. */
+  lines: [Pair, string][];
+}
+
+const Pairs = ({ heads: [parts, amount], lines, ...inAssembly }: PairsProps) => (
+  <table className="ui-table">
+    <thead>
+      <tr>
+        <th>{parts}</th>
+        <th className="ui-number">{amount}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {lines.map(([pair, amount]) => (
+        <tr key={keyOf(pair)}>
+          <td>
+            <Selecting {...inAssembly} pair={pair} />
+          </td>
+          <td className="ui-number">{amount}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+);
 
 interface Side {
   instance: InstanceId;
   component: ComponentName | null;
 }
 
-/** Two bodies in the same place. Who looks for the cause looks for a component first, so it is named first. */
-function Overlap({ project, assembly, overlap }: InAssembly & { overlap: Interference }) {
-  const { a, a_component, b, b_component, volume } = overlap;
-  const sides: Side[] = [
-    { instance: a, component: a_component },
-    { instance: b, component: b_component },
+/** Shows both in the picture. Who looks for the cause looks for a component first, so it is named first. */
+function Selecting({ project, assembly, pair }: InAssembly & { pair: Pair }) {
+  const both: Side[] = [
+    { instance: pair.a, component: pair.a_component },
+    { instance: pair.b, component: pair.b_component },
   ];
-  const [first, second] = sides.toSorted((one, other) => Number(!one.component) - Number(!other.component));
+  const sides = both.toSorted((one, other) => Number(!one.component) - Number(!other.component));
+  const things = sides.map(({ instance, component }) => ({ instance, item: component?.item ?? null }));
+  const isSelected = useSelection((state) => things.every((thing, index) => isSameThing(thing, state.pair[index])));
   const nameOf = ({ instance, component }: Side) => {
     const place = instanceName(project, assembly, instance);
     if (!component) return place;
     const found = componentIn(project, assembly, { instance, item: component.item });
     return `${found ? nameOnBoard(found.component) : component.reference} on ${place}`;
   };
-  const text = [first, second].flatMap((side) => (side ? nameOf(side) : [])).join(" and ");
-  const component = first?.component && { instance: first.instance, item: first.component.item };
   return (
-    <tr>
-      <td>{component ? <Selecting component={component} text={text} /> : text}</td>
-      <td className="ui-number">{formatVolume(volume, project.units)}</td>
-    </tr>
-  );
-}
-
-function Selecting({ component, text }: { component: PickedComponent; text: string }) {
-  const isSelected = useSelection((state) => isSameComponent(component, state.component));
-  return (
-    <button type="button" className="pn-overlap" aria-current={isSelected} onClick={() => selectComponent(component)}>
-      {text}
+    <button type="button" className="pn-pair" aria-current={isSelected} onClick={() => selectPair(things)}>
+      {sides.map(nameOf).join(" and ")}
     </button>
   );
 }

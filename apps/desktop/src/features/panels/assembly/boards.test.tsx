@@ -28,6 +28,7 @@ const L1 = { instance: PLACE, item: ON_BOARD.l1 };
 
 const report = (content: Partial<InterferenceReport>): InterferenceReport => ({
   overlaps: [],
+  too_close: [],
   unknown_heights: [],
   boxes: [],
   without_body: {},

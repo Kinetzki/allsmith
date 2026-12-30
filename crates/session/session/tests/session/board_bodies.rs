@@ -12,7 +12,7 @@ use allsmith_electronics_model::{
 };
 use allsmith_session::{
     Actor, BoxedComponent, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, InterferenceReport,
-    SessionEvent,
+    MeasuredPair, MeasuredThing, SessionError, SessionEvent,
     testing::samples::{BoxPart, electronics},
 };
 use allsmith_sheet_model::ViewOutcome;
@@ -94,7 +94,18 @@ impl Bench {
     }
 
     fn compare(&self) -> InterferenceReport {
-        self.rig.session.view().interference(self.assembly).unwrap()
+        self.rig.session.view().interference(self.assembly, 0.0).unwrap()
+    }
+
+    /// The whole board, or something on it.
+    fn on_board(&self, component: Option<&str>) -> MeasuredThing {
+        MeasuredThing { instance: Some(self.board_instance), component: component.map(str::to_owned), shape: None }
+    }
+
+    /// From the lid.
+    fn measure(&self, component: Option<&str>) -> Result<MeasuredPair, SessionError> {
+        let lid = MeasuredThing { instance: Some(self.lid_instance), component: None, shape: None };
+        self.rig.session.view().measure(ModelRef::Assembly(self.assembly), &lid, &self.on_board(component))
     }
 
     /// The components that stick into the lid, and how much of them.
@@ -166,6 +177,77 @@ fn t_session_28_a_hit_names_the_component_and_nothing_is_compared_with_its_own_b
 
     bench.hold_lid_at(2.11);
     assert_eq!(bench.hits(), []);
+}
+
+/// In whole micrometres.
+fn um(length: f64) -> f64 {
+    (length * 1e3).round()
+}
+
+#[test]
+fn t_session_117_what_lies_on_a_board_is_measured_by_its_name() {
+    let bench = Bench::new();
+    bench.hold_lid_at(2.3);
+    let resistor = bench.rig.session.snapshot().project.circuits[0].by_reference("R1").unwrap().id;
+    let item = format!("component:{resistor}");
+    let apart = |component| um(bench.measure(component).unwrap().measurement.distance);
+    assert_eq!([Some("R1"), Some("r1"), Some(&*item), None].map(apart), [250.0, 250.0, 250.0, 700.0]);
+    let side_by_side = bench.rig.session.view().measure(
+        ModelRef::Assembly(bench.assembly),
+        &bench.on_board(Some("R1")),
+        &bench.on_board(Some("R2")),
+    );
+    assert_eq!(um(side_by_side.unwrap().measurement.distance), 8_400.0);
+    let pins = bench.measure(Some("J1")).unwrap_err();
+    assert_eq!(pins.code, ErrorCode::InvalidArgs);
+    assert!(pins.message.contains("its footprint has no 3D shape"), "{pins}");
+    assert_eq!([Some("X9"), Some("")].map(|name| code(bench.measure(name))), [ErrorCode::NotFound; 2]);
+
+    let report = bench.rig.session.view().interference(bench.assembly, 9.0).unwrap();
+    let close = report.too_close.iter().map(|found| {
+        assert_eq!((found.a, found.b, &found.a_component), (bench.lid_instance, bench.board_instance, &None));
+        (found.b_component.as_ref().map(|component| &*component.reference), um(found.distance))
+    });
+    let expected = [(Some("R1"), 250.0), (Some("R2"), 250.0), (None, 700.0)];
+    assert_eq!(close.collect::<Vec<_>>(), expected, "nothing is compared with its own board");
+    assert_eq!(named(&report.unknown_heights), owned(&[("J1", "its footprint has no 3D shape")]));
+}
+
+#[test]
+fn t_session_117_the_closest_shape_of_a_component_counts_once_it_is_loaded() {
+    let (mut sample, board) = sample(Some(RESISTOR), None);
+    let footprint = sample.footprints.iter_mut().find(|footprint| footprint.name == "R_0603").unwrap();
+    let models = &mut Arc::make_mut(footprint).models;
+    let high = [Length::ZERO, Length::ZERO, Length::from_um(15_000)];
+    models.push(ComponentModel { offset: high, ..models[0].clone() });
+    let bench = Bench::apart((sample, board));
+    let held = bench.rig.kernel.hold_next_shape();
+    bench.put_together();
+    bench.hold_lid_at(40.0);
+    held.wait();
+    thread::scope(|scope| {
+        let measured = scope.spawn(|| bench.measure(Some("R1")).unwrap());
+        thread::sleep(Duration::from_millis(100));
+        assert!(!measured.is_finished());
+        held.release();
+        let measured = measured.join().unwrap();
+        // The higher one of two cubes of 10 mm ends at 1.6 + 15 + 10 mm, and a model begins 0.05 mm above the board.
+        assert_eq!((um(measured.measurement.distance), measured.boxes), (13_350.0, vec![]));
+    });
+}
+
+#[test]
+fn t_session_117_what_does_not_load_in_time_is_measured_as_a_box_and_named() {
+    let bench = Bench::apart(sample(Some(RESISTOR), None));
+    bench.rig.session.wait_for_shapes_at_most(Duration::from_millis(20));
+    let held = bench.rig.kernel.hold_next_shape();
+    bench.put_together();
+    bench.hold_lid_at(2.3);
+    held.wait();
+    let measured = bench.measure(Some("R2")).unwrap();
+    assert_eq!(um(measured.measurement.distance), 250.0);
+    assert_eq!(named(&measured.boxes), owned(&[("R2", LOADING)]), "only of what is measured");
+    held.release();
 }
 
 #[test]
@@ -243,7 +325,7 @@ fn t_session_35_a_slow_question_is_answered_from_the_version_it_was_asked_about(
     held.wait();
     let view = bench.rig.session.view();
     thread::scope(|scope| {
-        let comparison = scope.spawn(|| view.interference(bench.assembly).unwrap());
+        let comparison = scope.spawn(|| view.interference(bench.assembly, 0.0).unwrap());
         bench.hold_lid_at(100.0);
         assert!(!comparison.is_finished());
         held.release();

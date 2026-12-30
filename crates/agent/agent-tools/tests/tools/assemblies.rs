@@ -50,6 +50,57 @@ fn t_tools_06_instances_interference_and_parts_list() {
 }
 
 #[test]
+fn t_tools_110_distances_are_told_with_four_decimals_and_both_points() {
+    let bench = Bench::new();
+    let cube = bench.add_box("Cube", [10.0, 10.0, 10.0]).part;
+    let assembly = bench.change("add_assembly", json!({ "name": "Stack" }))["assembly"].clone();
+    let placed = |x: f64| json!({ "translation": [x, 0, 0], "rotation": [0, 0, 0, 1] });
+    let edits = json!([
+        { "type": "add_instance", "instance": { "id": "left", "part": cube, "grounded": true } },
+        { "type": "add_instance", "instance": { "id": "right", "part": cube, "placement": placed(10.123_456) } },
+        { "type": "add_instance", "instance": { "id": "far", "part": cube, "placement": placed(50.0) } },
+    ]);
+    let ids = bench.change("edit_assembly", json!({ "assembly": assembly, "edits": edits }))["ids"].clone();
+    let [east, west] = [1, -1].map(|x| bench.face(&cube, [x, 0, 0]));
+    let of = |instance: &str, shape: &serde_json::Value| json!({ "instance": ids[instance], "shape": shape });
+    let in_assembly = json!({ "type": "assembly", "id": assembly });
+    let points = json!([[10.0, 5.0, 5.0], [10.1235, 5.0, 5.0]]);
+    let planes = |distance: f64| json!([{ "from": "plane", "to": "plane", "distance": distance }]);
+    let expected = json!({
+        "revision": bench.revision(),
+        "distance": 0.1235,
+        "points": points,
+        "shares_space": false,
+        "angle": 0.0,
+        "between": planes(0.1235),
+        "boxes": [],
+    });
+    let sides = json!({ "model": in_assembly, "a": of("left", &east), "b": of("right", &west) });
+    assert_eq!(bench.call("measure", sides).unwrap(), expected);
+
+    let shapes = [&east, &west].map(|shape| json!({ "shape": shape }));
+    let in_part = json!({ "model": part_ref(&cube), "a": shapes[0], "b": shapes[1] });
+    let across = bench.call("measure", in_part).unwrap();
+    assert_eq!((&across["distance"], &across["between"]), (&json!(10.0), &planes(10.0)));
+
+    let checked = bench.call("check_interference", json!({ "assembly": assembly, "gap": 0.2 })).unwrap();
+    let close = json!({ "a": ids["left"], "b": ids["right"], "distance": 0.1235, "points": points });
+    assert_eq!(checked["too_close"], json!({ "total": 1, "first": [close] }));
+    let unasked = bench.call("check_interference", json!({ "assembly": assembly })).unwrap();
+    assert_eq!((unasked.get("too_close"), &unasked["overlaps"]), (None, &json!([])));
+
+    let gone = json!({ "kind": "face", "name": "gone", "neighbors": [] });
+    let lost = json!({ "model": in_assembly, "a": of("left", &east), "b": of("right", &gone) });
+    let refused = bench.call("measure", lost).unwrap_err();
+    assert_eq!((&*refused.code, &refused.details["field"]), ("REF_LOST", &json!("b")), "{refused}");
+    assert!(refused.message.contains("get_topology"), "{refused}");
+    for wrong in [json!(-0.1), json!(1000)] {
+        let refused = bench.call("check_interference", json!({ "assembly": assembly, "gap": wrong })).unwrap_err();
+        assert_eq!((&*refused.code, &refused.details["field"]), ("INVALID_ARGS", &json!("gap")), "{refused}");
+    }
+}
+
+#[test]
 fn t_tools_06_joints_place_their_child() {
     let bench = Bench::new();
     let plate = bench.add_box("Plate", [40.0, 20.0, 10.0]);

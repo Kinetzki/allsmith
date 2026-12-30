@@ -7,7 +7,7 @@ use allsmith_kernel_proto::{Kernel, KernelError, KernelRequest, KernelResponse, 
 pub(crate) fn holds(kernel: &dyn Kernel, state: StateId) -> Result<bool, KernelError> {
     // There is nothing to compare a single item with, so this only looks it up.
     let items = vec![PlacedState { name: String::new(), state, transform: Transform::IDENTITY }];
-    match kernel.call(KernelRequest::Interference { items, groups: vec![0], from: 0 }) {
+    match kernel.call(KernelRequest::Interference { items, groups: vec![0], gap: 0.0, from: 0 }) {
         Ok(KernelResponse::Overlaps { .. }) => Ok(true),
         Ok(other) => Err(unexpected(&other)),
         Err(KernelError::UnknownState) => Ok(false),

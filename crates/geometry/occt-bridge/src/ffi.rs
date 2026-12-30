@@ -180,6 +180,14 @@ pub(crate) mod bridge {
         second: u32,
     }
 
+    /// How close two shapes come to each other, and where. Without end when that is further than was asked for.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct Distance {
+        length: f64,
+        first: [f64; 3],
+        second: [f64; 3],
+    }
+
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     struct Range {
         start: u32,
@@ -238,6 +246,8 @@ pub(crate) mod bridge {
         fn describe_faces(shape: &Shape) -> Result<Vec<FaceData>>;
         fn describe_edges(shape: &Shape) -> Result<Vec<EdgeData>>;
         fn measure(shape: &Shape) -> Result<Measures>;
+        fn face_of(shape: &Shape, index: u32) -> Result<SharedPtr<Shape>>;
+        fn edge_of(shape: &Shape, index: u32) -> Result<SharedPtr<Shape>>;
 
         fn tessellate(shape: &Shape, linear: f64, degrees: f64) -> Result<MeshData>;
         fn meshed(shape: &Shape, linear: f64, degrees: f64) -> Result<SharedPtr<Shape>>;
@@ -257,6 +267,13 @@ pub(crate) mod bridge {
             matrix: &[f64; 12],
             tolerance: f64,
         ) -> Result<Vec<BodyPair>>;
+        fn nearest(
+            first: &[Operand],
+            second: &[Operand],
+            matrix: &[f64; 12],
+            limit: f64,
+            strays: f64,
+        ) -> Result<Distance>;
 
         fn project(items: &[Placed], view: &Frame, tolerance: f64) -> Result<ViewData>;
         fn outline(shape: &Shape, face: u32, view: &Frame, tolerance: f64) -> Result<Vec<Line2>>;

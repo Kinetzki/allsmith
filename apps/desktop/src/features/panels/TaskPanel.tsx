@@ -20,7 +20,7 @@ export function PartTaskPanel({ part, state }: { part: Part; state: PartState | 
   }
   const edited = task.type === "edit_feature" && part.features.find(({ id }) => id === task.feature);
   if (edited) return <FeatureEditor part={part} state={state} feature={edited} />;
-  return <SelectionInfo part={part} />;
+  return <SelectionInfo model={{ type: "part", id: part.id }} part={part} />;
 }
 
 interface AssemblyTaskPanelProps {
@@ -68,7 +68,7 @@ function AssemblyTask({ project, assembly, state, onShowOnBoard }: AssemblyTaskP
       return component ? (
         <ComponentInfo {...common} picked={component} onShowOnBoard={onShowOnBoard} />
       ) : (
-        <SelectionInfo part={undefined} />
+        <SelectionInfo model={{ type: "assembly", id: assembly.id }} />
       );
   }
 }

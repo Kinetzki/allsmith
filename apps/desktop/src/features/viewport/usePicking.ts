@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { memberId } from "../../shared/model/members";
 import type { Pick } from "../../shared/renderer/types";
 import { useIsActivePane } from "../../shared/state/pane";
-import { clickShape, keepComponent, relocateShapes, selectComponent, useSelection } from "../../shared/state/selection";
+import { clickShape, keepStanding, relocateShapes, selectComponent, useSelection } from "../../shared/state/selection";
 import { useStore } from "../../shared/state/store";
 import { topology } from "../../shared/state/topology";
 import type { DocumentRef } from "../../shared/state/workspace";
@@ -30,6 +30,7 @@ export function usePicking({ controller, document, updates, isCovered }: Picking
   const [hover, setHover] = useState<Pick>();
   const shapes = useSelection((state) => state.shapes);
   const component = useSelection((state) => state.component);
+  const pair = useSelection((state) => state.pair);
   const request = useSelection((state) => state.request);
   const topologies = useStore(topology, (state) => state.known);
   const accepts = request?.accepts;
@@ -39,7 +40,7 @@ export function usePicking({ controller, document, updates, isCovered }: Picking
   useEffect(() => {
     if (!document || !isActivePane) return;
     relocateShapes((shape) => relocate(shape, document));
-    keepComponent((one) => isStillThere(one, document));
+    keepStanding((thing) => isStillThere(thing, document));
   }, [document, topologies, updates, isActivePane]);
 
   useEffect(() => {
@@ -47,9 +48,10 @@ export function usePicking({ controller, document, updates, isCovered }: Picking
     // Until picture and topology match again, the old highlight is still right for the old picture.
     const members = chosen ? Object.keys(topologies) : shapes.map(({ member }) => memberId(member));
     if (!members.every((member) => controller.matches(topologies[member]?.revision))) return;
-    const selected = component ? bodiesOf(component, controller) : shapes.map(toPick);
+    const things = pair.length === 0 && component ? [component] : pair;
+    const selected = [...things.flatMap((thing) => bodiesOf(thing, controller)), ...shapes.map(toPick)];
     controller.highlight(hover && reachOf(hover), chosen ? findTargets(chosen, document) : selected);
-  }, [controller, document, hover, shapes, component, chosen, topologies, updates]);
+  }, [controller, document, hover, shapes, component, pair, chosen, topologies, updates]);
 
   const pickAt = useCallback(
     (x: number, y: number) => {

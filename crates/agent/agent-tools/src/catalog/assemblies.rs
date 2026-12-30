@@ -1,9 +1,10 @@
 use allsmith_doc_model::{AssemblyId, Command, Instance, InstanceId, Joint, JointId, Transform};
-use allsmith_session::{BoxedComponent, ComponentName, Interference, InterferenceReport, ProjectView};
+use allsmith_session::{BoxedComponent, ComponentName, InterferenceReport, ProjectView};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::topology;
 use crate::{
     changes::{self, to_json},
     labels::{self, Labels},
@@ -40,6 +41,10 @@ const CHECK_INTERFERENCE: &str = "\
 Lists every pair in an assembly that overlaps, with the shared `volume` in cubic millimetres. `a` and `b` are \
 instances. `a_component` and `b_component` name what lies on a board, such as U3, and are missing where the board \
 itself or a part is meant. Things that only touch are not listed, and neither is what lies on one board among itself.
+
+With `gap`, up to 10, `too_close` tells which pairs come closer to each other than that many millimetres without \
+touching: how many in `total`, and the closest ones in `first`, each with its `distance` and where that is, in \
+`points` on `a` and on `b`.
 
 `unknown_heights` lists components that were not compared, because they have no 3D shape and nobody has said how high \
 they are. Enter it with edit_board, set_height, or add the shape with add_shape, and check again. `boxes` lists those \
@@ -111,6 +116,14 @@ struct AssemblyQuery {
     assembly: AssemblyId,
 }
 
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct CheckInterference {
+    assembly: AssemblyId,
+    /// In millimetres, up to 10. When left out, only what overlaps is listed.
+    gap: Option<f64>,
+}
+
 pub fn tools() -> Vec<Tool> {
     let with_labels = |schema: &mut Value| schema::allow_labels(schema, &LINKS);
     vec![
@@ -127,29 +140,41 @@ fn edit_assembly(workspace: &mut dyn Workspace, arguments: EditAssembly, labels:
     changes::apply_edits(workspace, base_revision, commands, &labels)
 }
 
-fn check_interference(view: &ProjectView<'_>, arguments: AssemblyQuery) -> Outcome {
-    let InterferenceReport { overlaps, unknown_heights, boxes, without_body } =
-        view.interference(arguments.assembly)?;
+fn check_interference(view: &ProjectView<'_>, arguments: CheckInterference) -> Outcome {
+    let InterferenceReport { overlaps, too_close, unknown_heights, boxes, without_body } =
+        view.interference(arguments.assembly, arguments.gap.unwrap_or_default())?;
     let total = overlaps.len();
-    let overlaps = pages::first_of(&overlaps.iter().map(overlap).collect::<Vec<_>>())?["first"].take();
-    Ok(json!({
+    let overlaps = overlaps.iter().map(|found| {
+        let shown = json!({ "a": found.a, "b": found.b, "volume": found.volume });
+        with_components(shown, &found.a_component, &found.b_component)
+    });
+    let overlaps = pages::first_of(&overlaps.collect::<Vec<_>>())?["first"].take();
+    let mut reply = json!({
         "revision": view.revision(),
         "overlaps": overlaps,
         "total": total,
         "unknown_heights": boxed(&unknown_heights),
         "boxes": boxed(&boxes),
         "without_body": without_body,
-    }))
+    });
+    if arguments.gap.is_some() {
+        let too_close = too_close.iter().map(|found| {
+            let mut shown = json!({ "a": found.a, "b": found.b, "distance": found.distance, "points": found.points });
+            topology::round(&mut shown, 4);
+            with_components(shown, &found.a_component, &found.b_component)
+        });
+        reply["too_close"] = pages::first_of(&too_close.collect::<Vec<_>>())?;
+    }
+    Ok(reply)
 }
 
-fn overlap(found: &Interference) -> Value {
-    let mut shown = json!({ "a": found.a, "b": found.b, "volume": found.volume });
-    for (name, component) in [("a_component", &found.a_component), ("b_component", &found.b_component)] {
+fn with_components(mut pair: Value, a: &Option<ComponentName>, b: &Option<ComponentName>) -> Value {
+    for (name, component) in [("a_component", a), ("b_component", b)] {
         if let Some(component) = component {
-            shown[name] = json!(shown_name(component));
+            pair[name] = json!(shown_name(component));
         }
     }
-    shown
+    pair
 }
 
 /// Something without a reference, such as a mounting hole, is called by its item.

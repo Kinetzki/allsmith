@@ -26,7 +26,7 @@ const FRAGMENTS: [(&str, &str, &str); 8] = [
 ];
 
 /// What the examples leave open, and the name from `scene` that takes its place.
-const PLACEHOLDERS: [(&str, &str); 24] = [
+const PLACEHOLDERS: [(&str, &str); 26] = [
     ("base_revision: 12", "base_revision"),
     ("[\"U1\", \"C1\", \"C2\"]", "[\"R1\", \"R2\"]"),
     ("job: \"<uuid>\", nets", "job: simulation, nets"),
@@ -48,6 +48,8 @@ const PLACEHOLDERS: [(&str, &str); 24] = [
     ("net: \"OUT\"", "net: \"MID\""),
     ("circuit: \"<uuid>\"", "circuit"),
     ("board: \"<uuid>\"", "board"),
+    ("a: {instance: \"<uuid>\"}", "a: {instance: lid}"),
+    ("instance: \"<uuid>\", component", "instance: lamp, component"),
     ("<reference of an edge>", "edge"),
     ("<reference of a face>", "face"),
     ("Button_Switch_THT:SW_PUSH_6mm", "Resistor_SMD:R_0603_1608Metric"),
@@ -84,8 +86,12 @@ fn scene() -> (Bench, Value) {
     bench.change("add_shape", shape);
     // Only in an assembly does a board have faces and edges.
     let assembly = bench.change("add_assembly", json!({ "name": "Case" }))["assembly"].clone();
-    let inserted = json!([{ "type": "add_instance", "instance": { "board": board, "grounded": true } }]);
-    bench.change("edit_assembly", json!({ "assembly": assembly, "edits": inserted }));
+    let above = json!({ "translation": [0, 0, 30], "rotation": [0, 0, 0, 1] });
+    let inserted = json!([
+        { "type": "add_instance", "instance": { "id": "lamp", "board": board, "grounded": true } },
+        { "type": "add_instance", "instance": { "id": "lid", "part": part, "placement": above } },
+    ]);
+    let standing = bench.change("edit_assembly", json!({ "assembly": assembly, "edits": inserted }))["ids"].clone();
     let supply = json!({ "name": "supply", "plus": { "net": "VIN" }, "gives": { "voltage": { "type": "constant", "value": 5 } } });
     let setup = json!({ "sources": [supply], "calculation": { "type": "over_time", "duration": 1 } });
     let simulated = bench.call("simulate_circuit", json!({ "circuit": divider, "test_setup": setup })).unwrap();
@@ -103,6 +109,8 @@ fn scene() -> (Bench, Value) {
         "edge": bench.shapes(&part, json!({ "kind": "edge", "direction": [1, 0, 0] }))[0]["reference"],
         "face": bench.face(&part, [0, 0, 1]),
         "assembly": assembly,
+        "lamp": standing["lamp"],
+        "lid": standing["lid"],
         "drawing": bench.change("add_drawing", json!({ "name": "Sheet" }))["drawing"],
         "circuit": circuit,
         "divider": divider,
@@ -157,7 +165,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 66, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 68, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

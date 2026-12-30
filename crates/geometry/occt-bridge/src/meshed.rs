@@ -1,7 +1,7 @@
-use crate::{BodyPair, Bounds, MeshData, OcctError, Shape, ffi::bridge};
+use crate::{BodyPair, Bounds, Distance, MeshData, OcctError, Shape, ffi::bridge};
 
-/// A body that keeps its triangles, for storing them and for finding bodies close to each other.
-/// It is a copy, because `Shape::tessellate` throws away the triangles of a shape.
+/// A body that keeps its triangles, for storing them and for finding bodies close to each other. A single face or
+/// edge can be measured like one. It is a copy, because `Shape::tessellate` throws away the triangles of a shape.
 #[derive(Clone)]
 pub struct Meshed(Shape);
 
@@ -49,6 +49,21 @@ pub fn near_bodies(
     tolerance: f64,
 ) -> Result<Vec<BodyPair>, OcctError> {
     Ok(bridge::near_bodies(&operands(first), &operands(second), matrix, tolerance)?)
+}
+
+/// Where both sides come closest to each other, unless that is further than `limit`. Bodies must not share volume. A
+/// single face or edge may go through the other side or lie in it, and then the distance is 0. `matrix` is as for
+/// `near_bodies`, and the points are where `first` is. The distance is exact: the triangles, which stray from the
+/// surfaces of both sides together by up to `strays`, only tell where to look.
+pub fn nearest(
+    first: &[Meshed],
+    second: &[Meshed],
+    matrix: &[f64; 12],
+    limit: f64,
+    strays: f64,
+) -> Result<Option<Distance>, OcctError> {
+    let closest = bridge::nearest(&operands(first), &operands(second), matrix, limit, strays)?;
+    Ok(closest.length.is_finite().then_some(closest))
 }
 
 fn operands(bodies: &[Meshed]) -> Vec<bridge::Operand> {

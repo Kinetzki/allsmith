@@ -71,11 +71,11 @@ fn t_session_09_queries_see_the_uncommitted_changes() {
             Command::AddDrawing { id: drawing, name: "Sheet".to_owned(), sheet: Sheet::default() },
         ])?;
         assert_eq!(transaction.view().bill_of_materials(assembly)?[0].quantity, 2);
-        assert_eq!(transaction.view().interference(assembly)?.overlaps[0].volume, 250.0);
+        assert_eq!(transaction.view().interference(assembly, 0.0)?.overlaps[0].volume, 250.0);
         assert!(transaction.view().render_drawing(drawing)?.views.is_empty());
-        assert_eq!(code(rig.session.view().interference(assembly)), ErrorCode::NotFound, "others do not see it");
+        assert_eq!(code(rig.session.view().interference(assembly, 0.0)), ErrorCode::NotFound, "others do not see it");
         rig.session.cancel_transaction();
-        assert_eq!(code(transaction.view().interference(assembly)), ErrorCode::Cancelled);
+        assert_eq!(code(transaction.view().interference(assembly, 0.0)), ErrorCode::Cancelled);
         assert_eq!(code(transaction.view().render_drawing(drawing)), ErrorCode::Cancelled);
         Ok(())
     });

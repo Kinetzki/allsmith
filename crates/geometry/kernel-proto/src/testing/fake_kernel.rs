@@ -15,11 +15,12 @@ use allsmith_mesh_data::Mesh;
 
 use super::{
     fake_block::Block,
+    fake_measure::{Thing, measure, nearest, shared_volume},
     fake_part::{FakePart, block_of_file},
 };
 use crate::{
-    ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, Overlap, PlacedState, ProjectedView, ShapeFile,
-    StateId, Topology, ViewRequest,
+    ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, Measurement, Near, Overlap, Piece, PlacedState,
+    ProjectedView, ShapeFile, StateId, Topology, ViewRequest,
 };
 
 /// Every solid is a box: the bounds of its sketch, extruded. Names of faces and edges look like
@@ -38,6 +39,8 @@ const PREPARED: &[u8] = b"prepared ";
 /// A component whose file starts like this cannot be read.
 const BROKEN: &[u8] = b"broken";
 const GREY: [u8; 3] = [153; 3];
+/// What is closer than this touches.
+const TOUCHING: f64 = 1e-3;
 
 /// A request that waits, from `FakeKernel::hold_next_build` and the like.
 pub struct HeldCall {
@@ -184,7 +187,8 @@ impl State {
             KernelRequest::Topology { state } => KernelResponse::Topology(Topology {
                 bodies: self.part(state)?.blocks.iter().map(Block::topology).collect(),
             }),
-            KernelRequest::Interference { items, groups, from } => self.overlaps(&items, &groups, from)?,
+            KernelRequest::Interference { items, groups, gap, from } => self.overlaps(&items, &groups, gap, from)?,
+            KernelRequest::Measure { pieces } => KernelResponse::Measured(self.measured(&pieces)?),
             KernelRequest::ProjectView { items, view } => KernelResponse::View(self.outlines(&items, &view)?),
             KernelRequest::Export { items, format } => KernelResponse::File(self.listing(&items, format)?),
         })
@@ -236,24 +240,44 @@ impl State {
     }
 
     /// Compares the boxes around the placed bodies, so rotated ones come out too large.
-    fn overlaps(&self, items: &[PlacedState], groups: &[u32], from: u64) -> Result<KernelResponse, KernelError> {
+    fn overlaps(
+        &self,
+        items: &[PlacedState],
+        groups: &[u32],
+        gap: f64,
+        from: u64,
+    ) -> Result<KernelResponse, KernelError> {
         if groups.len() != items.len() {
             return Err(KernelError::Rejected { reason: "every item needs a group".to_owned() });
         }
         let placed = items.iter().map(|item| self.placed_blocks(item)).collect::<Result<Vec<_>, _>>()?;
         let pairs = (0..placed.len()).flat_map(|b| (0..b).map(move |a| (a, b)));
-        let mut found = Vec::new();
+        let (mut found, mut near) = (Vec::new(), Vec::new());
         for (number, (a, b)) in (0..).zip(pairs).skip(from as usize) {
             if self.portion.is_some_and(|portion| number - from >= portion) {
-                return Ok(KernelResponse::Overlaps { found, next: Some(number) });
+                return Ok(KernelResponse::Overlaps { found, near, next: Some(number) });
             }
-            let bodies = placed[a].iter().flat_map(|first| placed[b].iter().map(move |second| (first, second)));
-            let volume: f64 = bodies.map(|(first, second)| first.shared_volume(second)).sum();
-            if groups[a] != groups[b] && volume > 0.0 {
-                found.push(Overlap { a: a as u32, b: b as u32, volume });
+            if groups[a] == groups[b] {
+                continue;
+            }
+            let (first, second) = (&placed[a], &placed[b]);
+            let (a, b, volume) = (a as u32, b as u32, shared_volume(first, second));
+            if volume > 0.0 {
+                found.push(Overlap { a, b, volume });
+            } else if let Some((distance, points)) = nearest(first, second)
+                && (TOUCHING..gap).contains(&distance)
+            {
+                near.push(Near { a, b, distance, points });
             }
         }
-        Ok(KernelResponse::Overlaps { found, next: None })
+        Ok(KernelResponse::Overlaps { found, near, next: None })
+    }
+
+    fn measured(&self, pieces: &[Piece; 2]) -> Result<Measurement, KernelError> {
+        let [first, second] = pieces
+            .each_ref()
+            .map(|Piece { item, shape }| Thing::new(&self.part(item.state)?.blocks, &item.transform, shape.as_ref()));
+        measure(&first?, &second?)
     }
 
     fn outlines(&self, items: &[PlacedState], view: &ViewRequest) -> Result<ProjectedView, KernelError> {

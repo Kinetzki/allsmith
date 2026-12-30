@@ -3,6 +3,7 @@
 mod electronics;
 mod interference;
 mod lifting;
+mod measuring;
 mod nets;
 mod problems;
 mod scene;
@@ -13,7 +14,9 @@ mod tracks;
 use std::{sync::Arc, time::Instant};
 
 use allsmith_doc_model::{AssemblyId, BoardId};
+pub use interference::LARGEST_GAP;
 pub use lifting::{Lifted, LooseLine};
+pub use measuring::{MeasuredPair, MeasuredThing};
 pub use tracks::{TrackEnd, TrackPreview};
 
 use crate::{

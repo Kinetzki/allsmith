@@ -4,8 +4,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use allsmith_kernel_proto::{KernelResponse, Overlap};
-use allsmith_occt_bridge::{BodyPair, BooleanKind, OcctError, boolean, transformed};
+use allsmith_kernel_proto::{KernelResponse, Near, Overlap};
+use allsmith_occt_bridge::{BodyPair, BooleanKind, Distance, OcctError, boolean, transformed};
 use glam::{DAffine3, DQuat, DVec3};
 
 use crate::{
@@ -25,29 +25,65 @@ pub const PATIENCE: Duration = Duration::from_secs(2);
 /// Rounding where surfaces touch can leave slivers far thinner than this many millimetres.
 const SLIVER_THICKNESS: f64 = 1e-6;
 
-/// The volume that parts of different groups share, from the pair with the number `from` on.
-/// Touching parts share none and are left out.
-pub fn overlaps(items: &[PlacedPart], groups: &[u32], from: u64, patience: Duration) -> Result<KernelResponse> {
+/// Parts with less than this many millimetres between them touch.
+const TOUCHING: f64 = 1e-3;
+
+/// Distances that differ by less than this many millimetres are the same.
+const ROUNDING: f64 = 1e-6;
+
+/// How two parts lie to each other.
+#[derive(Clone, Copy)]
+enum Relation {
+    /// They touch, or have as much space between them as was asked for.
+    Apart,
+    /// As seen from the first part.
+    Near(Distance),
+    /// The volume.
+    Sharing(f64),
+}
+
+/// The volume that parts of different groups share, and which others come closer to each other than `gap`, from the
+/// pair with the number `from` on. Touching parts are neither.
+pub fn overlaps(
+    items: &[PlacedPart],
+    groups: &[u32],
+    gap: f64,
+    from: u64,
+    patience: Duration,
+) -> Result<KernelResponse> {
     if groups.len() != items.len() {
         return Err(rejected("every item needs a group"));
     }
+    if !(0.0..f64::INFINITY).contains(&gap) {
+        return Err(rejected("the gap must be 0 or more"));
+    }
     let start = Instant::now();
-    let (mut found, mut known) = (Vec::new(), HashMap::new());
+    let (mut found, mut near, mut known) = (Vec::new(), Vec::new(), HashMap::new());
     for (number, (a, b)) in (0..).zip(pairs(items.len())).skip(from as usize) {
         if number > from && start.elapsed() >= patience {
-            return Ok(KernelResponse::Overlaps { found, next: Some(number) });
+            return Ok(KernelResponse::Overlaps { found, near, next: Some(number) });
         }
         if groups[a] == groups[b] {
             continue;
         }
         let (first, second) = (&items[a], &items[b]);
-        let volume = volume(first, second, &mut known)
+        let relation = relation(first, second, gap, &mut known)
             .map_err(|error| rejected(format!("{} and {} could not be compared: {error}", first.name, second.name)))?;
-        if volume > 0.0 {
-            found.push(Overlap { a: a as u32, b: b as u32, volume });
+        let (a, b) = (a as u32, b as u32);
+        match relation {
+            Relation::Apart => {}
+            Relation::Near(closest) => {
+                let points = [closest.first, closest.second].map(|point| first.in_assembly(point));
+                near.push(Near { a, b, distance: closest.length, points });
+            }
+            Relation::Sharing(volume) => found.push(Overlap { a, b, volume }),
         }
     }
-    Ok(KernelResponse::Overlaps { found, next: None })
+    Ok(KernelResponse::Overlaps { found, near, next: None })
+}
+
+pub fn shares_volume(first: &PlacedPart, second: &PlacedPart) -> Result<bool> {
+    Ok(matches!(relation(first, second, 0.0, &mut HashMap::new())?, Relation::Sharing(_)))
 }
 
 /// 0 and 1, 0 and 2, up to the last two.
@@ -57,19 +93,35 @@ fn pairs(count: usize) -> impl Iterator<Item = (usize, usize)> {
 
 /// OCCT takes tens of milliseconds to compare two parts, and copies often meet the same way, so
 /// `known` remembers what came out.
-fn volume(first: &PlacedPart, second: &PlacedPart, known: &mut HashMap<Meeting, f64>) -> Result<f64> {
+fn relation(
+    first: &PlacedPart,
+    second: &PlacedPart,
+    gap: f64,
+    known: &mut HashMap<Meeting, Relation>,
+) -> Result<Relation> {
     let meeting = Meeting::of(first, second);
     let (first, second, placement) = (&first.state, &second.state, meeting.placement());
-    if !first.look()?.is_near(&*second.look()?, &placement) {
-        return Ok(0.0);
+    if !first.look()?.is_near(&*second.look()?, &placement, gap) {
+        return Ok(Relation::Apart);
     }
     Ok(match known.entry(meeting) {
         Entry::Occupied(known) => *known.get(),
-        Entry::Vacant(unknown) => {
-            let near = near_bodies(first, second, &placement)?;
-            *unknown.insert(shared_volume(first, second, &placement, &near).map_err(Rejection::from)?)
-        }
+        Entry::Vacant(unknown) => *unknown.insert(compare(first, second, gap, &placement)?),
     })
+}
+
+fn compare(first: &PartState, second: &PartState, gap: f64, placement: &DAffine3) -> Result<Relation> {
+    let near = near_bodies(first, second, placement)?;
+    let volume = shared_volume(first, second, placement, &near).map_err(Rejection::from)?;
+    if volume > 0.0 {
+        return Ok(Relation::Sharing(volume));
+    }
+    if gap <= TOUCHING {
+        return Ok(Relation::Apart);
+    }
+    let closest = first.look()?.nearest(&*second.look()?, placement, gap).map_err(Rejection::from)?;
+    let closest = closest.filter(|closest| (TOUCHING..gap - ROUNDING).contains(&closest.length));
+    Ok(closest.map_or(Relation::Apart, Relation::Near))
 }
 
 /// Two parts and the placement of the second as seen from the first, in steps so small that they

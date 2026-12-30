@@ -110,7 +110,8 @@ fn get_topology(view: &ProjectView<'_>, arguments: GetTopology) -> Outcome {
         "matches": found.len(),
         "shapes": shapes,
     });
-    round(&mut reply);
+    // The noise behind a millionth would only cost the agent reading time.
+    round(&mut reply, 6);
     Ok(reply)
 }
 
@@ -182,17 +183,18 @@ fn nearest_between(start: Point3, end: Point3, point: Point3) -> Point3 {
     [0, 1, 2].map(|axis| start[axis] + along[axis] * part)
 }
 
-/// To a millionth. The noise behind that would only cost the agent reading time.
-fn round(value: &mut Value) {
+/// Every number in it that is not whole.
+pub fn round(value: &mut Value, decimals: i32) {
     match value {
         Value::Number(number) if number.is_f64() => {
             if let Some(exact) = number.as_f64() {
+                let steps = 10_f64.powi(decimals);
                 // Adding zero turns -0 into 0.
-                *value = json!((exact * 1e6).round() / 1e6 + 0.0);
+                *value = json!((exact * steps).round() / steps + 0.0);
             }
         }
-        Value::Array(items) => items.iter_mut().for_each(round),
-        Value::Object(fields) => fields.values_mut().for_each(round),
+        Value::Array(items) => items.iter_mut().for_each(|item| round(item, decimals)),
+        Value::Object(fields) => fields.values_mut().for_each(|field| round(field, decimals)),
         _ => {}
     }
 }

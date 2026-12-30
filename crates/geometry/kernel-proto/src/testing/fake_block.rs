@@ -154,6 +154,22 @@ impl Block {
         Self { min, max, ..self.clone() }
     }
 
+    /// A face or an edge by itself, which is a flat box.
+    pub fn shape(&self, reference: &ShapeRef) -> Option<Self> {
+        let [min, max] = match reference.kind {
+            ShapeKind::Face => {
+                let face = self.faces.iter().position(|name| *name == reference.name)?;
+                let level = if face % 2 == 1 { self.max } else { self.min };
+                [self.min, self.max].map(|mut corner| {
+                    corner[face / 2] = level[face / 2];
+                    corner
+                })
+            }
+            ShapeKind::Edge => self.edge_ends(&edges().find(|edge| self.edge_name(edge) == reference.name)?),
+        };
+        Some(Self { min, max, ..self.clone() })
+    }
+
     pub fn shared_volume(&self, other: &Self) -> f64 {
         let shared = self.max.min(other.max) - self.min.max(other.min);
         if shared.min_element() <= 0.0 { 0.0 } else { shared.element_product() }

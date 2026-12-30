@@ -81,6 +81,7 @@ struct ViewData;
 struct Line2;
 struct Bounds;
 struct BodyPair;
+struct Distance;
 enum class BooleanKind : std::uint8_t;
 
 void prepare_process();
@@ -107,6 +108,8 @@ std::uint32_t face_count(const Shape& shape) noexcept;
 rust::Vec<FaceData> describe_faces(const Shape& shape);
 rust::Vec<EdgeData> describe_edges(const Shape& shape);
 Measures measure(const Shape& shape);
+std::shared_ptr<Shape> face_of(const Shape& shape, std::uint32_t index);
+std::shared_ptr<Shape> edge_of(const Shape& shape, std::uint32_t index);
 
 MeshData tessellate(const Shape& shape, double linear, double degrees);
 std::shared_ptr<Shape> meshed(const Shape& shape, double linear, double degrees);
@@ -122,6 +125,8 @@ rust::Vec<Operand> read_meshed(rust::Slice<const std::uint8_t> bytes);
 Bounds bounds(rust::Slice<const Operand> bodies);
 rust::Vec<BodyPair> near_bodies(rust::Slice<const Operand> first, rust::Slice<const Operand> second,
                                 const std::array<double, 12>& matrix, double tolerance);
+Distance nearest(rust::Slice<const Operand> first, rust::Slice<const Operand> second,
+                 const std::array<double, 12>& matrix, double limit, double strays);
 
 ViewData project(rust::Slice<const Placed> items, const Frame& view, double tolerance);
 rust::Vec<Line2> outline(const Shape& shape, std::uint32_t face, const Frame& view, double tolerance);

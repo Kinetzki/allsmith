@@ -8,6 +8,7 @@ mod exchange;
 mod features;
 mod holes;
 mod interference;
+mod measuring;
 mod meshes;
 mod outlines;
 mod part;

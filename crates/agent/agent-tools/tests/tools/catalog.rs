@@ -28,6 +28,7 @@ fn the_catalog_is_complete() {
         ("restore_project", false),
         ("get_model", true),
         ("get_topology", true),
+        ("measure", true),
         ("add_part", false),
         ("add_assembly", false),
         ("add_drawing", false),

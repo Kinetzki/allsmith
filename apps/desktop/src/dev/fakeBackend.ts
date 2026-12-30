@@ -3,6 +3,7 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import type {
   AgentStatus,
   Axis,
+  BoardTool,
   ChangeOutcome,
   CheckedItem,
   CircuitStep,
@@ -13,7 +14,9 @@ import type {
   ExportItem,
   ExportTarget,
   FolderKind,
+  MeasuredThing,
   Member,
+  ModelRef,
   Motion,
   Project,
   ProjectInfo,
@@ -30,10 +33,12 @@ import type {
 } from "../shared/contract";
 import { isPort, portStatus } from "./agentPort";
 import { boxesOf, interferenceIn } from "./assemblyBodies";
+import { boardInNumbers } from "./boardFigures";
 import { applyCommand } from "./commands";
 import { exportedAllInto, exportedInto, jlcpcbKinds } from "./exporting";
 import { FakeSession } from "./fakeSession";
 import { find } from "./lists";
+import { measuredIn } from "./measuring";
 import { billOf, topologyOf } from "./members";
 import { modelScene } from "./modelScene";
 import { liftedFrom } from "./moving";
@@ -300,6 +305,9 @@ export class FakeBackend extends FakeSession {
         const { part, sketch, points, tool } = args as { part: string; sketch: string; points: SketchEdit[]; tool: SketchTool };
         return this.drawWith("user", part, sketch, points, tool);
       }
+      case "tool_use_on_board":
+        this.refuseBeforeRecovery();
+        return this.workOn("user", args.board as string, args.tool as BoardTool);
       case "change_undo":
         return this.travel("Undo");
       case "change_redo":
@@ -311,7 +319,11 @@ export class FakeBackend extends FakeSession {
       case "query_topology":
         return { revision: this.revision, topology: { bodies: topologyOf(this.project, args.of as Member, this.loading) } };
       case "query_interference":
-        return interferenceIn(this.project, find(assemblies, args.assembly as string), this.loading);
+        return interferenceIn(this.project, find(assemblies, args.assembly as string), this.loading, args.gap as number);
+      case "query_measure": {
+        const { model, a, b } = args as { model: ModelRef; a: MeasuredThing; b: MeasuredThing };
+        return measuredIn(this.project, model, [a, b], this.loading);
+      }
       case "query_jlcpcb_kinds": {
         const { board, despiteProblems } = args as { board: string; despiteProblems: boolean };
         this.checkCanBeMade({ type: "board", id: board }, despiteProblems);
@@ -325,6 +337,8 @@ export class FakeBackend extends FakeSession {
         return this.netsOf(args.request as SceneRequest, args.items as string[]);
       case "query_lifted":
         return liftedFrom(this.project, args.board as string, args.items as string[]);
+      case "query_board_figures":
+        return boardInNumbers(this.project, find(this.project.boards, args.board as string));
       case "query_track":
         return trackTo(this.project, args.board as string, args.request as TrackRequest);
       case "query_problem_counts":

@@ -53,7 +53,7 @@ describe("the stand-in for the app refuses what the app refuses", () => {
   it.each([
     ["part", () => backend.query.topology({ part: MISSING })],
     ["part to preview", () => backend.change.preview(MISSING, [])],
-    ["assembly", () => backend.query.interference(MISSING)],
+    ["assembly", () => backend.query.interference(MISSING, 0)],
     ["assembly to list", () => backend.query.billOfMaterials(MISSING)],
     ["model", () => backend.query.sceneChanges({ type: "part", id: MISSING }, {}, false)],
     ["drawing", () => backend.query.drawing(MISSING)],

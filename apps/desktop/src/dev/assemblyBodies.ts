@@ -5,9 +5,10 @@ import type {
   InterferenceReport,
   Project,
   ShownModel,
+  TooClose,
   Transform,
 } from "../shared/contract";
-import type { Vec3 } from "../shared/geometry/vector";
+import { add, subtract, type Vec3 } from "../shared/geometry/vector";
 import { boardAt, partAt } from "../shared/model/members";
 import { bodiesOfBoard, type BoardBody, obstacleOf } from "./boardBodies";
 import { find } from "./lists";
@@ -67,19 +68,26 @@ export function boxesOf(project: Project, model: ShownModel, loading: Loading): 
   );
 }
 
-/** Which boxes around the bodies lie in each other. Turned instances are taken as if they were not. */
-export function interferenceIn(project: Project, assembly: Assembly, loading: Loading): InterferenceReport {
+/** In millimetres. What is closer than this touches. */
+const TOUCHING = 0.001;
+
+/** Which boxes around the bodies lie in each other or come too close. Turned instances are taken as if they were not. */
+export function interferenceIn(project: Project, assembly: Assembly, loading: Loading, gap: number): InterferenceReport {
   const bodies = bodiesIn(project, assembly, loading).filter(({ box }) => box?.is_height_known !== false);
-  const overlaps = bodies.flatMap((a, index) =>
-    bodies.slice(index + 1).flatMap((b): Interference[] => {
-      const volume = a.instance === b.instance ? 0 : sharedVolume(a, b);
-      if (volume === 0) return [];
-      return [{ a: a.instance, a_component: a.component, b: b.instance, b_component: b.component, volume }];
-    }),
-  );
+  const [overlaps, too_close]: [Interference[], TooClose[]] = [[], []];
+  bodies.forEach((a, index) => {
+    for (const b of bodies.slice(index + 1)) {
+      if (a.instance === b.instance) continue;
+      const both = { a: a.instance, a_component: a.component, b: b.instance, b_component: b.component };
+      const [volume, space] = [sharedVolume(a, b), spaceBetween(a, b)];
+      if (volume > 0) overlaps.push({ ...both, volume });
+      else if (space.distance >= TOUCHING && space.distance < gap) too_close.push({ ...both, ...space });
+    }
+  });
   const boxes = boxesIn(project, assembly, loading);
   return {
     overlaps,
+    too_close: too_close.sort((one, other) => one.distance - other.distance),
     unknown_heights: boxes.filter((box) => !box.is_height_known),
     boxes: standInsIn(boxes),
     without_body: obstaclesIn(project, assembly),
@@ -100,7 +108,27 @@ function sharedVolume(a: PlacedBody, b: PlacedBody): number {
   return sides.reduce((volume, side) => volume * side, 1);
 }
 
-function boundsOf({ solid, placement: { translation } }: PlacedBody) {
-  const moved = (corner: Vec3) => corner.map((value, axis) => value + (translation[axis] ?? 0));
-  return { min: moved(solid.topology.bounds_min), max: moved(solid.topology.bounds_max) };
+function spaceBetween(a: PlacedBody, b: PlacedBody): Pick<TooClose, "distance" | "points"> {
+  const [first, second] = [boundsOf(a), boundsOf(b)];
+  const points: TooClose["points"] = [closestTo(second, first), closestTo(first, second)];
+  return { distance: Math.hypot(...subtract(points[1], points[0])), points };
 }
+
+/** The point of a box that is closest to the other one, in the middle of what they face each other with. */
+function closestTo(other: Bounds, box: Bounds): Vec3 {
+  const along = (axis: 0 | 1 | 2) => {
+    const [from, to] = [Math.max(box.min[axis], other.min[axis]), Math.min(box.max[axis], other.max[axis])];
+    return from <= to ? (from + to) / 2 : Math.min(Math.max(from, box.min[axis]), box.max[axis]);
+  };
+  return [along(0), along(1), along(2)];
+}
+
+interface Bounds {
+  min: Vec3;
+  max: Vec3;
+}
+
+const boundsOf = ({ solid, placement: { translation } }: PlacedBody): Bounds => ({
+  min: add(solid.topology.bounds_min, translation),
+  max: add(solid.topology.bounds_max, translation),
+});

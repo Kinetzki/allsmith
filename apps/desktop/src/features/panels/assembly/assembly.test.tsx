@@ -151,10 +151,11 @@ describe("T-PANEL-04 checks", () => {
   it("T-PANEL-04 lists overlaps with names and volumes, and marks them once they are outdated", async () => {
     const fake = await open();
     const overlap = { a: BRACKET, a_component: null, b: PIN, b_component: null, volume: 1234.5 };
-    fake.on("query_interference", () => ({ overlaps: [overlap], unknown_heights: [], boxes: [], without_body: {} }));
+    const nothing = { too_close: [], unknown_heights: [], boxes: [], without_body: {} };
+    fake.on("query_interference", () => ({ overlaps: [overlap], ...nothing }));
     press("Interference");
     await settle();
-    expect(fake.calls.at(-1)?.args).toEqual({ assembly: ASSEMBLY });
+    expect(fake.calls.at(-1)?.args).toEqual({ assembly: ASSEMBLY, gap: 0 });
     expect(cells()).toEqual([["Bracket plate 1 and Pin block 1", "1234.5\u00a0mm³"]]);
     await act(async () => void fake.change("agent", [{ type: "rename_project", name: "New" }]));
     await settle();

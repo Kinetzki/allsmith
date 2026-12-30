@@ -238,13 +238,13 @@ fn everything_that_a_worker_lost_comes_back() {
     let needed: Vec<_> = items.iter().map(|item| item.state).collect();
     let ask = || {
         let groups = (0..items.len() as u32).map(|index| u32::from(index == 101)).collect();
-        bench.worker.call(KernelRequest::Interference { items: items.clone(), groups, from: 0 })
+        bench.worker.call(KernelRequest::Interference { items: items.clone(), groups, gap: 0.0, from: 0 })
     };
     bench.worker.restart();
     assert_eq!(ask(), Err(KernelError::UnknownState));
     board.restore(&needed, &bench.shapes).unwrap();
     // Components stand on the plate or a little above it.
-    assert_eq!(ask(), Ok(KernelResponse::Overlaps { found: Vec::new(), next: None }));
+    assert_eq!(ask(), Ok(KernelResponse::Overlaps { found: Vec::new(), near: Vec::new(), next: None }));
 
     // Only what is asked for comes back.
     bench.worker.restart();

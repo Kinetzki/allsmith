@@ -103,7 +103,10 @@ fn check(name: &str, first: &Rc<PartState>, second: &Rc<PartState>, placement: D
     );
     let pair = (placed(first, anywhere), placed(second, anywhere * placement));
     for (a, b) in [(&pair.0, &pair.1), (&pair.1, &pair.0)] {
-        let shared = volume(a, b, &mut HashMap::new()).unwrap();
+        let shared = match relation(a, b, 0.0, &mut HashMap::new()).unwrap() {
+            Relation::Sharing(volume) => volume,
+            _ => 0.0,
+        };
         assert_eq!(shared, thorough(a, b), "{name}");
         assert!((shared - expected).abs() < 1e-6 * expected.max(1.0), "{name}: {shared}, expected {expected}");
     }
@@ -175,8 +178,8 @@ fn t_worker_05_portions_add_up_to_what_one_long_run_finds() {
     let row: Vec<PlacedPart> =
         (0..6).map(|i| placed(&wheel, DAffine3::from_translation(DVec3::new(f64::from(i) * 19.9, 0.1, 0.0)))).collect();
     let groups = [0, 1, 2, 2, 3, 4];
-    let compare = |from: u64, patience: Duration| match overlaps(&row, &groups, from, patience).unwrap() {
-        KernelResponse::Overlaps { found, next } => (found, next),
+    let compare = |from: u64, patience: Duration| match overlaps(&row, &groups, 0.0, from, patience).unwrap() {
+        KernelResponse::Overlaps { found, next, .. } => (found, next),
         other => panic!("{other:?}"),
     };
     let (long, next) = compare(0, Duration::MAX);

@@ -9,7 +9,9 @@ use crate::{
     cache::StateCache,
     component,
     error::Result,
-    export, features, interference, mesh,
+    export, features, interference,
+    measure::{Thing, measure},
+    mesh,
     state::{PartState, PlacedSketch},
     view,
 };
@@ -49,8 +51,13 @@ impl Worker {
             KernelRequest::Topology { state } => {
                 Ok(KernelResponse::Topology((*self.state(state)?.topology()?).clone()))
             }
-            KernelRequest::Interference { items, groups, from } => {
-                interference::overlaps(&self.placed(&items)?, &groups, from, interference::PATIENCE)
+            KernelRequest::Interference { items, groups, gap, from } => {
+                interference::overlaps(&self.placed(&items)?, &groups, gap, from, interference::PATIENCE)
+            }
+            KernelRequest::Measure { pieces } => {
+                let [first, second] =
+                    pieces.each_ref().map(|piece| Thing::new(self.place(&piece.item)?, piece.shape.as_ref()));
+                Ok(KernelResponse::Measured(measure(&first?, &second?)?))
             }
             KernelRequest::ProjectView { items, view } => {
                 let items = self.placed(&items)?;

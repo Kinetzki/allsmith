@@ -423,7 +423,7 @@ fn t_session_55_only_the_view_that_says_so_shows_the_parts_apart() {
     };
     let others = || {
         let view = bench.rig.session.view();
-        let (hits, bill) = (view.interference(assembly).unwrap(), view.bill_of_materials(assembly).unwrap());
+        let (hits, bill) = (view.interference(assembly, 0.0).unwrap(), view.bill_of_materials(assembly).unwrap());
         let files = [ExportFormat::Step, ExportFormat::Stl].map(export);
         (format!("{hits:?} {bill:?}"), files, view.assembly_scene(assembly).unwrap())
     };

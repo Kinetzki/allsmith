@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import type { Assembly, BomRow } from "../../../shared/contract";
 import { backend } from "../../../shared/ipc/backend";
@@ -10,22 +10,25 @@ import { Button, ErrorNote, IconButton, Section } from "../../../shared/ui";
 
 type Answer<T> = { type: "asking" } | { type: "answered"; value: T; revision: number } | { type: "failed"; failure: Failure };
 
-/** Asks once when opened and again on request. An answer to an older model is marked. */
+/** Asks once for each `ask`, and again on request. An answer to an older model is marked. */
 function useCheck<T>(ask: () => Promise<T>) {
   const revision = useSession((state) => state.snapshot?.revision ?? 0);
   const [answer, setAnswer] = useState<Answer<T>>({ type: "asking" });
+  const asked = useRef(0);
   const check = useCallback(async () => {
+    const turn = ++asked.current;
+    const show = (next: Answer<T>) => turn === asked.current && setAnswer(next);
     setAnswer({ type: "asking" });
     try {
       const value = await ask();
-      setAnswer({ type: "answered", value, revision });
+      show({ type: "answered", value, revision });
     } catch (cause) {
-      setAnswer({ type: "failed", failure: toFailure(cause) });
+      show({ type: "failed", failure: toFailure(cause) });
     }
   }, [ask, revision]);
   useEffect(() => {
     void check();
-    // Only opening the panel asks by itself, because a check can take long on a large assembly.
+    // A change of the model does not ask by itself, because a check can take long on a large assembly.
   }, [ask]);
   return { answer, check, isOutdated: answer.type === "answered" && answer.revision !== revision };
 }
@@ -34,14 +37,17 @@ interface CheckPanelProps<T> {
   title: string;
   /** While it is asking, on the button that asks again, and once the model has changed. */
   texts: { asking: string; again: string; outdated: string };
+  /** What the check depends on, above its answer. */
+  setting?: ReactNode;
   ask(): Promise<T>;
   children(value: T): ReactNode;
 }
 
-export function CheckPanel<T>({ title, texts, ask, children }: CheckPanelProps<T>) {
+export function CheckPanel<T>({ title, texts, setting, ask, children }: CheckPanelProps<T>) {
   const { answer, check, isOutdated } = useCheck(ask);
   return (
     <Section title={title} actions={<IconButton icon="close" label={`Close ${title.toLowerCase()}`} onClick={endTask} />}>
+      {setting && <div className="pn-form">{setting}</div>}
       <div aria-live="polite">
         {answer.type === "asking" && <p className="ui-empty">{texts.asking}</p>}
         {answer.type === "answered" && children(answer.value)}

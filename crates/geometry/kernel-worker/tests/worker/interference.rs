@@ -28,9 +28,9 @@ fn overlaps_of_groups(kernel: &Kernel, items: Vec<PlacedState>, groups: Vec<u32>
 
 /// One answer: what it found, and the pair that comes next.
 fn portion(kernel: &Kernel, items: &[PlacedState], groups: &[u32], from: u64) -> (Vec<Overlap>, Option<u64>) {
-    let request = KernelRequest::Interference { items: items.to_vec(), groups: groups.to_vec(), from };
+    let request = KernelRequest::Interference { items: items.to_vec(), groups: groups.to_vec(), gap: 0.0, from };
     match kernel.call(request).unwrap() {
-        KernelResponse::Overlaps { found, next } => (found, next),
+        KernelResponse::Overlaps { found, near, next } if near.is_empty() => (found, next),
         other => panic!("{other:?}"),
     }
 }
@@ -138,7 +138,7 @@ fn placements_turn_and_are_checked() {
     assert_close(found[0].volume, 8.0);
 
     turned.transform.rotation = [0.0; 4];
-    let refused = kernel.call(KernelRequest::Interference { items: vec![turned], groups: vec![0], from: 0 });
+    let refused = kernel.call(KernelRequest::Interference { items: vec![turned], groups: vec![0], gap: 0.0, from: 0 });
     assert!(matches!(refused, Err(KernelError::Rejected { .. })), "{refused:?}");
 }
 
@@ -158,7 +158,7 @@ fn t_worker_11_only_bodies_of_different_groups_are_compared() {
         assert_eq!(pairs(&overlaps_of_groups(&part.kernel, items.clone(), groups.to_vec())), expected, "{groups:?}");
     }
     for groups in [vec![], vec![1, 2, 3], vec![1, 2, 3, 4, 5]] {
-        let refused = part.kernel.call(KernelRequest::Interference { items: items.clone(), groups, from: 0 });
+        let refused = part.kernel.call(KernelRequest::Interference { items: items.clone(), groups, gap: 0.0, from: 0 });
         assert!(matches!(refused, Err(KernelError::Rejected { .. })), "{refused:?}");
     }
 }

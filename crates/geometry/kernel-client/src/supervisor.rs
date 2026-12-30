@@ -113,6 +113,7 @@ fn kind(request: &KernelRequest) -> &'static str {
         KernelRequest::Tessellate { .. } => "tessellate",
         KernelRequest::Topology { .. } => "topology",
         KernelRequest::Interference { .. } => "interference",
+        KernelRequest::Measure { .. } => "measure",
         KernelRequest::ProjectView { .. } => "project view",
         KernelRequest::Export { .. } => "export",
     }

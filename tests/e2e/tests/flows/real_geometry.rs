@@ -1,6 +1,6 @@
 //! What people do with parts, assemblies, drawings and files, on real geometry.
 
-use std::f64::consts::PI;
+use std::f64::consts::{FRAC_1_SQRT_2, PI};
 
 use allsmith_doc_model::{
     AssemblyId, BodyOperation, Command, Dimension, DimensionId, DimensionKind, DimensionTarget, DisplayUnits,
@@ -10,7 +10,7 @@ use allsmith_doc_model::{
 };
 use allsmith_kernel_proto::SketchPlane;
 use allsmith_session::{
-    Actor, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, Session,
+    Actor, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, MeasuredThing, Session,
     testing::samples::{box_part, rectangle},
 };
 use allsmith_sheet_model::{DimensionOutcome, RenderedDimension, ViewOutcome};
@@ -213,6 +213,54 @@ fn t_joint_01_opposite_faces_meet_without_turning_the_part() {
 }
 
 #[test]
+fn t_seam_113_two_parts_are_measured_where_they_stand() {
+    let folder = tempfile::tempdir().unwrap();
+    let session = open(folder.path(), HostMode::App);
+    let part = box_part("Base", [30.0, 20.0, 10.0]);
+    user(&session, part.commands.clone()).unwrap();
+    let (assembly, still, moving) = (AssemblyId::new(), InstanceId::new(), InstanceId::new());
+    let above = Transform { translation: [0.0, 0.0, 10.25], ..Transform::IDENTITY };
+    let instance = |id, placement| {
+        let (name, member) = (String::new(), Member::Part(part.part));
+        Command::AddInstance { assembly, instance: Instance { id, name, member, placement, grounded: true } }
+    };
+    let stack = Command::AddAssembly { id: assembly, name: "Stack".into() };
+    user(&session, vec![stack, instance(still, Transform::IDENTITY), instance(moving, above)]).unwrap();
+
+    let between = |end: &str, other: &str| {
+        let [a, b] = [(still, end), (moving, other)].map(|(instance, end)| {
+            let shape = Some(cap(part.extrude, end));
+            MeasuredThing { instance: Some(instance), component: None, shape }
+        });
+        let measured = session.view().measure(ModelRef::Assembly(assembly), &a, &b).unwrap().measurement;
+        assert_near(measured.angle.unwrap(), 0.0);
+        let [planes] = measured.between.as_slice() else { panic!("{measured:?}") };
+        [measured.distance, planes.distance]
+    };
+    let assert_distances = |found: [f64; 2], expected: [f64; 2]| {
+        found.into_iter().zip(expected).for_each(|(found, expected)| assert_near(found, expected));
+    };
+    let assert_gap = |gap: f64| {
+        let within = |limit| session.view().interference(assembly, limit).unwrap().too_close;
+        assert_eq!(within(gap - 0.1), []);
+        let found = within(gap + 0.1);
+        assert_eq!((found.len(), found[0].a, found[0].b), (1, still, moving));
+        assert_near(found[0].distance, gap);
+    };
+    assert_distances(between("end", "start"), [0.25, 0.25]);
+    assert_distances(between("start", "end"), [20.25, 20.25]);
+    assert_gap(0.25);
+
+    // Turned by a quarter about Z, it reaches 20 mm back from its corner.
+    let turned = [0.0, 0.0, FRAC_1_SQRT_2, FRAC_1_SQRT_2];
+    let beside = Transform { translation: [52.5, 0.0, 0.0], rotation: turned };
+    user(&session, vec![Command::PlaceInstance { assembly, instance: moving, placement: beside, grounded: true }])
+        .unwrap();
+    assert_distances(between("end", "end"), [2.5, 0.0]);
+    assert_gap(2.5);
+}
+
+#[test]
 fn t_e2e_05_two_parts_become_an_assembly_and_a_drawing() {
     let folder = tempfile::tempdir().unwrap();
     let session = open(folder.path(), HostMode::App);
@@ -253,7 +301,7 @@ fn t_e2e_05_two_parts_become_an_assembly_and_a_drawing() {
     let state = &session.snapshot().assemblies[&assembly];
     assert!(state.broken_joints.is_empty(), "{:?}", state.broken_joints);
     assert_near(state.placements[&upper_id].translation[2], 10.0);
-    let overlaps = || session.view().interference(assembly).unwrap().overlaps;
+    let overlaps = || session.view().interference(assembly, 0.0).unwrap().overlaps;
     assert_eq!(overlaps(), [], "touching is not overlapping");
     let bill = session.view().bill_of_materials(assembly).unwrap();
     assert_eq!((bill.len(), bill[0].quantity), (1, 2));

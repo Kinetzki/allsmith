@@ -53,6 +53,7 @@ fn states(request: &KernelRequest) -> Vec<StateId> {
         KernelRequest::Interference { items, .. }
         | KernelRequest::ProjectView { items, .. }
         | KernelRequest::Export { items, .. } => items.iter().map(|item| item.state).collect(),
+        KernelRequest::Measure { pieces } => pieces.iter().map(|piece| piece.item.state).collect(),
         KernelRequest::Tessellate { state, .. } | KernelRequest::Topology { state } => vec![*state],
         KernelRequest::Build { input, .. } => input.iter().copied().collect(),
         KernelRequest::Ping | KernelRequest::LoadShape { .. } => Vec::new(),

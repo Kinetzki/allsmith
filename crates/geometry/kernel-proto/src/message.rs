@@ -1,10 +1,10 @@
 use std::fmt;
 
-use allsmith_doc_model::{BodyId, Feature, Transform};
+use allsmith_doc_model::{BodyId, Feature, Point3, ShapeRef, Transform};
 use allsmith_mesh_data::Mesh;
 use serde::{Deserialize, Serialize};
 
-use crate::{KernelError, ProjectedView, SketchPlane, Topology, ViewRequest};
+use crate::{KernelError, Measurement, ProjectedView, SketchPlane, Topology, ViewRequest};
 
 /// Identifies a part after some of its features were built. It is a hash of everything that
 /// led there, so the same id always means the same geometry.
@@ -22,6 +22,13 @@ pub struct PlacedState {
     pub name: String,
     pub state: StateId,
     pub transform: Transform,
+}
+
+/// A placed item, or only a face or edge of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Piece {
+    pub item: PlacedState,
+    pub shape: Option<ShapeRef>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,14 +75,20 @@ pub enum KernelRequest {
     Topology {
         state: StateId,
     },
-    /// Reports overlapping volume between items of different groups. Touching is not interference.
-    /// Stops after a few seconds; the answer then says where the next request goes on.
+    /// Reports overlapping volume between items of different groups, and which of the others come closer to each
+    /// other than `gap` millimetres. Touching is neither. Stops after a few seconds; the answer then says where the
+    /// next request goes on.
     Interference {
         items: Vec<PlacedState>,
         /// The group of each item. Items of one group are not compared with each other.
         groups: Vec<u32>,
+        /// With 0 only overlaps are looked for.
+        gap: f64,
         /// Pairs of items are counted through; 0 is the first.
         from: u64,
+    },
+    Measure {
+        pieces: Box<[Piece; 2]>,
     },
     ProjectView {
         items: Vec<PlacedState>,
@@ -114,6 +127,15 @@ pub struct Overlap {
     pub volume: f64,
 }
 
+/// Two items with little space between them, and where they are closest: first on `a`, then on `b`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Near {
+    pub a: u32,
+    pub b: u32,
+    pub distance: f64,
+    pub points: [Point3; 2],
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum KernelResponse {
     Pong,
@@ -140,8 +162,10 @@ pub enum KernelResponse {
     /// `next` is the first pair that is still to be compared.
     Overlaps {
         found: Vec<Overlap>,
+        near: Vec<Near>,
         next: Option<u64>,
     },
+    Measured(Measurement),
     View(ProjectedView),
     File(#[serde(with = "serde_bytes")] Vec<u8>),
 }

@@ -15,10 +15,14 @@ export interface PickedShape {
   info: FaceInfo | EdgeInfo;
 }
 
-/** Something on a board that stands in an assembly. It is selected as a whole, with all its bodies. */
-export interface PickedComponent {
+/** What stands somewhere in an assembly. It is selected as a whole, with all its bodies. */
+export interface PickedThing {
   instance: InstanceId;
-  /** The name that pictures give it. */
+  /** The name that pictures give a component on a board. Nothing for the part or the plate itself. */
+  item: string | null;
+}
+
+export interface PickedComponent extends PickedThing {
   item: string;
 }
 
@@ -35,11 +39,15 @@ interface PickRequest {
 interface SelectionState {
   shapes: PickedShape[];
   component: PickedComponent | null;
+  /** Two things that a check has found together. Both light up. */
+  pair: readonly PickedThing[];
   feature: FeatureId | null;
   request: PickRequest | null;
 }
 
-const AT_REST: SelectionState = { shapes: [], component: null, feature: null, request: null };
+const NOTHING = { shapes: [], component: null, pair: [], feature: null };
+
+const AT_REST: SelectionState = { ...NOTHING, request: null };
 
 /** What is selected in the active pane. */
 export const selection = createStore(AT_REST);
@@ -70,17 +78,20 @@ export function clickShape(shape: PickedShape | null, extend: boolean): void {
   }
   const others = shapes.filter((other) => !isSameShape(other, shape));
   const wasSelected = others.length < shapes.length;
-  if (!extend) selection.set({ shapes: [shape], component: null, feature: featureOf(shape.info.reference) });
-  else selection.set({ shapes: wasSelected ? others : [...shapes, shape], component: null });
+  if (!extend) selection.set({ ...NOTHING, shapes: [shape], feature: featureOf(shape.info.reference) });
+  else selection.set({ shapes: wasSelected ? others : [...shapes, shape], component: null, pair: [] });
 }
-
-const NOTHING = { shapes: [], component: null, feature: null };
 
 export const selectFeature = (feature: FeatureId | null) => selection.set({ ...NOTHING, feature });
 export const selectComponent = (component: PickedComponent) => selection.set({ ...NOTHING, component });
+/** If one of them is a component, it is also the one whose details are shown. */
+export const selectPair = (pair: readonly PickedThing[]) =>
+  selection.set({ ...NOTHING, pair, component: pair.find(isComponent) ?? null });
 export const clearSelection = () => selection.set(NOTHING);
 
-export const isSameComponent = (a: PickedComponent, b: PickedComponent | null) =>
+const isComponent = (thing: PickedThing): thing is PickedComponent => thing.item !== null;
+
+export const isSameThing = (a: PickedThing, b: PickedThing | null | undefined) =>
   a.instance === b?.instance && a.item === b.item;
 
 export const requestPicks = (request: PickRequest) => selection.set({ request });
@@ -89,10 +100,11 @@ export function stopPicks(owner: string): void {
   if (selection.get().request?.owner === owner) selection.set({ request: null });
 }
 
-/** Drops the selected component when it is gone, for example after an undo. */
-export function keepComponent(isThere: (component: PickedComponent) => boolean): void {
-  const { component } = selection.get();
+/** Drops selected things that are gone, for example after an undo. */
+export function keepStanding(isThere: (thing: PickedThing) => boolean): void {
+  const { component, pair } = selection.get();
   if (component && !isThere(component)) selection.set({ component: null });
+  if (!pair.every(isThere)) selection.set({ pair: [] });
 }
 
 /** Follows the selected shapes to their new positions after a rebuild. Lost ones are dropped. */

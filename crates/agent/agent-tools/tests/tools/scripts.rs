@@ -159,6 +159,7 @@ fn t_script_06_scripts_get_no_scripts_files_pictures_or_history() {
             "get_problems",
             "get_topology",
             "make_part",
+            "measure",
             "project_info",
             "rename_item",
             "search_library",

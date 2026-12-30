@@ -2,6 +2,7 @@
 
 mod fake_block;
 mod fake_kernel;
+mod fake_measure;
 mod fake_part;
 mod fake_sketch;
 

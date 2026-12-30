@@ -5,7 +5,7 @@ import { type ReactNode, useId, useMemo } from "react";
 import type { BoxedComponent, Project, ShownModel } from "../contract";
 import { sentence } from "../ipc/failure";
 import { clickItem, useItemSelection } from "../state/itemSelection";
-import { isSameComponent, selectComponent, useSelection } from "../state/selection";
+import { isSameThing, selectComponent, useSelection } from "../state/selection";
 import { groupBoxes, type NamedBox, type SameFootprint } from "./boxGroups";
 import { HeightField } from "./HeightField";
 import { madeUpHeight } from "./heights";
@@ -67,7 +67,7 @@ function References({ boxes }: { boxes: NamedBox[] }) {
         <li key={`${instance}/${item}`}>
           <button
             type="button"
-            aria-current={instance === null ? items.includes(item) : isSameComponent({ instance, item }, component)}
+            aria-current={instance === null ? items.includes(item) : isSameThing({ instance, item }, component)}
             onClick={() => (instance === null ? clickItem(item, false) : selectComponent({ instance, item }))}
           >
             {name}

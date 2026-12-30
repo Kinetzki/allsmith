@@ -1,4 +1,4 @@
-.pn-overlap {
+.pn-pair {
   margin: 0 -6px;
   padding: 2px 6px;
   border: 0;
@@ -8,11 +8,11 @@
   overflow-wrap: anywhere;
 }
 
-.pn-overlap:hover {
+.pn-pair:hover {
   background: var(--surface-hover);
 }
 
-.pn-overlap[aria-current="true"] {
+.pn-pair[aria-current="true"] {
   background: var(--surface-active);
 }
 

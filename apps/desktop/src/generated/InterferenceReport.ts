@@ -2,11 +2,16 @@
 import type { BoxedComponent } from "./BoxedComponent";
 import type { InstanceId } from "./InstanceId";
 import type { Interference } from "./Interference";
+import type { TooClose } from "./TooClose";
 
 /**
  * What a check found in an assembly.
  */
 export type InterferenceReport = { overlaps: Array<Interference>, 
+/**
+ * What comes closer to each other than was asked for without touching, closest first.
+ */
+too_close: Array<TooClose>, 
 /**
  * Components of boards that were not compared, because nobody has entered how high they are (D47).
  */

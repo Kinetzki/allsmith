@@ -3,7 +3,7 @@ use std::f64::consts::{FRAC_PI_2, PI};
 use allsmith_doc_model::{
     AxisRef, BodyOperation, BooleanOperation, Feature, FeatureId, FeatureKind, HoleDepth, HoleStyle, PlaneRef, ShapeRef,
 };
-use allsmith_kernel_proto::{KernelError, KernelRequest, KernelResponse, StateId, Tolerance};
+use allsmith_kernel_proto::{KernelError, KernelRequest, KernelResponse, Piece, StateId, Tolerance};
 
 use crate::{
     checks::{assert_close, assert_part},
@@ -261,12 +261,14 @@ fn unknown_states_are_reported_for_every_request() {
     let (part, _) = block();
     let mut item = part.placed("lost", [0.0; 3]);
     item.state = state;
+    let piece = Piece { item: item.clone(), shape: None };
     let feature = Box::new(Feature::new(extrude(FeatureId::new(), 1.0, JOIN)));
     for request in [
         KernelRequest::Topology { state },
         KernelRequest::Tessellate { state, tolerance: Tolerance::default() },
         KernelRequest::Build { input: Some(state), output: StateId([1; 32]), feature, import: None },
-        KernelRequest::Interference { items: vec![item], groups: vec![0], from: 0 },
+        KernelRequest::Interference { items: vec![item], groups: vec![0], gap: 0.0, from: 0 },
+        KernelRequest::Measure { pieces: Box::new([piece.clone(), piece]) },
     ] {
         assert_eq!(kernel.call(request), Err(KernelError::UnknownState));
     }

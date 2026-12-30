@@ -74,14 +74,20 @@ function clickThroughSketch(): void {
 export const pick = (part: PartId, kind: ShapeKind, index: number, instance: string | null = null) =>
   pickOn({ part }, kind, index, instance);
 
-/** The same for whatever an assembly can place. */
-export async function pickOn(member: Member, kind: ShapeKind, index: number, instance: string | null): Promise<ShapeRef> {
+/** The same for whatever an assembly can place. With `extend`, what is selected already stays so. */
+export async function pickOn(
+  member: Member,
+  kind: ShapeKind,
+  index: number,
+  instance: string | null,
+  extend = false,
+): Promise<ShapeRef> {
   const { topology } = await backend.query.topology(member);
   const [first] = topology.bodies;
   const info = first?.[kind === "face" ? "faces" : "edges"][index];
   if (!first || !info) throw new Error(`The part has no ${kind} ${index}.`);
   const sceneBody = `${instance ? `${instance}/` : ""}${first.body.feature}:0`;
   clickThroughSketch();
-  act(() => clickShape({ sceneBody, instance, member, body: first.body, kind, index, info }, false));
+  act(() => clickShape({ sceneBody, instance, member, body: first.body, kind, index, info }, extend));
   return info.reference;
 }

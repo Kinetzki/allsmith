@@ -1,6 +1,6 @@
-//! A quick look at the triangles of parts, to find the bodies that may share volume.
+//! A quick look at the triangles of parts, to find the bodies that may share volume, and where they are closest.
 
-use allsmith_occt_bridge::{BodyPair, Bounds, Meshed, OcctError, Shape, bounds, near_bodies};
+use allsmith_occt_bridge::{BodyPair, Bounds, Distance, Meshed, OcctError, Shape, bounds, near_bodies, nearest};
 use glam::{DAffine3, DVec3};
 
 use crate::{placement::rows, state::Body};
@@ -35,16 +35,25 @@ impl Look {
         Self::new(bodies.iter().map(|body| meshed(&body.solid.shape)).collect::<Result<_, _>>()?)
     }
 
-    /// Whether the boxes around both parts meet. `placement` is that of the other part as seen
-    /// from this one.
-    pub fn is_near(&self, other: &Self, placement: &DAffine3) -> bool {
+    /// Whether the boxes around both parts meet, or have no more than `gap` between them. `placement` is that of the
+    /// other part as seen from this one.
+    pub fn is_near(&self, other: &Self, placement: &DAffine3, gap: f64) -> bool {
         let boxes = self.bounds.as_ref().zip(other.bounds.as_ref());
-        boxes.is_some_and(|(a, b)| shared_width([a.min, a.max], [b.min, b.max], placement) > -TOLERANCE)
+        boxes.is_some_and(|(a, b)| shared_width([a.min, a.max], [b.min, b.max], placement) > -(TOLERANCE + gap))
     }
 
     /// Every pair of bodies that shares volume is among them, but also pairs that only touch.
     pub fn near_bodies(&self, other: &Self, placement: &DAffine3) -> Result<Vec<BodyPair>, OcctError> {
         near_bodies(&self.bodies, &other.bodies, &rows(placement), TOLERANCE)
+    }
+
+    /// Where both are closest, as seen from this one. Nothing if that is further than `limit`, or if one of them has
+    /// no bodies. They must not share volume.
+    pub fn nearest(&self, other: &Self, placement: &DAffine3, limit: f64) -> Result<Option<Distance>, OcctError> {
+        if self.bodies.is_empty() || other.bodies.is_empty() {
+            return Ok(None);
+        }
+        nearest(&self.bodies, &other.bodies, &rows(placement), limit, TOLERANCE)
     }
 }
 

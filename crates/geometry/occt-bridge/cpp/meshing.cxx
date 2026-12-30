@@ -5,6 +5,7 @@
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Tool.hxx>
+#include <IMeshTools_Parameters.hxx>
 #include <Poly_PolygonOnTriangulation.hxx>
 #include <Poly_Triangulation.hxx>
 #include <TopExp.hxx>
@@ -124,7 +125,13 @@ MeshData tessellate(const Shape& shape, double linear, double degrees)
 std::shared_ptr<Shape> meshed(const Shape& shape, double linear, double degrees)
 {
   std::shared_ptr<Shape> copy = copy_of(shape);
-  const BRepMesh_IncrementalMesh mesher(copy->get(), linear, false, degrees * M_PI / 180.0, true);
+  IMeshTools_Parameters wanted;
+  wanted.Deflection = linear;
+  wanted.Angle = degrees * M_PI / 180.0;
+  wanted.InParallel = true;
+  // The usual one needs eleven times as long for a face with 500 holes.
+  wanted.MeshAlgo = IMeshTools_MeshAlgoType_Delabella;
+  const BRepMesh_IncrementalMesh mesher(copy->get(), wanted);
   if (!mesher.IsDone())
     throw std::runtime_error("the shape could not be tessellated");
   return copy;

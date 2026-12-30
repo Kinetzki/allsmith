@@ -144,7 +144,7 @@ fn t_seam_37_plate_and_shapes_are_shown_and_measured() {
     let (lamp, commands) = lamp(&sample, board, cover.part, 1.65 + 2.5);
     user(&session, commands).unwrap();
 
-    let found = session.view().interference(lamp.assembly).unwrap();
+    let found = session.view().interference(lamp.assembly, 0.0).unwrap();
     assert!(found.boxes.is_empty() && found.unknown_heights.is_empty(), "{found:?}");
     let hits: Vec<_> = found.overlaps.iter().map(|hit| hit.a_component.as_ref().unwrap().reference.as_str()).collect();
     assert_eq!(hits, ["R1", "R2"]);
@@ -388,7 +388,7 @@ fn t_session_34_a_case_around_300_components_is_compared_in_portions() {
     });
 
     let (report, edits) = thread::scope(|scope| {
-        let comparison = scope.spawn(|| session.view().interference(lamp.assembly).unwrap());
+        let comparison = scope.spawn(|| session.view().interference(lamp.assembly, 0.0).unwrap());
         let mut edits = Vec::new();
         for height in (1..).map(|step| 5.0 + f64::from(step)) {
             thread::sleep(Duration::from_millis(500));

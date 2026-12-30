@@ -10,6 +10,7 @@ mod export;
 mod features;
 mod interference;
 mod look;
+mod measure;
 mod mesh;
 mod named;
 mod placed;

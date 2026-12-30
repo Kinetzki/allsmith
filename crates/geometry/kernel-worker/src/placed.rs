@@ -2,9 +2,10 @@
 
 use std::rc::Rc;
 
+use allsmith_doc_model::Point3;
 use allsmith_kernel_proto::PlacedState;
 use allsmith_occt_bridge::{PlacedShape, Shape, transformed};
-use glam::DAffine3;
+use glam::{DAffine3, DVec3};
 
 use crate::{
     Worker,
@@ -21,19 +22,25 @@ pub struct PlacedPart {
 
 impl Worker {
     pub(crate) fn placed(&mut self, items: &[PlacedState]) -> Result<Vec<PlacedPart>> {
-        let place = |item: &PlacedState| {
-            let placement = rigid(&item.transform);
-            Ok(PlacedPart {
-                name: item.name.clone(),
-                state: self.state(item.state)?,
-                placement: placement.ok_or_else(|| rejected(format!("{} has an invalid placement", item.name)))?,
-            })
-        };
-        items.iter().map(place).collect()
+        items.iter().map(|item| self.place(item)).collect()
+    }
+
+    pub(crate) fn place(&mut self, item: &PlacedState) -> Result<PlacedPart> {
+        let placement = rigid(&item.transform);
+        Ok(PlacedPart {
+            name: item.name.clone(),
+            state: self.state(item.state)?,
+            placement: placement.ok_or_else(|| rejected(format!("{} has an invalid placement", item.name)))?,
+        })
     }
 }
 
 impl PlacedPart {
+    /// Where a point of the part is in the assembly.
+    pub fn in_assembly(&self, point: Point3) -> Point3 {
+        self.placement.transform_point3(DVec3::from_array(point)).to_array()
+    }
+
     /// Each body where it stands in the assembly.
     pub fn moved_bodies(&self) -> Result<Vec<Shape>> {
         let matrix = rows(&self.placement);

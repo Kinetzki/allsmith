@@ -169,7 +169,7 @@ fn t_session_77_everything_but_the_picture_is_as_without_paint() {
     bench.rig.user(vec![sheet, Command::AddView { drawing, view }]).unwrap();
     let others = || {
         let view = bench.rig.session.view();
-        let (hits, bill) = (view.interference(assembly).unwrap(), view.bill_of_materials(assembly).unwrap());
+        let (hits, bill) = (view.interference(assembly, 0.0).unwrap(), view.bill_of_materials(assembly).unwrap());
         let (sheet, ways) = (view.render_drawing(drawing).unwrap(), view.ways_apart(assembly).unwrap());
         let topology = view.topology(bench.board).unwrap();
         let files = [ExportFormat::Step, ExportFormat::Stl].map(|format| bench.export(format));

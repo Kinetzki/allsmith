@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use allsmith_doc_model::{AssemblyId, BoardId, Member};
+use allsmith_doc_model::{AssemblyId, BoardId, Member, ModelRef};
 use allsmith_electronics_model::NetName;
 use allsmith_kernel_proto::Topology;
 use allsmith_session::{
-    BomRow, BoxedComponent, CheckedItem, InterferenceReport, JlcpcbKind, Lifted, ProblemCounts, Problems, SceneRequest,
-    SessionError, TrackPreview, TrackRequest,
+    BoardFigures, BomRow, BoxedComponent, CheckedItem, InterferenceReport, JlcpcbKind, Lifted, MeasuredPair,
+    MeasuredThing, ProblemCounts, Problems, SceneRequest, SessionError, TrackPreview, TrackRequest,
 };
 use serde::Serialize;
 use tauri::State;
@@ -37,9 +37,22 @@ pub async fn query_topology(desktop: State<'_, Arc<Desktop>>, of: Member) -> Res
 pub async fn query_interference(
     desktop: State<'_, Arc<Desktop>>,
     assembly: AssemblyId,
+    gap: f64,
 ) -> Result<InterferenceReport, SessionError> {
     let session = desktop.projects.session()?;
-    background::run(move || session.view().interference(assembly)).await
+    background::run(move || session.view().interference(assembly, gap)).await
+}
+
+/// How two faces, edges, parts or components lie to each other.
+#[tauri::command]
+pub async fn query_measure(
+    desktop: State<'_, Arc<Desktop>>,
+    model: ModelRef,
+    a: MeasuredThing,
+    b: MeasuredThing,
+) -> Result<MeasuredPair, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || session.view().measure(model, &a, &b)).await
 }
 
 /// The components on a board, or on the boards of an assembly, that a box stands in for, and why.
@@ -64,6 +77,16 @@ pub async fn query_bill_of_materials(
 ) -> Result<Vec<BomRow>, SessionError> {
     let session = desktop.projects.session()?;
     background::run(move || session.view().bill_of_materials(assembly)).await
+}
+
+/// What there is on a board, in numbers.
+#[tauri::command]
+pub async fn query_board_figures(
+    desktop: State<'_, Arc<Desktop>>,
+    board: BoardId,
+) -> Result<BoardFigures, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || session.view().board_figures(board)).await
 }
 
 /// What JLCPCB can solder on a board. One with errors is refused, unless the user wants its files `despite_problems`.

@@ -23,4 +23,14 @@ Measures measure(const Shape& shape)
   return measures;
 }
 
+std::shared_ptr<Shape> face_of(const Shape& shape, std::uint32_t index)
+{
+  return std::make_shared<Shape>(shape_at(shape.faces(), index));
+}
+
+std::shared_ptr<Shape> edge_of(const Shape& shape, std::uint32_t index)
+{
+  return std::make_shared<Shape>(shape_at(shape.edges(), index));
+}
+
 } // namespace allsmith

@@ -15,10 +15,10 @@ mod view;
 pub use error::OcctError;
 pub use exchange::{ColoredContent, StepContent, read_colored_step, read_step, write_step};
 pub use ffi::bridge::{
-    BodyPair, BooleanKind, Bounds, CurveType, EdgeData, FaceData, Frame, Loop, Measures, MeshData, Origin, Range,
-    Region, Relation, Segment, SegmentKind, SurfaceType,
+    BodyPair, BooleanKind, Bounds, CurveType, Distance, EdgeData, FaceData, Frame, Loop, Measures, MeshData, Origin,
+    Range, Region, Relation, Segment, SegmentKind, SurfaceType,
 };
-pub use meshed::{Meshed, bounds, near_bodies, read_meshed, stored_mesh, write_meshed};
+pub use meshed::{Meshed, bounds, near_bodies, nearest, read_meshed, stored_mesh, write_meshed};
 pub use modeling::{
     Built, Profile, boolean, chamfer, compound, extrude, fillet, loft, path, profile, revolve, shell, sweep,
     transformed, unify,
