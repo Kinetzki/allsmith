@@ -3,9 +3,8 @@ import { useState } from "react";
 import type { BodyId, Feature, FeatureId, Part, PartState } from "../../../shared/contract";
 import { useLostShapes } from "../../../shared/fields/useLostShapes";
 import { following, type Formulas, type FormulaSlot, withFormulas } from "../../../shared/formula/following";
-import { countIn } from "../../../shared/formula/workOut";
 import { failedPath, fieldReason } from "../../../shared/ipc/failure";
-import { FEATURE_LABELS } from "../../../shared/model/features";
+import { titleOfNew } from "../../../shared/model/features";
 import { newId } from "../../../shared/model/ids";
 import { selectFeature, selection } from "../../../shared/state/selection";
 import { apply, useProject } from "../../../shared/state/session";
@@ -25,6 +24,7 @@ import {
   toKind,
 } from "./definitions";
 import { FeatureField } from "./FeatureField";
+import { goesOn, type MotionDraft } from "./MotionField";
 
 const AT_END = "end";
 
@@ -53,10 +53,9 @@ export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
     allFormulas,
     numbers,
   );
+  // A body is mirrored or scaled once, however many copies were wanted of the motion before.
+  if (type === "move_bodies" && draft.copies !== null && !goesOn(draft.motion as MotionDraft)) draft.copies = 1;
   const fields = fieldsOf(type, draft);
-  for (const field of fields) {
-    if (field.type === "count" && field.key in formulas) draft[field.key] = countIn(draft[field.key] as number);
-  }
   // No body can be combined with itself.
   const others = (among: BodyId[]) => among.filter((body) => !draft.target || !isSameBody(body, draft.target as BodyId));
   if (type === "boolean") draft.tools = others(draft.tools as BodyId[]);
@@ -104,7 +103,7 @@ export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
   };
 
   return (
-    <Section title={feature ? `Edit ${feature.name}` : `Add ${FEATURE_LABELS[type].toLowerCase()}`}>
+    <Section title={feature ? `Edit ${feature.name}` : titleOfNew(type)}>
       <form
         className="pn-form"
         noValidate
@@ -177,7 +176,7 @@ function contextOf(part: Part, state: PartState | undefined, units: FormContext[
     units,
     sketch: latest(({ kind }) => kind.type === "sketch"),
     source: latest(({ kind }) => REPEATABLE.includes(kind.type)),
-    hasBodies: (state?.bodies.length ?? 0) > 0,
+    bodies: state?.bodies ?? [],
   };
 }
 

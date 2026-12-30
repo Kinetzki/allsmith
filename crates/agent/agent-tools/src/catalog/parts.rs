@@ -16,29 +16,31 @@ use crate::{
 const ADD_FEATURE: &str = "\
 Adds a solid feature to a part and returns its id as `feature` and the bodies it created as `bodies`. `kind.type` \
 selects it:
-- extrude: pushes the closed outlines of `sketch` by `distance` along the sketch normal. `direction` reverse goes the \
-other way, symmetric goes half to each side.
-- revolve: turns the outlines about `axis` by `angle` degrees. The outline must not cross the axis.
-- sweep: moves the outline of `profile` along the curves of the sketch `path`. An open path needs an end on the plane \
-of `profile`, a closed one has to cross it.
+- extrude: pushes the closed outlines of `sketch` along its normal, by `distance` or `until` a flat face or through \
+all. `direction` reverse goes the other way, symmetric half of `distance` each way.
+- revolve: turns the outlines about `axis`, which must not cross them, by `angle` degrees.
+- sweep: moves the outline of `profile` along the sketch `path`. An open path needs an end on the plane of `profile`, \
+a closed one crosses it.
 - loft: connects two or more sketches.
-- hole: drills at every free-standing point of `sketch` (a point no curve uses) against the sketch normal. So put the \
-sketch on the face where the drill enters, or on an xy plane with `offset` at the height of the top.
+- hole: drills at every point of `sketch` that no curve uses, against its normal. So put the sketch on the face where \
+the drill enters, or on xy with `offset` at the height of the top.
 - fillet and chamfer take `edges`, shell takes `openings` (faces to remove): references from get_topology.
-- linear_pattern, circular_pattern and mirror repeat an extrude, revolve, sweep, loft or hole feature `source`. \
-`count` includes the original.
-- boolean combines whole bodies.
+- linear_pattern, circular_pattern and mirror repeat `source`, one or several of extrude, revolve, sweep, loft and \
+hole. `count` includes the original.
+- move_bodies moves, turns, mirrors or scales whole bodies, or makes `copies`. split_body cuts one along a plane. \
+boolean combines several.
 
-`operation` of extrude, revolve, sweep and loft: new_body (default), or join, cut, intersect with an existing body. \
-Without `target` that is the body created last. To cut a pocket, sketch on the face and extrude with direction \
-reverse and operation {type: \"cut\"}.
+`operation` of extrude, revolve, sweep and loft: new_body (default), or join, cut, intersect with `target` or else the \
+body created last. For a pocket, sketch on the face and cut in direction reverse.
 
-A feature that cannot be built is refused with BUILD_FAILED. Use add_sketch for sketches and import_step for STEP files.
+What cannot be built is refused with BUILD_FAILED. Use add_sketch for sketches and import_step for STEP files.
 
 Examples of `kind`:
 {type: \"extrude\", sketch: \"<uuid>\", distance: 10, operation: {type: \"join\"}}
+{type: \"extrude\", sketch: \"<uuid>\", direction: \"reverse\", until: {type: \"through_all\"}, operation: {type: \"cut\"}}
 {type: \"hole\", sketch: \"<uuid>\", diameter: 6, depth: {type: \"blind\", depth: 8}}
-{type: \"fillet\", edges: [<reference of an edge>], radius: 2}";
+{type: \"chamfer\", edges: [<reference of an edge>], distance: 1, second: {distance: 3, on: <reference of a face>}}
+{type: \"move_bodies\", bodies: [{feature: \"<uuid>\", index: 0}], motion: {type: \"move\", z: 20}}";
 
 const EDIT_FEATURE: &str = "\
 Changes a feature or its place, all in one step.

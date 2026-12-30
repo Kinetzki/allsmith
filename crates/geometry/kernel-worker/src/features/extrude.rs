@@ -1,13 +1,14 @@
 //! Extrusions, and where they end.
 
 use allsmith_doc_model::{BodyOperation, ExtrudeDirection, ExtrudeEnd, FeatureId, ShapeRef, limits::MAX_LENGTH_MM};
-use allsmith_occt_bridge::{BooleanKind, Frame, boolean, profile};
+use allsmith_occt_bridge::Frame;
 use allsmith_sketch_outline::range;
 use glam::DVec3;
 
 use super::{
     combine,
     solid::{FLAT, Outline, name_swept, side_name},
+    splitting::{Beyond, MARGIN},
     way_through,
 };
 use crate::{
@@ -15,12 +16,8 @@ use crate::{
     error::{Attempt, Rejection, Result, positive, rejected},
     named::NamedShape,
     placement::{in_plane, on_plane},
-    sketch::polygon,
     state::PartState,
 };
-
-/// How far the block that cuts off a slanted end reaches over on all sides, in millimetres.
-const MARGIN: f64 = 1.0;
 
 pub struct Extent<'a> {
     pub distance: f64,
@@ -98,19 +95,10 @@ fn up_to(
     }
 
     let solid = prism(feature, &outline, along * (longest + MARGIN))?;
-    let target = Frame { origin: end.to_array(), ..target };
-    let on_target = |at| in_plane(&target, (on_plane(&frame, at) + along * length(at)).to_array());
-    let [(x0, x1), (y0, y1)] = [0, 1].map(|axis| {
-        let (low, high) = range(&outline.segments, |at| on_target(at)[axis]);
-        (low - MARGIN, high + MARGIN)
-    });
-    let base = profile(&target, &[polygon(&[[x0, y0], [x1, y0], [x1, y1], [x0, y1]])]).map_err(Rejection::from)?;
+    let plane = Frame { origin: end.to_array(), ..target };
+    let on_target = |at| in_plane(&plane, (on_plane(&frame, at) + along * length(at)).to_array());
+    let area = [0, 1].map(|axis| range(&outline.segments, |at| on_target(at)[axis]));
+    let beyond = Beyond { plane, area, along: along * (longest - shortest + 2.0 * MARGIN) };
     let what = "the end of the extrusion could not be cut at the face";
-    let rest = along * (longest - shortest + 2.0 * MARGIN);
-    let rest = allsmith_occt_bridge::extrude(&base.shape, rest.to_array()).attempt(what)?.shape;
-    let names = vec![format!("{feature}/cap/end"); rest.face_count()].into();
-    let rest = NamedShape { shape: rest, names };
-    let built = boolean(&solid.shape, std::slice::from_ref(&rest.shape), BooleanKind::Cut).attempt(what)?;
-    let built = built.ok_or_else(|| rejected(what))?;
-    Ok(NamedShape::carried(built, &feature.to_string(), &[&solid, &rest]).map_err(Rejection::from)?)
+    beyond.removed_from(&solid, feature, format!("{feature}/cap/end"), what)?.ok_or_else(|| rejected(what))
 }

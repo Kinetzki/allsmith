@@ -8,6 +8,7 @@ export {
   CountInput,
   DensityInput,
   ElectricInput,
+  FactorInput,
   LengthInput,
   type Option,
   PercentInput,

@@ -2,7 +2,7 @@
 
 use allsmith_doc_model::{BodyId, Point2, ShapeKind, ShapeRef, Transform};
 use allsmith_mesh_data::{IndexRange, Mesh};
-use glam::{DQuat, DVec3};
+use glam::{DAffine3, DQuat, DVec3};
 
 use crate::{BodyMesh, BodyTopology, CurveKind, EdgeInfo, FaceInfo, SurfaceKind, ViewRequest};
 
@@ -153,6 +153,38 @@ impl Block {
         let translation = DVec3::from_array(transform.translation);
         let (min, max) = bounds(self.corners().map(|corner| rotation * corner + translation));
         Self { min, max, ..self.clone() }
+    }
+
+    /// The box around this body after the motion, which may also change its size.
+    pub fn moved(&self, motion: &DAffine3) -> Self {
+        let (min, max) = bounds(self.corners().map(|corner| motion.transform_point3(corner)));
+        Self { min, max, volume: self.volume * motion.matrix3.determinant().abs(), ..self.clone() }
+    }
+
+    /// Another body of the same size, whose faces are called after the old ones.
+    pub fn copied(&self, body: BodyId, prefix: &str) -> Self {
+        let faces = self.faces.each_ref().map(|face| format!("{prefix}/({face})"));
+        Self { body, faces, blended: Vec::new(), ..self.clone() }
+    }
+
+    /// What lies in front of a plane and what lies behind it. Nothing if it does not go through the body, or not
+    /// straight across.
+    pub fn halves(&self, origin: DVec3, normal: DVec3) -> Option<[Self; 2]> {
+        let axis = (0..3).find(|axis| normal[*axis].abs() > 0.999)?;
+        let share = (self.max[axis] - origin[axis]) / self.size()[axis];
+        if share <= 0.0 || share >= 1.0 {
+            return None;
+        }
+        let (mut above, mut below) = (self.clone(), self.clone());
+        (above.min[axis], below.max[axis]) = (origin[axis], origin[axis]);
+        (above.volume, below.volume) = (self.volume * share, self.volume * (1.0 - share));
+        Some(if normal[axis] > 0.0 { [above, below] } else { [below, above] })
+    }
+
+    /// The face that looks this way.
+    pub fn face_toward(&mut self, direction: DVec3) -> &mut String {
+        let axis = (0..3).max_by(|a, b| direction[*a].abs().total_cmp(&direction[*b].abs())).unwrap_or_default();
+        &mut self.faces[2 * axis + usize::from(direction[axis] > 0.0)]
     }
 
     /// A face or an edge by itself, which is a flat box.

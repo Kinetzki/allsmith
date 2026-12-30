@@ -187,7 +187,7 @@ nav .ui-section-header h2 {
   padding-top: 2px;
 }
 
-.pn-ordered li {
+.pn-steps li {
   display: flex;
   align-items: center;
   justify-content: space-between;

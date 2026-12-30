@@ -146,6 +146,24 @@ const CASES: [FormType, () => unknown, FeatureKind][] = [
     { type: "mirror", source: IDS.hole, plane: { type: "yz", offset: 40 } },
   ],
   [
+    "move_bodies",
+    () => {
+      tick("Post");
+      fill("Along X", "-5");
+      fill("Along Z", "12");
+    },
+    { type: "move_bodies", bodies: [{ feature: POST, index: 0 }], motion: { type: "move", x: -5, y: 0, z: 12 } },
+  ],
+  [
+    "split_body",
+    () => {
+      fill("Body", "Plate");
+      fill("Offset", "6");
+      fill("Keep", "The half against the normal");
+    },
+    { type: "split_body", body: plate, plane: { type: "xy", offset: 6 }, keep: "back" },
+  ],
+  [
     "boolean",
     () => {
       fill("Body", "Plate");
@@ -302,6 +320,8 @@ describe("T-PANEL-02 feature forms", () => {
     ["fillet", [], ["Pick at least one edge."]],
     ["loft", [], ["Choose at least two sketches."]],
     ["boolean", [], ["Choose a body.", "Choose at least one body."]],
+    ["move_bodies", [["Along Y", "far"]], ["Choose at least one body.", "Enter a length."]],
+    ["split_body", [], ["Choose a body."]],
     ["circular_pattern", [["Around", "An edge"], ["Count", "2.5"]], ["Choose an axis.", "Enter a whole number."]],
     ["extrude", [["Distance", "10 miles"]], ["Enter a length."]],
     ["hole", [["Depth", "To a depth"], ["Head", "Countersink"]], ["Enter a length.", "Enter a length."]],

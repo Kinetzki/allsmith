@@ -139,7 +139,12 @@ function copyOf(part: Part, id: string, name: string): Part {
   return { ...(JSON.parse(text) as Part), name };
 }
 
-const LABELS: Partial<Record<Feature["kind"]["type"], string>> = { linear_pattern: "Pattern", circular_pattern: "Pattern" };
+const LABELS: Partial<Record<Feature["kind"]["type"], string>> = {
+  linear_pattern: "Pattern",
+  circular_pattern: "Pattern",
+  move_bodies: "Move",
+  split_body: "Split",
+};
 
 function changeSteps(
   part: Project["parts"][number],

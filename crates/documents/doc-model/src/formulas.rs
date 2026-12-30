@@ -3,7 +3,8 @@
 use std::{collections::BTreeMap, mem};
 
 use crate::{
-    DocError, ExtrudeEnd, Feature, FeatureKind, HoleDepth, HoleStyle, NamedNumber, PlaneRef, SketchConstraint,
+    BodyMotion, DocError, ExtrudeEnd, Feature, FeatureKind, HoleDepth, HoleStyle, NamedNumber, PlaneRef,
+    SketchConstraint,
     validate::values::{Within, invalid},
 };
 
@@ -77,7 +78,25 @@ fn slots(kind: &mut FeatureKind) -> Vec<(String, Slot<'_>)> {
     use Slot::{Count, Measure};
     let slots = match kind {
         FeatureKind::Sketch { sketch } => return plane("sketch.plane", &mut sketch.plane),
-        FeatureKind::Mirror { plane: across, .. } => return plane("plane", across),
+        FeatureKind::Mirror { plane: across, .. } | FeatureKind::SplitBody { plane: across, .. } => {
+            return plane("plane", across);
+        }
+        FeatureKind::MoveBodies { motion: BodyMotion::Mirror { plane: across }, copies, .. } => {
+            let copies = ("copies".to_owned(), Count(copies));
+            return plane("motion.plane", across).into_iter().chain([copies]).collect();
+        }
+        FeatureKind::MoveBodies { motion, copies, .. } => {
+            let mut slots = match motion {
+                BodyMotion::Move { x, y, z } => {
+                    vec![("motion.x", Measure(x)), ("motion.y", Measure(y)), ("motion.z", Measure(z))]
+                }
+                BodyMotion::Turn { angle, .. } => vec![("motion.angle", Measure(angle))],
+                BodyMotion::Scale { factor } => vec![("motion.factor", Measure(factor))],
+                BodyMotion::Mirror { .. } => Vec::new(),
+            };
+            slots.push(("copies", Count(copies)));
+            slots
+        }
         FeatureKind::Extrude { distance, until, other_side, .. } => {
             let end = match until {
                 None => Some(("distance", Measure(distance))),
@@ -109,8 +128,12 @@ fn slots(kind: &mut FeatureKind) -> Vec<(String, Slot<'_>)> {
             }
             slots
         }
-        FeatureKind::LinearPattern { spacing, count, .. } => {
-            vec![("spacing", Measure(spacing)), ("count", Count(count))]
+        FeatureKind::LinearPattern { spacing, count, second, .. } => {
+            let second = second.as_mut().map(|second| {
+                [("second.spacing", Measure(&mut second.spacing)), ("second.count", Count(&mut second.count))]
+            });
+            let first = [("spacing", Measure(spacing)), ("count", Count(count))];
+            first.into_iter().chain(second.into_iter().flatten()).collect()
         }
         FeatureKind::CircularPattern { angle, count, .. } => vec![("angle", Measure(angle)), ("count", Count(count))],
         FeatureKind::Sweep { .. }

@@ -103,6 +103,54 @@ pub struct SecondSize {
     pub on: ShapeRef,
 }
 
+/// The second direction of a row, which makes it a grid.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct SecondRow {
+    pub axis: AxisRef,
+    pub spacing: f64,
+    pub count: u32,
+}
+
+/// What happens to a body as a whole.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum BodyMotion {
+    Move {
+        #[serde(default)]
+        x: f64,
+        #[serde(default)]
+        y: f64,
+        #[serde(default)]
+        z: f64,
+    },
+    /// Degrees from -360 to 360, counter-clockwise when the axis points at you.
+    Turn {
+        axis: AxisRef,
+        angle: f64,
+    },
+    Mirror {
+        plane: PlaneRef,
+    },
+    /// Makes it `factor` times as large, seen from the origin of the part.
+    Scale {
+        factor: f64,
+    },
+}
+
+/// What stays of a body that is split. The front is where the plane points to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum KeptHalves {
+    #[default]
+    Both,
+    Front,
+    Back,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -218,23 +266,52 @@ pub enum FeatureKind {
         #[serde(default)]
         target: Option<BodyId>,
     },
-    /// Repeats an extrude, revolve, sweep, loft or hole. `count` includes the original.
+    /// Repeats extrudes, revolves, sweeps, lofts and holes together. `count` includes the original.
     LinearPattern {
-        source: FeatureId,
+        #[serde(with = "one_or_more")]
+        #[schemars(with = "OneOrMore")]
+        #[ts(type = "FeatureId | Array<FeatureId>")]
+        source: Vec<FeatureId>,
         axis: AxisRef,
         spacing: f64,
         count: u32,
+        /// Repeats the whole row in another direction. Both counts together make 1000 places at most.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        second: Option<SecondRow>,
     },
     /// Spreads `count` copies, original included, evenly over `angle` degrees.
     CircularPattern {
-        source: FeatureId,
+        #[serde(with = "one_or_more")]
+        #[schemars(with = "OneOrMore")]
+        #[ts(type = "FeatureId | Array<FeatureId>")]
+        source: Vec<FeatureId>,
         axis: AxisRef,
         angle: f64,
         count: u32,
     },
     Mirror {
-        source: FeatureId,
+        #[serde(with = "one_or_more")]
+        #[schemars(with = "OneOrMore")]
+        #[ts(type = "FeatureId | Array<FeatureId>")]
+        source: Vec<FeatureId>,
         plane: PlaneRef,
+    },
+    /// Moves, turns, mirrors or scales whole bodies. They keep their ids and the names of their faces.
+    MoveBodies {
+        bodies: Vec<BodyId>,
+        motion: BodyMotion,
+        /// With copies, up to 100, the bodies stay where they are. Each copy goes one motion further than the one before.
+        #[serde(default, skip_serializing_if = "is_none")]
+        #[ts(optional, as = "Option<u32>")]
+        copies: u32,
+    },
+    /// Cuts a body along a plane. The half in front keeps the id of the body, and the other one is a new body.
+    SplitBody {
+        body: BodyId,
+        plane: PlaneRef,
+        #[serde(default)]
+        keep: KeptHalves,
     },
     Boolean {
         target: BodyId,
@@ -263,8 +340,40 @@ impl FeatureKind {
             Self::LinearPattern { .. } => "Linear pattern",
             Self::CircularPattern { .. } => "Circular pattern",
             Self::Mirror { .. } => "Mirror",
+            Self::MoveBodies { .. } => "Move",
+            Self::SplitBody { .. } => "Split",
             Self::Boolean { .. } => "Boolean",
             Self::Imported { .. } => "Import",
         }
+    }
+}
+
+fn is_none(copies: &u32) -> bool {
+    *copies == 0
+}
+
+/// A single step is written without a list, as in the files of earlier versions.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+#[serde(expecting = "expected the id of a step or a list of them")]
+enum OneOrMore {
+    One(FeatureId),
+    More(Vec<FeatureId>),
+}
+
+mod one_or_more {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::{FeatureId, OneOrMore};
+
+    pub fn serialize<S: Serializer>(steps: &[FeatureId], serializer: S) -> Result<S::Ok, S::Error> {
+        if let [step] = steps { step.serialize(serializer) } else { steps.serialize(serializer) }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<FeatureId>, D::Error> {
+        Ok(match OneOrMore::deserialize(deserializer)? {
+            OneOrMore::One(step) => vec![step],
+            OneOrMore::More(steps) => steps,
+        })
     }
 }

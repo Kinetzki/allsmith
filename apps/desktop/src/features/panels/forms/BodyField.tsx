@@ -68,7 +68,7 @@ export function BodiesField({ label, value, onChange, bodies, features, error }:
             }
           />
         ))}
-        {known.length === 0 && <p className="ui-field-hint">The part has no other body.</p>}
+        {known.length === 0 && <p className="ui-field-hint">There is no body to choose.</p>}
         {error && (
           <p className="ui-field-error" role="alert">
             {error}

@@ -1,10 +1,12 @@
-import type { AxisRef, DisplayUnits, FeatureKind, ShapeKind, SketchPlane } from "../../../shared/contract";
+import type { AxisRef, BodyId, DisplayUnits, FeatureKind, ShapeKind, SketchPlane } from "../../../shared/contract";
 import { hasGap } from "../../../shared/fields/gaps";
 import { draftOfPlane } from "../../../shared/fields/PlaneField";
 import { dot } from "../../../shared/geometry/vector";
 import type { FeatureType } from "../../../shared/model/features";
 import type { Option } from "../../../shared/ui";
 import type { EndDraft } from "./ExtrudeFields";
+import { FIRST_MOTIONS, goesOn, type MotionDraft } from "./MotionField";
+import type { SecondRowDraft } from "./SecondRowField";
 
 export type FieldSpec = { key: string; label: string } & (
   | { type: "step"; accepts: FeatureType[] }
@@ -17,6 +19,9 @@ export type FieldSpec = { key: string; label: string } & (
   | { type: "bodies" }
   | { type: "hole_depth" | "hole_style" }
   | { type: "extrude_end" | "other_side" | "second_size" }
+  | { type: "repeated" | "motion" }
+  | { type: "second_row"; initial: SecondRowDraft }
+  | { type: "copies"; isMany: boolean }
 );
 
 /** The parameters while they are being entered. Unreadable numbers are `undefined` or NaN. */
@@ -30,7 +35,7 @@ export interface FormContext {
   plane: SketchPlane | undefined;
   /** The step to repeat: the selected one, or else the latest that can be repeated. */
   source: string | undefined;
-  hasBodies: boolean;
+  bodies: BodyId[];
 }
 
 interface FormDefinition {
@@ -47,8 +52,10 @@ export const REPEATABLE: FeatureType[] = ["extrude", "revolve", "sweep", "loft",
 const SKETCH: FeatureType[] = ["sketch"];
 
 const lengthOf = (units: DisplayUnits, mm: number, inches: number) => (units === "inches" ? inches * 25.4 : mm);
-const joinIfPossible = ({ hasBodies }: FormContext) =>
-  hasBodies ? { type: "join", target: null } : { type: "new_body" };
+const joinIfPossible = ({ bodies }: FormContext) =>
+  bodies.length > 0 ? { type: "join", target: null } : { type: "new_body" };
+const repeated = { type: "repeated", key: "source" } as const;
+const sourcesIn = ({ source }: FormContext) => (source === undefined ? [] : [source]);
 const operation = { type: "operation", key: "operation", label: "Result" } as const;
 
 const ONE_WAY = [
@@ -66,6 +73,13 @@ function axisWithin(plane: SketchPlane | undefined): AxisRef | undefined {
   const [, y, z] = plane.normal.map((part) => Math.abs(part) < FLAT);
   return z ? { type: "z" } : y ? { type: "y" } : undefined;
 }
+
+/** At right angles to the first row, if that follows a model axis, and with the same spacing. */
+const secondRow = (axis: unknown, spacing: unknown): SecondRowDraft => ({
+  axis: { type: (axis as AxisRef | undefined)?.type === "y" ? "x" : "y" },
+  spacing: (spacing as number | undefined) ?? Number.NaN,
+  count: 2,
+});
 
 export const FORMS: Record<FormType, FormDefinition> = {
   extrude: {
@@ -163,29 +177,66 @@ export const FORMS: Record<FormType, FormDefinition> = {
     }),
   },
   linear_pattern: {
-    fields: [
-      { type: "step", key: "source", label: "Repeat", accepts: REPEATABLE },
+    fields: ({ axis, spacing }) => [
+      { ...repeated, label: "Repeat" },
       { type: "axis", key: "axis", label: "Along" },
       { type: "length", key: "spacing", label: "Spacing" },
       { type: "count", key: "count", label: "Count" },
+      { type: "second_row", key: "second", label: "Second direction", initial: secondRow(axis, spacing) },
     ],
-    initial: ({ source, units }) => ({ source, axis: { type: "x" }, spacing: lengthOf(units, 20, 1), count: 3 }),
+    initial: (context) => ({
+      source: sourcesIn(context),
+      axis: { type: "x" },
+      spacing: lengthOf(context.units, 20, 1),
+      count: 3,
+    }),
+    unsaid: { second: null },
   },
   circular_pattern: {
     fields: [
-      { type: "step", key: "source", label: "Repeat", accepts: REPEATABLE },
+      { ...repeated, label: "Repeat" },
       { type: "axis", key: "axis", label: "Around" },
       { type: "angle", key: "angle", label: "Total angle" },
       { type: "count", key: "count", label: "Count" },
     ],
-    initial: ({ source }) => ({ source, axis: { type: "z" }, angle: 360, count: 4 }),
+    initial: (context) => ({ source: sourcesIn(context), axis: { type: "z" }, angle: 360, count: 4 }),
   },
   mirror: {
     fields: [
-      { type: "step", key: "source", label: "Mirror", accepts: REPEATABLE },
+      { ...repeated, label: "Mirror" },
       { type: "plane", key: "plane", label: "Across" },
     ],
-    initial: ({ source }) => ({ source, plane: { type: "yz", offset: 0 } }),
+    initial: (context) => ({ source: sourcesIn(context), plane: { type: "yz", offset: 0 } }),
+  },
+  move_bodies: {
+    fields: ({ motion }) => [
+      { type: "bodies", key: "bodies", label: "Bodies" },
+      { type: "motion", key: "motion", label: "Motion" },
+      { type: "copies", key: "copies", label: "Copies", isMany: goesOn(motion as MotionDraft) },
+    ],
+    initial: ({ bodies }) => ({ bodies: bodies.length === 1 ? bodies : [], motion: FIRST_MOTIONS.move }),
+    unsaid: { copies: null },
+  },
+  split_body: {
+    fields: [
+      { type: "body", key: "body", label: "Body", isOptional: false },
+      { type: "plane", key: "plane", label: "Along" },
+      {
+        type: "choice",
+        key: "keep",
+        label: "Keep",
+        options: [
+          { value: "both", label: "Both halves" },
+          { value: "front", label: "The half along the normal" },
+          { value: "back", label: "The half against the normal" },
+        ],
+      },
+    ],
+    initial: ({ bodies: [body, ...others] }) => ({
+      body: others.length === 0 ? body : undefined,
+      plane: { type: "xy", offset: 0 },
+      keep: "both",
+    }),
   },
   boolean: {
     fields: [
@@ -222,7 +273,11 @@ export const newDraft = (type: FormType, context: FormContext): Draft => ({
 export function draftOf(type: FormType, kind: FeatureKind): Draft {
   const { type: _, ...parameters } = kind;
   const draft: Draft = { ...FORMS[type].unsaid, ...parameters };
-  if (kind.type === "mirror") draft.plane = draftOfPlane(kind.plane);
+  if ("source" in kind) draft.source = [kind.source].flat();
+  if (kind.type === "mirror" || kind.type === "split_body") draft.plane = draftOfPlane(kind.plane);
+  if (kind.type === "move_bodies" && kind.motion.type === "mirror") {
+    draft.motion = { ...kind.motion, plane: draftOfPlane(kind.motion.plane) };
+  }
   if (kind.type === "extrude" && kind.until) {
     // Such a step says 0, which is no distance to begin with.
     draft.distance = kind.distance || undefined;
@@ -236,14 +291,17 @@ export function gapIn(spec: FieldSpec, value: unknown): string | undefined {
   if (spec.type === "choice" && !spec.options.some((option) => option.value === value)) return "Choose one of these.";
   if (spec.type === "steps" && Array.isArray(value) && value.length < 2) return "Choose at least two sketches.";
   if (Array.isArray(value) && value.length === 0) {
+    if (spec.type === "repeated") return "Choose a step.";
     return spec.type === "shapes" ? `Pick at least one ${spec.accepts}.` : "Choose at least one body.";
   }
+  if (spec.type === "copies" && value === 0) return "Make at least one copy.";
   if (!hasGap(value)) return undefined;
   switch (spec.type) {
     case "step":
       return "Choose a step.";
     case "angle":
       return "Enter an angle.";
+    case "copies":
     case "count":
       return "Enter a whole number.";
     case "axis":
@@ -265,5 +323,8 @@ export function toKind(type: FormType, draft: Draft): FeatureKind {
   const { unsaid = {} } = FORMS[type];
   const shown = fieldsOf(type, draft).map(({ key }) => key);
   const isSaid = ([key, value]: [string, unknown]) => !(key in unsaid) || (shown.includes(key) && value !== unsaid[key]);
-  return { type, ...Object.fromEntries(Object.entries(draft).filter(isSaid)) } as FeatureKind;
+  const said = Object.fromEntries(Object.entries(draft).filter(isSaid));
+  // The session writes a single step without a list too.
+  if (Array.isArray(said.source) && said.source.length === 1) [said.source] = said.source;
+  return { type, ...said } as FeatureKind;
 }

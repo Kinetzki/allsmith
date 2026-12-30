@@ -41,13 +41,21 @@ pub struct Tool {
     pub operation: BodyOperation,
 }
 
+impl Tool {
+    /// The body that `feature`, whose tool this is, has made or changed.
+    pub fn body(&self, feature: FeatureId) -> BodyId {
+        self.operation.target().unwrap_or(BodyId { feature, index: 0 })
+    }
+}
+
 /// A part after some of its features were built. Never changed once it is in the cache.
 #[derive(Clone, Default)]
 pub struct PartState {
     /// In the order they were created.
     pub bodies: Vec<Body>,
     pub sketches: BTreeMap<FeatureId, PlacedSketch>,
-    pub tools: BTreeMap<FeatureId, Rc<Tool>>,
+    /// In the order of the features.
+    pub tools: Vec<(FeatureId, Rc<Tool>)>,
     /// What the user should know about the last feature although it could be built.
     pub remark: Option<String>,
     topology: OnceCell<Rc<Topology>>,

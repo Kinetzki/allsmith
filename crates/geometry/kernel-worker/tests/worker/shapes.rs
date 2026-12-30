@@ -4,6 +4,7 @@ use allsmith_doc_model::{BodyOperation, ExtrudeDirection, FeatureId, FeatureKind
 
 use crate::part::{GROUND, Part};
 
+pub const NEW: BodyOperation = BodyOperation::NewBody;
 pub const JOIN: BodyOperation = BodyOperation::Join { target: None };
 pub const CUT: BodyOperation = BodyOperation::Cut { target: None };
 pub const INTERSECT: BodyOperation = BodyOperation::Intersect { target: None };

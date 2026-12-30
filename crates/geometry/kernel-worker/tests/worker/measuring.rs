@@ -53,7 +53,7 @@ fn t_worker_30_every_body_tells_where_it_balances() {
         draw.polygon(&[[10.0, 0.0], [22.0, 0.0], [10.0, 6.0]]);
     });
     let source = wedges.add(extrude(sketch, 5.0, NEW));
-    wedges.add(FeatureKind::Mirror { source, plane: PlaneRef::Yz { offset: 0.0 } });
+    wedges.add(FeatureKind::Mirror { source: vec![source], plane: PlaneRef::Yz { offset: 0.0 } });
     assert_centers(&wedges, &[[14.0, 2.0, 2.5], [-14.0, 2.0, 2.5]]);
 }
 

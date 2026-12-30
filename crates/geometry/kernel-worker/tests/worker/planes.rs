@@ -155,7 +155,7 @@ fn t_worker_21_a_boss_is_mirrored_to_the_other_face() {
         draw.rectangle([0.0, 0.0], [2.0, 4.0]);
     });
     let source = part.add(extrude(sketch, 1.0, JOIN));
-    part.add(FeatureKind::Mirror { source, plane: middle(&sides[0], &sides[1], 0.0) });
+    part.add(FeatureKind::Mirror { source: vec![source], plane: middle(&sides[0], &sides[1], 0.0) });
     assert_part(&part, 1, 6000.0 + 2.0 * 8.0);
     assert!(near(part.topology().bodies[0].bounds_min, [-1.0, 0.0, 0.0]));
 }

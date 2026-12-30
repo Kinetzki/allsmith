@@ -7,5 +7,7 @@ mod files;
 mod following;
 mod looks;
 mod numbers;
+mod repeating;
+mod sheets;
 mod steps;
 mod validation;

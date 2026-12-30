@@ -188,7 +188,13 @@ pub fn build_all_kinds(part: &mut Part) {
     let style = HoleStyle::Counterbore { diameter: 8.0, depth: 3.0 };
     let depth = HoleDepth::Blind { depth: 12.0 };
     let hole = part.add(FeatureKind::Hole { sketch, diameter: 4.0, depth, style, thread: None, target: None });
-    part.add(FeatureKind::LinearPattern { source: hole, axis: AxisRef::X, spacing: 15.0, count: 3 });
+    part.add(FeatureKind::LinearPattern {
+        source: vec![hole],
+        axis: AxisRef::X,
+        spacing: 15.0,
+        count: 3,
+        second: None,
+    });
     // The slot splits the top.
     let slot = part.sketch(PlaneRef::Xy { offset: 15.0 }, |draw| {
         draw.rectangle([-1.0, 20.0], [61.0, 24.0]);

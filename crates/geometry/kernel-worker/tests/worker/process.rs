@@ -62,7 +62,7 @@ fn t_seam_09_a_part_is_rebuilt_through_the_client() {
 #[test]
 fn t_seam_10_a_view_crosses_the_pipe() {
     let part = block(&client(PATIENCE));
-    let view = ViewRequest { toward_viewer: [0.0, -1.0, 0.0], up: [0.0, 0.0, 1.0], section: None };
+    let view = ViewRequest::new([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]);
     let request = KernelRequest::ProjectView { items: vec![part.placed("block", [0.0; 3])], view };
     let Ok(KernelResponse::View(view)) = part.kernel.call(request) else { panic!("no view") };
     assert_eq!((view.visible.len(), view.hidden.len()), (4, 0));
@@ -126,7 +126,13 @@ fn t_ref_05_a_new_process_gives_the_same_references() {
             draw.rectangle([-1.0, 8.0], [11.0, 12.0]);
         });
         let slot = part.add(extrude(sketch, 10.0, BodyOperation::Cut { target: None }));
-        part.add(FeatureKind::LinearPattern { source: slot, axis: AxisRef::Y, spacing: 5.0, count: 2 });
+        part.add(FeatureKind::LinearPattern {
+            source: vec![slot],
+            axis: AxisRef::Y,
+            spacing: 5.0,
+            count: 2,
+            second: None,
+        });
         let edges = vec![part.edge_at([0.0, 0.0, 15.0]), part.edge_at([10.0, 0.0, 15.0])];
         part.add(FeatureKind::Fillet { edges, radius: 2.0 });
         let body = part.topology().bodies.remove(0);

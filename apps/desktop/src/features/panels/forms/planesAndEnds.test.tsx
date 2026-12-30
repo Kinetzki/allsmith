@@ -2,47 +2,31 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { fill, press, submit, tick } from "../../../../test/support/form";
-import { readable } from "../../../../test/support/ids";
-import { changeAs } from "../../../../test/support/open";
-import { chosen, edge, edit, input, open, optionsOf, pickPart, POST_SKETCH, start } from "../../../../test/support/partForm";
+import {
+  alerts,
+  asked,
+  chosen,
+  edge,
+  edit,
+  face,
+  input,
+  open,
+  openStep,
+  openWithNumbers,
+  optionsOf,
+  pickPart,
+  POST_SKETCH,
+  sent,
+  start,
+  STEP,
+} from "../../../../test/support/partForm";
 import { id, IDS } from "../../../dev/sample";
-import type { Feature, FeatureKind, ShapeRef } from "../../../shared/contract";
+import type { FeatureKind } from "../../../shared/contract";
 import type { FormType } from "./definitions";
 
-const STEP = id(17);
 const [BOTTOM, TOP, WALL] = [0, 1, 6];
-const face = (name: string): ShapeRef => ({ kind: "face", name: `${IDS.plate}/${name}`, neighbors: [] });
 const joined = { type: "join", target: null } as const;
 
-type Fake = Awaited<ReturnType<typeof open>>;
-
-const openWithNumbers = async (...more: Feature[]) => {
-  const fake = await open("millimeters", ...more);
-  const set = (name: string, formula: string) => ({ type: "set", name, formula }) as const;
-  await changeAs(fake, "agent", [{ type: "edit_numbers", edits: [set("wall", "2"), set("gap", "0.5")] }]);
-  fake.applied.length = 0;
-  return fake;
-};
-
-const openStep = async (kind: FeatureKind) => {
-  const fake = await open("millimeters", { id: STEP, name: "Under test", kind });
-  edit(STEP);
-  return fake;
-};
-
-const sent = (fake: Fake) =>
-  fake.applied.map(({ commands }) => {
-    const [command] = readable(commands);
-    if (command?.type === "add_feature") return command.feature;
-    if (command?.type === "edit_feature") return command;
-    throw new Error(`Sent ${command?.type}.`);
-  });
-const alerts = () => screen.queryAllByRole("alert").map(({ textContent }) => textContent);
-/** What the form asks for, from top to bottom. */
-const asked = () =>
-  [...document.querySelectorAll("form .ui-field, form .ui-checkbox")].map((field) =>
-    field.classList.contains("ui-checkbox") ? `[${field.textContent}]` : field.firstElementChild?.textContent,
-  );
 const picked = (label: string) =>
   within(screen.getByRole("group", { name: label })).queryAllByRole("listitem").map(({ textContent }) => textContent);
 

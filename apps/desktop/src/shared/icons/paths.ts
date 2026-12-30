@@ -25,6 +25,8 @@ export const ICON_PATHS = {
   linear_pattern: "M1.5 6h3.5v4H1.5zM6.25 6h3.5v4h-3.5zM11 6h3.5v4H11z",
   circular_pattern: "M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M8 6.5a1.5 1.5 0 1 0 .01 0M3.4 3.4l2.1 2.1M10.5 10.5l2.1 2.1M12.6 3.4l-2.1 2.1M5.5 10.5l-2.1 2.1",
   mirror: "M8 1.5v13M6 4 1.5 12H6zM10 4l4.5 8H10z",
+  move_bodies: "M2 7.5h6.5V14H2zM8.5 7.5l5-5M9.7 2.5h3.8v3.8",
+  split_body: "M3 5.8V2.5h10v3.3zM3 10.2v3.3h10v-3.3zM1 8h1.6M4.7 8h1.6M8.4 8H10M12.1 8h1.6",
   boolean: "M6 2a4 4 0 1 0 .01 0M10 6a4 4 0 1 0 .01 0",
   imported: "M8 1.8 13.5 5v6L8 14.2 2.5 11V5zM8 5v5M6 8l2 2 2-2",
   select: "M3.5 2v11l3-3 2 4.2 1.8-.9-2-4.1h4.2z",

@@ -56,7 +56,13 @@ fn plate() -> Project {
         thread: None,
         target: None,
     };
-    let row = FeatureKind::LinearPattern { source: feature_id(4), axis: AxisRef::X, spacing: 8.0, count: 1 };
+    let row = FeatureKind::LinearPattern {
+        source: vec![feature_id(4)],
+        axis: AxisRef::X,
+        spacing: 8.0,
+        count: 1,
+        second: None,
+    };
     let steps = [
         (feature(1, "Outline", FeatureKind::Sketch { sketch: outline }), formulas(&[])),
         (feature(2, "Plate", extrude(1.0)), formulas(&[("distance", "size / 2")])),
@@ -220,7 +226,7 @@ fn t_doc_46_planes_ends_and_second_sizes_follow_numbers() {
             formulas(&[("distance", "wall"), ("second.distance", "3 * wall")]),
         ),
         (
-            FeatureKind::Mirror { source: feature_id(2), plane: tilted.clone() },
+            FeatureKind::Mirror { source: vec![feature_id(2)], plane: tilted.clone() },
             formulas(&[("plane.angle", "size + 10"), ("plane.offset", "wall")]),
         ),
         (
@@ -257,7 +263,13 @@ fn t_doc_43_a_formula_stays_until_its_number_is_changed() {
         let project = apply(&plate, &Command::EditFeature { part: PART, feature: feature_id(id), kind, formulas });
         step(&project.unwrap(), id).clone()
     };
-    let row = |spacing, count| FeatureKind::LinearPattern { source: feature_id(4), axis: AxisRef::X, spacing, count };
+    let row = |spacing, count| FeatureKind::LinearPattern {
+        source: vec![feature_id(4)],
+        axis: AxisRef::X,
+        spacing,
+        count,
+        second: None,
+    };
     let kept = edit(5, row(9.0, 3), None);
     assert_eq!((kept.formulas, kept.kind), (formulas(&[("count", "holes")]), row(9.0, 3)));
     let ended = edit(5, row(8.0, 7), None);

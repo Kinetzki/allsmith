@@ -3,10 +3,11 @@
 use std::{collections::BTreeMap, f64::consts::PI};
 
 use allsmith_doc_model::{
-    AxisRef, BodyId, BodyOperation, BooleanOperation, ExtrudeDirection, ExtrudeEnd, Feature, FeatureId, FeatureKind,
-    HoleDepth, ShapeRef,
+    AxisRef, BodyId, BodyMotion, BodyOperation, BooleanOperation, ExtrudeDirection, ExtrudeEnd, Feature, FeatureId,
+    FeatureKind, HoleDepth, KeptHalves, PlaneRef, ShapeRef,
+    limits::{MAX_BODY_COPIES, MAX_PATTERN_COUNT},
 };
-use glam::DVec3;
+use glam::{DAffine3, DMat3, DVec3};
 
 use super::{
     fake_block::{Block, bounds},
@@ -80,17 +81,72 @@ impl FakePart {
                 };
                 block.volume -= holes as f64 * PI * diameter * diameter / 4.0 * depth;
             }
-            FeatureKind::LinearPattern { source, axis, spacing, count } => {
+            FeatureKind::LinearPattern { source, axis, spacing, count, second } => {
                 let step = self.axis(axis)?.1 * *spacing;
-                self.repeat(id, *source, *count - 1, |copy, at| at + step * f64::from(copy));
+                let (across, rows) = match second {
+                    Some(second) => (self.axis(&second.axis)?.1 * second.spacing, second.count),
+                    None => (DVec3::ZERO, 1),
+                };
+                let places = (0..rows).flat_map(|row| (0..*count).map(move |copy| (copy, row))).skip(1);
+                self.repeat(
+                    id,
+                    source,
+                    places.map(|(copy, row)| {
+                        let at = DAffine3::from_translation(step * f64::from(copy) + across * f64::from(row));
+                        if row == 0 {
+                            (copy.to_string(), copy - 1, at)
+                        } else {
+                            (format!("{copy}x{row}"), row * MAX_PATTERN_COUNT + copy, at)
+                        }
+                    }),
+                );
             }
             FeatureKind::CircularPattern { source, count, .. } => {
-                self.repeat(id, *source, *count - 1, |_, at| at);
+                self.repeat(id, source, (1..*count).map(|copy| (copy.to_string(), copy - 1, DAffine3::IDENTITY)));
             }
             FeatureKind::Mirror { source, plane } => {
+                self.repeat(id, source, std::iter::once(("1".to_owned(), 0, self.mirrored(plane)?)));
+            }
+            FeatureKind::MoveBodies { bodies, motion, copies } => {
+                let motion = match motion {
+                    BodyMotion::Move { x, y, z } => DAffine3::from_translation(DVec3::new(*x, *y, *z)),
+                    BodyMotion::Turn { axis, angle } => {
+                        let (at, along) = self.axis(axis)?;
+                        let turn = DAffine3::from_axis_angle(along, angle.to_radians());
+                        DAffine3::from_translation(at) * turn * DAffine3::from_translation(-at)
+                    }
+                    BodyMotion::Mirror { plane } => self.mirrored(plane)?,
+                    BodyMotion::Scale { factor } => DAffine3::from_scale(DVec3::splat(*factor)),
+                };
+                for (position, body) in (0..).zip(bodies) {
+                    let block = self.target(Some(*body))?;
+                    if *copies == 0 {
+                        *block = block.moved(&motion);
+                        continue;
+                    }
+                    let (original, mut at) = (block.clone(), motion);
+                    for copy in 1..=*copies {
+                        let body = BodyId { feature: id, index: position * MAX_BODY_COPIES + copy - 1 };
+                        self.blocks.push(original.moved(&at).copied(body, &format!("{id}/copy/{copy}")));
+                        at = motion * at;
+                    }
+                }
+            }
+            FeatureKind::SplitBody { body, plane, keep } => {
                 let [origin, x, y] = frame(plane, self)?;
-                let normal = x.cross(y);
-                self.repeat(id, *source, 1, |_, at| at - normal * (2.0 * (at - origin).dot(normal)));
+                let (normal, block) = (x.cross(y), self.target(Some(*body))?);
+                let Some([mut front, mut back]) = block.halves(origin, normal) else {
+                    return rejected("the plane does not go through the body");
+                };
+                if *keep == KeptHalves::Both {
+                    back = back.copied(BodyId { feature: id, index: 0 }, &format!("{id}/back"));
+                }
+                *front.face_toward(-normal) = format!("{id}/cut/front");
+                *back.face_toward(normal) = format!("{id}/cut/back");
+                *block = if *keep == KeptHalves::Back { back.clone() } else { front };
+                if *keep == KeptHalves::Both {
+                    self.blocks.push(back);
+                }
             }
             FeatureKind::Boolean { target, tools, operation } => {
                 for tool in tools {
@@ -233,15 +289,24 @@ impl FakePart {
         Ok(())
     }
 
-    /// Copies the bodies that `source` made. Repeated cuts and joins leave the boxes as they are.
-    fn repeat(&mut self, id: FeatureId, source: FeatureId, copies: u32, place: impl Fn(u32, DVec3) -> DVec3) {
-        let originals: Vec<_> = self.blocks.iter().filter(|block| block.body.feature == source).cloned().collect();
-        let copies = (1..=copies).flat_map(|copy| originals.iter().map(move |original| (copy, original)));
-        for (index, (copy, original)) in copies.enumerate() {
-            let (min, max) = bounds([place(copy, original.min), place(copy, original.max)].into_iter());
-            let body = BodyId { feature: id, index: index as u32 };
-            let faces = original.faces.clone().map(|face| format!("{id}/copy/{copy}/({face})"));
-            self.blocks.push(Block { body, min, max, volume: original.volume, faces, blended: Vec::new() });
+    fn mirrored(&self, plane: &PlaneRef) -> Result<DAffine3, KernelError> {
+        let [origin, x, y] = frame(plane, self)?;
+        let normal = x.cross(y);
+        let across = DMat3::from_cols(normal * normal.x, normal * normal.y, normal * normal.z);
+        let flip = DMat3::IDENTITY - 2.0 * across;
+        Ok(DAffine3::from_mat3_translation(flip, 2.0 * normal.dot(origin) * normal))
+    }
+
+    /// Copies the bodies that the `sources` made to places with a name, a number and a motion. Repeated cuts and joins
+    /// leave the boxes as they are.
+    fn repeat(&mut self, id: FeatureId, sources: &[FeatureId], places: impl Iterator<Item = (String, u32, DAffine3)>) {
+        let is_repeated = |block: &&Block| sources.contains(&block.body.feature);
+        let originals: Vec<_> = self.blocks.iter().filter(is_repeated).cloned().collect();
+        for (name, number, at) in places {
+            for (index, original) in (0..).zip(&originals) {
+                let body = BodyId { feature: id, index: number * originals.len() as u32 + index };
+                self.blocks.push(original.moved(&at).copied(body, &format!("{id}/copy/{name}")));
+            }
         }
     }
 }

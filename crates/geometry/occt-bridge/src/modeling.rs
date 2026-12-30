@@ -79,7 +79,8 @@ pub fn shell(body: &Shape, openings: &[u32], thickness: f64, outward: bool) -> R
     built(bridge::shell(&body.0, openings, thickness, outward))
 }
 
-/// `matrix` holds the first three rows of a rotation, translation or mirror image.
+/// `matrix` holds the first three rows of a rotation, translation or mirror image, which may also be even larger or
+/// smaller.
 pub fn transformed(shape: &Shape, matrix: &[f64; 12]) -> Result<Built, OcctError> {
     built(bridge::transformed(&shape.0, matrix))
 }

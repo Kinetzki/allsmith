@@ -4,6 +4,7 @@ import type {
   BodyOperation,
   DisplayUnits,
   Feature,
+  FeatureId,
   HoleDepth,
   HoleStyle,
   PartState,
@@ -16,10 +17,13 @@ import type { IsLost } from "../../../shared/fields/useLostShapes";
 import type { FormulaSlot } from "../../../shared/formula/following";
 import { AngleInput, Checkbox, CountInput, LengthInput, Select, TextInput } from "../../../shared/ui";
 import { BodiesField, BodyField } from "./BodyField";
-import type { FieldSpec } from "./definitions";
+import { type FieldSpec, REPEATABLE } from "./definitions";
 import { type EndDraft, ExtrudeEndField, OtherSideField } from "./ExtrudeFields";
 import { HoleDepthField, HoleStyleField } from "./HoleFields";
+import { CopiesField, type MotionDraft, MotionField } from "./MotionField";
 import { OperationField } from "./OperationField";
+import { RepeatedField } from "./RepeatedField";
+import { type SecondRowDraft, SecondRowField } from "./SecondRowField";
 import { type SecondDraft, SecondSizeField } from "./SecondSizeField";
 import { StepsField } from "./StepsField";
 
@@ -63,6 +67,8 @@ export function FeatureField(props: FeatureFieldProps) {
       return (
         <StepsField
           {...common}
+          noun="sketch"
+          isOrdered
           value={value as string[]}
           options={earlier.filter(({ kind }) => spec.accepts.includes(kind.type))}
         />
@@ -133,5 +139,35 @@ export function FeatureField(props: FeatureFieldProps) {
       return <OtherSideField {...common} value={value as number | null} units={units} formula={formulaAt(spec.key)} />;
     case "second_size":
       return <SecondSizeField {...common} value={value as SecondDraft} {...{ units, formulaAt, isLost, failedPart }} />;
+    case "repeated":
+      return (
+        <RepeatedField
+          {...common}
+          value={value as FeatureId[]}
+          options={earlier.filter(({ kind }) => REPEATABLE.includes(kind.type))}
+          failedPart={failedPart}
+        />
+      );
+    case "second_row":
+      return (
+        <SecondRowField
+          {...common}
+          value={value as SecondRowDraft}
+          initial={spec.initial}
+          {...{ earlier, points, units, formulaAt, isLost, failedPart }}
+        />
+      );
+    case "motion":
+      return (
+        <MotionField
+          {...common}
+          value={value as MotionDraft}
+          {...{ earlier, points, units, formulaAt, isLost, failedPart }}
+        />
+      );
+    case "copies":
+      return (
+        <CopiesField {...common} value={value as number | null} isMany={spec.isMany} formula={formulaAt(spec.key)} />
+      );
   }
 }

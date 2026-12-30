@@ -38,12 +38,18 @@ pub fn apply(
     let position = target(state, wanted)?;
     let body = &mut state.bodies[position];
     body.solid = combine(&body.solid, solids, kind, feature)?;
-    let target = Some(body.id);
-    Ok(match kind {
-        BooleanKind::Union => BodyOperation::Join { target },
-        BooleanKind::Cut => BodyOperation::Cut { target },
-        _ => BodyOperation::Intersect { target },
-    })
+    Ok(on_body(operation, body.id))
+}
+
+/// The same operation with this body as its target.
+pub fn on_body(operation: BodyOperation, body: BodyId) -> BodyOperation {
+    let target = Some(body);
+    match operation {
+        BodyOperation::NewBody => operation,
+        BodyOperation::Join { .. } => BodyOperation::Join { target },
+        BodyOperation::Cut { .. } => BodyOperation::Cut { target },
+        BodyOperation::Intersect { .. } => BodyOperation::Intersect { target },
+    }
 }
 
 /// Combines whole bodies. The tools are used up.

@@ -1,4 +1,4 @@
-import { type Numbers, workOut } from "./workOut";
+import { countIn, type Numbers, workOut } from "./workOut";
 
 /** Formulas by the place of their number in a step, such as `distance` or `depth.depth`. One that was ended is undefined. */
 export type Formulas = Record<string, string | undefined>;
@@ -10,6 +10,9 @@ export interface FormulaSlot {
   numbers: Numbers;
   onChange(text: string | undefined): void;
 }
+
+/** The places in a step that take whole numbers. */
+const COUNTS: ReadonlySet<string> = new Set(["count", "second.count", "copies"]);
 
 interface Following<T> {
   /** Has what the formulas give in the places of their numbers, or NaN where one gives nothing. */
@@ -25,7 +28,8 @@ export function following<T extends object>(given: T, all: Formulas, numbers: Nu
   for (const [place, formula] of Object.entries(all)) {
     if (formula === undefined) continue;
     const result = workOut(formula, numbers);
-    const changed = withValueAt(fields, place.split("."), result.ok ? result.value : Number.NaN);
+    const value = result.ok ? result.value : Number.NaN;
+    const changed = withValueAt(fields, place.split("."), COUNTS.has(place) ? countIn(value) : value);
     if (!changed) continue;
     fields = changed;
     formulas[place] = formula;

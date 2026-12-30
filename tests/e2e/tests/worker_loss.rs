@@ -41,7 +41,8 @@ fn t_e2e_04_a_worker_that_dies_during_a_build_costs_only_that_change() {
     user(&session, vec![draw, drill]).unwrap();
     let before = (session.snapshot(), body(&session, part.part));
 
-    let slow = FeatureKind::LinearPattern { source, axis: AxisRef::X, spacing: 2.0, count: 1000 };
+    let slow =
+        FeatureKind::LinearPattern { source: vec![source], axis: AxisRef::X, spacing: 2.0, count: 1000, second: None };
     let result = thread::scope(|scope| {
         let change = scope.spawn(|| user(&session, vec![add(part.part, slow).1]));
         thread::sleep(Duration::from_millis(500));

@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    AxisRef, BasePlane, BodyId, BodyOperation, ConstraintRule, EntityId, ExtrudeEnd, Feature, FeatureId, FeatureKind,
-    PlaneRef, ShapeRef, SketchGeometry,
+    AxisRef, BasePlane, BodyId, BodyMotion, BodyOperation, ConstraintRule, EntityId, ExtrudeEnd, Feature, FeatureId,
+    FeatureKind, KeptHalves, PlaneRef, ShapeRef, SketchGeometry,
 };
 
 impl ShapeRef {
@@ -33,7 +33,7 @@ impl BodyOperation {
 }
 
 /// Whether `kind` adds bodies of its own instead of changing existing ones. A pattern or mirror
-/// does what its source in `features` does.
+/// does if one of its sources in `features` does.
 pub fn creates_bodies(features: &[Feature], kind: &FeatureKind) -> bool {
     match kind {
         FeatureKind::Extrude { operation, .. }
@@ -44,7 +44,8 @@ pub fn creates_bodies(features: &[Feature], kind: &FeatureKind) -> bool {
         | FeatureKind::CircularPattern { source, .. }
         | FeatureKind::Mirror { source, .. } => {
             // Only plain features can be repeated, so this looks one step back at most.
-            let source = features.iter().find(|feature| feature.id == *source).map(|feature| &feature.kind);
+            let mut sources =
+                features.iter().filter(|feature| source.contains(&feature.id)).map(|feature| &feature.kind);
             let is_repeat = |kind: &FeatureKind| {
                 matches!(
                     kind,
@@ -53,8 +54,10 @@ pub fn creates_bodies(features: &[Feature], kind: &FeatureKind) -> bool {
                         | FeatureKind::Mirror { .. }
                 )
             };
-            source.is_some_and(|source| !is_repeat(source) && creates_bodies(features, source))
+            sources.any(|source| !is_repeat(source) && creates_bodies(features, source))
         }
+        FeatureKind::MoveBodies { copies, .. } => *copies > 0,
+        FeatureKind::SplitBody { keep, .. } => *keep == KeptHalves::Both,
         FeatureKind::Imported { .. } => true,
         FeatureKind::Sketch { .. }
         | FeatureKind::Fillet { .. }
@@ -151,13 +154,29 @@ impl FeatureKind {
                 found.push(*sketch);
                 found.extend(body(*target));
             }
-            Self::LinearPattern { source, axis: along, .. } | Self::CircularPattern { source, axis: along, .. } => {
-                found.push(*source);
-                found.extend(axis(along));
+            Self::LinearPattern { source, axis: along, second, .. } => {
+                found.extend(source);
+                found.extend([along].into_iter().chain(second.iter().map(|second| &second.axis)).flat_map(axis));
+            }
+            Self::CircularPattern { source, axis: around, .. } => {
+                found.extend(source);
+                found.extend(axis(around));
             }
             Self::Mirror { source, plane: across } => {
-                found.push(*source);
+                found.extend(source);
                 found.extend(plane(across));
+            }
+            Self::MoveBodies { bodies, motion, .. } => {
+                found.extend(bodies.iter().map(|body| body.feature));
+                found.extend(match motion {
+                    BodyMotion::Move { .. } | BodyMotion::Scale { .. } => Vec::new(),
+                    BodyMotion::Turn { axis: around, .. } => axis(around),
+                    BodyMotion::Mirror { plane: across } => plane(across),
+                });
+            }
+            Self::SplitBody { body, plane: along, .. } => {
+                found.push(body.feature);
+                found.extend(plane(along));
             }
             Self::Boolean { target, tools, .. } => {
                 found.push(target.feature);

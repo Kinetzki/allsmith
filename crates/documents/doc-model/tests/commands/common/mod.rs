@@ -156,10 +156,20 @@ pub fn every_feature() -> Vec<Feature> {
         feature(
             11,
             "Row",
-            FeatureKind::LinearPattern { source: s(10), axis: AxisRef::Edge { edge: edge(3) }, spacing: 5.0, count: 4 },
+            FeatureKind::LinearPattern {
+                source: vec![s(10)],
+                axis: AxisRef::Edge { edge: edge(3) },
+                spacing: 5.0,
+                count: 4,
+                second: None,
+            },
         ),
-        feature(12, "Ring", FeatureKind::CircularPattern { source: s(3), axis: AxisRef::Z, angle: 270.0, count: 1000 }),
-        feature(13, "Mirror", FeatureKind::Mirror { source: s(3), plane: PlaneRef::on(face(3)) }),
+        feature(
+            12,
+            "Ring",
+            FeatureKind::CircularPattern { source: vec![s(3)], axis: AxisRef::Z, angle: 270.0, count: 1000 },
+        ),
+        feature(13, "Mirror", FeatureKind::Mirror { source: vec![s(3)], plane: PlaneRef::on(face(3)) }),
         feature(
             14,
             "Boolean",
@@ -169,6 +179,31 @@ pub fn every_feature() -> Vec<Feature> {
             IMPORTED,
             "Import",
             FeatureKind::Imported { file: "ab12.step".into(), source_name: "Motor \"A\".STEP".into() },
+        ),
+        feature(
+            16,
+            "Grid",
+            FeatureKind::LinearPattern {
+                source: vec![s(10), s(3)],
+                axis: AxisRef::X,
+                spacing: 5.0,
+                count: 4,
+                second: Some(SecondRow { axis: AxisRef::Edge { edge: edge(3) }, spacing: 2.5, count: 3 }),
+            },
+        ),
+        feature(
+            17,
+            "Move",
+            FeatureKind::MoveBodies {
+                bodies: vec![body(3), body(16)],
+                motion: BodyMotion::Turn { axis: AxisRef::Edge { edge: edge(4) }, angle: -30.0 },
+                copies: 2,
+            },
+        ),
+        feature(
+            18,
+            "Split",
+            FeatureKind::SplitBody { body: body(17), plane: PlaneRef::on(face(3)), keep: KeptHalves::Front },
         ),
     ]
 }
@@ -221,19 +256,13 @@ pub fn full_project() -> Project {
         flip: true,
         motion,
     });
-    let view = |number, kind| DrawingView {
-        id: ViewId(Uuid::from_u128(number)),
-        name: String::new(),
-        position: [100.0, 120.0],
-        kind,
-    };
+    let view =
+        |number, kind| DrawingView { id: ViewId(Uuid::from_u128(number)), ..DrawingView::new(kind, [100.0, 120.0]) };
     let base = |model, direction| ViewKind::Base { model, direction, exploded: 0.0 };
     let on = |shape, instance| DimensionTarget { instance, shape };
     let dimension = |number, view, kind| Dimension {
         id: DimensionId(Uuid::from_u128(number)),
-        view: ViewId(Uuid::from_u128(view)),
-        kind,
-        text_at: [5.0, -5.0],
+        ..Dimension::new(ViewId(Uuid::from_u128(view)), kind, [5.0, -5.0])
     };
     Project {
         circuits: Vec::new(),

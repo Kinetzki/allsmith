@@ -44,7 +44,13 @@ fn ten_steps() -> Project {
         target: None,
     };
     let joined = FeatureKind::Boolean { target: body(2), tools: vec![body(TOWER)], operation: BooleanOperation::Union };
-    let row = FeatureKind::LinearPattern { source: feature_id(DRILLED), axis: AxisRef::X, spacing: 5.0, count: 3 };
+    let row = FeatureKind::LinearPattern {
+        source: vec![feature_id(DRILLED)],
+        axis: AxisRef::X,
+        spacing: 5.0,
+        count: 3,
+        second: None,
+    };
     let steps = vec![
         feature(SKETCH, "Outline", on(PlaneRef::Xy { offset: 0.0 })),
         feature(2, "Block", pushed(SKETCH, BodyOperation::NewBody)),

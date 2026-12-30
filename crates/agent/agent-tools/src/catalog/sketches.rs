@@ -19,10 +19,10 @@ use crate::{
 const ADD_SKETCH: &str = "\
 Adds a 2D sketch to a part and returns its id as `sketch`, and under `ids` the UUID behind every label.
 
-`plane`: xy (normal +Z), xz (normal -Y) or yz (normal +X), moved by `offset` along the normal. Sketch X and Y run along \
-the two axes in the name. Or a flat face from get_topology, {type: \"face\", face: <reference>}: sketch 0,0 is the \
-`origin` of that face, X its `x_direction`, and the normal points out of the body. The reply says under `sketch_plane` \
-where the sketch lies in the model.
+`plane`: xy (normal +Z), xz (normal -Y) or yz (normal +X). Sketch X and Y run along the two axes in the name. Or a flat \
+face from get_topology: sketch 0,0 is the `origin` of that face, X its `x_direction`, and the normal points out of the \
+body. Or midway between two faces, or turned around an axis or edge. `offset` moves any plane along its normal. The \
+reply says under `sketch_plane` where the sketch lies.
 
 `shapes` draws rectangles, circles and polylines in one line each. For anything else use `entities`: points, and lines, \
 arcs and circles that refer to points by id. Give new items a short label as `id` and use it in the same call. In later \
@@ -40,7 +40,12 @@ Plate 40 x 20 with a round hole:
 20]}, {type: \"circle\", label: \"bore\", center: [20, 10], radius: 3}]}
 Place for a drilled hole at height 10:
 {base_revision, part, plane: {type: \"xy\", offset: 10}, entities: [{id: \"spot\", geometry: {type: \"point\", at: \
-[20, 10]}}]}";
+[20, 10]}}]}
+Other planes:
+{base_revision, part, plane: {type: \"face\", face: <reference of a face>, offset: 5}}
+{base_revision, part, plane: {type: \"middle\", first: <reference of a face>, second: <reference of another face>}}
+{base_revision, part, plane: {type: \"turned\", from: {type: \"xy\"}, around: {type: \"edge\", edge: <reference of an \
+edge>}, angle: 30}}";
 
 const EDIT_SKETCH: &str = "\
 Changes a sketch by a list of `edits`, applied in order as one change. Everything built on the sketch follows.
@@ -48,11 +53,14 @@ Changes a sketch by a list of `edits`, applied in order as one change. Everythin
 Get the ids of entities and constraints from add_sketch's reply or from get_model. New items may get a label as `id` \
 that later edits in the same call can use. `ids` in the reply holds their UUIDs.
 
-To change a size, prefer set_constraint_value on its constraint, such as `plate.width` from add_sketch: \
-{type: \"set_constraint_value\", constraint: \"<uuid>\", value: 50}. move_point only moves what the constraints leave \
-free. remove_entity also removes the curves and constraints that use the entity.
+To change a size, prefer set_constraint_value on its constraint, such as `plate.width` from add_sketch. move_point only \
+moves what the constraints leave free. remove_entity also removes the curves and constraints that use the entity.
 
-Features that no longer work with the new sketch are kept and listed under `problems`.";
+Features that no longer work with the new sketch are kept and listed under `problems`.
+
+Examples of an edit:
+{type: \"set_constraint_value\", constraint: \"<uuid>\", value: 50}
+{type: \"add_constraint\", constraint: {rule: {type: \"diameter\", curve: \"<uuid>\", value: 8}}}";
 
 /// Fields of entities, constraints and edits that name an entity or constraint.
 const LINKS: [&str; 11] =

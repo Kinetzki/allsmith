@@ -5,8 +5,10 @@ mod dress;
 mod extrude;
 mod hole;
 mod import;
+mod moving;
 mod pattern;
 mod solid;
+mod splitting;
 
 use std::rc::Rc;
 
@@ -58,17 +60,26 @@ pub fn build(input: &PartState, feature: &Feature, import: Option<&[u8]>) -> Res
         FeatureKind::Shell { openings, thickness, outward } => {
             dress::shell(&mut state, feature.id, openings, *thickness, *outward)?;
         }
-        FeatureKind::LinearPattern { source, axis, spacing, count } => {
-            let placements = pattern::linear(datum::axis(input, axis)?, *spacing, *count)?;
-            pattern::repeat(&mut state, feature.id, *source, &placements)?;
+        FeatureKind::LinearPattern { source, axis, spacing, count, second } => {
+            let row = |axis, spacing, count| pattern::Row::new(datum::axis(input, axis)?, spacing, count);
+            let first = row(axis, *spacing, *count)?;
+            let second = second.as_ref().map(|second| row(&second.axis, second.spacing, second.count)).transpose()?;
+            pattern::repeat(&mut state, feature.id, source, &pattern::linear(&first, second.as_ref())?)?;
         }
         FeatureKind::CircularPattern { source, axis, angle, count } => {
-            let placements = pattern::circular(datum::axis(input, axis)?, *angle, *count)?;
-            pattern::repeat(&mut state, feature.id, *source, &placements)?;
+            let places = pattern::circular(datum::axis(input, axis)?, *angle, *count)?;
+            pattern::repeat(&mut state, feature.id, source, &places)?;
         }
         FeatureKind::Mirror { source, plane } => {
-            let placement = crate::placement::mirror(&datum::plane(input, plane)?);
-            pattern::repeat(&mut state, feature.id, *source, &[placement])?;
+            let place = pattern::Place::copy(1, crate::placement::mirror(&datum::plane(input, plane)?));
+            pattern::repeat(&mut state, feature.id, source, &[place])?;
+        }
+        FeatureKind::MoveBodies { bodies, motion, copies } => {
+            let motion = moving::motion(input, motion)?;
+            moving::move_bodies(&mut state, feature.id, bodies, &motion, *copies)?;
+        }
+        FeatureKind::SplitBody { body, plane, keep } => {
+            splitting::split(&mut state, feature.id, *body, datum::plane(input, plane)?, *keep)?;
         }
         FeatureKind::Boolean { target, tools, operation } => {
             combine::bodies(&mut state, feature.id, *target, tools, *operation)?;
@@ -95,6 +106,6 @@ fn way_through(body: &Measures, from: DVec3) -> f64 {
 /// Adds the solids to the part and keeps them, so patterns can repeat them.
 fn apply(state: &mut PartState, feature: &Feature, solids: Vec<NamedShape>, operation: BodyOperation) -> Result<()> {
     let operation = combine::apply(state, feature.id, &solids, operation)?;
-    state.tools.insert(feature.id, Rc::new(Tool { solids, operation }));
+    state.tools.push((feature.id, Rc::new(Tool { solids, operation })));
     Ok(())
 }

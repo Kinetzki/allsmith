@@ -68,7 +68,7 @@ fn features_can_be_inserted() {
         Command::AddFeature { part: PART, feature: feature(50, "New", extrude(1.0)), after: Some(feature_id(2)) };
     let project = apply(&full_project(), &command).unwrap();
     assert_eq!(project.parts[0].features[2].id, feature_id(50));
-    assert_eq!(project.parts[0].features.len(), 16);
+    assert_eq!(project.parts[0].features.len(), 1 + every_feature().len());
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn t_rebuild_07_imported_geometry_cannot_be_edited() {
     let edit = |kind| validate(&project, &Command::EditFeature { part: PART, feature, kind, formulas: None });
     let other = FeatureKind::Imported { file: "other.step".into(), source_name: "x".into() };
     assert!(matches!(edit(other), Err(DocError::InvalidArgs { .. })));
-    let same = project.parts[0].features.last().unwrap().kind.clone();
+    let same = project.parts[0].features.iter().find(|step| step.id == feature).unwrap().kind.clone();
     assert!(matches!(same, FeatureKind::Imported { .. }));
     edit(same).expect("sending it again is how a crash while importing is tried once more");
 }
@@ -163,12 +163,8 @@ fn deleting_a_view_removes_what_hangs_on_it() {
 #[test]
 fn t_doc_07_views_projected_from_a_moved_view_keep_their_distance_to_it() {
     let id = |number: u128| ViewId(Uuid::from_u128(number));
-    let view = |number, position, kind: &ViewKind| DrawingView {
-        id: id(number),
-        name: String::new(),
-        position,
-        kind: kind.clone(),
-    };
+    let view =
+        |number, position, kind: &ViewKind| DrawingView { id: id(number), ..DrawingView::new(kind.clone(), position) };
     let projected = |parent, side| ViewKind::Projected { parent: id(parent), side };
     let base = ViewKind::Base { model: ModelRef::Part(PART), direction: ViewDirection::Front, exploded: 0.0 };
     let (beside, below) = (projected(1, ViewSide::Right), projected(2, ViewSide::Below));

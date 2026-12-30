@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::common::*;
 
-fn invalid_field(command: Command) -> String {
+pub fn invalid_field(command: Command) -> String {
     match validate(&full_project(), &command) {
         Err(DocError::InvalidArgs { field, reason }) => {
             assert!(!reason.is_empty());
@@ -14,7 +14,7 @@ fn invalid_field(command: Command) -> String {
     }
 }
 
-fn add(kind: FeatureKind) -> Command {
+pub fn add(kind: FeatureKind) -> Command {
     Command::AddFeature { part: PART, feature: Feature::new(kind), after: None }
 }
 
@@ -76,10 +76,11 @@ fn t_doc_04_coordinates_must_be_finite_and_bounded() {
 fn t_doc_04_pattern_counts_are_1_to_1000() {
     let linear = |count| {
         let source = feature_id(EXTRUDE);
-        add(FeatureKind::LinearPattern { source, axis: AxisRef::X, spacing: 1.0, count })
+        add(FeatureKind::LinearPattern { source: vec![source], axis: AxisRef::X, spacing: 1.0, count, second: None })
     };
-    let circular =
-        |count| add(FeatureKind::CircularPattern { source: feature_id(EXTRUDE), axis: AxisRef::X, angle: 90.0, count });
+    let circular = |count| {
+        add(FeatureKind::CircularPattern { source: vec![feature_id(EXTRUDE)], axis: AxisRef::X, angle: 90.0, count })
+    };
     for count in [0, 1001] {
         assert_eq!(invalid_field(linear(count)), "feature.kind.count");
         assert_eq!(invalid_field(circular(count)), "feature.kind.count");
@@ -166,7 +167,7 @@ fn t_doc_04_combinations_that_make_no_sense_are_refused() {
             "feature.kind.openings[0]",
         ),
         (
-            add(FeatureKind::Mirror { source: feature_id(11), plane: PlaneRef::Xy { offset: 0.0 } }),
+            add(FeatureKind::Mirror { source: vec![feature_id(11)], plane: PlaneRef::Xy { offset: 0.0 } }),
             "feature.kind.source",
         ),
         (imported("../a.step"), "feature.kind.file"),
@@ -238,7 +239,7 @@ fn t_doc_46_planes_that_make_no_sense_are_refused() {
         (PlaneRef::Turned { from: BasePlane::Xy {}, around: AxisRef::X, angle: 1.0, offset: 2e6 }, "offset"),
     ] {
         assert_eq!(invalid_field(on_plane(plane.clone())), format!("feature.kind.sketch.plane.{field}"));
-        let mirror = add(FeatureKind::Mirror { source: feature_id(EXTRUDE), plane });
+        let mirror = add(FeatureKind::Mirror { source: vec![feature_id(EXTRUDE)], plane });
         assert_eq!(invalid_field(mirror), format!("feature.kind.plane.{field}"));
     }
     for plane in [
@@ -327,7 +328,7 @@ fn t_doc_46_what_is_not_used_is_left_out_of_the_file() {
     let (sketch, edge, face) = (feature_id(SKETCH), edge(3), face(3));
     let chamfer = FeatureKind::Chamfer { edges: vec![edge.clone()], distance: 1.0, second: None };
     let shell = FeatureKind::Shell { openings: vec![face.clone()], thickness: 1.0, outward: false };
-    let mirror = FeatureKind::Mirror { source: sketch, plane: PlaneRef::on(face.clone()) };
+    let mirror = FeatureKind::Mirror { source: vec![sketch], plane: PlaneRef::on(face.clone()) };
     for (kind, expected) in [
         (
             extrude(2.0),
@@ -347,14 +348,10 @@ fn t_doc_46_what_is_not_used_is_left_out_of_the_file() {
 
 #[test]
 fn t_doc_04_dimensions_say_which_instance_they_measure() {
-    let dimension = |view, instance| Command::AddDimension {
-        drawing: DRAWING,
-        dimension: Dimension {
-            id: DimensionId::new(),
-            view: ViewId(Uuid::from_u128(view)),
-            kind: DimensionKind::Linear { a: DimensionTarget { instance, shape: edge(3) }, b: None },
-            text_at: [0.0, 0.0],
-        },
+    let dimension = |view, instance| {
+        let kind = DimensionKind::Linear { a: DimensionTarget { instance, shape: edge(3) }, b: None };
+        let dimension = Dimension::new(ViewId(Uuid::from_u128(view)), kind, [0.0, 0.0]);
+        Command::AddDimension { drawing: DRAWING, dimension }
     };
     let instance = Some(InstanceId(Uuid::from_u128(0x2102)));
     assert_eq!(invalid_field(dimension(0x3101, instance)), "dimension.kind.a.instance");
@@ -468,8 +465,7 @@ fn a_radius_can_be_measured_on_a_round_face() {
     let target = |shape| DimensionTarget { instance: None, shape };
     let dimension = |kind| {
         let view = full_project().drawings[0].views[0].id;
-        let dimension = Dimension { id: DimensionId::new(), view, kind, text_at: [0.0, 0.0] };
-        Command::AddDimension { drawing: DRAWING, dimension }
+        Command::AddDimension { drawing: DRAWING, dimension: Dimension::new(view, kind, [0.0, 0.0]) }
     };
     for shape in [face(EXTRUDE), edge(EXTRUDE)] {
         validate(&full_project(), &dimension(DimensionKind::Radial { edge: target(shape.clone()) })).unwrap();

@@ -123,7 +123,7 @@ fn a_mirrored_body_can_be_trimmed() {
     let mut part = Part::new();
     let source = circle(&mut part, GROUND, [50.0, 0.0], 5.0);
     let source = part.add(extrude(source, 5.0, NEW));
-    part.add(FeatureKind::Mirror { source, plane: PlaneRef::Yz { offset: 0.0 } });
+    part.add(FeatureKind::Mirror { source: vec![source], plane: PlaneRef::Yz { offset: 0.0 } });
     let half = part.sketch(GROUND, |draw| {
         draw.rectangle([-60.0, -10.0], [-50.0, 10.0]);
     });

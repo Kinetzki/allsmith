@@ -116,7 +116,8 @@ fn t_rebuild_03_a_pattern_depends_on_its_source_and_not_on_newer_bodies() {
     let profile = sketch(PlaneRef::Xy { offset: 0.0 }, 2.0, 2.0);
     let cut = extrude(profile.id, 5.0, BodyOperation::Cut { target: None });
     let [far, block] = cube(100.0, [4.0, 4.0, 4.0]);
-    let pattern = FeatureKind::LinearPattern { source: cut.id, axis: AxisRef::X, spacing: 5.0, count: 3 };
+    let pattern =
+        FeatureKind::LinearPattern { source: vec![cut.id], axis: AxisRef::X, spacing: 5.0, count: 3, second: None };
     let pattern = feature(pattern);
     let (block_id, pattern_id) = (block.id, pattern.id);
     rig.kernel.fail(block_id, KernelError::Rejected { reason: "too thin".into() });

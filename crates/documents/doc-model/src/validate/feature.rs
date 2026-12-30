@@ -8,8 +8,9 @@ use super::{
     values::{Check, Within, coordinate, ensure, invalid, length, optional_name, text, turn},
 };
 use crate::{
-    BodyOperation, ExtrudeDirection, ExtrudeEnd, Feature, FeatureKind, HoleDepth, HoleStyle, ShapeKind, ShapeRef,
-    limits::{MAX_LENGTH_MM, MAX_PATTERN_COUNT},
+    BodyId, BodyMotion, BodyOperation, ExtrudeDirection, ExtrudeEnd, Feature, FeatureId, FeatureKind, HoleDepth,
+    HoleStyle, ShapeKind, ShapeRef,
+    limits::{MAX_BODY_COPIES, MAX_LENGTH_MM, MAX_PATTERN_COUNT, MAX_REPEATED_STEPS, MAX_SCALE, MIN_SCALE},
 };
 
 pub(crate) fn feature(scope: Scope<'_>, feature: &Feature) -> Check {
@@ -85,28 +86,44 @@ pub(crate) fn kind(scope: Scope<'_>, kind: &FeatureKind) -> Check {
             }
             target.map_or(Ok(()), |target| scope.body("target", target))
         }
-        FeatureKind::LinearPattern { source, axis, spacing, count } => {
-            scope.repeatable("source", *source)?;
+        FeatureKind::LinearPattern { source, axis, spacing, count, second } => {
+            repeated(scope, source)?;
             scope.axis("axis", axis)?;
             length("spacing", *spacing)?;
-            pattern_count(*count)
+            pattern_count("count", *count)?;
+            let Some(second) = second else { return Ok(()) };
+            scope.axis("second.axis", &second.axis)?;
+            length("second.spacing", second.spacing)?;
+            pattern_count("second.count", second.count)?;
+            let is_few = count * second.count <= MAX_PATTERN_COUNT;
+            let reason = format!("both directions together must make at most {MAX_PATTERN_COUNT} places");
+            ensure(is_few, "second.count", &reason)
         }
         FeatureKind::CircularPattern { source, axis, angle, count } => {
-            scope.repeatable("source", *source)?;
+            repeated(scope, source)?;
             scope.axis("axis", axis)?;
             turn("angle", *angle)?;
-            pattern_count(*count)
+            pattern_count("count", *count)
         }
         FeatureKind::Mirror { source, plane } => {
-            scope.repeatable("source", *source)?;
+            repeated(scope, source)?;
+            scope.plane("plane", plane)
+        }
+        FeatureKind::MoveBodies { bodies: moved, motion, copies } => {
+            bodies(scope, "bodies", moved)?;
+            body_motion(scope, motion).within("motion")?;
+            ensure(*copies <= MAX_BODY_COPIES, "copies", &format!("must be at most {MAX_BODY_COPIES}"))?;
+            let goes_on = matches!(motion, BodyMotion::Move { .. } | BodyMotion::Turn { .. });
+            ensure(goes_on || *copies <= 1, "copies", "only a move or a turn can make more than one copy")
+        }
+        FeatureKind::SplitBody { body, plane, keep: _ } => {
+            scope.body("body", *body)?;
             scope.plane("plane", plane)
         }
         FeatureKind::Boolean { target, tools, operation: _ } => {
             scope.body("target", *target)?;
-            ensure(!tools.is_empty(), "tools", "must name at least one body")?;
-            distinct("tools", tools)?;
             ensure(!tools.contains(target), "tools", "must not contain the target")?;
-            tools.iter().enumerate().try_for_each(|(index, tool)| scope.body(&format!("tools[{index}]"), *tool))
+            bodies(scope, "tools", tools)
         }
         FeatureKind::Imported { file, source_name } => {
             file_name("file", file)?;
@@ -165,11 +182,45 @@ fn distinct<T: Ord>(field: &str, items: &[T]) -> Check {
     ensure(unique.len() == items.len(), field, "must not name the same thing twice")
 }
 
-fn pattern_count(count: u32) -> Check {
+fn bodies(scope: Scope<'_>, field: &str, bodies: &[BodyId]) -> Check {
+    ensure(!bodies.is_empty(), field, "must name at least one body")?;
+    distinct(field, bodies)?;
+    bodies.iter().enumerate().try_for_each(|(index, body)| scope.body(&format!("{field}[{index}]"), *body))
+}
+
+/// The steps that a pattern or mirror repeats.
+fn repeated(scope: Scope<'_>, steps: &[FeatureId]) -> Check {
+    if let [step] = steps {
+        return scope.repeatable("source", *step);
+    }
+    ensure(!steps.is_empty(), "source", "must name at least one step")?;
+    ensure(steps.len() <= MAX_REPEATED_STEPS, "source", &format!("must name at most {MAX_REPEATED_STEPS} steps"))?;
+    distinct("source", steps)?;
+    steps.iter().enumerate().try_for_each(|(index, step)| scope.repeatable(&format!("source[{index}]"), *step))
+}
+
+fn body_motion(scope: Scope<'_>, motion: &BodyMotion) -> Check {
+    match motion {
+        BodyMotion::Move { x, y, z } => {
+            [("x", x), ("y", y), ("z", z)].into_iter().try_for_each(|(field, value)| coordinate(field, *value))
+        }
+        BodyMotion::Turn { axis, angle } => {
+            scope.axis("axis", axis)?;
+            ensure(angle.abs() <= 360.0, "angle", "must be between -360 and 360 degrees")
+        }
+        BodyMotion::Mirror { plane } => scope.plane("plane", plane),
+        BodyMotion::Scale { factor } => {
+            let is_usable = (MIN_SCALE..=MAX_SCALE).contains(factor);
+            ensure(is_usable, "factor", &format!("must be a number from {MIN_SCALE} to {MAX_SCALE}"))
+        }
+    }
+}
+
+fn pattern_count(field: &str, count: u32) -> Check {
     if (1..=MAX_PATTERN_COUNT).contains(&count) {
         return Ok(());
     }
-    Err(invalid("count", format!("must be between 1 and {MAX_PATTERN_COUNT}")))
+    Err(invalid(field, format!("must be between 1 and {MAX_PATTERN_COUNT}")))
 }
 
 /// The name reaches the file system through the project store.

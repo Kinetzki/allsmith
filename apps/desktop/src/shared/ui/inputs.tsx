@@ -184,6 +184,16 @@ export function CountInput(props: QuantityInputProps) {
   return <QuantityInput {...props} suffix="" format={String} parse={parseCount} check={checkCount} />;
 }
 
+const FACTOR = /^\+?(?:\d+\.?\d*|\.\d+)$/;
+
+const parseFactor = (text: string): Parsed =>
+  FACTOR.test(text.trim()) ? withinReach(Number(text)) : { ok: false, reason: "Enter a number such as 1.5." };
+
+/** How many times as large. */
+export function FactorInput(props: QuantityInputProps) {
+  return <QuantityInput {...props} suffix="×" format={(factor) => trimmed(factor, 6)} parse={parseFactor} />;
+}
+
 const PERCENT = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*%?$/;
 
 function parsePercent(text: string): Parsed {

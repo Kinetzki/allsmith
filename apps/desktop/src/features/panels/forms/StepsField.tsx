@@ -9,13 +9,16 @@ interface StepsFieldProps {
   value: FeatureId[];
   onChange(value: FeatureId[]): void;
   options: Feature[];
-  error?: string;
+  noun: "sketch" | "step";
+  /** Whether the order matters, as it does to a loft. */
+  isOrdered?: boolean;
+  error?: string | undefined;
 }
 
-/** An ordered choice of steps. The order matters to a loft. */
-export function StepsField({ label, value, onChange, options, error }: StepsFieldProps) {
+export function StepsField({ label, value, onChange, options, noun, isOrdered = false, error }: StepsFieldProps) {
   const id = useId();
   const unused = options.filter((option) => !value.includes(option.id));
+  const List = isOrdered ? "ol" : "ul";
   return (
     <div className="ui-field">
       <label htmlFor={id}>{label}</label>
@@ -26,18 +29,21 @@ export function StepsField({ label, value, onChange, options, error }: StepsFiel
           disabled={unused.length === 0}
           onChange={(event) => onChange([...value, event.currentTarget.value])}
         >
-          <option value="">{unused.length === 0 ? "No more sketches" : "Add a sketch…"}</option>
+          <option value="">
+            {unused.length > 0 ? `Add a ${noun}…` : `No more ${noun === "sketch" ? "sketches" : "steps"}`}
+          </option>
           {unused.map((option) => (
             <option key={option.id} value={option.id}>
               {option.name}
             </option>
           ))}
         </select>
-        <ol className="pn-ordered">
+        <List className="pn-steps">
           {value.map((step, index) => (
             <li key={step}>
               <span>
-                {index + 1}. {featureName(options, step)}
+                {isOrdered && `${index + 1}. `}
+                {featureName(options, step)}
               </span>
               <IconButton
                 icon="close"
@@ -46,7 +52,7 @@ export function StepsField({ label, value, onChange, options, error }: StepsFiel
               />
             </li>
           ))}
-        </ol>
+        </List>
         {error && (
           <p className="ui-field-error" role="alert">
             {error}

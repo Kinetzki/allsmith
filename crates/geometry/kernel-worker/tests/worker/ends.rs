@@ -114,7 +114,7 @@ fn t_worker_22_a_cut_through_all_still_does_when_it_is_turned() {
         draw.circle([0.0, 0.0], 2.0);
     });
     let source = part.add(ending(round, ExtrudeEnd::ThroughAll, Symmetric, CUT));
-    part.add(FeatureKind::CircularPattern { source, axis: AxisRef::X, angle: 90.0, count: 2 });
+    part.add(FeatureKind::CircularPattern { source: vec![source], axis: AxisRef::X, angle: 90.0, count: 2 });
     // Two round holes that cross share 16/3 of their cubed radius.
     assert_close(part.volume(), 80_000.0 - PI * 4.0 * 220.0 + 16.0 / 3.0 * 8.0);
 }

@@ -121,7 +121,13 @@ fn t_rebuild_23_what_is_off_keeps_no_change_back() {
 #[test]
 fn t_rebuild_23_a_step_that_is_off_hides_one_that_is_broken() {
     let [outline, block] = cube(0.0, [30.0, 20.0, 10.0]);
-    let row = feature(FeatureKind::LinearPattern { source: block.id, axis: AxisRef::X, spacing: 40.0, count: 2 });
+    let row = feature(FeatureKind::LinearPattern {
+        source: vec![block.id],
+        axis: AxisRef::X,
+        spacing: 40.0,
+        count: 2,
+        second: None,
+    });
     let ids = [&outline, &block, &row].map(|step| step.id);
     let rig = Rig::new();
     rig.kernel.fail(ids[1], KernelError::Rejected { reason: "too thin".into() });

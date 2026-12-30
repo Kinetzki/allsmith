@@ -7,12 +7,15 @@ import { type FormType, REPEATABLE } from "./definitions";
 const GROUPS: FormType[][] = [
   ["extrude", "revolve", "sweep", "loft"],
   ["hole", "fillet", "chamfer", "shell"],
-  ["linear_pattern", "circular_pattern", "mirror", "boolean"],
+  ["linear_pattern", "circular_pattern", "mirror"],
+  ["move_bodies", "split_body", "boolean"],
 ];
 
 const SHORT_LABELS: Partial<Record<FormType, string>> = {
   linear_pattern: "Linear",
   circular_pattern: "Circular",
+  move_bodies: "Move",
+  split_body: "Split",
   boolean: "Combine",
 };
 
@@ -31,6 +34,8 @@ function missingFor(type: FormType, part: Part, state: PartState | undefined): s
     case "fillet":
     case "chamfer":
     case "shell":
+    case "move_bodies":
+    case "split_body":
       return bodies > 0 ? undefined : "Needs a body";
     case "boolean":
       return bodies > 1 ? undefined : "Needs two bodies";

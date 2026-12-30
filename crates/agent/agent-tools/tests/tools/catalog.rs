@@ -155,6 +155,8 @@ fn schemas_offer_only_what_the_tool_accepts() {
             "linear_pattern",
             "circular_pattern",
             "mirror",
+            "move_bodies",
+            "split_body",
             "boolean"
         ]
     );
