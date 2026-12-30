@@ -131,9 +131,8 @@ fn t_draft_12_copies_are_numbered_in_the_order_of_the_originals() {
         let original = bench.circuit().components[..7].iter().find(|original| original.value == copy.value);
         format!("{} {}", original.expect("it has an original").reference, copy.reference)
     });
-    let names: BTreeSet<String> = names.collect();
-    let expected = ["C1 C2", "FB1 FB2", "HEAT HEAT1", "R10 R5", "R2 R4"];
-    assert_eq!(names, expected.map(str::to_owned).into());
+    let names: Vec<String> = names.collect();
+    assert_eq!(names, ["C1 C2", "FB1 FB2", "HEAT HEAT1", "R2 R4", "R10 R5"]);
 }
 
 /// `U1.4` is drawn to the wire between `R1.1` and `R2.1`, and `U1.3` to the one that leads from `R2.2` to its name.
@@ -251,6 +250,9 @@ fn t_draft_12_each_unit_is_copied_on_its_own_page() {
         );
         assert_eq!(bench.written("U2"), "1: IN, 3: MID, 5: LATER", "{case}: also what no page shows");
         assert_eq!(bench.component("R2").units[0].page, pages[1], "{case}");
+        let new = bench.circuit().components[before.circuit().components.len()..].iter();
+        let new: Vec<&str> = new.map(|copy| &*copy.reference).collect();
+        assert_eq!(new, ["R2", "U2"], "{case}: in the order of the originals, not of the pages");
         assert_eq!(bench.pins_on("MID"), "R1.2 R2.2 U1.3 U2.3", "{case}");
     }
 

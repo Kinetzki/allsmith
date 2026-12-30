@@ -36,8 +36,8 @@ Changes a schematic by `edits`, applied in order as one change or not at all.
 - `add_components` takes parts from the library, named as search_library shows them. What you leave out finds itself: \
 the next free number, value and footprint of the symbol, and a free place on a page. The reply lists the new \
 `components`, and as `left_out` unusable simulation models.
-- `duplicate` copies `items` with their connections. Named nets stay the same net, and the new `components` stand in \
-the order of the originals. `renumber` numbers components by where they stand, see `renamed`.
+- `duplicate` copies `items` with their connections. Named nets stay the same net. The new `components` are in order \
+of the old names, R2 before R10. `renumber` numbers components by where they stand, see `renamed`.
 - `connect` puts pins on a net by writing its name at each. No wires are needed, equal names are connected on all \
 pages. A pin is written as R1.2 or U1.PB0, by number or name. If several share the name, use numbers. `disconnect` \
 takes the names away, `leave_open` marks pins that stay open on purpose, `rename_net` changes a name everywhere.

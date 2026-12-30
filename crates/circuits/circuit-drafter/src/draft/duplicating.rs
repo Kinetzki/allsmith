@@ -40,8 +40,8 @@ pub(super) struct Goal {
     pub around: Option<Point>,
 }
 
-/// The new components, by those that they are copies of. They have no units yet.
-type Copies = BTreeMap<ComponentId, Component>;
+/// The new components, each with the id of its original and in the order of the originals. They have no units yet.
+type Copies = Vec<(ComponentId, Component)>;
 
 /// Pins that a net still has to be written at, because the copy of what connects the originals is missing.
 type Links = Vec<(What, NetName)>;
@@ -160,6 +160,7 @@ impl<P: Parts> Draft<'_, P> {
     fn missing_links(&mut self, page: PageId, whole: &Picked, block: &Block, copies: &Copies) -> Links {
         let own = block.field(self.copies.catalog());
         let copied = Drawn::around(&own, &own.all().collect());
+        let copy_of: BTreeMap<_, _> = copies.iter().map(|(original, copy)| (*original, copy.id)).collect();
         let Some(field) = self.field(page) else { return Links::new() };
         let pins = things(field, whole);
         let drawn = Drawn::around(field, &pins);
@@ -167,8 +168,8 @@ impl<P: Parts> Draft<'_, P> {
         let mut nets: BTreeMap<usize, BTreeMap<usize, What>> = BTreeMap::new();
         for index in pins {
             let What::Pin { component, unit, pin } = field.thing(index).what else { continue };
-            let Some(copy) = copies.get(&component) else { continue };
-            let copy = What::Pin { component: copy.id, unit, pin };
+            let Some(component) = copy_of.get(&component).copied() else { continue };
+            let copy = What::Pin { component, unit, pin };
             let place = own.of(copy.owner()).iter().find(|index| own.thing(**index).what == copy);
             if let Some((net, piece)) = drawn.net(index).zip(place.and_then(|index| copied.net(*index))) {
                 nets.entry(net).or_default().entry(piece).or_insert(copy);
@@ -194,7 +195,7 @@ impl<P: Parts> Draft<'_, P> {
     fn new_name<'p>(&self, pins: impl Iterator<Item = &'p What>, copies: &Copies) -> Option<NetName> {
         let names = pins.filter_map(|pin| {
             let What::Pin { component, unit, pin } = *pin else { return None };
-            let copy = copies.values().find(|copy| copy.id == component)?;
+            let (_, copy) = copies.iter().find(|(_, copy)| copy.id == component)?;
             let symbol = self.copies.catalog().symbol(copy.symbol).ok()?;
             let number = &unit_of(symbol, unit)?.pins.get(pin)?.number;
             Some(format!("Net-({}-Pad{number})", copy.reference))
@@ -214,6 +215,7 @@ impl<P: Parts> Draft<'_, P> {
         let moved = moved.map_err(|blocked| invalid(path, reason(blocked, |what| self.called_copy(block, what))))?;
         for component in &block.circuit.components {
             let edit = match self.editor.component(component.id) {
+                Some(_) if component.units.is_empty() => continue,
                 Some(known) => {
                     let units = known.units.iter().chain(&component.units).copied().collect();
                     CircuitEdit::SetUnits { component: component.id, units }
@@ -250,7 +252,8 @@ impl<P: Parts> Draft<'_, P> {
 
 /// The copies of what was picked on one page, just as they will stand.
 struct Block {
-    /// With nothing else on its only page.
+    /// With nothing else on its only page. It has all new components, also those with units only on other pages, so
+    /// that whichever page comes first adds them in the order of the originals.
     circuit: Circuit,
     originals: BTreeMap<Owner, Owner>,
 }
@@ -287,11 +290,9 @@ impl Block {
         for (original, copy) in copies {
             let places = circuit.component(*original).into_iter().flat_map(|component| &component.units);
             let places = places.filter(|place| place.page == from && picked.units.contains(&(*original, place.unit)));
-            let units: Vec<UnitPlace> = places.map(|place| UnitPlace { page: to, ..shift.unit(place) }).collect();
-            if !units.is_empty() {
-                originals.insert(Owner::Component(copy.id), Owner::Component(*original));
-                block.components.push(Arc::new(Component { units, ..copy.clone() }));
-            }
+            let units = places.map(|place| UnitPlace { page: to, ..shift.unit(place) }).collect();
+            originals.insert(Owner::Component(copy.id), Owner::Component(*original));
+            block.components.push(Arc::new(Component { units, ..copy.clone() }));
         }
         Self { circuit: block, originals }
     }
