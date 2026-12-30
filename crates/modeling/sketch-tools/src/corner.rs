@@ -28,7 +28,9 @@ pub fn round(draft: &mut Draft, point: EntityId, radius: f64) -> Result<(), Tool
     let sides = corner(draft, point)?;
     let away = [&sides[0].away, &sides[1].away];
     let Some((center, touching)) = rounding(away, radius) else {
-        return Err(ToolError::TooLarge { at_most: largest_fit(radius, |radius| rounding(away, radius).is_some()) });
+        return Err(ToolError::TooLarge {
+            at_most: largest_fit(0.0, radius, |radius| rounding(away, radius).is_some()),
+        });
     };
     let [first, last] = shorten(draft, &sides, touching);
     let is_ahead = cross(way(center, touching[0]), way(center, touching[1])) > 0.0;
@@ -46,7 +48,7 @@ pub fn bevel(draft: &mut Draft, point: EntityId, size: f64) -> Result<(), ToolEr
     let sides = corner(draft, point)?;
     let cuts = |size: f64| Some([cut(&sides[0].away, size)?, cut(&sides[1].away, size)?]);
     let Some(places) = cuts(size) else {
-        return Err(ToolError::TooLarge { at_most: largest_fit(size, |size| cuts(size).is_some()) });
+        return Err(ToolError::TooLarge { at_most: largest_fit(0.0, size, |size| cuts(size).is_some()) });
     };
     let ends = shorten(draft, &sides, places);
     draft.line(ends[0], ends[1]);

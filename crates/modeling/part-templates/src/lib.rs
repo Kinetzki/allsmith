@@ -1,6 +1,8 @@
-//! Parts that are made by a table instead of by hand (D149). Nothing here performs I/O.
+//! Parts that are made by a table or around a board instead of by hand (D149, D156). Nothing here performs I/O.
 
+mod case;
 mod drawing;
+mod size;
 mod standard;
 mod steps;
 
@@ -9,6 +11,10 @@ use serde_json::Value;
 use thiserror::Error;
 
 pub use allsmith_fasteners::StandardKind;
+pub use case::{
+    BoardComponent, BoardShape, Bulk, CaseChoices, CaseOpening, CaseParts, CasePlan, CaseSizes, MountingHole,
+    NeededPart, case, plan_case,
+};
 pub use standard::standard;
 
 /// A part that is not in a project yet. It consists of ordinary steps.
@@ -25,6 +31,10 @@ pub struct Template {
 pub struct TemplateError {
     pub field: &'static str,
     pub reason: String,
+}
+
+fn refused(field: &'static str, reason: impl Into<String>) -> TemplateError {
+    TemplateError { field, reason: reason.into() }
 }
 
 impl Template {

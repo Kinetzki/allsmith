@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { Command, DisplayUnits, Project } from "../../../shared/contract";
+import type { BoardId, Command, DisplayUnits, Project } from "../../../shared/contract";
 import { freeName } from "../../../shared/model/freeName";
 import { newId } from "../../../shared/model/ids";
 import { itemsOf, type ProjectItem } from "../../../shared/model/projectItems";
@@ -9,6 +9,7 @@ import { apply, useProject } from "../../../shared/state/session";
 import { openDocument, useMode, workspace } from "../../../shared/state/workspace";
 import { ErrorNote, IconButton, type MenuEntry, RenameInput, Section, useAction } from "../../../shared/ui";
 import { ProblemMark } from "../problems/ProblemMark";
+import { CaseDialog } from "./CaseDialog";
 import { ItemList } from "./ItemList";
 import { KINDS } from "./kinds";
 import { whyNoNewBoard } from "./newBoard";
@@ -20,12 +21,17 @@ import { StandardPartDialog } from "./StandardPartDialog";
 const problemMark = (item: ProjectItem, name: string) =>
   (item.type === "circuit" || item.type === "board") && <ProblemMark item={item} name={name} />;
 
+/** The board that was open last, or else any. */
+const boardAtHand = ({ boards }: Project): BoardId | undefined =>
+  (boards.find(({ id }) => id === workspace.get().latest.board?.id) ?? boards[0])?.id;
+
 /** What the project has for the open mode. */
 export function ProjectBrowser() {
   const project = useProject();
   const mode = useMode();
   const countsFailure = useCountsFailure();
   const { busy, failure, run } = useAction();
+  const [boardForCase, askForCase] = useState<BoardId>();
   if (!project) return null;
   const change = (command: Command) => void run(() => apply([command]));
 
@@ -39,9 +45,10 @@ export function ProjectBrowser() {
       if (isStillThere) openDocument({ type: mode, id });
     });
 
-  const entriesFor = ({ type, id: part }: ProjectItem): MenuEntry[] | undefined => {
+  const entriesFor = ({ type, id }: ProjectItem): MenuEntry[] | undefined => {
+    if (type === "board") return [{ type: "item", label: "Make a case…", run: () => askForCase(id) }];
     if (type !== "part") return undefined;
-    const duplicate = () => void add((id) => ({ type: "duplicate_part", part, id, name: "" }));
+    const duplicate = () => void add((copy) => ({ type: "duplicate_part", part: id, id: copy, name: "" }));
     return [{ type: "item", label: "Duplicate", disabled: busy, run: duplicate }];
   };
 
@@ -54,7 +61,17 @@ export function ProjectBrowser() {
         actions={
           create ? (
             <>
-              {mode === "part" && <StandardPart units={project.units} />}
+              {mode === "part" && (
+                <>
+                  <StandardPart units={project.units} />
+                  <IconButton
+                    icon="case"
+                    label={project.boards.length > 0 ? "Case for a board" : "Case for a board: needs a board"}
+                    disabled={project.boards.length === 0}
+                    onClick={() => askForCase(boardAtHand(project))}
+                  />
+                </>
+              )}
               <IconButton
                 icon="insert"
                 label={`New ${create.noun.toLowerCase()}`}
@@ -73,6 +90,9 @@ export function ProjectBrowser() {
       {mode === "circuit" && <PartCopies type="symbol" {...{ project, change }} />}
       {mode === "circuit" && <PartCopies type="simulation_model" {...{ project, change }} />}
       {mode === "board" && <PartCopies type="footprint" {...{ project, change }} />}
+      {boardForCase !== undefined && (
+        <CaseDialog project={project} board={boardForCase} onClose={() => askForCase(undefined)} />
+      )}
       {failure && <ErrorNote>{failure.message}</ErrorNote>}
       {countsFailure && <ErrorNote>The problems could not be counted. {countsFailure.message}</ErrorNote>}
     </nav>

@@ -31,9 +31,12 @@ export const failedPath = (failure: Failure | null): string[] => failedField(fai
 
 /** What is wrong with the field, for a place where the user sees which one it is. */
 export function fieldReason(failure: Failure): string {
-  const field = failedField(failure);
-  const start = field ? failure.message.indexOf(`${field}: `) : -1;
-  return start < 0 ? failure.message : sentence(failure.message.slice(start + field.length + 2));
+  const [field, { message }] = [failedField(failure), failure];
+  if (!field) return message;
+  const start = message.indexOf(`${field}: `);
+  if (start >= 0) return sentence(message.slice(start + field.length + 2));
+  const isSubject = message.toLowerCase().startsWith(`${field} `);
+  return isSubject ? sentence(message.slice(field.length + 1)) : message;
 }
 
 function failedField(failure: Failure | null): string {

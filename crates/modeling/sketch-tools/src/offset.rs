@@ -19,6 +19,9 @@ use crate::{
 /// What ends in a corner of a chain and what goes on from there. The ends of an open chain have only one of them.
 type Corner<'a> = [Option<&'a Curve>; 2];
 
+/// A distance and one that is just larger, compared with how exact the search for it is.
+const JUST: f64 = 1e-9;
+
 pub fn offset(draft: &mut Draft, curves: &[EntityId], by: f64, closed: bool) -> Result<(), ToolError> {
     length("distance", by.abs())?;
     let chain = chain(draft, curves)?;
@@ -32,15 +35,8 @@ pub fn offset(draft: &mut Draft, curves: &[EntityId], by: f64, closed: bool) -> 
     }
     // Closed ones run counter-clockwise.
     let to_left = if chain.is_closed { -by } else { by };
+    let Beside { chain, places, copies } = beside(chain, to_left)?;
     let corners = corners(&chain);
-    let Some(places) = places(&chain, &corners, to_left) else {
-        let fits = |size: f64| places(&chain, &corners, size.copysign(to_left)).is_some();
-        return Err(ToolError::TooLarge { at_most: largest_fit(by.abs(), fits) });
-    };
-    let copies: Vec<Curve> = copies(&chain, &places).collect();
-    if let Some(at) = around(&chain, &copies).crosses_itself() {
-        return Err(ToolError::Crosses { at });
-    }
 
     let points: Vec<EntityId> = places.iter().map(|at| draft.point(*at)).collect();
     let next = |index: usize| (index + 1) % points.len();
@@ -66,6 +62,57 @@ pub fn offset(draft: &mut Draft, curves: &[EntityId], by: f64, closed: bool) -> 
         }
     }
     Ok(())
+}
+
+/// A closed outline again at this distance, above 0 outside of it.
+pub fn outline_offset(outline: &Loop, by: f64) -> Result<Loop, ToolError> {
+    let Loop { curves } = Region::new(outline, &[]).edge;
+    if let [Curve { entity, segment }] = curves[..] {
+        let segment = Segment::circle(segment.center, larger(&segment, by)?);
+        return Ok(Loop { curves: vec![Curve { entity, segment }] });
+    }
+    Ok(Loop { curves: beside(Chain { curves, is_closed: true }, -by)?.copies })
+}
+
+/// A copy next to a chain.
+struct Beside {
+    /// What the copy has of the original.
+    chain: Chain,
+    /// Where the corners of the copy lie.
+    places: Vec<Point2>,
+    /// Each with the entity of its original.
+    copies: Vec<Curve>,
+}
+
+/// A curve can get shorter on the way there until nothing is left of it, such as a small arc in an inner corner. Then
+/// its neighbours meet (A901). The ends of an open chain have to stay.
+fn beside(mut chain: Chain, to_left: f64) -> Result<Beside, ToolError> {
+    let (mut reached, mut narrow) = (0.0, None);
+    loop {
+        if let Some(places) = whole(&chain, to_left) {
+            let copies = copies(&chain, &places).collect::<Vec<_>>();
+            return match around(&chain, &copies).crosses_itself() {
+                Some(at) => Err(ToolError::Crosses { at }),
+                None => Ok(Beside { chain, places, copies }),
+            };
+        }
+        reached = largest_fit(reached, to_left.abs(), |size| whole(&chain, size.copysign(to_left)).is_some());
+        let beyond = (reached + JUST).copysign(to_left);
+        let places = places(&chain, beyond);
+        let gone: Vec<usize> =
+            (0..chain.curves.len()).filter(|index| is_gone(&chain, &places, *index, beyond)).collect();
+        let is_end = |index: &usize| !chain.is_closed && (*index == 0 || index + 1 == chain.curves.len());
+        if let Some(first) = gone.first() {
+            narrow = Some(chain.curves[*first].segment.middle());
+        }
+        if gone.is_empty() || gone.iter().any(is_end) || gone.len() + 2 > chain.curves.len() {
+            let unmet = || places.iter().position(Option::is_none).unwrap_or_default();
+            let at = narrow.unwrap_or_else(|| chain.curves[unmet().min(chain.curves.len() - 1)].segment.start);
+            return Err(ToolError::TooNarrow { at, at_most: reached });
+        }
+        let mut index = 0..;
+        chain.curves.retain(|_| index.next().is_some_and(|index| !gone.contains(&index)));
+    }
 }
 
 /// The chosen curves in a row. An open one runs from the first chosen curve on.
@@ -95,30 +142,40 @@ fn corners(chain: &Chain) -> Vec<Corner<'_>> {
     (0..=count).map(|index| [index.checked_sub(1).map(|before| &curves[before]), curves.get(index)]).collect()
 }
 
+/// Whether the one does not simply run on into the other, also because something between them is gone.
 fn is_sharp(before: &Segment, after: &Segment) -> bool {
     let (arriving, leaving) = (arrival(before), after.direction());
-    is_corner(arriving, leaving) || dot(arriving, leaving) < 0.0
+    is_corner(arriving, leaving) || dot(arriving, leaving) < 0.0 || distance(before.end, after.start) > SAME_POINT
 }
 
-/// Where the corners of the copy lie. Nothing, if a curve would vanish.
-fn places(chain: &Chain, corners: &[Corner], to_left: f64) -> Option<Vec<Point2>> {
+/// Where the corners of the copy lie, as long as nothing of the chain is gone.
+fn whole(chain: &Chain, to_left: f64) -> Option<Vec<Point2>> {
+    let places = places(chain, to_left);
+    let is_left = |index| !is_gone(chain, &places, index, to_left);
+    (0..chain.curves.len()).all(is_left).then(|| places.iter().copied().collect())?
+}
+
+/// Where the corners of the copy lie. Nothing where two curves do not meet any longer.
+fn places(chain: &Chain, to_left: f64) -> Vec<Option<Point2>> {
     let place = |corner: &Corner| match corner {
         [Some(before), Some(after)] if is_sharp(&before.segment, &after.segment) => {
             let tracks = [before, after].map(|curve| Track::beside(&curve.segment, to_left));
-            let [Some(before), Some(track)] = tracks else { return None };
-            let away = |place: &Point2| distance(after.segment.start, *place);
-            before.meet(&track).into_iter().min_by(|a, b| away(a).total_cmp(&away(b)))
+            let [Some(track), Some(other)] = tracks else { return None };
+            let away = |place: &Point2| distance(before.segment.end, *place) + distance(after.segment.start, *place);
+            track.meet(&other).into_iter().min_by(|a, b| away(a).total_cmp(&away(b)))
         }
         [_, Some(after)] => Some(moved(after.segment.start, left_of(after.segment.direction()), to_left)),
         [before, None] => before.map(|before| moved(before.segment.end, left_of(arrival(&before.segment)), to_left)),
     };
-    let places: Vec<Point2> = corners.iter().map(place).collect::<Option<_>>()?;
-    let runs_on = |(index, curve): (usize, &Curve)| {
-        let ends = [places[index], places[(index + 1) % places.len()]];
-        let [from, to] = ends.map(|place| position(&curve.segment, place));
-        from + SAME_POINT < to && Track::beside(&curve.segment, to_left).is_some()
-    };
-    chain.curves.iter().enumerate().all(runs_on).then_some(places)
+    corners(chain).iter().map(place).collect()
+}
+
+/// Whether nothing is left of a curve between its corners.
+fn is_gone(chain: &Chain, places: &[Option<Point2>], index: usize, to_left: f64) -> bool {
+    let segment = &chain.curves[index].segment;
+    let along = |place: Option<Point2>| Some(position(segment, place?));
+    let ends = [along(places[index]), along(places[(index + 1) % places.len()])];
+    Track::beside(segment, to_left).is_none() || matches!(ends, [Some(from), Some(to)] if from + SAME_POINT >= to)
 }
 
 /// The curves of the copy, each with the entity of its original.
@@ -182,12 +239,14 @@ fn end_in(draft: &Draft, corner: &Corner) -> Option<(EntityId, EntityId)> {
     Some((curve, draft.ends(curve).into_iter().flatten().find(is_here)?))
 }
 
+fn larger(circle: &Segment, by: f64) -> Result<f64, ToolError> {
+    let radius = circle.radius + by;
+    if radius < SAME_POINT { Err(ToolError::TooLarge { at_most: circle.radius - SAME_POINT }) } else { Ok(radius) }
+}
+
 /// A circle has no corner, so the guide stands to the right of its centre.
 fn circle(draft: &mut Draft, original: EntityId, segment: &Segment, by: f64) -> Result<(), ToolError> {
-    let radius = segment.radius + by;
-    if radius < SAME_POINT {
-        return Err(ToolError::TooLarge { at_most: segment.radius - SAME_POINT });
-    }
+    let radius = larger(segment, by)?;
     let Some(entity) = draft.entity(original).cloned() else { return Err(ToolError::NotOneChain) };
     let SketchGeometry::Circle { center, .. } = entity.geometry else { return Err(ToolError::NotOneChain) };
     let copy = draft.add(SketchGeometry::Circle { center, radius });

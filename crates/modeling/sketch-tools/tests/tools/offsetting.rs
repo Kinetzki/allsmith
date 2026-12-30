@@ -1,7 +1,8 @@
 use std::f64::consts::PI;
 
 use allsmith_doc_model::{ConstraintRule, EntityId, Point2};
-use allsmith_sketch_tools::{SketchPlace, SketchTool, ToolError};
+use allsmith_sketch_outline::{Loop, Region, outline as outline_of};
+use allsmith_sketch_tools::{SketchPlace, SketchTool, ToolError, outline_offset};
 
 use crate::common::*;
 
@@ -186,11 +187,113 @@ fn t_sktool_04_too_far_is_refused_with_the_largest_that_fits() {
     let circle = drawing.circle([90.0, 0.0], 10.0);
     for (curves, distance) in [(&lines[..], -10.0), (&lines[..], -500.0), (&[circle][..], -10.0)] {
         match drawing.refuses(offset(curves, distance)) {
-            ToolError::TooLarge { at_most } => assert!((at_most - 10.0).abs() < 1e-3, "{at_most}"),
+            ToolError::TooLarge { at_most } if curves == [circle] => near_by(at_most, 10.0),
+            // In the middle of a short side.
+            ToolError::TooNarrow { at: [x, y], at_most } if [0.0, 40.0].contains(&x) && y == 10.0 => {
+                near_by(at_most, 10.0);
+            }
             other => panic!("{other:?}"),
         }
     }
     drawing.with(offset(&lines, -9.9));
+}
+
+#[track_caller]
+fn near_by(at_most: f64, expected: f64) {
+    assert!((at_most - expected).abs() < 1e-3, "{at_most} instead of {expected}");
+}
+
+/// An L whose inner corner is rounded by 1 mm and one of whose outer corners is cut off by 2 mm.
+fn l_with_a_small_arc() -> (Drawing, Vec<EntityId>) {
+    let mut drawing = Drawing::new();
+    let places = [[0.0, 0.0], [38.0, 0.0], [40.0, 2.0], [40.0, 10.0], [11.0, 10.0]];
+    let (mut curves, points) = drawing.lines(&places);
+    let (more, others) = drawing.lines(&[[10.0, 11.0], [10.0, 30.0], [0.0, 30.0]]);
+    let center = drawing.point([11.0, 11.0]);
+    curves.push(drawing.arc(center, others[0], points[4]));
+    curves.extend(more);
+    curves.push(drawing.line(others[2], points[0]));
+    drawing.pin();
+    (drawing, curves)
+}
+
+#[test]
+fn t_sktool_04_what_gets_shorter_until_nothing_is_left_of_it_goes() {
+    let (drawing, curves) = l_with_a_small_arc();
+    let copy_at = |distance: f64| {
+        let drawn = drawing.with(offset(&curves, distance)).sketch;
+        let copy = new_curves(&drawing.0, &drawn);
+        let larger = resized(&drawn, &[(size(&drawing.0, &drawn, distance.abs()), distance.abs() * 1.2)]);
+        (copy.len(), area_of(&drawn, &copy), area_of(&larger, &copy))
+    };
+    // Like that of an L with sharp corners, without what is missing at the corner that is cut off: a triangle whose
+    // height becomes smaller by 0.414 mm for each millimetre outwards.
+    let sharp = |by: f64| 600.0 + 140.0 * by + 4.0 * by * by;
+    let cut_off = |by: f64| (2f64.sqrt() + by * (2f64.sqrt() - 1.0)).powi(2);
+    let rounded = |by: f64| (1.0 - by).powi(2) * (1.0 - PI / 4.0);
+    let expected = |by: f64| sharp(by) - cut_off(by) + if by < 1.0 { rounded(by) } else { 0.0 };
+    for (by, count) in [(0.5, 8), (3.0, 7), (-1.5, 8)] {
+        let (curves, area, larger) = copy_at(by);
+        assert_eq!(curves, count, "curves at {by}");
+        near(area, expected(by), "area");
+        near(larger, expected(by * 1.2), "area with another distance");
+    }
+    // The corner that is cut off becomes sharp 3.41 mm further in.
+    let (curves, area, larger) = copy_at(-3.5);
+    assert_eq!(curves, 7);
+    near(area, sharp(-3.5) + rounded(-3.5), "area");
+    near(larger, sharp(-4.2) + rounded(-4.2), "area with another distance");
+}
+
+#[test]
+fn t_sktool_04_a_wall_along_an_open_chain_loses_its_small_arc_too() {
+    let mut drawing = Drawing::new();
+    let (before, points) = drawing.lines(&[[0.0, 20.0], [0.0, 1.0]]);
+    let (after, others) = drawing.lines(&[[1.0, 0.0], [30.0, 0.0]]);
+    let center = drawing.point([1.0, 1.0]);
+    let curves = [before[0], drawing.arc(center, points[1], others[0]), after[0]];
+    drawing.pin();
+    let corner = 1.0 - PI / 4.0;
+    let inside = drawing.with(wall(&curves, 2.0)).sketch;
+    near(area(&inside), 20.0 * 30.0 - corner - 18.0 * 28.0, "area of the wall");
+    // Its last line would be gone.
+    let refused = drawing.refuses(wall(&curves, 20.5));
+    assert!(matches!(refused, ToolError::TooNarrow { at_most, .. } if (19.9..20.1).contains(&at_most)), "{refused:?}");
+}
+
+#[test]
+fn t_sktool_04_a_notch_that_would_close_is_refused_with_its_place() {
+    let mut drawing = Drawing::new();
+    let notch = [[0.0, 0.0], [40.0, 0.0], [40.0, 20.0], [22.0, 20.0], [22.0, 15.0], [18.0, 15.0], [18.0, 20.0]];
+    let (lines, _) = drawing.outline(&[&notch[..], &[[0.0, 20.0]]].concat());
+    drawing.with(offset(&lines, 1.9));
+    for by in [2.0, 3.0] {
+        match drawing.refuses(offset(&lines, by)) {
+            ToolError::TooNarrow { at, at_most } => {
+                near(gap(at, [20.0, 15.0]), 0.0, "place");
+                near_by(at_most, 2.0);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_bare_outline_is_offset_like_a_drawn_one() {
+    let bare = |drawing: &Drawing| -> Loop { outline_of(&drawing.0).unwrap().edge };
+    let area = |outline: &Loop| Region::new(outline, &[]).area();
+    let (drawing, curves) = l_with_a_small_arc();
+    for by in [0.5, 3.0, -1.5, -3.5] {
+        let copy = outline_offset(&bare(&drawing), by).unwrap();
+        let drawn = drawing.with(offset(&curves, by)).sketch;
+        near(area(&copy), area_of(&drawn, &new_curves(&drawing.0, &drawn)), "area");
+    }
+    assert!(matches!(outline_offset(&bare(&drawing), -6.0), Err(ToolError::TooNarrow { .. })));
+    let mut circle = Drawing::new();
+    circle.circle([3.0, 4.0], 10.0);
+    near(area(&outline_offset(&bare(&circle), 2.0).unwrap()), 144.0 * PI, "area of a circle");
+    near(area(&outline_offset(&bare(&circle), -2.0).unwrap()), 64.0 * PI, "area of a circle");
+    assert!(matches!(outline_offset(&bare(&circle), -10.0), Err(ToolError::TooLarge { .. })));
 }
 
 #[test]

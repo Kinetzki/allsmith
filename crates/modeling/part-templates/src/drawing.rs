@@ -1,4 +1,6 @@
-//! Outlines around the origin that hold their sizes by rules.
+//! Outlines that hold their sizes by rules.
+
+mod on_board;
 
 use allsmith_doc_model::{
     ConstraintId, ConstraintRule, EntityId, PlaneRef, Point2, Sketch, SketchConstraint, SketchEntity, SketchGeometry,
@@ -6,15 +8,19 @@ use allsmith_doc_model::{
 use allsmith_fasteners::{ButtonHead, SocketHead};
 use allsmith_sketch_tools::{SketchPlace, SketchTool, ToolError, draw};
 
+use crate::size::Size;
+
 pub struct Drawing {
     pub sketch: Sketch,
+    /// What the height of its plane follows.
+    pub height: Option<String>,
     origin: EntityId,
 }
 
 impl Drawing {
     fn on(plane: PlaneRef) -> Self {
-        let mut drawing =
-            Self { sketch: Sketch { plane, entities: vec![], constraints: vec![] }, origin: EntityId::new() };
+        let sketch = Sketch { plane, entities: vec![], constraints: vec![] };
+        let mut drawing = Self { sketch, height: None, origin: EntityId::new() };
         drawing.origin = drawing.point([0.0; 2]);
         drawing.rule(ConstraintRule::Fixed { point: drawing.origin, at: [0.0; 2] });
         drawing
@@ -26,8 +32,7 @@ impl Drawing {
     }
 
     pub fn circle(mut self, diameter: f64) -> Self {
-        let curve = self.add(SketchGeometry::Circle { center: self.origin, radius: diameter / 2.0 });
-        self.rule(ConstraintRule::Diameter { curve, value: diameter });
+        self.round(self.origin, diameter);
         self
     }
 
@@ -95,7 +100,24 @@ impl Drawing {
         self.add(SketchGeometry::Line { start, end })
     }
 
+    fn round(&mut self, center: EntityId, diameter: f64) -> EntityId {
+        let curve = self.add(SketchGeometry::Circle { center, radius: diameter / 2.0 });
+        self.rule(ConstraintRule::Diameter { curve, value: diameter });
+        curve
+    }
+
+    /// Lets something only help to place other things.
+    fn set_construction(&mut self, id: EntityId) {
+        self.sketch.entities.iter_mut().filter(|entity| entity.id == id).for_each(|entity| entity.construction = true);
+    }
+
     fn rule(&mut self, rule: ConstraintRule) {
-        self.sketch.constraints.push(SketchConstraint { id: ConstraintId::new(), rule, formula: None });
+        self.measure(rule, &Size::from(0.0));
+    }
+
+    /// A rule whose number follows what the size follows.
+    fn measure(&mut self, rule: ConstraintRule, size: &Size) {
+        let formula = size.formula.clone();
+        self.sketch.constraints.push(SketchConstraint { id: ConstraintId::new(), rule, formula });
     }
 }

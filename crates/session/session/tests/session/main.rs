@@ -8,6 +8,7 @@ mod board_joints;
 mod board_tools;
 mod boards_in_assemblies;
 mod boards_in_space;
+mod cases;
 mod changes;
 mod common;
 mod drawing_tools;

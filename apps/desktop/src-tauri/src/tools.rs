@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use allsmith_doc_model::{AssemblyId, BoardId, FeatureId, InstanceId, PartId, ShapeRef, SketchEdit};
 use allsmith_session::{
-    Actor, BoardTool, BoardToolRequest, BoardWork, ExchangeRequest, Exchanged, MadePart, RepeatRequest, Repeated,
-    Repetition, SessionError, SketchPreview, SketchTool, SketchToolRequest, Sketched, StandardKind,
-    StandardPartRequest, TakeEdgesRequest, TakenEdges,
+    Actor, BoardTool, BoardToolRequest, BoardWork, CaseChoices, CaseRequest, ExchangeRequest, Exchanged, MadeCase,
+    MadePart, RepeatRequest, Repeated, Repetition, SessionError, SketchPreview, SketchTool, SketchToolRequest,
+    Sketched, StandardKind, StandardPartRequest, TakeEdgesRequest, TakenEdges,
 };
 use tauri::State;
 
@@ -86,6 +86,18 @@ pub async fn tool_add_standard_part(
     let session = desktop.projects.session()?;
     let request = StandardPartRequest { actor: Actor::User, base_revision: None, kind, size, length };
     background::run(move || session.add_standard_part(request)).await
+}
+
+/// Makes two parts around a board, and an assembly in which all three stand together.
+#[tauri::command]
+pub async fn tool_make_case(
+    desktop: State<'_, Arc<Desktop>>,
+    board: BoardId,
+    choices: CaseChoices,
+) -> Result<MadeCase, SessionError> {
+    let session = desktop.projects.session()?;
+    let request = CaseRequest { actor: Actor::User, base_revision: None, board, choices };
+    background::run(move || session.make_case(request)).await
 }
 
 /// What the tool would do. Changes nothing.

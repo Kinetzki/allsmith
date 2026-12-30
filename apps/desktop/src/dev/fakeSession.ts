@@ -7,6 +7,7 @@ import type {
   BoardId,
   BoardTool,
   BoardWork,
+  CaseChoices,
   ChangedItem,
   ChangeOutcome,
   CheckedItem,
@@ -19,6 +20,7 @@ import type {
   HistoryStep,
   InstanceId,
   LeftOutEdge,
+  MadeCase,
   MadePart,
   Motion,
   Part,
@@ -47,6 +49,7 @@ import { countsInWords } from "../shared/units/count";
 import { suggestPlaces } from "./arranging";
 import { obstaclesIn } from "./assemblyBodies";
 import { BOARD_TOOL_LABELS, workedOut } from "./boardTools";
+import { caseAround } from "./cases";
 import { applyCommand } from "./commands";
 import { draft } from "./drafting";
 import { brokenJointsIn, exchange, repeat } from "./instances";
@@ -203,6 +206,17 @@ export class FakeSession {
       return [{ type: "part", id: wanted.id }];
     });
     return { outcome, part: wanted.id, is_new: true };
+  }
+
+  /** The same for a case around a board. */
+  makeCase(actor: Actor, board: BoardId, choices: CaseChoices): MadeCase {
+    const { box, lid, assembly, plan } = caseAround(this.project, find(this.project.boards, board), choices);
+    const outcome = this.changeWith(actor, "Add case", (project) => {
+      project.parts.push(box, lid);
+      project.assemblies.push(assembly);
+      return [{ type: "part", id: box.id }, { type: "part", id: lid.id }, { type: "assembly", id: assembly.id }];
+    });
+    return { outcome, case: box.id, lid: lid.id, assembly: assembly.id, plan };
   }
 
   private unchanged(): ChangeOutcome {

@@ -2,6 +2,7 @@
 
 use allsmith_board_solid::{BoardSolid, Body, ComponentSolid, HeightOrigin, Reason, StandIn};
 use allsmith_doc_model::{AssemblyId, Color, InstanceId, Transform};
+use allsmith_electronics_state::PlacedFootprint;
 use allsmith_kernel_proto::PlacedState;
 use glam::{DQuat, DVec3};
 
@@ -92,7 +93,7 @@ impl AssemblyBodies {
                     self.boxes.push(boxed());
                 }
             }
-            let name = format!("{own_name}/{}", label(component));
+            let name = format!("{own_name}/{}", label(component.placed()));
             for Body { solid, transform } in component.bodies() {
                 let transform = within(&placed.transform, transform);
                 let placed = PlacedState { name: name.clone(), state: solid.state, transform };
@@ -135,8 +136,7 @@ fn name_of(component: &ComponentSolid) -> ComponentName {
 }
 
 /// What people call it. Not everything that lies on a board has a reference.
-fn label(component: &ComponentSolid) -> &str {
-    let placed = component.placed();
+pub(crate) fn label(placed: &PlacedFootprint) -> &str {
     if placed.reference.is_empty() { &placed.footprint.name } else { &placed.reference }
 }
 

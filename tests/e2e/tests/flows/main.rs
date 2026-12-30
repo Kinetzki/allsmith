@@ -2,6 +2,7 @@
 
 mod agents;
 mod boards_in_a_case;
+mod cases;
 mod electronics;
 mod kicad_simulations;
 mod named_numbers;

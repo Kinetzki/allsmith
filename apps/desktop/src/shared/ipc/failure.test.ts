@@ -19,6 +19,14 @@ describe("failures", () => {
     expect(failedPath(failure)).toEqual(["edits", "0", "to"]);
   });
 
+  it.each([
+    ["wall has to be from 1 to 50 mm", "wall", "Has to be from 1 to 50 mm."],
+    ["screws cannot be used. The board has no holes for them.", "screws", "Cannot be used. The board has no holes for them."],
+    ["walls are too thin", "wall", "Walls are too thin."],
+  ])("leaves the field out of %j too, where the sentence begins with it", (message, field, reason) =>
+    expect(fieldReason(refused(message, field))).toBe(reason),
+  );
+
   it("keeps the whole message when no field is named", () => {
     expect(fieldReason(refused("the worker stopped: no memory"))).toBe("The worker stopped: no memory.");
     expect(failedPath(refused("the worker stopped"))).toEqual([]);

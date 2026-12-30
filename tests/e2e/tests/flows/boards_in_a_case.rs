@@ -50,7 +50,7 @@ const KICADS: [&str; 12] = [
 ];
 
 /// Gives the components these shapes in turn.
-fn with_shapes(sample: &mut Sample, files: &[String]) {
+pub fn with_shapes(sample: &mut Sample, files: &[String]) {
     let chip = Footprint::clone(sample.footprint("R_0603"));
     let footprint = |file: &String| {
         let (models, name) = (vec![ComponentModel::new(file)], Path::new(file).file_stem().unwrap().to_str().unwrap());
@@ -63,13 +63,13 @@ fn with_shapes(sample: &mut Sample, files: &[String]) {
     sample.footprints.extend(footprints);
 }
 
-struct ShapeFiles {
-    folder: tempfile::TempDir,
-    names: Vec<String>,
+pub struct ShapeFiles {
+    pub folder: tempfile::TempDir,
+    pub names: Vec<String>,
 }
 
 /// As the real kernel writes them.
-fn shape_files(parts: impl IntoIterator<Item = (String, BoxPart)>) -> ShapeFiles {
+pub fn shape_files(parts: impl IntoIterator<Item = (String, BoxPart)>) -> ShapeFiles {
     let [workshop, folder] = [(); 2].map(|()| tempfile::tempdir().unwrap());
     let session = open(workshop.path(), HostMode::App);
     let names = parts.into_iter().map(|(name, part)| {

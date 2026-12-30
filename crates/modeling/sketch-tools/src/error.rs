@@ -10,6 +10,8 @@ pub enum ToolError {
     /// `at_most` is 0 when not even the smallest one fits.
     #[error("{}", too_large(*at_most))]
     TooLarge { at_most: f64 },
+    #[error("it is too narrow at ({:.3}, {:.3}); {}", at[0], at[1], too_large(*at_most))]
+    TooNarrow { at: Point2, at_most: f64 },
     #[error("only a line, an arc or a circle can be trimmed")]
     NothingToTrim,
     #[error("a curve that follows an edge of the body cannot be changed; let go of the edge first")]

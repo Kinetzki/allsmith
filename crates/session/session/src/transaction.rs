@@ -11,14 +11,15 @@ use allsmith_circuit_drafter::CircuitStep;
 use allsmith_doc_model::{
     AssemblyId, BoardId, CircuitId, Command, ComponentId, FeatureId, InstanceId, PartId, ShapeRef,
 };
-use allsmith_part_templates::StandardKind;
+use allsmith_part_templates::{CaseChoices, StandardKind};
 use allsmith_sketch_tools::SketchTool;
 
 use crate::{
-    Actor, Arranged, BoardWork, ChangeOutcome, ErrorCode, Exchanged, MadePart, Repeated, Repetition, Session,
+    Actor, Arranged, BoardWork, ChangeOutcome, ErrorCode, Exchanged, MadeCase, MadePart, Repeated, Repetition, Session,
     SessionError, Sketched, Snapshot, TakenEdges,
     arranging::{Suggested, suggested},
     board_tools,
+    cases::{NewCase, new_case},
     drafting::{Drafted, drafted},
     instances::{Exchange, Repeat, exchange, repeat},
     live_kernel::LiveKernel,
@@ -152,6 +153,14 @@ impl<'a> Transaction<'a> {
         let outcome = self.apply(vec![command])?;
         let Sketched { outcome, made, .. } = sketched(outcome, &before, find(self.model(), part, sketch)?);
         Ok(TakenEdges { outcome, made, left_out })
+    }
+
+    /// Like `Session::make_case`, as part of this transaction.
+    pub fn make_case(&mut self, board: BoardId, choices: &CaseChoices) -> Result<MadeCase, SessionError> {
+        self.check_may_go_on()?;
+        let shape = self.view().shape_for_case(board)?;
+        let NewCase { commands, case, lid, assembly, plan } = new_case(&self.model().project, board, &shape, choices)?;
+        Ok(MadeCase { outcome: self.apply(commands)?, case, lid, assembly, plan })
     }
 
     /// Like `Session::exchange_part`, as part of this transaction.

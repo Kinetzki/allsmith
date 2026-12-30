@@ -1,4 +1,12 @@
-import { type HoleDepth, type HoleStyle, type HoleTop, type ScrewFit, type ScrewHole, screws } from "../contract";
+import {
+  type HoleDepth,
+  type HoleStyle,
+  type HoleTop,
+  type NeededPart,
+  type ScrewFit,
+  type ScrewHole,
+  screws,
+} from "../contract";
 
 /** What says of a hole for which screw it is. */
 export interface HoleNumbers {
@@ -51,3 +59,9 @@ export const recognized = (numbers: HoleNumbers): ScrewHole | undefined =>
 /** The same for a hole that is known to be for this screw, however deep it is. */
 export const stillFor = (size: string, fit: ScrewFit, numbers: HoleNumbers): ScrewHole | undefined =>
   holes.find((hole) => hole.size === size && hole.fit === fit && isLike(hole, numbers));
+
+/** As it is called in a project, such as "Cap screw M3 × 10 (ISO 4762)". */
+export function standardPartName({ kind, size, length }: Omit<NeededPart, "count">): string {
+  const { title = kind, norm = null } = screws.parts.find((part) => part.kind === kind) ?? {};
+  return `${title} ${size}${length === null ? "" : ` × ${length}`}${norm === null ? "" : ` (${norm})`}`;
+}

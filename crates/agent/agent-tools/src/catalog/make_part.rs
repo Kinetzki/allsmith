@@ -1,7 +1,7 @@
 //! Whole parts at once.
 
-use allsmith_doc_model::{Command, PartId};
-use allsmith_session::{MadePart, StandardKind};
+use allsmith_doc_model::{BoardId, Command, PartId};
+use allsmith_session::{CaseChoices, MadeCase, MadePart, StandardKind};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -20,10 +20,16 @@ of their own, so read it with get_model first. Assemblies and drawings keep show
 `Cap screw M3 × 10 (ISO 4762)`. If the project has the same one already, you get that one, with `is_new` false. Its axis \
 is z, and its origin lies where it touches what it is put on: a shank goes down from there, a head stands above it. The \
 top of a countersunk screw or an insert is level with the origin. Threads are smooth.
+- case: around a board, as `part` and `lid`, with an `assembly` in which both stand with the board. They consist of \
+ordinary features and follow named numbers such as `case_wall`, which edit_numbers changes later. Screws go through the \
+holes of the board into inserts, and plugs and switches at its edge get openings. Leave out of `choices` whatever you \
+have no wish for: `plan` in the reply tells what suits the board, which `parts` it takes, and in `not_done` what you \
+have to look at. The case does not follow later changes of the board.
 
 Examples:
 make_part {base_revision, what: {type: \"copy\", part: \"<uuid>\"}}
-make_part {base_revision, what: {type: \"standard\", kind: \"cap_screw\", size: \"M3\", length: 10}}";
+make_part {base_revision, what: {type: \"standard\", kind: \"cap_screw\", size: \"M3\", length: 10}}
+make_part {base_revision, what: {type: \"case\", board: \"<uuid>\", choices: {wall: 2.5, screws: false}}}";
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -49,6 +55,11 @@ enum Wanted {
         /// Of a screw below its head, of a countersunk one as a whole, or of a standoff. In mm.
         length: Option<f64>,
     },
+    Case {
+        board: BoardId,
+        #[serde(default)]
+        choices: CaseChoices,
+    },
 }
 
 pub fn tools() -> Vec<Tool> {
@@ -57,6 +68,7 @@ pub fn tools() -> Vec<Tool> {
 
 fn make_part(workspace: &mut dyn Workspace, arguments: MakePart) -> Outcome {
     let MakePart { base_revision, what } = arguments;
+    let mut more = Vec::new();
     let (outcome, id, is_new) = match what {
         Wanted::Copy { part, name } => {
             let id = PartId::new();
@@ -66,9 +78,14 @@ fn make_part(workspace: &mut dyn Workspace, arguments: MakePart) -> Outcome {
             let MadePart { outcome, part, is_new } = workspace.add_standard_part(base_revision, kind, &size, length)?;
             (outcome, part, is_new)
         }
+        Wanted::Case { board, choices } => {
+            let MadeCase { outcome, case, lid, assembly, plan } = workspace.make_case(base_revision, board, choices)?;
+            more = vec![("lid", json!(lid)), ("assembly", json!(assembly)), ("plan", json!(plan))];
+            (outcome, case, true)
+        }
     };
     let snapshot = workspace.view().snapshot();
     let name = snapshot.project.part(id).map(|part| &part.name);
-    let more = vec![("part", json!(id)), ("name", json!(name)), ("is_new", json!(is_new))];
-    changes::describe(&snapshot, &outcome, more)
+    let made = [("part", json!(id)), ("name", json!(name)), ("is_new", json!(is_new))];
+    changes::describe(&snapshot, &outcome, made.into_iter().chain(more).collect())
 }

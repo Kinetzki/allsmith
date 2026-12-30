@@ -3,6 +3,7 @@ import type {
   Axis,
   BoardId,
   BoardTool,
+  CaseChoices,
   ChangedItem,
   ChangeOutcome,
   CheckedItem,
@@ -279,6 +280,9 @@ export const repeatInstance = (assembly: AssemblyId, repetition: Repetition) =>
 /** Adds a screw or what belongs to one, or finds the same one in the project. */
 export const addStandardPart = (kind: StandardKind, size: string, length: number | null) =>
   userChange(() => inTurn(() => backend.tools.addStandardPart(kind, size, length)));
+/** Adds a case around a board, its lid, and an assembly with all three. */
+export const makeCase = (board: BoardId, choices: CaseChoices) =>
+  userChange(() => inTurn(() => backend.tools.makeCase(board, choices)));
 /** Without `pins` their names have to say which of them belong together. */
 export const giveSimulationModel = (
   circuit: CircuitId,

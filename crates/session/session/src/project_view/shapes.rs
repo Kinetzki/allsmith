@@ -6,6 +6,7 @@ use allsmith_board_solid::BoardSolid;
 use allsmith_doc_model::{AssemblyId, BoardId, Command, InstanceId, Member, PartId, Transform, apply};
 use allsmith_kernel_proto::Topology;
 use allsmith_mesh_data::SceneBody;
+use allsmith_part_templates::{BoardShape, CaseChoices, CasePlan, plan_case};
 use allsmith_rebuilder::{BuiltPart, Edit, ShownBody, solve_sketch};
 
 use super::{ProjectView, scene};
@@ -43,25 +44,46 @@ impl ProjectView<'_> {
 
     /// A board by itself, after waiting for its copper areas and 3D shapes, but for 45 seconds at most (A528).
     pub fn loaded_board_scene(&self, board: BoardId) -> Result<Vec<SceneBody>, SessionError> {
-        let solid = || {
-            let refused = |reason| SessionError::new(ErrorCode::InvalidArgs, reason);
-            self.board_in_space(board)?.map_err(refused)
-        };
-        // Whether it has a body at all. The question also has its 3D shapes loaded, so there is something to wait for.
-        solid()?;
+        // Its 3D shapes are loaded while the copper areas are waited for.
+        self.body_of_board(board)?;
         let until = self.deadline();
         self.settle_while(board, &|| Instant::now() < until)?;
-        let is_waiting = || solid().is_ok_and(|solid| is_loading(&solid));
-        self.after_shapes(until, &is_waiting, || {
-            let solid = solid()?;
-            Ok(self.bodies_on_board(self.model(), None, &solid, &Transform::IDENTITY))
+        self.with_loaded_board(board, until, |solid| {
+            Ok(self.bodies_on_board(self.model(), None, solid, &Transform::IDENTITY))
         })
+    }
+
+    /// What a case around the board will be like. Waits for its 3D shapes, but for 45 seconds at most.
+    pub fn plan_case(&self, board: BoardId, choices: &CaseChoices) -> Result<CasePlan, SessionError> {
+        Ok(plan_case(&self.shape_for_case(board)?, choices)?)
+    }
+
+    /// Waits like `plan_case`.
+    pub(crate) fn shape_for_case(&self, board: BoardId) -> Result<BoardShape, SessionError> {
+        self.with_loaded_board(board, self.deadline(), |solid| self.model().shape_for_case(solid))
+    }
+
+    /// Answers as soon as the 3D shapes on the board are there, but no later than then.
+    fn with_loaded_board<R>(
+        &self,
+        board: BoardId,
+        until: Instant,
+        answer: impl FnOnce(&BoardSolid) -> Result<R, SessionError>,
+    ) -> Result<R, SessionError> {
+        self.body_of_board(board)?;
+        let is_waiting = || self.body_of_board(board).is_ok_and(|solid| is_loading(&solid));
+        self.after_shapes(until, &is_waiting, || answer(&*self.body_of_board(board)?))
     }
 
     /// The components of a board by itself that a simple body stands in for.
     pub fn boxes_on_board(&self, board: BoardId) -> Result<Vec<BoxedComponent>, SessionError> {
         let solid = self.board_in_space(board)?;
         Ok(solid.map_or_else(|_| Vec::new(), |solid| boxes_on(&solid, None).collect()))
+    }
+
+    /// Like `board_in_space`, for whoever cannot go on without it.
+    fn body_of_board(&self, board: BoardId) -> Result<Arc<BoardSolid>, SessionError> {
+        self.board_in_space(board)?.map_err(|reason| SessionError::new(ErrorCode::InvalidArgs, reason))
     }
 
     /// From now on the 3D shapes of this board are loaded.

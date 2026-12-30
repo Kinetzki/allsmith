@@ -7,10 +7,10 @@ use allsmith_doc_model::{
 };
 use allsmith_electronics_state::BoardState;
 use allsmith_session::{
-    Actor, ArrangeRequest, Arranged, BoardTool, BoardToolRequest, BoardWork, ChangeOutcome, ChangeRequest, CircuitStep,
-    DraftRequest, ExchangeRequest, Exchanged, MadePart, ProjectView, RepeatRequest, Repeated, Repetition, Session,
-    SessionError, SketchTool, SketchToolRequest, Sketched, StandardKind, StandardPartRequest, TakeEdgesRequest,
-    TakenEdges, Transaction,
+    Actor, ArrangeRequest, Arranged, BoardTool, BoardToolRequest, BoardWork, CaseChoices, CaseRequest, ChangeOutcome,
+    ChangeRequest, CircuitStep, DraftRequest, ExchangeRequest, Exchanged, MadeCase, MadePart, ProjectView,
+    RepeatRequest, Repeated, Repetition, Session, SessionError, SketchTool, SketchToolRequest, Sketched, StandardKind,
+    StandardPartRequest, TakeEdgesRequest, TakenEdges, Transaction,
 };
 
 pub trait Workspace {
@@ -71,6 +71,8 @@ pub trait Workspace {
         size: &str,
         length: Option<f64>,
     ) -> Result<MadePart, SessionError>;
+    fn make_case(&mut self, base_revision: u64, board: BoardId, choices: CaseChoices)
+    -> Result<MadeCase, SessionError>;
     fn apply(&mut self, base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError>;
 }
 
@@ -180,6 +182,15 @@ impl Workspace for Live<'_> {
         self.0.add_standard_part(StandardPartRequest { actor: Actor::Agent, base_revision, kind, size, length })
     }
 
+    fn make_case(
+        &mut self,
+        base_revision: u64,
+        board: BoardId,
+        choices: CaseChoices,
+    ) -> Result<MadeCase, SessionError> {
+        self.0.make_case(CaseRequest { actor: Actor::Agent, base_revision: Some(base_revision), board, choices })
+    }
+
     fn apply(&mut self, base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {
         self.0.apply(ChangeRequest { actor: Actor::Agent, base_revision: Some(base_revision), commands, label: None })
     }
@@ -266,6 +277,15 @@ impl Workspace for Transaction<'_> {
         length: Option<f64>,
     ) -> Result<MadePart, SessionError> {
         Transaction::add_standard_part(self, kind, size, length)
+    }
+
+    fn make_case(
+        &mut self,
+        _base_revision: u64,
+        board: BoardId,
+        choices: CaseChoices,
+    ) -> Result<MadeCase, SessionError> {
+        Transaction::make_case(self, board, &choices)
     }
 
     fn apply(&mut self, _base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {

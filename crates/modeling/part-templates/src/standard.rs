@@ -5,6 +5,7 @@ use allsmith_sketch_tools::ToolError;
 use crate::{
     Template, TemplateError,
     drawing::Drawing,
+    refused,
     steps::{CUT, JOIN, NEW, Steps},
 };
 
@@ -114,8 +115,4 @@ fn steps(kind: StandardKind, size: &ScrewSize, length: f64) -> Result<Option<Ste
         }
     }
     Ok(Some(steps))
-}
-
-fn refused(field: &'static str, reason: String) -> TemplateError {
-    TemplateError { field, reason }
 }

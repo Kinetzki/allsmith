@@ -26,7 +26,7 @@ const FRAGMENTS: [(&str, &str, &str); 8] = [
 ];
 
 /// What the examples leave open, and the name from `scene` that takes its place.
-const PLACEHOLDERS: [(&str, &str); 28] = [
+const PLACEHOLDERS: [(&str, &str); 30] = [
     ("base_revision: 12", "base_revision"),
     ("[\"U1\", \"C1\", \"C2\"]", "[\"R1\", \"R2\"]"),
     ("job: \"<uuid>\", nets", "job: simulation, nets"),
@@ -46,6 +46,8 @@ const PLACEHOLDERS: [(&str, &str); 28] = [
     ("curve: \"<uuid>\"", "curve: ring"),
     ("curves: [\"<uuid>\", \"<uuid>\"]", "curves: sides"),
     ("circuit: \"<uuid>\", test_setup", "circuit: divider, test_setup"),
+    ("circuit: \"<uuid>\", component: \"J1\"", "circuit: divider, component: \"R1\""),
+    ("circuit: \"<uuid>\", component: \"J2\"", "circuit: divider, component: \"R2\""),
     ("net: \"OUT\"", "net: \"MID\""),
     ("circuit: \"<uuid>\"", "circuit"),
     ("board: \"<uuid>\"", "board"),
@@ -173,7 +175,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 77, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 79, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

@@ -254,10 +254,11 @@ impl FakePart {
             }
             BodyOperation::Cut { target } => {
                 let block = self.target(target)?;
-                block.volume -= block.shared_volume(&solid);
-                if block.volume <= 0.0 {
+                if solid.min.cmple(block.min).all() && solid.max.cmpge(block.max).all() {
                     return rejected("nothing is left of the body");
                 }
+                // What several cuts have in common goes off once for each of them.
+                block.volume = (block.volume - block.shared_volume(&solid)).max(0.0);
             }
             BodyOperation::Intersect { target } => {
                 let block = self.target(target)?;

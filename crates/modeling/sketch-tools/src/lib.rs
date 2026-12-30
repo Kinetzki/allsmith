@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use error::ToolError;
+pub use offset::outline_offset;
 
 use draft::Draft;
 
@@ -115,9 +116,8 @@ pub fn draw(sketch: &Sketch, tool: &SketchTool) -> Result<Drawn, ToolError> {
     Ok(draft.finished(sketch))
 }
 
-/// The largest size below `wanted` that fits, when small ones do and `wanted` does not.
-fn largest_fit(wanted: f64, fits: impl Fn(f64) -> bool) -> f64 {
-    let (mut fitting, mut too_large) = (0.0, wanted);
+/// The largest size that fits, when one that is hardly larger than `fitting` does and `too_large` does not.
+fn largest_fit(mut fitting: f64, mut too_large: f64, fits: impl Fn(f64) -> bool) -> f64 {
     for _ in 0..50 {
         let middle = (fitting + too_large) / 2.0;
         *(if fits(middle) { &mut fitting } else { &mut too_large }) = middle;
