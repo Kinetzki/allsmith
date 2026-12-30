@@ -14,7 +14,7 @@ use std::{
 use allsmith_doc_model::{
     AssemblyId, BodyOperation, Command, DrawingId, DrawingView, FrameRef, Instance, InstanceId, Joint, JointFrame,
     JointId, JointMotion, Member, ModelRef, PartId, PlaneRef, Point3, ShapeKind, ShapeRef, Transform, ViewDirection,
-    ViewId, ViewKind,
+    ViewKind,
 };
 use allsmith_kernel_proto::SurfaceKind;
 use allsmith_mesh_data::SceneBody;
@@ -393,8 +393,7 @@ fn draw(bench: &Bench, exploded: &[f64]) -> DrawingId {
     let view = |exploded: &f64| {
         let (model, direction) = (ModelRef::Assembly(bench.assembly), ViewDirection::Front);
         let kind = ViewKind::Base { model, direction, exploded: *exploded };
-        let view = DrawingView { id: ViewId::new(), name: String::new(), position: [200.0, 150.0], kind };
-        Command::AddView { drawing, view }
+        Command::AddView { drawing, view: DrawingView::new(kind, [200.0, 150.0]) }
     };
     let sheet = Command::AddDrawing { id: drawing, name: "Sheet".into(), sheet: Default::default() };
     bench.rig.user([sheet].into_iter().chain(exploded.iter().map(view)).collect()).unwrap();

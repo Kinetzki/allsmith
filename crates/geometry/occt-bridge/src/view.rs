@@ -1,5 +1,5 @@
 use crate::{
-    Frame, OcctError, PlacedShape, Shape,
+    Frame, Meshed, MoreLines, OcctError, PlacedShape, Shape, ViewStretches,
     ffi::bridge::{self, Line2},
 };
 
@@ -10,12 +10,25 @@ type Polyline = Vec<[f64; 2]>;
 pub struct View {
     pub visible: Vec<Polyline>,
     pub hidden: Vec<Polyline>,
+    pub smooth: Vec<Polyline>,
 }
 
-/// Removes hidden lines from an orthographic view. Curves become lines within `tolerance`.
-pub fn project(items: &[PlacedShape], view: &Frame, tolerance: f64) -> Result<View, OcctError> {
-    let data = bridge::project(&PlacedShape::to_ffi(items), view, tolerance)?;
-    Ok(View { visible: polylines(data.visible), hidden: polylines(data.hidden) })
+/// Finds the visible lines of an orthographic view. Curves become lines within `tolerance`.
+pub fn project(items: &[PlacedShape], view: &Frame, more: MoreLines, tolerance: f64) -> Result<View, OcctError> {
+    let data = bridge::project(&PlacedShape::to_ffi(items), view, more, tolerance)?;
+    let [visible, hidden, smooth] = [data.visible, data.hidden, data.smooth].map(polylines);
+    Ok(View { visible, hidden, smooth })
+}
+
+/// The same along the triangles that the bodies keep, which takes a fraction of the time for many bodies or a thread.
+/// Each body comes with the first three rows of its matrix. A face without triangles neither shows nor hides anything.
+pub fn project_meshed(
+    bodies: &[(Meshed, [f64; 12])],
+    view: &Frame,
+    more: MoreLines,
+) -> Result<ViewStretches, OcctError> {
+    let placed: Vec<PlacedShape> = bodies.iter().map(|(body, matrix)| body.placed(*matrix)).collect();
+    Ok(bridge::project_meshed(&PlacedShape::to_ffi(&placed), view, more)?)
 }
 
 /// The loops of a planar face in the view frame, outer one first.

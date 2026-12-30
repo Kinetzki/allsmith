@@ -514,10 +514,7 @@ fn t_draw_07_a_sheet_shows_the_plate_and_the_boxes_of_its_components() {
         ViewKind::Base { model: ModelRef::Assembly(bench.assembly), direction: ViewDirection::Front, exploded: 0.0 };
     let commands = vec![
         Command::AddDrawing { id: drawing, name: "Lamp".into(), sheet: Sheet::default() },
-        Command::AddView {
-            drawing,
-            view: DrawingView { id: view, name: "Front".into(), position: [150.0, 150.0], kind },
-        },
+        Command::AddView { drawing, view: DrawingView { id: view, ..DrawingView::new(kind, [150.0, 150.0]) } },
     ];
     bench.rig.user(commands).unwrap();
     let sheet = bench.rig.session.view().render_drawing(drawing).unwrap();

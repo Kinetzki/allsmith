@@ -6,18 +6,18 @@ mod shapes;
 
 pub use kernel::FakeKernel;
 pub use parts::{block, trough, wedge};
-pub use shapes::{arc, edge_ref, face as shape_face, face_ref, line, plane, topology};
+pub use shapes::{arc, cylinder, edge_ref, face as shape_face, face_ref, line, plane, topology};
 
 use std::collections::BTreeMap;
 
 use allsmith_doc_model::{
-    AssemblyId, Dimension, DimensionId, DimensionKind, DimensionTarget, DisplayUnits, Drawing, DrawingId, DrawingView,
+    AssemblyId, Dimension, DimensionKind, DimensionTarget, DisplayUnits, Drawing, DrawingId, DrawingView, Feature,
     InstanceId, ModelRef, PartId, Point2, Point3, ShapeRef, Sheet, TitleBlock, Transform, ViewDirection, ViewId,
     ViewKind, ViewSide,
 };
 use allsmith_drawing_engine::{ModelSource, PlacedPart, render};
 use allsmith_kernel_proto::{StateId, Topology};
-use allsmith_sheet_model::{CuttingLine, DimensionOutcome, RenderedSheet, RenderedView, ViewOutcome};
+use allsmith_sheet_model::{CuttingLine, DimensionOutcome, RenderedSheet, RenderedView, TextPiece, ViewOutcome};
 use uuid::Uuid;
 
 pub struct TestPart {
@@ -30,6 +30,8 @@ pub struct TestPart {
 #[derive(Default)]
 pub struct Model {
     pub parts: Vec<TestPart>,
+    /// The steps of each part.
+    pub features: Vec<Feature>,
     /// How far an instance goes until the model is fully apart.
     pub ways: BTreeMap<InstanceId, Point3>,
     pub error: Option<String>,
@@ -53,8 +55,8 @@ impl ModelSource for Model {
             for (along, way) in transform.translation.iter_mut().zip(way) {
                 *along += way * exploded;
             }
-            let (instance, topology) = (part.instance, &part.topology);
-            PlacedPart { instance, name: "part", state: state(index), topology, transform }
+            let (instance, topology, features) = (part.instance, &part.topology, &self.features);
+            PlacedPart { instance, name: "part", state: state(index), topology, features, transform }
         });
         Ok(parts.collect())
     }
@@ -85,7 +87,7 @@ pub fn view_id(number: u128) -> ViewId {
 }
 
 pub fn view(number: u128, position: Point2, kind: ViewKind) -> DrawingView {
-    DrawingView { id: view_id(number), name: format!("view {number}"), position, kind }
+    DrawingView { id: view_id(number), name: format!("view {number}"), ..DrawingView::new(kind, position) }
 }
 
 pub fn base(direction: ViewDirection) -> ViewKind {
@@ -105,7 +107,7 @@ pub fn section(parent: u128, origin: [f64; 3], normal: [f64; 3]) -> ViewKind {
 }
 
 pub fn dimension(view: u128, text_at: Point2, kind: DimensionKind) -> Dimension {
-    Dimension { id: DimensionId::new(), view: view_id(view), kind, text_at }
+    Dimension::new(view_id(view), kind, text_at)
 }
 
 pub fn target(shape: ShapeRef) -> DimensionTarget {
@@ -172,6 +174,16 @@ pub fn value_and_text(outcome: &DimensionOutcome) -> (f64, &str) {
         DimensionOutcome::Value { value, text, .. } => (*value, text),
         DimensionOutcome::Dangling { reason } => panic!("dangling: {reason}"),
     }
+}
+
+/// The rows of a text from top to bottom. Two numbers above each other are shown as `[+0.2|−0.1]`.
+pub fn printed(outcome: &DimensionOutcome) -> Vec<String> {
+    let DimensionOutcome::Value { rows, .. } = outcome else { panic!("{outcome:?}") };
+    let shown = |piece: &TextPiece| match piece {
+        TextPiece::Plain { text } => text.clone(),
+        TextPiece::Stacked { upper, lower } => format!("[{upper}|{lower}]"),
+    };
+    rows.iter().map(|row| row.iter().map(shown).collect::<Vec<_>>().join(" ")).collect()
 }
 
 pub fn dangling(outcome: &DimensionOutcome) -> &str {

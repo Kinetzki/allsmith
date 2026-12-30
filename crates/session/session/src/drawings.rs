@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_board_solid::{BoardSolid, Body};
-use allsmith_doc_model::{AssemblyId, ModelRef, Transform};
+use allsmith_doc_model::{AssemblyId, Feature, Member, ModelRef, Project, Transform};
 use allsmith_drawing_engine::{ModelSource, PlacedPart};
 use allsmith_kernel_proto::Topology;
 
@@ -36,6 +36,7 @@ impl ModelSource for Models<'_> {
                         name: &part.name,
                         state: built.final_state?,
                         topology: &built.topology,
+                        features: &part.features,
                         transform: Transform::IDENTITY,
                     })
                 });
@@ -52,6 +53,7 @@ impl ModelSource for Models<'_> {
                             name: &placed.instance.name,
                             state,
                             topology: &built.topology,
+                            features: features_of(project, placed.instance.member),
                             transform: placed.transform,
                         })),
                         Shown::Board(board) => parts.extend(plate_with_boxes(&placed, board)),
@@ -67,6 +69,13 @@ impl ModelSource for Models<'_> {
     }
 }
 
+fn features_of(project: &Project, member: Member) -> &[Feature] {
+    match member {
+        Member::Part(id) => project.part(id).map_or(&[], |part| &part.features),
+        Member::Board(_) => &[],
+    }
+}
+
 /// A board on a sheet (A140).
 fn plate_with_boxes<'a>(placed: &Placed<'a>, board: &'a BoardSolid) -> Vec<PlacedPart<'a>> {
     let part = |state, topology, transform| PlacedPart {
@@ -74,6 +83,7 @@ fn plate_with_boxes<'a>(placed: &Placed<'a>, board: &'a BoardSolid) -> Vec<Place
         name: &placed.instance.name,
         state,
         topology,
+        features: &[],
         transform,
     };
     let boxes = board.components.iter().flat_map(|component| component.boxes());

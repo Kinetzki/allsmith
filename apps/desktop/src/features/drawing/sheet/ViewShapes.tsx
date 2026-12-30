@@ -27,6 +27,7 @@ export const ViewShapes = memo(function ViewShapes({ view, box }: { view: Render
     <g className="dw-view">
       <path className="dw-hatch" d={pathOf(outcome.hatch)} />
       <path className="dw-hidden" d={pathOf(outcome.hidden)} />
+      <path className="dw-smooth" d={pathOf(outcome.smooth)} />
       <path className="dw-visible" d={closedPathOf(outcome.cut_faces.flat())} />
       <path className="dw-visible" d={pathOf(outcome.visible)} />
       {outcome.cutting_lines.map((cut) => (

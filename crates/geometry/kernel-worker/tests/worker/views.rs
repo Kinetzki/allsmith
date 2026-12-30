@@ -1,4 +1,4 @@
-use allsmith_doc_model::{BodyOperation, FeatureKind, PlaneRef, Point2};
+use allsmith_doc_model::{BodyOperation, FeatureKind, PlaneRef, Point2, ViewLines};
 use allsmith_kernel_proto::{
     ExchangeFormat, KernelError, KernelRequest, KernelResponse, PlacedState, Polyline, ProjectedView, SectionPlane,
     ViewRequest,
@@ -11,10 +11,10 @@ use crate::{
 };
 
 /// Looks along +Y, so model X runs right and model Z up.
-const FRONT: ViewRequest = ViewRequest { toward_viewer: [0.0, -1.0, 0.0], up: [0.0, 0.0, 1.0], section: None };
-const TOP: ViewRequest = ViewRequest { toward_viewer: [0.0, 0.0, 1.0], up: [0.0, 1.0, 0.0], section: None };
+pub const FRONT: ViewRequest = ViewRequest::new([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]);
+pub const TOP: ViewRequest = ViewRequest::new([0.0, 0.0, 1.0], [0.0, 1.0, 0.0]);
 
-fn view(part: &Part, items: Vec<PlacedState>, view: ViewRequest) -> ProjectedView {
+pub fn view(part: &Part, items: Vec<PlacedState>, view: ViewRequest) -> ProjectedView {
     match part.kernel.call(KernelRequest::ProjectView { items, view }).unwrap() {
         KernelResponse::View(view) => view,
         other => panic!("{other:?}"),
@@ -87,8 +87,7 @@ fn views_turn_with_the_viewer() {
         ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [-1.0, 2.0]),
     ];
     for (toward_viewer, up, corner) in cases {
-        let request = ViewRequest { toward_viewer, up, section: None };
-        let seen = view(&part, vec![part.placed("part", [0.0; 3])], request);
+        let seen = view(&part, vec![part.placed("part", [0.0; 3])], ViewRequest::new(toward_viewer, up));
         let farthest = |axis: usize| {
             let values = seen.visible.iter().flatten().map(|at| at[axis]);
             values.fold(0.0, |best: f64, value| if value.abs() > best.abs() { value } else { best })
@@ -149,6 +148,22 @@ fn t_worker_08_no_line_is_drawn_where_a_rounding_begins() {
         let seen = view(&part, vec![part.placed("part", [0.0; 3])], FRONT);
         assert_eq!(upright_lines(&seen, [7000, 15_000]), [false, false]);
         assert!(upright_lines(&seen, [0, 15_000])[0] && upright_lines(&seen, [10_000, 15_000])[0], "{seen:?}");
+    }
+}
+
+#[test]
+fn t_worker_34_a_rounding_begins_with_a_smooth_line_where_it_is_wanted() {
+    let (mut part, _) = block();
+    let edges = vec![part.edge_at([10.0, 0.0, 15.0])];
+    part.add(FeatureKind::Fillet { edges, radius: 3.0 });
+    let file = export(&part, vec![part.placed("part", [0.0; 3])], ExchangeFormat::Step);
+    for part in [part, import(&file).unwrap()] {
+        for from_triangles in [false, true] {
+            let lines = ViewLines { hidden: false, smooth: true };
+            let request = ViewRequest { lines, from_triangles, ..FRONT };
+            let seen = view(&part, vec![part.placed("part", [0.0; 3])], request);
+            assert_eq!(straight(&seen.smooth), [[[7000, 0], [7000, 30_000]]], "from triangles: {from_triangles}");
+        }
     }
 }
 

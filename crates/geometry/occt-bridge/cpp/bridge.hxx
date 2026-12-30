@@ -79,6 +79,8 @@ struct ItemColor;
 struct Measures;
 struct MeshData;
 struct ViewData;
+struct ViewStretches;
+struct MoreLines;
 struct Line2;
 struct Bounds;
 struct BodyPair;
@@ -131,7 +133,8 @@ rust::Vec<BodyPair> near_bodies(rust::Slice<const Operand> first, rust::Slice<co
 Distance nearest(rust::Slice<const Operand> first, rust::Slice<const Operand> second,
                  const std::array<double, 12>& matrix, double limit, double strays);
 
-ViewData project(rust::Slice<const Placed> items, const Frame& view, double tolerance);
+ViewData project(rust::Slice<const Placed> items, const Frame& view, MoreLines more, double tolerance);
+ViewStretches project_meshed(rust::Slice<const Placed> items, const Frame& view, MoreLines more);
 rust::Vec<Line2> outline(const Shape& shape, std::uint32_t face, const Frame& view, double tolerance);
 
 } // namespace allsmith

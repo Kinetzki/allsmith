@@ -1,5 +1,6 @@
 import type { RenderedView, ViewOutcome } from "../../../shared/contract";
 import type { Vec2 } from "../../../shared/geometry/vector";
+import { textsOf } from "./dimensionText";
 
 export interface Box {
   x: number;
@@ -23,7 +24,6 @@ export const boxAround = ([x, y]: Vec2, [width, height]: Vec2): Box => ({
   height,
 });
 
-const DIMENSION_TEXT = 3.5;
 export const CUTTING_LABEL = 5;
 
 /** The bottom of everything drawn in a view, dimensions and cutting lines included. Its name goes below. */
@@ -31,7 +31,7 @@ export function lowestOf(view: Extract<ViewOutcome, { type: "drawn" }>): number 
   const { visible, hidden, cut_faces, dimensions, cutting_lines } = view;
   const lines = [...visible, ...hidden, ...cut_faces.flat()];
   for (const { outcome } of dimensions) if (outcome.type === "value") lines.push(...outcome.lines);
-  const texts = dimensions.map(({ text_at }) => text_at[1] - DIMENSION_TEXT / 2);
+  const texts = dimensions.flatMap(textsOf).map(({ at }) => at[1]);
   for (const { label, line, ends } of cutting_lines) {
     lines.push(line, ...ends.flatMap(({ shaft, head }) => [shaft, head]));
     if (label !== "") texts.push(...ends.map(({ label_at }) => label_at[1] - CUTTING_LABEL / 2));

@@ -241,7 +241,7 @@ fn a_loaded_shape_is_a_part_like_any_other() {
     let part = module();
     assert_part(&part, 8, MODULE_VOLUME);
     assert_eq!(part.meshes(0.1, 15.0).len(), 8);
-    let view = ViewRequest { toward_viewer: [0.0, 0.0, 1.0], up: [0.0, 1.0, 0.0], section: None };
+    let view = ViewRequest::new([0.0, 0.0, 1.0], [0.0, 1.0, 0.0]);
     let request = KernelRequest::ProjectView { items: vec![part.placed("Module", [0.0; 3])], view };
     let Ok(KernelResponse::View(view)) = part.kernel.call(request) else { panic!("no view") };
     assert!(!view.visible.is_empty());

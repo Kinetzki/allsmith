@@ -121,7 +121,7 @@ export function useSheetPointer({ drawing, sheet, view, boxes }: Scene) {
     const { tool } = editor.get();
     if (tool.type !== "dimension") return;
     const picks = tool.view === viewId ? tool.picks : [];
-    chooseTool({ ...tool, view: viewId, picks: pickEdge(picks, edge) });
+    chooseTool({ ...tool, view: viewId, picks: tool.round === "hole" ? [edge] : pickEdge(picks, edge) });
   };
 
   return {

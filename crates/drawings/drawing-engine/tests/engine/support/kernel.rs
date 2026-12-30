@@ -57,7 +57,7 @@ impl Kernel for FakeKernel {
         let flat_loop = |outline: &Vec<Point3>| outline.iter().map(|p| flat(DVec3::from_array(*p))).collect();
         let cut_faces = if view.section.is_some() { self.cut_faces.as_slice() } else { &[] };
         let cut_faces = cut_faces.iter().map(|loops| loops.iter().map(flat_loop).collect()).collect();
-        Ok(KernelResponse::View(ProjectedView { visible, hidden: Vec::new(), cut_faces }))
+        Ok(KernelResponse::View(ProjectedView { visible, cut_faces, ..ProjectedView::default() }))
     }
 }
 

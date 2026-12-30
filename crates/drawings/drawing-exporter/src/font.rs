@@ -7,6 +7,9 @@ use crate::EncodeError;
 /// left to right without joining them, so those languages do not read right on paper.
 pub const DATA: &[u8] = include_bytes!("../assets/DejaVuSansCondensed.ttf");
 
+/// Signs that the font lacks, each with one that it has and that looks the same.
+const TWINS: [(char, char); 2] = [('⌴', '⊔'), ('⌵', '∨')];
+
 pub struct Font {
     face: Face<'static>,
     units_per_em: f64,
@@ -26,7 +29,8 @@ impl Font {
 
     /// The character's glyph, or the font's empty box when it has none.
     pub fn glyph(&self, character: char) -> u16 {
-        self.face.glyph_index(character).map_or(0, |glyph| glyph.0)
+        let drawn = TWINS.iter().find(|(sign, _)| *sign == character).map_or(character, |(_, twin)| *twin);
+        self.face.glyph_index(drawn).map_or(0, |glyph| glyph.0)
     }
 
     /// Advance in thousandths of the font size.

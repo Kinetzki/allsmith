@@ -25,8 +25,8 @@ without distances between its parts. The scale is set for the whole sheet: 0.5 m
 
 Dimensions show real sizes at every scale. In all views but an isometric one, `linear` leaves out the part that lies \
 along the viewing direction. `linear` with only `a` gives the length of an edge, with `b` the distance between two \
-shapes. `radial` and `diameter` take a round edge. Shapes are references from get_topology. When the view shows an \
-assembly, name the `instance` too. `text_at` is relative to the centre of the view.
+shapes. `radial`, `diameter` and `hole` take a round edge. Shapes are references from get_topology. When the view \
+shows an assembly, name the `instance` too. `text_at` is relative to the centre of the view.
 
 New views and dimensions may get a short label as `id` that other edits in the same call can use. `ids` in the reply \
 holds their UUIDs. get_drawing shows the measured values, export_file writes PDF or DXF.
@@ -133,8 +133,8 @@ fn get_drawing(view: &ProjectView<'_>, arguments: GetDrawing) -> Outcome {
 
 /// The drawn lines and the places of the parts are many and tell an agent nothing. An exported PDF shows them.
 fn drop_lines(rendered: &mut Value) {
-    const DRAWN: [&str; 8] =
-        ["visible", "hidden", "cut_faces", "hatch", "lines", "arrows", "cutting_lines", "placements"];
+    const DRAWN: [&str; 10] =
+        ["visible", "hidden", "smooth", "cut_faces", "hatch", "lines", "arrows", "rows", "cutting_lines", "placements"];
     match rendered {
         Value::Object(fields) => {
             fields.retain(|name, _| !DRAWN.contains(&name.as_str()));

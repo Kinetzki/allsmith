@@ -219,10 +219,37 @@ pub(crate) mod bridge {
         points: Vec<f64>,
     }
 
+    /// What to draw beside the visible edges and outlines.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    struct MoreLines {
+        /// Edges and outlines behind faces.
+        hidden: bool,
+        /// Visible edges where two faces join smoothly.
+        smooth: bool,
+    }
+
     #[derive(Debug, Clone, PartialEq)]
     struct ViewData {
         visible: Vec<Line2>,
         hidden: Vec<Line2>,
+        smooth: Vec<Line2>,
+    }
+
+    /// A straight piece of an edge or an outline in the view's frame.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct Stretch {
+        /// The same for all pieces of one edge, and for those of all outlines on one face.
+        owner: u32,
+        from: [f64; 2],
+        to: [f64; 2],
+    }
+
+    /// Pieces with the same owner follow each other.
+    #[derive(Debug, Clone, PartialEq)]
+    struct ViewStretches {
+        visible: Vec<Stretch>,
+        hidden: Vec<Stretch>,
+        smooth: Vec<Stretch>,
     }
 
     unsafe extern "C++" {
@@ -284,7 +311,8 @@ pub(crate) mod bridge {
             strays: f64,
         ) -> Result<Distance>;
 
-        fn project(items: &[Placed], view: &Frame, tolerance: f64) -> Result<ViewData>;
+        fn project(items: &[Placed], view: &Frame, more: MoreLines, tolerance: f64) -> Result<ViewData>;
+        fn project_meshed(items: &[Placed], view: &Frame, more: MoreLines) -> Result<ViewStretches>;
         fn outline(shape: &Shape, face: u32, view: &Frame, tolerance: f64) -> Result<Vec<Line2>>;
     }
 }

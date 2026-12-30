@@ -1,6 +1,6 @@
 use allsmith_doc_model::{
-    Command, Dimension, DimensionId, DimensionKind, DimensionTarget, DisplayUnits, DrawingId, DrawingView, EntityId,
-    FeatureKind, ModelRef, PartId, Sheet, SketchEdit, SketchGeometry, ViewDirection, ViewId, ViewKind,
+    Command, Dimension, DimensionKind, DimensionTarget, DisplayUnits, DrawingId, DrawingView, EntityId, FeatureKind,
+    ModelRef, PartId, Sheet, SketchEdit, SketchGeometry, ViewDirection, ViewId, ViewKind,
 };
 use allsmith_mesh_data::SceneBody;
 use allsmith_session::{Actor, ErrorCode, ExportFormat, ExportRequest, ExportTarget, testing::samples::BoxPart};
@@ -84,13 +84,10 @@ fn front_view(rig: &Rig, part: &BoxPart, width: f64) -> DrawingId {
     let kind = ViewKind::Base { model: ModelRef::Part(part.part), direction: ViewDirection::Front, exploded: 0.0 };
     let a = DimensionTarget { instance: None, shape: edge.reference.clone() };
     let kind_of_dimension = DimensionKind::Linear { a, b: None };
-    let dimension = Dimension { id: DimensionId::new(), view, kind: kind_of_dimension, text_at: [0.0, 30.0] };
+    let dimension = Dimension::new(view, kind_of_dimension, [0.0, 30.0]);
     let commands = vec![
         Command::AddDrawing { id, name: "Sheet".into(), sheet: Sheet::default() },
-        Command::AddView {
-            drawing: id,
-            view: DrawingView { id: view, name: String::new(), position: [100.0, 100.0], kind },
-        },
+        Command::AddView { drawing: id, view: DrawingView { id: view, ..DrawingView::new(kind, [100.0, 100.0]) } },
         Command::AddDimension { drawing: id, dimension },
     ];
     rig.user(commands).unwrap();

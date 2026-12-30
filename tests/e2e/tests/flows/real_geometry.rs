@@ -3,17 +3,17 @@
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 
 use allsmith_doc_model::{
-    AssemblyId, BodyOperation, Command, Dimension, DimensionId, DimensionKind, DimensionTarget, DisplayUnits,
-    DrawingId, DrawingView, FeatureKind, FrameRef, HoleDepth, Instance, InstanceId, Joint, JointFrame, JointId,
-    JointMotion, Member, ModelRef, PartId, PlaneRef, ShapeKind, ShapeRef, Sheet, Sketch, SketchEntity, SketchGeometry,
-    Transform, ViewDirection, ViewId, ViewKind,
+    AssemblyId, BodyOperation, Command, Dimension, DimensionKind, DimensionTarget, DimensionTolerance, DisplayUnits,
+    DrawingId, DrawingView, FeatureKind, FrameRef, HoleDepth, HoleStyle, Instance, InstanceId, Joint, JointFrame,
+    JointId, JointMotion, Member, ModelRef, PartId, PlaneRef, Point3, ShapeKind, ShapeRef, Sheet, Sketch, SketchEntity,
+    SketchGeometry, Transform, ViewDirection, ViewId, ViewKind, ViewLines,
 };
-use allsmith_kernel_proto::SketchPlane;
+use allsmith_kernel_proto::{EdgeInfo, SketchPlane};
 use allsmith_session::{
     Actor, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, MeasuredThing, Session,
     testing::samples::{box_part, rectangle},
 };
-use allsmith_sheet_model::{DimensionOutcome, RenderedDimension, ViewOutcome};
+use allsmith_sheet_model::{DimensionOutcome, RenderedDimension, TextPiece, ViewOutcome};
 
 use crate::support::*;
 
@@ -324,17 +324,14 @@ fn t_e2e_05_two_parts_become_an_assembly_and_a_drawing() {
     };
     let dimension = |a, b, text_at| Command::AddDimension {
         drawing,
-        dimension: Dimension { id: DimensionId::new(), view, kind: DimensionKind::Linear { a, b }, text_at },
+        dimension: Dimension::new(view, DimensionKind::Linear { a, b }, text_at),
     };
     let kind = ViewKind::Base { model: ModelRef::Assembly(assembly), direction: ViewDirection::Front, exploded: 0.0 };
     user(
         &session,
         vec![
             Command::AddDrawing { id: drawing, name: "Stack".into(), sheet: Sheet::default() },
-            Command::AddView {
-                drawing,
-                view: DrawingView { id: view, name: "Front".into(), position: [150.0, 150.0], kind },
-            },
+            Command::AddView { drawing, view: DrawingView { id: view, ..DrawingView::new(kind, [150.0, 150.0]) } },
             dimension(front_edge(lower_id, 0.0), None, [0.0, -20.0]),
             dimension(front_edge(lower_id, 0.0), Some(front_edge(upper_id, 10.0)), [30.0, 0.0]),
         ],
@@ -361,6 +358,77 @@ fn t_e2e_05_two_parts_become_an_assembly_and_a_drawing() {
     assert!(export(&session, target, ExportFormat::Pdf, "stack.pdf").starts_with(b"%PDF-"));
     let dxf = String::from_utf8(export(&session, target, ExportFormat::Dxf, "stack.dxf")).unwrap();
     assert!(dxf.contains("1.181") && dxf.contains("0.787"));
+}
+
+#[test]
+fn t_seam_117_a_drawing_says_how_four_counterbored_holes_are_drilled() {
+    let folder = tempfile::tempdir().unwrap();
+    let session = open(folder.path(), HostMode::Headless);
+    let part = box_part("Plate", [40.0, 30.0, 12.0]);
+    user(&session, part.commands.clone()).unwrap();
+    let spots = [[8.0, 8.0], [32.0, 8.0], [8.0, 22.0], [32.0, 22.0]];
+    let entities = spots.map(|at| SketchEntity::new(SketchGeometry::Point { at })).to_vec();
+    let spots = Sketch { plane: PlaneRef::Xy { offset: 12.0 }, entities, constraints: vec![] };
+    let (sketch, draw) = add(part.part, FeatureKind::Sketch { sketch: spots });
+    let step = |depth, thread| {
+        let (depth, style) = (HoleDepth::Blind { depth }, HoleStyle::Counterbore { diameter: 11.0, depth: 6.4 });
+        FeatureKind::Hole { sketch, diameter: 6.6, depth, style, thread, target: None }
+    };
+    let (hole, drill) = add(part.part, step(10.0, None));
+    user(&session, vec![draw, drill]).unwrap();
+
+    let is_near = |at: Point3, place: Point3| at.iter().zip(place).all(|(a, b)| (a - b).abs() < 1e-6);
+    let is_rim = |edge: &EdgeInfo| edge.radius == Some(5.5) && is_near(edge.origin, [32.0, 22.0, 12.0]);
+    let rim = edge(&session, part.part, is_rim);
+    let (drawing, top) = (DrawingId::new(), ViewId::new());
+    let view = |id, direction, at, hidden| {
+        let kind = ViewKind::Base { model: ModelRef::Part(part.part), direction, exploded: 0.0 };
+        let lines = ViewLines { hidden, smooth: false };
+        Command::AddView { drawing, view: DrawingView { id, lines, ..DrawingView::new(kind, at) } }
+    };
+    let kind = DimensionKind::Hole { edge: DimensionTarget { instance: None, shape: rim } };
+    let tolerance = Some(DimensionTolerance::Limits { upper: 0.1, lower: 0.0 });
+    let commands = vec![
+        Command::AddDrawing { id: drawing, name: "Plate".into(), sheet: Sheet::default() },
+        view(top, ViewDirection::Top, [100.0, 200.0], true),
+        view(ViewId::new(), ViewDirection::Front, [100.0, 100.0], true),
+        view(ViewId::new(), ViewDirection::Front, [250.0, 100.0], false),
+        Command::AddDimension {
+            drawing,
+            dimension: Dimension { tolerance, ..Dimension::new(top, kind, [40.0, 30.0]) },
+        },
+    ];
+    user(&session, commands).unwrap();
+    let shown = || {
+        let sheet = session.view().render_drawing(drawing).unwrap();
+        let hidden = sheet.views.iter().map(|view| match &view.outcome {
+            ViewOutcome::Drawn { hidden, .. } => hidden.len(),
+            ViewOutcome::Failed { reason } => panic!("{reason}"),
+        });
+        let hidden = hidden.collect::<Vec<_>>();
+        let ViewOutcome::Drawn { dimensions, .. } = &sheet.views[0].outcome else { unreachable!() };
+        (hidden, dimensions[0].outcome.clone())
+    };
+
+    let (hidden, callout) = shown();
+    assert!(hidden[1] > 0 && hidden[2] == 0, "only the first view from the front shows what is behind: {hidden:?}");
+    let DimensionOutcome::Value { value, text, rows, arrows, .. } = callout else { panic!("{callout:?}") };
+    assert_eq!((value, text.as_str()), (6.6, "4× ⌀6.6 +0.1/0 ↧10 ⌴ ⌀11 ↧6.4"));
+    let plain = |text: &str| TextPiece::Plain { text: text.into() };
+    let limits = TextPiece::Stacked { upper: "+0.1".into(), lower: "0".into() };
+    assert_eq!(rows, [vec![plain("4× ⌀6.6"), limits, plain("↧10")], vec![plain("⌴ ⌀11 ↧6.4")]]);
+    // The hole is 12 to the right of the middle of the plate and 7 above it.
+    let [[[x, y], [along, up]]] = arrows[..] else { panic!("{arrows:?}") };
+    assert_near(x + along * 5.5, 112.0);
+    assert_near(y + up * 5.5, 207.0);
+
+    let edit = |kind| Command::EditFeature { part: part.part, feature: hole, kind, formulas: None };
+    user(&session, vec![edit(step(9.0, None))]).unwrap();
+    let DimensionOutcome::Value { text, .. } = shown().1 else { panic!("it follows the step") };
+    assert_eq!(text, "4× ⌀6.6 +0.1/0 ↧9 ⌴ ⌀11 ↧6.4");
+    user(&session, vec![edit(step(9.0, Some("M8x1.25".into())))]).unwrap();
+    let DimensionOutcome::Dangling { reason } = shown().1 else { panic!("a thread takes no tolerance") };
+    assert!(reason.starts_with("a threaded hole takes no tolerance here"), "{reason}");
 }
 
 #[test]

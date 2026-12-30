@@ -71,6 +71,14 @@ pub fn diameter(circle: &PaperCircle, text: &TextBox) -> Annotation {
     }
 }
 
+/// An arrow from the text to a hole. From the side it ends on the hole's axis.
+pub fn callout(circle: &PaperCircle, text: &TextBox) -> Annotation {
+    match circle.shape {
+        Shape::SideOn { .. } => leaders(text, &[circle.centre]),
+        Shape::Open { axes, start, sweep, .. } => leader(circle.centre, axes, start, sweep, text),
+    }
+}
+
 /// From the centre to the point of the full circle that lies in the text's direction.
 fn toward_text(centre: DVec2, axes: DMat2, text: &TextBox) -> DVec2 {
     let on_circle = axes.inverse() * (text.centre - centre);

@@ -1,4 +1,4 @@
-use allsmith_doc_model::{DrawingView, ViewKind};
+use allsmith_doc_model::{DrawingView, ViewKind, ViewLines};
 use serde_json::{Value, json};
 
 use crate::{
@@ -180,6 +180,63 @@ fn t_tools_39_a_view_shows_an_assembly_as_far_apart_as_asked() {
     assert_eq!(shares(), [0.5]);
     bench.change("undo", json!({}));
     assert_eq!(bench.state()["project"], before);
+}
+
+#[test]
+fn t_tools_113_a_dimension_gets_a_tolerance_or_becomes_a_callout() {
+    let bench = Bench::new();
+    let (part, drawing, ids) = sheet_with_one_view(&bench);
+    let edge = bench.shapes(&part, json!({ "kind": "edge", "near": [20, 0, 0], "limit": 1 }))[0]["reference"].clone();
+    let length = json!({ "type": "linear", "a": { "shape": edge } });
+    let with = |kind: &Value, tolerance: Value| {
+        let (id, view) = (&ids["width"], &ids["front"]);
+        let dimension = json!({ "id": id, "view": view, "kind": kind, "text_at": [0, -20], "tolerance": tolerance });
+        json!({ "drawing": drawing, "edits": [{ "type": "edit_dimension", "dimension": dimension }] })
+    };
+    let shown = || bench.call("get_drawing", json!({ "drawing": drawing })).unwrap();
+    let outcome = || shown()["views"][0]["outcome"]["dimensions"][0]["outcome"].clone();
+    for (tolerance, text) in [
+        (json!({ "type": "both", "value": 0.1 }), "40 ±0.1"),
+        (json!({ "type": "limits", "upper": 0.2, "lower": -0.1 }), "40 +0.2/−0.1"),
+        (json!({ "type": "fit", "code": "h6" }), "40 h6 (0/−0.016)"),
+        (json!(null), "40"),
+    ] {
+        bench.change("edit_drawing", with(&length, tolerance));
+        assert_eq!((&outcome()["value"], &outcome()["text"]), (&json!(40.0), &json!(text)));
+    }
+    assert!(!shown().to_string().contains("rows"), "how the text is laid out is left out: {}", shown());
+
+    let callout = json!({ "type": "hole", "edge": { "shape": edge } });
+    bench.change("edit_drawing", with(&callout, json!(null)));
+    let lost = json!({ "type": "dangling", "reason": "a hole callout needs the round edge or the wall of a hole" });
+    assert_eq!(outcome(), lost, "a straight edge has nothing to say about a hole");
+
+    let unknown = bench.refused("edit_drawing", with(&length, json!({ "type": "fit", "code": "H9" })));
+    assert_eq!(unknown.code, "INVALID_ARGS");
+    for code in ["H7", "H8", "f7", "g6", "h6", "k6", "n6", "p6", "s6"] {
+        assert!(unknown.message.contains(code), "{code} is on offer: {unknown}");
+    }
+    let turned = with(&length, json!({ "type": "limits", "upper": -0.1, "lower": 0.2 }));
+    assert_eq!(bench.refused("edit_drawing", turned).code, "INVALID_ARGS");
+}
+
+#[test]
+fn t_tools_113_a_view_shows_the_lines_that_are_asked_for() {
+    let bench = Bench::new();
+    let (part, drawing, ids) = sheet_with_one_view(&bench);
+    let kind = json!({ "type": "base", "model": part_ref(&part), "direction": "isometric" });
+    for (lines, expected) in [
+        (json!({ "hidden": false }), ViewLines { hidden: false, smooth: false }),
+        (json!({ "smooth": true }), ViewLines { hidden: true, smooth: true }),
+        (json!({}), ViewLines::USUAL),
+    ] {
+        let view = json!({ "id": ids["front"], "position": [100, 100], "kind": kind, "lines": lines });
+        let edits = json!([{ "type": "edit_view", "view": view }]);
+        bench.change("edit_drawing", json!({ "drawing": drawing, "edits": edits }));
+        assert_eq!(bench.snapshot().project.drawings[0].views[0].lines, expected);
+    }
+    let shown = bench.call("get_drawing", json!({ "drawing": drawing })).unwrap().to_string();
+    assert!(!shown.contains("smooth"), "drawn lines are left out: {shown}");
 }
 
 #[test]

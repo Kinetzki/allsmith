@@ -43,6 +43,12 @@ export function DrawingToolbar({ project, drawing, onExported }: DrawingToolbarP
       start: parent ? { type: "dimension", view: undefined, picks: [], round: "diameter" } : undefined,
       missing: "Needs a view",
     },
+    {
+      icon: "hole",
+      label: "Hole callout",
+      start: parent ? { type: "dimension", view: undefined, picks: [], round: "hole" } : undefined,
+      missing: "Needs a view",
+    },
   ];
 
   const exportAs = (format: ExportFormat) =>
@@ -72,7 +78,7 @@ export function DrawingToolbar({ project, drawing, onExported }: DrawingToolbarP
           icon={icon}
           label={label}
           title={start ? label : `${label}: ${missing}`}
-          active={start?.type === tool.type}
+          active={start && isSameTool(start, tool)}
           disabled={!start}
           onClick={() => start && chooseTool(start)}
         />
@@ -84,6 +90,10 @@ export function DrawingToolbar({ project, drawing, onExported }: DrawingToolbarP
     </div>
   );
 }
+
+const isCallout = (tool: DrawingTool) => tool.type === "dimension" && tool.round === "hole";
+
+const isSameTool = (a: DrawingTool, b: DrawingTool) => a.type === b.type && isCallout(a) === isCallout(b);
 
 const parentFor = ({ views }: Drawing, selected: ViewId | undefined): ViewId | undefined =>
   (views.find(({ id }) => id === selected) ?? views[0])?.id;

@@ -1,6 +1,6 @@
 import type { RenderedSheet, Sheet } from "../../../shared/contract";
 import { trimmed, unitSymbol } from "../../../shared/units/length";
-import { type FittedText, fitText } from "./fitText";
+import { type FittedText, fitText, inOneLine } from "./fitText";
 
 interface Paper {
   name: string;
@@ -69,6 +69,7 @@ export function sheetFrame({ sheet, title_block: title, units }: Omit<RenderedSh
     label,
     value: fitText(value, size * shrink, (w - 2 * CELL_PADDING) * shrink),
   });
+  const tolerances = inOneLine(title.tolerances ?? "");
   return {
     shrink,
     border: { x: 20 * shrink, y: 10 * shrink, width: width - 30 * shrink, height: height - 20 * shrink },
@@ -76,7 +77,8 @@ export function sheetFrame({ sheet, title_block: title, units }: Omit<RenderedSh
     cells: [
       cell(0, 26, 60, 10, "Author", title.author),
       cell(60, 26, 40, 10, "Date", title.date),
-      cell(100, 26, 80, 10, "Material", title.material),
+      cell(100, 26, tolerances ? 45 : 80, 10, "Material", title.material),
+      ...(tolerances ? [cell(145, 26, 35, 10, "General tolerance", tolerances)] : []),
       cell(0, 10, 130, 16, "Title", title.title, 5),
       cell(130, 10, 50, 16, "Projection", sheet.projection === "first" ? "First angle" : "Third angle", 1.8),
       cell(0, 0, 100, 10, "Number", title.number),

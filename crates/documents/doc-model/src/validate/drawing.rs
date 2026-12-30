@@ -6,9 +6,12 @@ use super::{
     values::{Check, Within, ensure, invalid, length, optional_name, point, shape_ref, text, unique_ids},
 };
 use crate::{
-    Dimension, DimensionKind, DimensionTarget, DocError, Drawing, DrawingView, Member, ModelRef, Project, ShapeKind,
-    Sheet, TitleBlock, ViewId, ViewKind, lookup,
+    Dimension, DimensionKind, DimensionTarget, DimensionTolerance, DocError, Drawing, DrawingView, Member, ModelRef,
+    Project, ShapeKind, Sheet, TitleBlock, ViewId, ViewKind, limits::MAX_LENGTH_MM, lookup,
 };
+
+/// A sheet shows no tolerance finer than this, in millimetres or degrees.
+const FINEST_TOLERANCE: f64 = 0.001;
 
 pub(crate) fn drawing(project: &Project, drawing: &Drawing, links: Links) -> Check {
     sheet(&drawing.sheet).within("sheet")?;
@@ -31,13 +34,14 @@ pub(crate) fn sheet(sheet: &Sheet) -> Check {
 }
 
 pub(crate) fn title_block(block: &TitleBlock) -> Check {
-    let TitleBlock { title, number, revision, author, date, material } = block;
+    let TitleBlock { title, number, revision, author, date, material, tolerances } = block;
     text("title", title)?;
     text("number", number)?;
     text("revision", revision)?;
     text("author", author)?;
     text("date", date)?;
-    text("material", material)
+    text("material", material)?;
+    text("tolerances", tolerances)
 }
 
 /// `drawing` may hold an older version of the view with the same id.
@@ -89,7 +93,41 @@ pub(crate) fn dimension(project: &Project, drawing: &Drawing, dimension: &Dimens
         Links::Live => live_target(project, shown_model(drawing, dimension.view)?, field, target),
         Links::MayBeBroken => shape_ref(&format!("{field}.shape"), &target.shape, &[ShapeKind::Face, ShapeKind::Edge]),
     };
-    dimension_kind(&dimension.kind, target).within("kind")
+    dimension_kind(&dimension.kind, target).within("kind")?;
+    match &dimension.tolerance {
+        Some(limits) => tolerance(&dimension.kind, limits).within("tolerance"),
+        None => Ok(()),
+    }
+}
+
+fn tolerance(kind: &DimensionKind, tolerance: &DimensionTolerance) -> Check {
+    let (most, unit) = match kind {
+        DimensionKind::Angle { .. } => (360.0, "degrees"),
+        _ => (MAX_LENGTH_MM, "mm"),
+    };
+    match *tolerance {
+        DimensionTolerance::Both { value } if !(FINEST_TOLERANCE..=most).contains(&value) => {
+            Err(invalid("value", format!("must be at least {FINEST_TOLERANCE} and at most {most} {unit}")))
+        }
+        DimensionTolerance::Both { .. } => Ok(()),
+        DimensionTolerance::Limits { upper, lower } => {
+            for (field, value) in [("upper", upper), ("lower", lower)] {
+                if value.is_nan() || value.abs() > most {
+                    return Err(invalid(field, format!("must be a number between -{most} and {most} {unit}")));
+                }
+            }
+            // Leaves room for how numbers such as 0.3 are stored.
+            let is_apart = upper - lower >= FINEST_TOLERANCE * 0.999;
+            ensure(is_apart, "upper", "must be above lower by at least 0.001")
+        }
+        DimensionTolerance::Fit { .. } => {
+            let has_fits = matches!(
+                kind,
+                DimensionKind::Linear { .. } | DimensionKind::Diameter { .. } | DimensionKind::Hole { .. }
+            );
+            ensure(has_fits, "code", "is only for a length, a diameter or a hole")
+        }
+    }
 }
 
 fn dimension_kind(kind: &DimensionKind, target: impl Fn(&str, &DimensionTarget) -> Check) -> Check {
@@ -103,7 +141,9 @@ fn dimension_kind(kind: &DimensionKind, target: impl Fn(&str, &DimensionTarget) 
             target("b", b)?;
             ensure(a != b, "b", "must be different from a")
         }
-        DimensionKind::Radial { edge: round } | DimensionKind::Diameter { edge: round } => target("edge", round),
+        DimensionKind::Radial { edge: round }
+        | DimensionKind::Diameter { edge: round }
+        | DimensionKind::Hole { edge: round } => target("edge", round),
     }
 }
 

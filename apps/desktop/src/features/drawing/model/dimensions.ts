@@ -3,7 +3,9 @@ import { cross } from "../../../shared/geometry/vector";
 import { isSameRef } from "../../../shared/state/selection";
 import type { ViewEdge } from "./edges";
 
-export type RoundStyle = "diameter" | "radius";
+export type RoundStyle = "diameter" | "radius" | "hole";
+
+const ROUND_KINDS = { diameter: "diameter", radius: "radial", hole: "hole" } as const;
 
 const isParallel = (a: ViewEdge, b: ViewEdge) => Math.hypot(...cross(a.direction, b.direction)) < 1e-5;
 
@@ -16,7 +18,7 @@ export function dimensionFor(picks: ViewEdge[], round: RoundStyle): DimensionKin
   if (!a) return undefined;
   if (!b) {
     if (a.curve === "line") return { type: "linear", a: a.target, b: null };
-    return round === "radius" ? { type: "radial", edge: a.target } : { type: "diameter", edge: a.target };
+    return { type: ROUND_KINDS[round], edge: a.target };
   }
   if (a.curve === "line" && b.curve === "line" && !isParallel(a, b)) return { type: "angle", a: a.target, b: b.target };
   return { type: "linear", a: a.target, b: b.target };
@@ -27,6 +29,7 @@ export const DIMENSION_NAMES: Record<DimensionKind["type"], string> = {
   radial: "Radius",
   diameter: "Diameter",
   angle: "Angle",
+  hole: "Hole callout",
 };
 
 /** A second pick completes a pair, a third starts again, and picking an edge twice drops it. */

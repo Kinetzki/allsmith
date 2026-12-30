@@ -5,8 +5,7 @@ use std::{
 };
 
 use allsmith_doc_model::{
-    BoardId, CircuitId, Command, DrawingId, DrawingView, FeatureKind, ModelRef, PartId, Sheet, ViewDirection, ViewId,
-    ViewKind,
+    BoardId, CircuitId, Command, DrawingId, DrawingView, FeatureKind, ModelRef, PartId, Sheet, ViewDirection, ViewKind,
 };
 use allsmith_electronics_model::{
     Board, BoardEdit, BoardOutline, CircuitEdit, CopperThickness, Details, Length, Point, Presence, Track, TrackId,
@@ -364,7 +363,7 @@ fn t_seam_06_an_export_survives_or_reports_a_dead_worker() {
     let drawing = |direction| {
         let drawing = DrawingId::new();
         let kind = ViewKind::Base { model: ModelRef::Part(part.part), direction, exploded: 0.0 };
-        let view = DrawingView { id: ViewId::new(), name: String::new(), position: [100.0, 100.0], kind };
+        let view = DrawingView::new(kind, [100.0, 100.0]);
         let add_drawing = Command::AddDrawing { id: drawing, name: "Sheet".into(), sheet: Sheet::default() };
         rig.user(vec![add_drawing, Command::AddView { drawing, view }]).unwrap();
         ExportTarget::Drawing(drawing)

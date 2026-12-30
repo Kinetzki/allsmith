@@ -1,10 +1,12 @@
 import type { RenderedDimension } from "../../../shared/contract";
 import type { Vec2 } from "../../../shared/geometry/vector";
-import { closedPathOf, pathOf } from "./geometry";
+import { type PlacedText, textsOf } from "./dimensionText";
+import { type Box, closedPathOf, pathOf } from "./geometry";
 import { PaperText } from "./PaperText";
 
-const TEXT_SIZE = 3.5;
 const ARROW_LENGTH = 3;
+/** Around the texts, so that they are easy to hit. */
+const REACH: Vec2 = [2, 1.75];
 
 interface DimensionShapesProps {
   dimension: RenderedDimension;
@@ -13,17 +15,16 @@ interface DimensionShapesProps {
   shift: Vec2;
 }
 
-export function DimensionShapes({ dimension: { id, outcome, text_at }, isSelected, shift }: DimensionShapesProps) {
+export function DimensionShapes({ dimension, isSelected, shift }: DimensionShapesProps) {
+  const { id, outcome, text_at } = dimension;
   const isDangling = outcome.type === "dangling";
-  const text = isDangling ? "?" : outcome.text;
-  const at: Vec2 = [text_at[0] + shift[0], text_at[1] + shift[1]];
-  const half = (text.length * TEXT_SIZE) / 2.4 + 2;
+  const texts = textsOf({ ...dimension, text_at: [text_at[0] + shift[0], text_at[1] + shift[1]] });
   return (
     <g
       className={`dw-dimension${isDangling ? " dw-dangling" : ""}${isSelected ? " dw-selected" : ""}`}
       data-dimension={id}
       role="img"
-      aria-label={isDangling ? `Dimension without a value: ${outcome.reason}` : `Dimension ${text}`}
+      aria-label={isDangling ? `Dimension without a value: ${outcome.reason}` : `Dimension ${outcome.text}`}
     >
       {isDangling && <title>{outcome.reason}</title>}
       {outcome.type === "value" && (
@@ -32,12 +33,22 @@ export function DimensionShapes({ dimension: { id, outcome, text_at }, isSelecte
           <path className="dw-arrows" d={closedPathOf(outcome.arrows.map(arrowhead))} />
         </>
       )}
-      <rect x={at[0] - half} y={at[1] - TEXT_SIZE} width={2 * half} height={2 * TEXT_SIZE} rx={1} />
-      <PaperText at={[at[0], at[1] - TEXT_SIZE / 2]} size={TEXT_SIZE} anchor="middle">
-        {text}
-      </PaperText>
+      <rect {...around(texts)} rx={1} />
+      {texts.map(({ text, ...placed }, index) => (
+        <PaperText key={index} {...placed}>
+          {text}
+        </PaperText>
+      ))}
     </g>
   );
+}
+
+function around(texts: PlacedText[]): Box {
+  const [left, bottom] = [0, 1].map((axis) => Math.min(...texts.map(({ at }) => at[axis] ?? 0))) as Vec2;
+  const right = Math.max(...texts.map(({ at, width }) => at[0] + width));
+  const top = Math.max(...texts.map(({ at, size }) => at[1] + size));
+  const [x, y] = REACH;
+  return { x: left - x, y: bottom - y, width: right - left + 2 * x, height: top - bottom + 2 * y };
 }
 
 function arrowhead([[x, y], [dx, dy]]: [Vec2, Vec2]): Vec2[] {

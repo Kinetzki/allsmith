@@ -1,7 +1,10 @@
+mod callouts;
 mod cutting_lines;
 mod dimension_layout;
 mod dimensions;
 mod failures;
+mod large_views;
 mod sections;
 mod support;
+mod tolerances;
 mod views;

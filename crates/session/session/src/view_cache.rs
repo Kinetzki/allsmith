@@ -34,7 +34,7 @@ impl ViewCache {
     }
 
     pub fn keep(&self, request: KernelRequest, view: ProjectedView) {
-        let lines = view.visible.iter().chain(&view.hidden).chain(view.cut_faces.iter().flatten());
+        let lines = view.visible.iter().chain(&view.hidden).chain(&view.smooth).chain(view.cut_faces.iter().flatten());
         let points = lines.map(Vec::len).sum();
         if points > MOST_POINTS {
             return;
@@ -62,7 +62,7 @@ mod tests {
     use super::*;
 
     fn request(number: usize) -> KernelRequest {
-        let view = ViewRequest { toward_viewer: [number as f64, 0.0, 1.0], up: [0.0, 1.0, 0.0], section: None };
+        let view = ViewRequest::new([number as f64, 0.0, 1.0], [0.0, 1.0, 0.0]);
         KernelRequest::ProjectView { items: Vec::new(), view }
     }
 

@@ -68,6 +68,8 @@ void append_face(const TopoDS_Face& face, MeshData& mesh)
     for (int at = 0; has_area && at < 3; ++at)
       mesh.indices.push_back(corner(at));
   }
+  // Hidden-line removal would use them without the turn of the face's location.
+  triangles->RemoveNormals();
   mesh.faces.push_back(Range{start, static_cast<std::uint32_t>(mesh.indices.size()) - start});
 }
 

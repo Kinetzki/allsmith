@@ -1,4 +1,4 @@
-use crate::{BodyPair, Bounds, Distance, MeshData, OcctError, Shape, ffi::bridge};
+use crate::{BodyPair, Bounds, Distance, MeshData, OcctError, PlacedShape, Shape, ffi::bridge};
 
 /// A body that keeps its triangles, for storing them and for finding bodies close to each other. A single face or
 /// edge can be measured like one. It is a copy, because `Shape::tessellate` throws away the triangles of a shape.
@@ -14,6 +14,10 @@ impl Meshed {
     /// A copy without the triangles, with the same order of faces.
     pub fn plain(&self) -> Result<Shape, OcctError> {
         Ok(Shape(bridge::without_triangles(&self.0.0)?))
+    }
+
+    pub(crate) fn placed(&self, matrix: [f64; 12]) -> PlacedShape {
+        PlacedShape { shape: self.0.clone(), name: String::new(), matrix }
     }
 }
 

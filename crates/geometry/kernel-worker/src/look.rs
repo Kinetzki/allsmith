@@ -7,7 +7,7 @@ use crate::{placement::rows, state::Body};
 
 /// How far triangles may stray from their surface in millimetres, and the largest angle between
 /// neighbouring ones in radians. Fine enough to show a component from close by.
-const LINEAR: f64 = 0.05;
+pub const LINEAR: f64 = 0.05;
 const ANGULAR: f64 = 0.5;
 
 /// Where two surfaces meet, their triangles can be twice `LINEAR` apart. OCCT takes that for a
@@ -33,6 +33,11 @@ impl Look {
 
     pub fn at(bodies: &[Body]) -> Result<Self, OcctError> {
         Self::new(bodies.iter().map(|body| meshed(&body.solid.shape)).collect::<Result<_, _>>()?)
+    }
+
+    /// In the order of the part's own bodies.
+    pub fn bodies(&self) -> &[Meshed] {
+        &self.bodies
     }
 
     /// Whether the boxes around both parts meet, or have no more than `gap` between them. `placement` is that of the

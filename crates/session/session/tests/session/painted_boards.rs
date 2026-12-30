@@ -10,7 +10,7 @@ use std::{
 use allsmith_board_surface::colors;
 use allsmith_doc_model::{
     AssemblyId, Command, DrawingId, DrawingView, Instance, InstanceId, Member, ModelRef, Transform, ViewDirection,
-    ViewId, ViewKind,
+    ViewKind,
 };
 use allsmith_electronics_model::{
     BoardDrawing, BoardEdit, BoardId, ComponentModel, CopperLayer, Layer, LayerDrawing, Length, MarkId, Point, Shape,
@@ -164,7 +164,7 @@ fn t_session_77_everything_but_the_picture_is_as_without_paint() {
     let (assembly, drawing) = (bench.assembly, DrawingId::new());
     let kind =
         ViewKind::Base { model: ModelRef::Assembly(assembly), direction: ViewDirection::Isometric, exploded: 0.0 };
-    let view = DrawingView { id: ViewId::new(), name: "Lamp".into(), position: [150.0, 150.0], kind };
+    let view = DrawingView::new(kind, [150.0, 150.0]);
     let sheet = Command::AddDrawing { id: drawing, name: "Lamp".into(), sheet: Default::default() };
     bench.rig.user(vec![sheet, Command::AddView { drawing, view }]).unwrap();
     let others = || {

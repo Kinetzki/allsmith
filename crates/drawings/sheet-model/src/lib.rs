@@ -10,6 +10,14 @@ use ts_rs::TS;
 
 /// Height of a capital in dimension text. Dimension lines leave a gap for text of this size.
 pub const DIMENSION_TEXT_HEIGHT: f64 = 3.5;
+/// From the middle of one row of a dimension's text to that of the next.
+pub const ROW_PITCH: f64 = 5.6;
+/// Between two pieces of a row.
+pub const PIECE_GAP: f64 = 0.8;
+/// Height of a capital in two numbers that stand above each other.
+pub const SMALL_TEXT_HEIGHT: f64 = 2.5;
+/// Between those two numbers.
+pub const STACK_GAP: f64 = 1.0;
 /// Arrowheads are this long and a third as wide.
 pub const ARROW_LENGTH: f64 = 3.0;
 /// Height of a capital in the label of a cutting line.
@@ -56,6 +64,8 @@ pub enum ViewOutcome {
         placements: BTreeMap<InstanceId, Transform>,
         visible: Vec<Vec<Point2>>,
         hidden: Vec<Vec<Point2>>,
+        /// Visible edges where two faces join smoothly.
+        smooth: Vec<Vec<Point2>>,
         /// Outlines of cut faces, each with its outer loop first.
         cut_faces: Vec<Vec<Vec<Point2>>>,
         /// Hatch segments inside the cut faces.
@@ -73,7 +83,7 @@ pub enum ViewOutcome {
 #[ts(export)]
 pub struct RenderedDimension {
     pub id: DimensionId,
-    /// The middle of the text, which is always horizontal.
+    /// The middle of all rows of the text, which is always horizontal.
     pub text_at: Point2,
     pub outcome: DimensionOutcome,
 }
@@ -85,8 +95,10 @@ pub enum DimensionOutcome {
     Value {
         /// Millimetres or degrees, measured on the model.
         value: f64,
-        /// Ready to print, such as `⌀8` or `45°`.
+        /// In one line, such as `⌀8`, `45°` or `40 +0.2/−0.1`.
         text: String,
+        /// The same as it is printed, from top to bottom and from left to right.
+        rows: Vec<Vec<TextPiece>>,
         /// Extension, dimension and leader lines.
         lines: Vec<[Point2; 2]>,
         /// Tip position and unit direction of each arrowhead.
@@ -94,6 +106,20 @@ pub enum DimensionOutcome {
     },
     /// No number is shown, because the measured shape is gone or this view does not show the value.
     Dangling { reason: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[ts(export)]
+pub enum TextPiece {
+    Plain {
+        text: String,
+    },
+    /// Two small numbers above each other, such as the limits of a size.
+    Stacked {
+        upper: String,
+        lower: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

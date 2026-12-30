@@ -18,11 +18,18 @@ const ADVANCES = new Map(
   ),
 );
 
-const advanceOf = (character: string) => ADVANCES.get(character.codePointAt(0) ?? 0) ?? font.missing;
+/** Signs that the font lacks. The exports draw these in their place, which look the same. */
+const TWINS: Record<string, string> = { "⌴": "⊔", "⌵": "∨" };
+
+const advanceOf = (character: string) =>
+  ADVANCES.get((TWINS[character] ?? character).codePointAt(0) ?? 0) ?? font.missing;
+
+/** Joins the lines of a text and drops signs that have no picture. */
+export const inOneLine = (text: string) => text.split(/[\p{Cc}\u2028\u2029]/u).filter(Boolean).join(" ").trim();
 
 /** Fits a text into `room` the way PDF and DXF exports do, by the widths of their font. */
 export function fitText(value: string, size: number, room: number): FittedText {
-  const text = value.split(/[\p{Cc}\u2028\u2029]/u).filter(Boolean).join(" ").trim();
+  const text = inOneLine(value);
   const characters = [...text];
   const sum = characters.reduce((total, character) => total + advanceOf(character), 0);
   const natural = (sum * size) / font.capital;

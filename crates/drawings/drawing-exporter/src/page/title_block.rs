@@ -1,6 +1,9 @@
 use allsmith_doc_model::{DisplayUnits, Point2, ProjectionAngle, Sheet, TitleBlock};
 
-use super::{Anchor, Layer, Page, projection_symbol, text::fit};
+use super::{
+    Anchor, Layer, Page, projection_symbol,
+    text::{fit, one_line},
+};
 use crate::font::Font;
 
 /// Size of the title block on sheets from A4 up. Smaller sheets shrink it.
@@ -45,17 +48,23 @@ pub fn draw(page: &mut Page, sheet: &Sheet, units: DisplayUnits, title: &TitleBl
         DisplayUnits::Inches => "in",
     };
     let cell = |at, size, label, value, height| Cell { at, size, label, value, height };
+    let has_tolerances = !one_line(&title.tolerances).is_empty();
+    let tolerances = cell([145.0, 26.0], [35.0, 10.0], "General tolerance", &title.tolerances, VALUE_HEIGHT);
+    let material_width = if has_tolerances { 45.0 } else { 80.0 };
     for cell in [
         cell([0.0, 26.0], [60.0, 10.0], "Author", &title.author, VALUE_HEIGHT),
         cell([60.0, 26.0], [40.0, 10.0], "Date", &title.date, VALUE_HEIGHT),
-        cell([100.0, 26.0], [80.0, 10.0], "Material", &title.material, VALUE_HEIGHT),
+        cell([100.0, 26.0], [material_width, 10.0], "Material", &title.material, VALUE_HEIGHT),
         cell([0.0, 10.0], [130.0, 16.0], "Title", &title.title, TITLE_HEIGHT),
         cell([130.0, 10.0], [50.0, 16.0], "Projection", projection, LABEL_HEIGHT),
         cell([0.0, 0.0], [100.0, 10.0], "Number", &title.number, VALUE_HEIGHT),
         cell([100.0, 0.0], [30.0, 10.0], "Revision", &title.revision, VALUE_HEIGHT),
         cell([130.0, 0.0], [30.0, 10.0], "Scale", &scale, VALUE_HEIGHT),
         cell([160.0, 0.0], [20.0, 10.0], "Units", units, VALUE_HEIGHT),
-    ] {
+    ]
+    .into_iter()
+    .chain(has_tolerances.then_some(tolerances))
+    {
         let [x, y] = cell.at;
         let [width, height] = cell.size;
         page.rectangle(Layer::TitleBlock, place(cell.at), cell.size.map(|side| side * shrink));

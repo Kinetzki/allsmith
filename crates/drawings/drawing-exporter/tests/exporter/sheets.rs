@@ -1,6 +1,7 @@
 use allsmith_doc_model::{DimensionId, DisplayUnits, Point2, ProjectionAngle, Sheet, TitleBlock, ViewId};
 use allsmith_sheet_model::{
-    CuttingLine, CuttingLineEnd, DimensionOutcome, RenderedDimension, RenderedSheet, RenderedView, ViewOutcome,
+    CuttingLine, CuttingLineEnd, DimensionOutcome, RenderedDimension, RenderedSheet, RenderedView, TextPiece,
+    ViewOutcome,
 };
 use uuid::Uuid;
 
@@ -29,6 +30,19 @@ pub fn dimension(text_at: Point2, outcome: DimensionOutcome) -> RenderedDimensio
     RenderedDimension { id: DimensionId(Uuid::nil()), text_at, outcome }
 }
 
+pub fn plain(text: &str) -> TextPiece {
+    TextPiece::Plain { text: text.to_owned() }
+}
+
+pub fn stacked(upper: &str, lower: &str) -> TextPiece {
+    TextPiece::Stacked { upper: upper.to_owned(), lower: lower.to_owned() }
+}
+
+/// A value without lines and arrows.
+pub fn size(text: &str, rows: Vec<Vec<TextPiece>>) -> DimensionOutcome {
+    DimensionOutcome::Value { value: 8.0, text: text.to_owned(), rows, lines: vec![], arrows: vec![] }
+}
+
 /// An upright line whose arrows come from the right.
 pub fn cutting_line(label: &str, [lower, upper]: [Point2; 2]) -> CuttingLine {
     let end = |[x, y]: Point2, inwards: f64| CuttingLineEnd {
@@ -53,6 +67,7 @@ pub fn plate_at(scale: f64) -> RenderedSheet {
     let width = DimensionOutcome::Value {
         value: 40.0,
         text: "40".to_owned(),
+        rows: vec![vec![plain("40")]],
         lines: vec![[below(-20.0 * scale), below(20.0 * scale)]],
         arrows: vec![[below(-20.0 * scale), [-1.0, 0.0]], [below(20.0 * scale), [1.0, 0.0]]],
     };
@@ -64,6 +79,7 @@ pub fn plate_at(scale: f64) -> RenderedSheet {
             placements: Default::default(),
             visible: vec![vec![at(0.0, 0.0), at(3.0, 1.0), at(4.0, 4.0)]],
             hidden: vec![vec![at(7.0, -5.0), at(7.0, 5.0)]],
+            smooth: vec![],
             cut_faces: vec![vec![outline]],
             hatch: vec![[at(-20.0, -5.0), at(-10.0, 5.0)]],
             dimensions: vec![dimension([100.0, 180.0], width)],

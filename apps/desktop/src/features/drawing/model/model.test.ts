@@ -180,4 +180,17 @@ describe("sheets", () => {
     expect(frame(210, 105).block).toEqual({ x: 115, y: 5, width: 90, height: 18 });
     expect(paperOf({ width: 297, height: 210, scale: 1, projection: "first" })?.name).toBe("A4 landscape");
   });
+
+  it.each([
+    [undefined, [80], []],
+    [" \n", [80], []],
+    ["ISO 2768-m", [45], [{ x: 375, y: 36, width: 35, height: 10, value: { text: "ISO 2768-m" } }]],
+  ])("T-DRAWUI-11 gives the general tolerance %j a cell beside the material", (tolerances, widths, cells) => {
+    const [sample] = sampleProject().drawings;
+    const sheet = { width: 420, height: 297, scale: 1, projection: "first" } as const;
+    const shown = sheetFrame({ sheet, title_block: { ...sample!.title_block, tolerances }, units: "millimeters" }).cells;
+    const named = (name: string) => shown.filter(({ label }) => label === name);
+    expect(named("Material").map(({ width }) => width)).toEqual(widths);
+    expect(named("General tolerance")).toMatchObject(cells);
+  });
 });

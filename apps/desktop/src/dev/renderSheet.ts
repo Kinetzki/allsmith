@@ -1,15 +1,18 @@
 import type {
   Dimension,
   DimensionTarget,
+  DimensionTolerance,
   DisplayUnits,
   Drawing,
   DrawingView,
   EdgeInfo,
+  Feature,
   InstanceId,
   Project,
   RenderedDimension,
   RenderedSheet,
   RenderedView,
+  TextPiece,
   Transform,
   ViewAxes,
   ViewKind,
@@ -37,6 +40,7 @@ export function renderSheet(drawing: Drawing, project: Project, loading: Loading
 
 function renderView(drawing: Drawing, view: DrawingView, project: Project, loading: Loading): RenderedView {
   const { id, name, kind } = view;
+  const { hidden } = view.lines ?? { hidden: true };
   const position = drawnAt(drawing, view);
   const base = baseOf(drawing, view);
   if (base?.kind.type !== "base") {
@@ -73,7 +77,8 @@ function renderView(drawing: Drawing, view: DrawingView, project: Project, loadi
       model_origin: origin,
       placements,
       visible: drawn(kind.type === "base" ? lines : lines.filter((line) => !isRound(line))),
-      hidden: drawn(kind.type === "base" ? [] : lines.filter(isRound)),
+      hidden: drawn(kind.type === "base" || !hidden ? [] : lines.filter(isRound)),
+      smooth: [],
       cut_faces: [],
       hatch: [],
       dimensions: drawing.dimensions
@@ -82,6 +87,7 @@ function renderView(drawing: Drawing, view: DrawingView, project: Project, loadi
           renderDimension(dimension, {
             centre: position,
             lines,
+            steps: project.parts.flatMap(({ features }) => features),
             isExploded: exploded > 0,
             toPaper,
             scale: paperScale,
@@ -156,6 +162,7 @@ const baseOf = (drawing: Drawing, view: DrawingView | undefined): DrawingView | 
 interface Measured {
   centre: Vec2;
   lines: Line[];
+  steps: Feature[];
   isExploded: boolean;
   toPaper(point: Vec3): Vec2;
   scale: number;
@@ -164,19 +171,57 @@ interface Measured {
 
 const APART = "this view shows the parts pulled apart; a view that is not exploded shows the distance between them";
 
-function renderDimension({ id, kind, text_at }: Dimension, measured: Measured): RenderedDimension {
+const plain = (text: string): TextPiece => ({ type: "plain", text });
+
+const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`.replace("-", "−"));
+
+/** A fit stands without its values, because only the engine has their table. */
+function sizeWith(tolerance: DimensionTolerance | undefined, size: string): TextPiece[] {
+  switch (tolerance?.type) {
+    case undefined:
+      return [plain(size)];
+    case "both":
+      return [plain(`${size} ±${tolerance.value}`)];
+    case "limits":
+      return [plain(size), { type: "stacked", upper: signed(tolerance.upper), lower: signed(tolerance.lower) }];
+    case "fit":
+      return [plain(`${size} ${tolerance.code}`)];
+  }
+}
+
+/** What stands at a hole of a step, or just its size where no hole step drilled it. */
+function calloutOf({ reference }: EdgeInfo, size: TextPiece[], { lines, steps, units }: Measured): TextPiece[][] {
+  const step = steps.find(({ id }) => reference.name.startsWith(`${id}/`));
+  if (step?.kind.type !== "hole") return [size];
+  const { depth, style, thread } = step.kind;
+  const count = lines.filter(({ edge }) => edge.reference.name.startsWith(`${step.id}/top/`)).length;
+  const row = [
+    ...(count > 1 ? [plain(`${count}×`)] : []),
+    ...(thread ? [plain(thread)] : size),
+    ...(depth.type === "blind" ? [plain(`↧${formatLength(depth.depth, units)}`)] : []),
+  ];
+  if (style.type !== "counterbore") return [row];
+  return [row, [plain(`⌴ ⌀${formatLength(style.diameter, units)} ↧${formatLength(style.depth, units)}`)]];
+}
+
+const inOneLine = (rows: TextPiece[][]) =>
+  rows.flat().map((piece) => (piece.type === "plain" ? piece.text : `${piece.upper}/${piece.lower}`)).join(" ");
+
+function renderDimension({ id, kind, text_at, tolerance }: Dimension, measured: Measured): RenderedDimension {
   const { centre, lines, isExploded, toPaper, scale, units } = measured;
   const at: Vec2 = [centre[0] + text_at[0], centre[1] + text_at[1]];
   const find = ({ instance, shape }: DimensionTarget) =>
     lines.find((line) => line.instance === instance && line.edge.reference.name === shape.name)?.edge;
   const dangling = (reason: string): RenderedDimension => ({ id, text_at: at, outcome: { type: "dangling", reason } });
   const isGone = dangling("the edge it measures is gone");
-  if (kind.type === "radial" || kind.type === "diameter") {
+  if (kind.type !== "linear" && kind.type !== "angle") {
     const edge = find(kind.edge);
     if (!edge?.radius) return isGone;
     const value = kind.type === "radial" ? edge.radius : edge.radius * 2;
-    const text = `${kind.type === "radial" ? "R" : "⌀"}${formatLength(value, units)}`;
-    return { id, text_at: at, outcome: { type: "value", value, text, lines: [[toPaper(edge.origin), at]], arrows: [] } };
+    const size = sizeWith(tolerance, `${kind.type === "radial" ? "R" : "⌀"}${formatLength(value, units)}`);
+    const rows = kind.type === "hole" ? calloutOf(edge, size, measured) : [size];
+    const leader: [Vec2, Vec2] = [toPaper(edge.origin), at];
+    return { id, text_at: at, outcome: { type: "value", value, text: inOneLine(rows), rows, lines: [leader], arrows: [] } };
   }
   const [a, b] = [find(kind.a), kind.b ? find(kind.b) : undefined];
   if (!a || (kind.b && !b)) return isGone;
@@ -187,13 +232,15 @@ function renderDimension({ id, kind, text_at }: Dimension, measured: Measured): 
   const [from, to]: [Vec2, Vec2] = isLevel ? [[start[0], at[1] - 2.5], [end[0], at[1] - 2.5]] : [[at[0], start[1]], [at[0], end[1]]];
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
   const along: Vec2 = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+  const rows = [sizeWith(tolerance, formatLength(value, units))];
   return {
     id,
     text_at: at,
     outcome: {
       type: "value",
       value,
-      text: formatLength(value, units),
+      text: inOneLine(rows),
+      rows,
       lines: [[from, to], [start, from], [end, to]],
       arrows: [[from, [-along[0], -along[1]]], [to, along]],
     },

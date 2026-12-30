@@ -1,4 +1,4 @@
-import type { Command, Drawing, DrawingView, RenderedSheet, ViewKind } from "../../../shared/contract";
+import type { Command, Drawing, DrawingView, RenderedSheet, ViewId, ViewKind } from "../../../shared/contract";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import type { DrawingTool, SheetItem } from "../editor";
 import { newId } from "../../../shared/model/ids";
@@ -6,12 +6,16 @@ import { axesOf, positionOf } from "./axes";
 import { dimensionFor } from "./dimensions";
 import { freeViewName, keepInLine, movedTo, sectionName, sideOf } from "./placing";
 import { sectionKind } from "./sections";
-import { explodedTo, VIEW_NAMES } from "./views";
+import { explodedTo, linesOf, VIEW_NAMES, withLines } from "./views";
 
 type NewView = Extract<Command, { type: "add_view" }>;
 
-function addView(drawing: Drawing, name: string, kind: ViewKind, position: Vec2): NewView {
-  return { type: "add_view", drawing: drawing.id, view: { id: newId(), name, position, kind } };
+/** A view that comes from another one shows the same kinds of lines. */
+function addView(drawing: Drawing, name: string, kind: ViewKind, position: Vec2, parent?: ViewId): NewView {
+  const view: DrawingView = { id: newId(), name, position, kind };
+  const from = drawing.views.find(({ id }) => id === parent);
+  const lines = from ? linesOf(from) : { hidden: kind.type !== "base" || kind.direction !== "isometric", smooth: false };
+  return { type: "add_view", drawing: drawing.id, view: withLines(view, lines) };
 }
 
 /** The view that the current tool puts at a point on the sheet. Undefined while something is missing. */
@@ -34,13 +38,14 @@ export function viewAt(
     const side = sideOf(beside, at);
     const kind: ViewKind = { type: "projected", parent: parent.id, side };
     const name = freeViewName(drawing, `${parent.name}, ${side}`);
-    return addView(drawing, name, kind, keepInLine(side, beside, at));
+    return addView(drawing, name, kind, keepInLine(side, beside, at), parent.id);
   }
   if (tool.type === "section_view") {
     const { at: position } = tool.cut;
     const axes = axesOf(sheet, tool.parent);
     if (position === undefined || !axes) return undefined;
-    return addView(drawing, sectionName(drawing), sectionKind(tool.parent, axes, { ...tool.cut, at: position }), at);
+    const kind = sectionKind(tool.parent, axes, { ...tool.cut, at: position });
+    return addView(drawing, sectionName(drawing), kind, at, tool.parent);
   }
   return undefined;
 }

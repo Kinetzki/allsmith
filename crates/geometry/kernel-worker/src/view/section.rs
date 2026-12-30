@@ -4,7 +4,7 @@ use allsmith_kernel_proto::SectionPlane;
 use allsmith_occt_bridge::{
     BooleanKind, Frame, Loop, Origin, Region, Relation, Segment, SegmentKind, Shape, boolean, extrude, profile,
 };
-use glam::DVec3;
+use glam::{DAffine3, DVec3};
 
 use super::Cut;
 use crate::error::{Attempt, Rejection, Result, rejected};
@@ -15,6 +15,35 @@ const TOUCHING: f64 = 1e-6;
 pub struct Plane {
     origin: DVec3,
     normal: DVec3,
+}
+
+/// Where a box lies. A section takes away what is in front of its plane.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Side {
+    Behind,
+    Through,
+    InFront,
+}
+
+impl Plane {
+    /// The plane in the coordinates of a part that stands at `placement`.
+    pub fn seen_from(&self, placement: &DAffine3) -> Self {
+        let back = placement.inverse();
+        Self { origin: back.transform_point3(self.origin), normal: back.transform_vector3(self.normal) }
+    }
+
+    /// Of the box between two corners.
+    pub fn side(&self, low: DVec3, high: DVec3) -> Side {
+        let height = (low.midpoint(high) - self.origin).dot(self.normal);
+        let reach = ((high - low) / 2.0).dot(self.normal.abs());
+        if height + reach <= TOUCHING {
+            Side::Behind
+        } else if height - reach >= -TOUCHING {
+            Side::InFront
+        } else {
+            Side::Through
+        }
+    }
 }
 
 pub fn plane(section: &SectionPlane) -> Result<Plane> {
@@ -30,17 +59,15 @@ pub fn plane(section: &SectionPlane) -> Result<Plane> {
 pub fn cut(shape: &Shape, plane: &Plane) -> Result<Option<Cut>> {
     let measures = shape.measure().map_err(Rejection::from)?;
     let (low, high) = (DVec3::from_array(measures.bounds_min), DVec3::from_array(measures.bounds_max));
-    let center = low.midpoint(high);
-    let height = (center - plane.origin).dot(plane.normal);
-    let reach = ((high - low) / 2.0).dot(plane.normal.abs());
-    if height + reach <= TOUCHING {
-        return Ok(Some(Cut { shape: shape.clone(), faces: vec![] }));
-    }
-    if height - reach >= -TOUCHING {
-        return Ok(None);
+    match plane.side(low, high) {
+        Side::Behind => return Ok(Some(Cut { shape: shape.clone(), faces: vec![] })),
+        Side::InFront => return Ok(None),
+        Side::Through => {}
     }
 
     // A block in front of the plane, larger than the body in every direction.
+    let center = low.midpoint(high);
+    let height = (center - plane.origin).dot(plane.normal);
     let size = low.distance(high) * 2.0 + 1.0;
     let frame = Frame {
         origin: (center - plane.normal * height).to_array(),

@@ -17,6 +17,7 @@ allsmith-occt-bridge.workspace = true
 allsmith-shape-refs.workspace = true
 allsmith-sketch-outline.workspace = true
 glam.workspace = true
+rstar = "0.14"
 sha2.workspace = true
 thiserror.workspace = true
 uuid.workspace = true

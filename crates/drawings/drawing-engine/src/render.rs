@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, time::Instant};
 
 use allsmith_doc_model::{
-    DisplayUnits, Drawing, DrawingView, InstanceId, ModelRef, Transform, ViewDirection, ViewKind,
+    DisplayUnits, Drawing, DrawingView, Feature, InstanceId, ModelRef, Transform, ViewDirection, ViewKind,
 };
 use allsmith_kernel_proto::{Kernel, ProjectedView, SectionPlane, StateId, Topology};
 use allsmith_sheet_model::{RenderedDimension, RenderedSheet, RenderedView, ViewOutcome};
@@ -25,6 +25,8 @@ pub struct PlacedPart<'a> {
     pub name: &'a str,
     pub state: StateId,
     pub topology: &'a Topology,
+    /// The steps of the part, which know what its holes are for. A board has none.
+    pub features: &'a [Feature],
     pub transform: Transform,
 }
 
@@ -98,7 +100,7 @@ fn project_view<'a>(
             return Err("the sheet scale must be above 0".to_owned());
         }
         let parts = models.placed_parts(plan.model, plan.exploded)?;
-        let drawn = project(&plan, &parts, kernel)?;
+        let drawn = project(&plan, view.lines, &parts, kernel)?;
         Ok(Projection { plan, parts, drawn })
     });
     let milliseconds = started.elapsed().as_millis() as u64;
@@ -148,6 +150,7 @@ fn lay_out(
         placements,
         visible: map.polylines(&projection.drawn.visible),
         hidden: map.polylines(&projection.drawn.hidden),
+        smooth: map.polylines(&projection.drawn.smooth),
         hatch: hatch(&cut_faces),
         cut_faces,
         dimensions,

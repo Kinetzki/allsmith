@@ -45,6 +45,7 @@ pub enum Layer {
     Border,
     TitleBlock,
     Visible,
+    Smooth,
     Hidden,
     Hatch,
     Dimensions,
@@ -60,10 +61,11 @@ pub struct Pen {
 }
 
 impl Layer {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Border,
         Self::TitleBlock,
         Self::Visible,
+        Self::Smooth,
         Self::Hidden,
         Self::Hatch,
         Self::Dimensions,
@@ -79,7 +81,7 @@ impl Layer {
             Self::Hidden => Pen { width: 0.25, dashes: &[3.0, 1.5] },
             Self::CuttingLines => Pen { width: 0.25, dashes: &[6.0, 1.0, 0.5, 1.0] },
             Self::Hatch => Pen { width: 0.18, dashes: &[] },
-            Self::TitleBlock | Self::Dimensions | Self::Notes => Pen { width: 0.25, dashes: &[] },
+            Self::TitleBlock | Self::Smooth | Self::Dimensions | Self::Notes => Pen { width: 0.25, dashes: &[] },
         }
     }
 }

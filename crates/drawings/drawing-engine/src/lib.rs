@@ -12,6 +12,7 @@ mod number;
 mod placement;
 mod projection;
 mod render;
+mod text;
 mod view_frame;
 mod view_plan;
 

@@ -1,5 +1,5 @@
-use allsmith_doc_model::{DimensionTarget, Transform};
-use allsmith_kernel_proto::{EdgeInfo, Topology};
+use allsmith_doc_model::{DimensionTarget, Feature, Transform};
+use allsmith_kernel_proto::{EdgeInfo, FaceInfo, Topology};
 use allsmith_shape_refs::{ResolvedShape, names::edge_name, resolve_in};
 use glam::{DQuat, DVec3};
 
@@ -9,6 +9,8 @@ use crate::render::PlacedPart;
 pub struct Located<'a> {
     pub shape: ResolvedShape<'a>,
     pub placed: Placed,
+    /// The steps of its part.
+    pub features: &'a [Feature],
     topology: &'a Topology,
 }
 
@@ -35,6 +37,23 @@ impl Placed {
 }
 
 impl<'a> Located<'a> {
+    pub fn name(&self) -> &'a str {
+        match self.shape {
+            ResolvedShape::Face(face) => &face.reference.name,
+            ResolvedShape::Edge(edge) => &edge.reference.name,
+        }
+    }
+
+    /// All faces of its part.
+    pub fn faces(&self) -> impl Iterator<Item = &'a FaceInfo> + use<'a> {
+        self.topology.bodies.iter().flat_map(|body| &body.faces)
+    }
+
+    /// Another face of its part.
+    pub fn beside(&self, face: &'a FaceInfo) -> Self {
+        Self { shape: ResolvedShape::Face(face), ..*self }
+    }
+
     /// The edges around a face. They only say where helper lines may start; the value never
     /// depends on them.
     pub fn face_edges(&self) -> Vec<&'a EdgeInfo> {
@@ -56,5 +75,5 @@ pub fn locate<'a>(target: &DimensionTarget, parts: &[PlacedPart<'a>]) -> Result<
         .find(|part| part.instance == target.instance)
         .ok_or("the view no longer shows the part that was measured")?;
     let shape = resolve_in(&target.shape, part.topology).map_err(|error| error.to_string())?;
-    Ok(Located { shape, placed: Placed::new(&part.transform), topology: part.topology })
+    Ok(Located { shape, placed: Placed::new(&part.transform), features: part.features, topology: part.topology })
 }

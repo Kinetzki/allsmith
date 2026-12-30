@@ -149,8 +149,8 @@ fn t_draw_01_views_align_by_model_point_when_the_parent_shows_less() {
         request.section.is_some().then(|| {
             Ok(allsmith_kernel_proto::KernelResponse::View(allsmith_kernel_proto::ProjectedView {
                 visible: lower_half.clone(),
-                hidden: vec![],
                 cut_faces: vec![lower_half],
+                ..Default::default()
             }))
         })
     });

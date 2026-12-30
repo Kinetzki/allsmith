@@ -8,6 +8,8 @@ import { useIsActivePane } from "../../shared/state/pane";
 import { ErrorNote, IconButton } from "../../shared/ui";
 import { type DrawingTool, resetEditor, type SheetItem, useEditor } from "./editor";
 import { originOf } from "./model/axes";
+import { isSameEdge } from "./model/dimensions";
+import type { ViewEdge } from "./model/edges";
 import { movesWith } from "./model/placing";
 import { boxOf } from "./sheet/geometry";
 import { DimensionShapes } from "./sheet/DimensionShapes";
@@ -18,7 +20,7 @@ import { useSheetPointer } from "./sheet/useSheetPointer";
 import { useSheetView } from "./sheet/useSheetView";
 import { ViewShapes } from "./sheet/ViewShapes";
 import { useSheet, useSheetFailure, useSheetUpdates } from "./useSheet";
-import { useViewGeometry, type ViewGeometry } from "./useViewGeometry";
+import { useViewGeometry } from "./useViewGeometry";
 
 const UNMOVED: Vec2 = [0, 0];
 const EDGE_REACH = 9;
@@ -44,7 +46,16 @@ export function DrawingPane({ drawing }: { drawing: Drawing }) {
     const isMoved = type === "view" ? movesWith(drawing, moving.item.id, id) : moving.item.id === id;
     return isMoved ? moving.shift : UNMOVED;
   };
-  const hint = hintFor(tool, sheet, geometry.views);
+  const picks = tool.type === "dimension" ? tool.picks : [];
+  const isCallout = tool.type === "dimension" && tool.round === "hole";
+  // The arcs of rounded corners would only be in the way of a callout.
+  const isOffered = (edge: ViewEdge) => !isCallout || edge.isClosed || picks.some((pick) => isSameEdge(pick, edge));
+  const pickable = [...geometry.views].map(([id, { edges, origin }]) => ({
+    id,
+    geometry: { origin, edges: edges.filter(isOffered) },
+  }));
+  const hasEdges = pickable.some(({ geometry }) => geometry.edges.length > 0);
+  const hint = hintFor(tool, sheet, hasEdges || (geometry.isLoading ? undefined : false));
   const { height } = sheet?.sheet ?? drawing.sheet;
   const area = [view.left, height - view.top, size[0] * view.perPixel, size[1] * view.perPixel].join(" ");
 
@@ -81,12 +92,12 @@ export function DrawingPane({ drawing }: { drawing: Drawing }) {
           })}
           {sheet &&
             tool.type === "dimension" &&
-            [...geometry.views].map(([id, shown]) => (
+            pickable.map(({ id, geometry }) => (
               <EdgeTargets
                 key={id}
-                geometry={shown}
+                geometry={geometry}
                 scale={sheet.sheet.scale}
-                picks={tool.view === id ? tool.picks : []}
+                picks={tool.view === id ? picks : []}
                 reach={EDGE_REACH * view.perPixel}
                 onPick={(edge) => pointing.onPickEdge(id, edge)}
               />
@@ -114,10 +125,11 @@ export function DrawingPane({ drawing }: { drawing: Drawing }) {
   );
 }
 
+/** Whether there are edges is not known while they are on their way. */
 function hintFor(
   tool: DrawingTool,
   sheet: RenderedSheet | undefined,
-  views: Map<string, ViewGeometry>,
+  hasEdges: boolean | undefined,
 ): string | undefined {
   switch (tool.type) {
     case "select":
@@ -132,10 +144,12 @@ function hintFor(
         ? "Click where the view is cut."
         : "Enter the position of the cut in the panel.";
     case "dimension": {
-      if (tool.picks.length === 1) return "Pick a second edge, or click where the text goes.";
-      if (tool.picks.length === 2) return "Click where the text goes.";
-      const isReady = [...views.values()].some(({ edges }) => edges.length > 0);
-      return isReady ? "Pick an edge in a view." : "No edges can be picked on this sheet.";
+      const isHole = tool.round === "hole";
+      if (tool.picks.length === 1 && !isHole) return "Pick a second edge, or click where the text goes.";
+      if (tool.picks.length > 0) return "Click where the text goes.";
+      if (hasEdges === undefined) return undefined;
+      if (hasEdges) return isHole ? "Pick the round edge of a hole." : "Pick an edge in a view.";
+      return `No ${isHole ? "round edges" : "edges"} can be picked on this sheet.`;
     }
   }
 }

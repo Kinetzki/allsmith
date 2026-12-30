@@ -8,7 +8,18 @@ import { axesOf, positionOf } from "../model/axes";
 import { editView } from "../model/commands";
 import { placeFor } from "../model/placing";
 import { cutOf, sectionKind } from "../model/sections";
-import { explodedTo, SIDE_NAMES, VIEW_NAMES, modelKey, modelOfKey, modelOptions, optionsOf } from "../model/views";
+import {
+  explodedTo,
+  linesOf,
+  modelKey,
+  modelOfKey,
+  modelOptions,
+  optionsOf,
+  SIDE_NAMES,
+  VIEW_NAMES,
+  withKind,
+  withLines,
+} from "../model/views";
 
 interface ViewDetailsProps {
   project: Project;
@@ -19,6 +30,7 @@ interface ViewDetailsProps {
 
 export function ViewDetails({ project, drawing, view, sheet }: ViewDetailsProps) {
   const [draft, setDraft] = useState(view);
+  const lines = linesOf(draft);
   const outcome = sheet?.views.find(({ id }) => id === view.id)?.outcome;
   const isChanged = JSON.stringify(draft) !== JSON.stringify({ ...view, position: draft.position });
   const children = drawing.views.filter(({ kind }) => kind.type !== "base" && kind.parent === view.id).length;
@@ -32,7 +44,17 @@ export function ViewDetails({ project, drawing, view, sheet }: ViewDetailsProps)
         }}
       >
         <TextInput label="Name" value={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
-        <KindFields project={project} sheet={sheet} kind={draft.kind} onChange={(kind) => setDraft({ ...draft, kind })} />
+        <KindFields project={project} sheet={sheet} kind={draft.kind} onChange={(kind) => setDraft(withKind(draft, kind))} />
+        <Checkbox
+          label="Hidden lines"
+          value={lines.hidden}
+          onChange={(hidden) => setDraft(withLines(draft, { ...lines, hidden }))}
+        />
+        <Checkbox
+          label="Smooth edges, such as where a rounding begins"
+          value={lines.smooth}
+          onChange={(smooth) => setDraft(withLines(draft, { ...lines, smooth }))}
+        />
         {outcome?.type === "failed" && <ErrorNote>{sentence(outcome.reason)}</ErrorNote>}
         {children > 0 && <p>{children === 1 ? "One view depends" : `${children} views depend`} on this one.</p>}
         <div className="dw-buttons">

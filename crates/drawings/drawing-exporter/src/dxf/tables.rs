@@ -17,6 +17,7 @@ pub fn layer_name(layer: Layer) -> &'static str {
         Layer::Border => "BORDER",
         Layer::TitleBlock => "TITLE_BLOCK",
         Layer::Visible => "VISIBLE",
+        Layer::Smooth => "SMOOTH",
         Layer::Hidden => "HIDDEN",
         Layer::Hatch => "HATCH",
         Layer::Dimensions => "DIMENSIONS",

@@ -59,6 +59,12 @@ describe("fitting text into the title block", () => {
     expect(Math.abs(fitted.width - width)).toBeLessThan(0.01);
   });
 
+  it.each(["⌴⊔", "⌵∨"])("T-DRAWUI-11 gives a sign that the font lacks the width of its twin: %s", ([sign, twin]) => {
+    const [width, twinWidth] = [sign!, twin!].map((text) => fitText(text, 5, 100).width);
+    expect(width).toBe(twinWidth);
+    expect(width).not.toBe(fitText("\u{10ffff}", 5, 100).width);
+  });
+
   it("makes text smaller before it cuts it", () => {
     const text = "Mounting bracket";
     const natural = fitText(text, 5, 1000).width;

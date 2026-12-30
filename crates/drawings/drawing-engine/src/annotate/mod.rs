@@ -9,7 +9,7 @@ mod text_box;
 
 pub use text_box::TextBox;
 
-use allsmith_sheet_model::{ARROW_LENGTH, DIMENSION_TEXT_HEIGHT};
+use allsmith_sheet_model::ARROW_LENGTH;
 use glam::{DVec2, DVec3};
 
 use crate::{
@@ -60,7 +60,7 @@ pub struct Annotation {
 }
 
 pub fn annotate(measurement: &Measurement, view: &PaperView, text_at: DVec2) -> Annotation {
-    let text = TextBox::around(text_at, &measurement.text, DIMENSION_TEXT_HEIGHT);
+    let text = TextBox::around_rows(text_at, &measurement.rows);
     match &measurement.subject {
         Subject::Distance(ends) => {
             let [from, to] =
@@ -69,6 +69,7 @@ pub fn annotate(measurement: &Measurement, view: &PaperView, text_at: DVec2) -> 
         }
         Subject::Radius(circle) => round::radius(&PaperCircle::new(circle, view), &text),
         Subject::Diameter(circle) => round::diameter(&PaperCircle::new(circle, view), &text),
+        Subject::Hole(circle) => round::callout(&PaperCircle::new(circle, view), &text),
         Subject::Angle(corner) => arc::around(corner, view, &text),
     }
 }

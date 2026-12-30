@@ -35,11 +35,14 @@ function Current({ project, drawing }: { project: Project; drawing: Drawing }) {
   }
   const view = selected?.type === "view" && drawing.views.find(({ id }) => id === selected.id);
   if (view) {
-    const key = JSON.stringify([view.id, view.name, view.kind]);
+    const key = JSON.stringify([view.id, view.name, view.kind, view.lines]);
     return <ViewDetails key={key} project={project} drawing={drawing} view={view} sheet={sheet} />;
   }
   const dimension = selected?.type === "dimension" && drawing.dimensions.find(({ id }) => id === selected.id);
-  if (dimension) return <DimensionDetails drawing={drawing} dimension={dimension} sheet={sheet} />;
+  if (dimension) {
+    const key = JSON.stringify([dimension.id, dimension.tolerance]);
+    return <DimensionDetails key={key} project={project} drawing={drawing} dimension={dimension} sheet={sheet} />;
+  }
   return (
     <>
       <DanglingList sheet={sheet} />

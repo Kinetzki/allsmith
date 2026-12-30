@@ -1,4 +1,12 @@
-import type { ModelRef, Project, ViewDirection, ViewKind, ViewSide } from "../../../shared/contract";
+import type {
+  DrawingView,
+  ModelRef,
+  Project,
+  ViewDirection,
+  ViewKind,
+  ViewLines,
+  ViewSide,
+} from "../../../shared/contract";
 import type { Option } from "../../../shared/ui";
 
 export const VIEW_NAMES: Record<ViewDirection, string> = {
@@ -20,6 +28,25 @@ type BaseView = Extract<ViewKind, { type: "base" }>;
 
 /** A view that is put together says nothing about it, like those in the project. */
 export const explodedTo = (view: BaseView, exploded: number): BaseView => ({ ...view, exploded: exploded || undefined });
+
+/** What a view shows that says nothing about it. */
+const USUAL: ViewLines = { hidden: true, smooth: false };
+
+export const linesOf = ({ lines }: DrawingView): ViewLines => lines ?? USUAL;
+
+export const withLines = (view: DrawingView, lines: ViewLines): DrawingView => ({
+  ...view,
+  lines: lines.hidden && !lines.smooth ? undefined : lines,
+});
+
+const isIsometric = (kind: ViewKind) => kind.type === "base" && kind.direction === "isometric";
+
+/** Hidden lines make an isometric view hard to read, so a view that is turned to it or from it switches them. */
+export function withKind(view: DrawingView, kind: ViewKind): DrawingView {
+  const changed = { ...view, kind };
+  const is = isIsometric(kind);
+  return is === isIsometric(view.kind) ? changed : withLines(changed, { ...linesOf(view), hidden: !is });
+}
 
 const keyOf = ({ type, id }: ModelRef) => `${type}/${id}`;
 

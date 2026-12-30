@@ -12,6 +12,7 @@ fn drawn(dimensions: Vec<allsmith_sheet_model::RenderedDimension>) -> ViewOutcom
         placements: Default::default(),
         visible: vec![],
         hidden: vec![],
+        smooth: vec![],
         cut_faces: vec![],
         hatch: vec![],
         dimensions,
@@ -105,7 +106,7 @@ fn t_drawexp_01_the_projection_symbol_matches_the_angle() {
 
 #[test]
 fn t_drawexp_01_dimension_text_is_centred_where_the_sheet_says() {
-    let value = DimensionOutcome::Value { value: 8.0, text: "⌀8".to_owned(), lines: vec![], arrows: vec![] };
+    let value = size("⌀8", vec![vec![plain("⌀8")]]);
     let sheet = sheet_with(vec![view("", [100.0, 100.0], drawn(vec![dimension([120.0, 130.0], value)]))]);
     let page = pdf_reader::read(&to_pdf(&sheet).unwrap());
     let text = page.text("⌀8");

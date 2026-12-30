@@ -11,7 +11,7 @@ use std::{
 
 use allsmith_doc_model::{
     AssemblyId, BodyOperation, Command, DrawingId, DrawingView, FeatureKind, Instance, InstanceId, Member, ModelRef,
-    PartId, PlaneRef, ShapeKind, ShapeRef, Sheet, Transform, ViewDirection, ViewId, ViewKind,
+    PartId, PlaneRef, ShapeKind, ShapeRef, Sheet, Transform, ViewDirection, ViewKind,
 };
 use allsmith_electronics_model::{
     Board, ComponentModel, Footprint, FootprintId, Side,
@@ -184,7 +184,7 @@ fn t_seam_71_an_exploded_view_shows_each_part_as_far_from_its_place_as_its_way_s
     };
     let (model, direction) = (ModelRef::Assembly(assembly), ViewDirection::Front);
     let kind = ViewKind::Base { model, direction, exploded: 0.5 };
-    let view = DrawingView { id: ViewId::new(), name: String::new(), position: [200.0, 150.0], kind };
+    let view = DrawingView::new(kind, [200.0, 150.0]);
     let mut commands = [floor.commands.clone(), cover.commands.clone()].concat();
     let instances = [
         put(on_floor, floor.part.into(), [-5.0, -5.0, -2.0]),

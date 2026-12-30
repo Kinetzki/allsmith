@@ -4,6 +4,6 @@ import type { DimensionOutcome } from "./DimensionOutcome";
 
 export type RenderedDimension = { id: DimensionId, 
 /**
- * The middle of the text, which is always horizontal.
+ * The middle of all rows of the text, which is always horizontal.
  */
 text_at: [number, number], outcome: DimensionOutcome, };

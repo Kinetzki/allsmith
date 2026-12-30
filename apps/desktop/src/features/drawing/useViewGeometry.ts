@@ -22,7 +22,7 @@ export function useViewGeometry(
   drawing: Drawing,
   sheet: RenderedSheet | undefined,
   isNeeded: boolean,
-): { views: Map<ViewId, ViewGeometry>; failure: Failure | null } {
+): { views: Map<ViewId, ViewGeometry>; isLoading: boolean; failure: Failure | null } {
   const [failure, setFailure] = useState<Failure | null>(null);
   const snapshot = useSession((state) => state.snapshot);
   const loaded = useStore(topology, (state) => state.known);
@@ -63,5 +63,6 @@ export function useViewGeometry(
     return found;
   }, [subjects, loaded, sheet]);
 
-  return { views, failure };
+  const isLoading = !failure && (!sheet || [...shown.keys()].some((id) => !(id in loaded)));
+  return { views, isLoading, failure };
 }

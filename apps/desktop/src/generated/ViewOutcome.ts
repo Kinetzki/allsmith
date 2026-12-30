@@ -15,6 +15,10 @@ model_origin: [number, number],
  */
 placements: { [key in InstanceId]: Transform }, visible: Array<Array<[number, number]>>, hidden: Array<Array<[number, number]>>, 
 /**
+ * Visible edges where two faces join smoothly.
+ */
+smooth: Array<Array<[number, number]>>, 
+/**
  * Outlines of cut faces, each with its outer loop first.
  */
 cut_faces: Array<Array<Array<[number, number]>>>, 

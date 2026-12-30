@@ -1,7 +1,7 @@
 use allsmith_doc_model::Point2;
 use allsmith_sheet_model::{
-    ARROW_LENGTH, CUTTING_LABEL_HEIGHT, CuttingLine, DIMENSION_TEXT_HEIGHT, DimensionOutcome, RenderedDimension,
-    RenderedView, ViewOutcome,
+    ARROW_LENGTH, CUTTING_LABEL_HEIGHT, CuttingLine, DIMENSION_TEXT_HEIGHT, DimensionOutcome, PIECE_GAP, ROW_PITCH,
+    RenderedDimension, RenderedView, SMALL_TEXT_HEIGHT, STACK_GAP, TextPiece, ViewOutcome,
 };
 
 use super::{
@@ -23,12 +23,15 @@ const LOOSE_LEADER: f64 = 10.0;
 pub fn draw(page: &mut Page, view: &RenderedView, font: &Font) {
     let first = page.items.len();
     match &view.outcome {
-        ViewOutcome::Drawn { visible, hidden, cut_faces, hatch, dimensions, cutting_lines, .. } => {
+        ViewOutcome::Drawn { visible, hidden, smooth, cut_faces, hatch, dimensions, cutting_lines, .. } => {
             for segment in hatch {
                 page.line(Layer::Hatch, *segment);
             }
             for line in hidden.iter().filter(|line| line.len() > 1) {
                 page.line(Layer::Hidden, line.as_slice());
+            }
+            for line in smooth.iter().filter(|line| line.len() > 1) {
+                page.line(Layer::Smooth, line.as_slice());
             }
             for outline in cut_faces.iter().flatten().filter(|outline| outline.len() > 1) {
                 page.outline(Layer::Visible, without_repeated_end(outline));
@@ -37,7 +40,7 @@ pub fn draw(page: &mut Page, view: &RenderedView, font: &Font) {
                 page.line(Layer::Visible, line.as_slice());
             }
             for dimension in dimensions {
-                draw_dimension(page, dimension, view.position);
+                draw_dimension(page, dimension, view.position, font);
             }
             for cutting_line in cutting_lines {
                 draw_cutting_line(page, cutting_line);
@@ -58,25 +61,64 @@ fn without_repeated_end(outline: &[Point2]) -> &[Point2] {
     }
 }
 
-fn draw_dimension(page: &mut Page, dimension: &RenderedDimension, view_centre: Point2) {
-    let [x, y] = dimension.text_at;
-    let baseline = [x, y - DIMENSION_TEXT_HEIGHT / 2.0];
-    let text = match &dimension.outcome {
-        DimensionOutcome::Value { text, lines, arrows, .. } => {
+fn draw_dimension(page: &mut Page, dimension: &RenderedDimension, view_centre: Point2, font: &Font) {
+    match &dimension.outcome {
+        DimensionOutcome::Value { rows, lines, arrows, .. } => {
             for line in lines {
                 page.line(Layer::Dimensions, *line);
             }
             for [tip, direction] in arrows {
                 page.items.push(arrowhead(*tip, *direction));
             }
-            one_line(text)
+            draw_rows(page, dimension.text_at, rows, font);
         }
         DimensionOutcome::Dangling { .. } => {
             page.items.extend(loose_leader(dimension.text_at, view_centre));
-            "?".to_owned()
+            draw_plain(page, dimension.text_at, "?".to_owned());
         }
-    };
+    }
+}
+
+/// Rows stand below each other, and the pieces of a row beside each other. `x` and `y` are in the middle of all.
+fn draw_rows(page: &mut Page, [x, y]: Point2, rows: &[Vec<TextPiece>], font: &Font) {
+    let first = y + ROW_PITCH * rows.len().saturating_sub(1) as f64 / 2.0;
+    for (index, row) in rows.iter().enumerate() {
+        let level = first - ROW_PITCH * index as f64;
+        let widths: Vec<f64> = row.iter().map(|piece| width_of(piece, font)).collect();
+        let width = widths.iter().sum::<f64>() + PIECE_GAP * row.len().saturating_sub(1) as f64;
+        let mut left = x - width / 2.0;
+        for (piece, width) in row.iter().zip(widths) {
+            match piece {
+                TextPiece::Plain { text } => draw_plain(page, [left + width / 2.0, level], one_line(text)),
+                TextPiece::Stacked { upper, lower } => {
+                    let below = level - STACK_GAP / 2.0 - SMALL_TEXT_HEIGHT;
+                    for (number, baseline) in [(upper, level + STACK_GAP / 2.0), (lower, below)] {
+                        let at = [left + indent_of(number, font), baseline];
+                        page.text(Layer::Dimensions, at, Anchor::Left, SMALL_TEXT_HEIGHT, number.clone());
+                    }
+                }
+            }
+            left += width + PIECE_GAP;
+        }
+    }
+}
+
+fn draw_plain(page: &mut Page, [x, y]: Point2, text: String) {
+    let baseline = [x, y - DIMENSION_TEXT_HEIGHT / 2.0];
     page.text(Layer::Dimensions, baseline, Anchor::Middle, DIMENSION_TEXT_HEIGHT, text);
+}
+
+fn width_of(piece: &TextPiece, font: &Font) -> f64 {
+    let small = |number: &str| indent_of(number, font) + font.width(number, SMALL_TEXT_HEIGHT);
+    match piece {
+        TextPiece::Plain { text } => font.width(&one_line(text), DIMENSION_TEXT_HEIGHT),
+        TextPiece::Stacked { upper, lower } => small(upper).max(small(lower)),
+    }
+}
+
+/// A 0 has no sign, and stands at the digits of the other number.
+fn indent_of(number: &str, font: &Font) -> f64 {
+    if number.starts_with(['+', '−']) { 0.0 } else { font.width("+", SMALL_TEXT_HEIGHT) }
 }
 
 fn draw_cutting_line(page: &mut Page, CuttingLine { label, line, ends, .. }: &CuttingLine) {
