@@ -5,7 +5,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Assembly, AssemblyId, BoardId, CircuitId, Drawing, DrawingId, Member, Part, PartId, lookup::member_name};
+use crate::{
+    Assembly, AssemblyId, BoardId, CircuitId, Drawing, DrawingId, Member, NamedNumber, Part, PartId,
+    lookup::member_name,
+};
 
 pub const SCHEMA_VERSION: u32 = 3;
 
@@ -38,6 +41,8 @@ impl DisplayUnits {
 pub struct Project {
     pub name: String,
     pub units: DisplayUnits,
+    /// In the order in which they were added.
+    pub numbers: Vec<NamedNumber>,
     pub parts: Vec<Part>,
     pub assemblies: Vec<Assembly>,
     pub drawings: Vec<Drawing>,
@@ -54,6 +59,7 @@ impl Project {
         Self {
             name: name.into(),
             units: DisplayUnits::default(),
+            numbers: Vec::new(),
             parts: Vec::new(),
             assemblies: Vec::new(),
             drawings: Vec::new(),

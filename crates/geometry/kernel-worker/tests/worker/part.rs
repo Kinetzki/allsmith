@@ -77,7 +77,7 @@ impl Part {
 
     pub fn try_import(&mut self, kind: FeatureKind, import: Option<Vec<u8>>) -> Result<FeatureId, KernelError> {
         let id = FeatureId(self.id());
-        let feature = Box::new(Feature { id, name: String::new(), kind });
+        let feature = Box::new(Feature { id, ..Feature::new(kind) });
         let output = self.kernel.next_state();
         self.kernel.call(KernelRequest::Build { input: self.state, output, feature, import })?;
         self.state = Some(output);

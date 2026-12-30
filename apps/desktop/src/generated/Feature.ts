@@ -6,4 +6,9 @@ export type Feature = { id: FeatureId,
 /**
  * Shown in the feature tree. Filled in automatically when empty.
  */
-name: string, kind: FeatureKind, };
+name: string, kind: FeatureKind, 
+/**
+ * Formulas for numbers in `kind`, by their place, such as `distance` or `depth.depth`. The number in that place is
+ * what the formula gives (D140).
+ */
+formulas?: { [key in string]: string }, };

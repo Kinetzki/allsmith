@@ -56,7 +56,7 @@ fn switch(folder: &Path) -> PathBuf {
         let id = FeatureId::new();
         let extrude = FeatureKind::Extrude { sketch: id, distance, direction, operation };
         for (id, kind) in [(id, FeatureKind::Sketch { sketch }), (FeatureId::new(), extrude)] {
-            let feature = Feature { id, name: String::new(), kind };
+            let feature = Feature { id, ..Feature::new(kind) };
             commands.push(Command::AddFeature { part, feature, after: None });
         }
     }

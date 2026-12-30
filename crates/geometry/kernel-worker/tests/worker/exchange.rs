@@ -121,7 +121,7 @@ fn last_solid_with_a_gap(step: &str) -> String {
 /// The import with what the worker says about it, first when it is built and then from memory.
 fn import_twice(step: &str) -> (Part, [Option<String>; 2]) {
     let kind = FeatureKind::Imported { file: "imports/a.step".into(), source_name: "a.step".into() };
-    let feature = Box::new(Feature { id: FeatureId(Uuid::from_u128(1)), name: String::new(), kind });
+    let feature = Box::new(Feature { id: FeatureId(Uuid::from_u128(1)), ..Feature::new(kind) });
     let (mut part, output) = (Part::new(), StateId([1; 32]));
     let remarks = [Some(step.as_bytes().to_vec()), None].map(|import| {
         match part.kernel.call(KernelRequest::Build { input: None, output, feature: feature.clone(), import }) {

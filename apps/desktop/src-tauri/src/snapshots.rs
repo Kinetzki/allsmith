@@ -69,6 +69,7 @@ fn difference(now: &Snapshot, before: Option<&Snapshot>) -> SnapshotUpdate {
     let project = Project {
         name: new.name.clone(),
         units: new.units,
+        numbers: new.numbers.clone(),
         parts,
         assemblies,
         drawings,

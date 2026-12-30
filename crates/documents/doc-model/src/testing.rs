@@ -20,14 +20,12 @@ pub fn rectangle(plane: PlaneRef, width: f64, height: f64) -> Sketch {
 }
 
 pub fn sketch(plane: PlaneRef, width: f64, height: f64) -> Feature {
-    let kind = FeatureKind::Sketch { sketch: rectangle(plane, width, height) };
-    Feature { id: FeatureId::new(), name: String::new(), kind }
+    Feature::new(FeatureKind::Sketch { sketch: rectangle(plane, width, height) })
 }
 
 pub fn extrude(sketch: FeatureId, distance: f64, operation: BodyOperation) -> Feature {
     let direction = ExtrudeDirection::Normal;
-    let kind = FeatureKind::Extrude { sketch, distance, direction, operation };
-    Feature { id: FeatureId::new(), name: String::new(), kind }
+    Feature::new(FeatureKind::Extrude { sketch, distance, direction, operation })
 }
 
 /// A part holding one box, and the commands that make it.

@@ -3,7 +3,9 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    ConstraintRule, DocError, EntityId, FeatureId, FeatureKind, Part, Sketch, SketchEdit, SketchGeometry,
+    DocError, EntityId, Feature, FeatureId, FeatureKind, PartId, Project, Sketch, SketchConstraint, SketchEdit,
+    SketchGeometry,
+    formulas::{self, Results},
     lookup::{find, find_mut, position, remove},
     validate::{
         Links, Scope, sketch as check,
@@ -11,26 +13,40 @@ use crate::{
     },
 };
 
-/// The sketch as it will be after `edits`. The part is not changed.
-pub(crate) fn edited_sketch(part: &Part, id: FeatureId, edits: &[SketchEdit]) -> Result<Sketch, DocError> {
+/// The sketch step as it will be after `edits`. The project is not changed.
+pub(crate) fn edited_sketch(
+    project: &Project,
+    part: PartId,
+    id: FeatureId,
+    edits: &[SketchEdit],
+) -> Result<Feature, DocError> {
+    let part = find(&project.parts, part)?;
     let at = position(&part.features, id)?;
-    let FeatureKind::Sketch { sketch } = &part.features[at].kind else {
-        return Err(invalid("sketch", "must name a sketch feature"));
-    };
+    let mut step = part.features[at].clone();
+    sketch_in(&mut step)?;
     let scope = Scope { features: &part.features, at, links: Links::Live };
+    let results = Results::of(&project.numbers);
     values::ensure(!edits.is_empty(), "edits", "must not be empty")?;
-    let mut sketch = sketch.clone();
     for (index, edit) in edits.iter().enumerate() {
-        apply_edit(scope, &mut sketch, edit).within_item("edits", index)?;
+        apply_edit(scope, &results, &mut step, edit).within_item("edits", index)?;
     }
-    Ok(sketch)
+    Ok(step)
 }
 
-fn apply_edit(scope: Scope<'_>, sketch: &mut Sketch, edit: &SketchEdit) -> Result<(), DocError> {
+fn sketch_in(step: &mut Feature) -> Result<&mut Sketch, DocError> {
+    match &mut step.kind {
+        FeatureKind::Sketch { sketch } => Ok(sketch),
+        _ => Err(invalid("sketch", "must name a sketch feature")),
+    }
+}
+
+fn apply_edit(scope: Scope<'_>, results: &Results<'_>, step: &mut Feature, edit: &SketchEdit) -> Result<(), DocError> {
+    let sketch = sketch_in(step)?;
     match edit {
-        SketchEdit::SetPlane { plane } => {
-            scope.plane("plane", plane)?;
-            sketch.plane = plane.clone();
+        SketchEdit::SetPlane { plane, formulas } => {
+            let moved = FeatureKind::Sketch { sketch: Sketch { plane: plane.clone(), ..sketch.clone() } };
+            *step = formulas::edited(step, &moved, formulas.as_ref(), results)?;
+            scope.plane("plane", &sketch_in(step)?.plane)?;
         }
         SketchEdit::AddEntity { entity } => {
             values::unused_id("entity.id", &sketch.entities, entity.id)?;
@@ -58,8 +74,10 @@ fn apply_edit(scope: Scope<'_>, sketch: &mut Sketch, edit: &SketchEdit) -> Resul
         }
         SketchEdit::AddConstraint { constraint } => {
             values::unused_id("constraint.id", &sketch.constraints, constraint.id)?;
-            check::constraint(sketch, constraint).within("constraint")?;
-            sketch.constraints.push(constraint.clone());
+            let mut constraint = constraint.clone();
+            formulas::follow_rule(&mut constraint, results).within("constraint")?;
+            check::constraint(sketch, &constraint).within("constraint")?;
+            sketch.constraints.push(constraint);
             check::size(sketch)?;
         }
         SketchEdit::RemoveConstraint { constraint } => {
@@ -67,21 +85,29 @@ fn apply_edit(scope: Scope<'_>, sketch: &mut Sketch, edit: &SketchEdit) -> Resul
         }
         SketchEdit::SetConstraintValue { constraint, value } => {
             let mut changed = find(&sketch.constraints, *constraint)?.clone();
-            match &mut changed.rule {
-                ConstraintRule::Distance { value: number, .. }
-                | ConstraintRule::HorizontalDistance { value: number, .. }
-                | ConstraintRule::VerticalDistance { value: number, .. }
-                | ConstraintRule::Radius { value: number, .. }
-                | ConstraintRule::Angle { degrees: number, .. } => *number = *value,
-                _ => return Err(invalid("constraint", "has no number to change")),
-            }
-            check::constraint(sketch, &changed).map_err(|error| match error {
-                DocError::InvalidArgs { reason, .. } => invalid("value", reason),
-                other => other,
-            })?;
-            *find_mut(&mut sketch.constraints, *constraint)? = changed;
+            let number = changed.rule.number_mut().ok_or_else(|| invalid("constraint", "has no number to change"))?;
+            *number = *value;
+            changed.formula = None;
+            put_constraint(sketch, changed, "value")?;
+        }
+        SketchEdit::SetConstraintFormula { constraint, formula } => {
+            let mut changed = find(&sketch.constraints, *constraint)?.clone();
+            changed.formula = Some(formula.trim().to_owned());
+            formulas::follow_rule(&mut changed, results)?;
+            put_constraint(sketch, changed, "formula")?;
         }
     }
+    Ok(())
+}
+
+/// `field` is what the edit calls the number of the constraint.
+fn put_constraint(sketch: &mut Sketch, changed: SketchConstraint, field: &str) -> Result<(), DocError> {
+    check::constraint(sketch, &changed).map_err(|error| match error {
+        DocError::InvalidArgs { reason, .. } => invalid(field, reason),
+        other => other,
+    })?;
+    let id = changed.id;
+    *find_mut(&mut sketch.constraints, id)? = changed;
     Ok(())
 }
 

@@ -161,7 +161,7 @@ impl ProjectView<'_> {
             project = Arc::new(apply(&project, command)?);
             if let Some(part) = project.part(part) {
                 let placed = placed_by(command);
-                solve_sketch(part, Edit { feature: sketch, placed: &placed }, &mut built)?;
+                solve_sketch(part, Edit { feature: sketch, placed: &placed, has_to_build: true }, &mut built)?;
             }
         }
         Ok(part_state(&built))

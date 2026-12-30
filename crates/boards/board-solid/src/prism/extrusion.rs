@@ -27,7 +27,7 @@ impl Extrusion {
             direction: ExtrudeDirection::Normal,
             operation: BodyOperation::NewBody,
         };
-        let step = |id: FeatureId, kind: FeatureKind| Feature { id, name: String::new(), kind };
+        let step = |id: FeatureId, kind: FeatureKind| Feature { id, ..Feature::new(kind) };
         let (first, second) = (step(sketch, drawn), step(feature, extruded));
         let before = state_after(&[0; 32], &first);
         let state = state_after(&before.0, &second);

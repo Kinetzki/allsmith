@@ -19,6 +19,7 @@ mod history;
 mod kicad;
 mod kicad_parts;
 mod moving;
+mod numbers;
 mod own_library;
 mod own_shapes;
 mod painted_boards;

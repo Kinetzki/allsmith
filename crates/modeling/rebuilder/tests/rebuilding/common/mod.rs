@@ -53,6 +53,20 @@ impl Rig {
         let result = self.rebuild(part, Some(before), Some(changed));
         (result, self.kernel.built())
     }
+
+    /// The same for several steps at once, each with whether it has to build.
+    pub fn edit_all(
+        &self,
+        part: &Part,
+        before: &BuiltPart,
+        changed: &[(FeatureId, bool)],
+    ) -> (Result<BuiltPart, FeatureFailure>, Vec<FeatureId>) {
+        self.kernel.reset_counts();
+        let edit = |&(feature, has_to_build)| Edit { feature, placed: &[], has_to_build };
+        let edits: Vec<Edit<'_>> = changed.iter().map(edit).collect();
+        let result = self.rebuilder.rebuild(part, Some(before), &edits, &|| true).map_err(refusal);
+        (result, self.kernel.built())
+    }
 }
 
 pub fn rebuild(
@@ -61,11 +75,15 @@ pub fn rebuild(
     before: Option<&BuiltPart>,
     changed: Option<FeatureId>,
 ) -> Result<BuiltPart, FeatureFailure> {
-    let edit = changed.map(|feature| Edit { feature, placed: &[] });
-    rebuilder.rebuild(part, before, edit, &|| true).map_err(|error| match error {
+    let edit = changed.map(|feature| Edit { feature, placed: &[], has_to_build: true });
+    rebuilder.rebuild(part, before, edit.as_slice(), &|| true).map_err(refusal)
+}
+
+fn refusal(error: RebuildError) -> FeatureFailure {
+    match error {
         RebuildError::Refused(failure) => failure,
         RebuildError::Stopped => panic!("nobody stopped it"),
-    })
+    }
 }
 
 pub fn part(features: impl IntoIterator<Item = Feature>) -> Part {
@@ -73,7 +91,7 @@ pub fn part(features: impl IntoIterator<Item = Feature>) -> Part {
 }
 
 pub fn feature(kind: FeatureKind) -> Feature {
-    Feature { id: FeatureId::new(), name: String::new(), kind }
+    Feature::new(kind)
 }
 
 /// A sketch and the box made from it, as `[sketch, extrude]`.

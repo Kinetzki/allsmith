@@ -121,7 +121,7 @@ impl Model {
     pub fn changes_since(&self, before: &Self) -> Vec<ChangedItem> {
         let mut changed = Vec::new();
         let (old, new) = (&*before.project, &*self.project);
-        if (&old.name, old.units) != (&new.name, new.units) {
+        if (&old.name, old.units, &old.numbers) != (&new.name, new.units, &new.numbers) {
             changed.push(ChangedItem::Project);
         }
         let same_part = |id: PartId| {

@@ -3,8 +3,9 @@
 mod assembly;
 mod drawing;
 pub(crate) mod electronics;
-mod feature;
+pub(crate) mod feature;
 mod links;
+pub(crate) mod numbers;
 pub(crate) mod project;
 pub(crate) mod sketch;
 pub(crate) mod values;
@@ -14,7 +15,10 @@ use values::{Check, Within, ensure, invalid, name, optional_name, transform, unu
 
 use crate::{
     Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Part, Project,
-    apply::{edited_board, edited_circuit, edited_footprint, edited_sketch, edited_symbol, with_edited_view},
+    apply::{
+        edited_board, edited_circuit, edited_feature, edited_footprint, edited_sketch, edited_symbol,
+        with_edited_numbers, with_edited_view, with_results,
+    },
     lookup::{find, position},
 };
 
@@ -29,6 +33,7 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
     match command {
         Command::RenameProject { name: new } => name("name", new),
         Command::SetUnits { units: _ } => Ok(()),
+        Command::EditNumbers { edits } => with_edited_numbers(project, edits).map(drop),
 
         Command::AddPart { id, name: new } => {
             unused_id("id", &project.parts, *id)?;
@@ -46,14 +51,20 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
                 ExportItem::Board(id) => board(*id).map(drop),
             })
         }
-        Command::AddFeature { part: id, feature, after } => new_feature(part(*id)?, feature, *after).within("feature"),
-        Command::EditFeature { part: id, feature, kind } => replaced_kind(part(*id)?, *feature, kind).within("kind"),
+        Command::AddFeature { part: id, feature, after } => {
+            let part = part(*id)?;
+            with_results(project, feature).and_then(|feature| new_feature(part, &feature, *after)).within("feature")
+        }
+        Command::EditFeature { part: id, feature, kind, formulas } => {
+            let edited = edited_feature(project, *id, *feature, kind, formulas.as_ref())?;
+            replaced_kind(part(*id)?, *feature, &edited.kind).within("kind")
+        }
         Command::RenameFeature { part: id, feature, name: new } => {
             find(&part(*id)?.features, *feature)?;
             name("name", new)
         }
         Command::DeleteFeature { part: id, feature } => find(&part(*id)?.features, *feature).map(drop),
-        Command::EditSketch { part: id, sketch, edits } => edited_sketch(part(*id)?, *sketch, edits).map(drop),
+        Command::EditSketch { part: id, sketch, edits } => edited_sketch(project, *id, *sketch, edits).map(drop),
 
         Command::AddAssembly { id, name: new } => {
             unused_id("id", &project.assemblies, *id)?;

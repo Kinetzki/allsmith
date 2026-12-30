@@ -148,6 +148,7 @@ fn t_script_06_scripts_get_no_scripts_files_pictures_or_history() {
             "edit_drawing",
             "edit_electronic_part",
             "edit_feature",
+            "edit_numbers",
             "edit_sketch",
             "get_board",
             "get_bom",

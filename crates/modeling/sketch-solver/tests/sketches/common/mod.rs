@@ -52,7 +52,7 @@ impl Drawing {
 
     pub fn rule(&mut self, rule: ConstraintRule) -> ConstraintId {
         let id = ConstraintId(self.id());
-        self.sketch.constraints.push(SketchConstraint { id, rule });
+        self.sketch.constraints.push(SketchConstraint { id, ..SketchConstraint::new(rule) });
         id
     }
 

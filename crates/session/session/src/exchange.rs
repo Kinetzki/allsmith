@@ -6,7 +6,7 @@ use std::{
 };
 
 use allsmith_doc_model::{
-    AssemblyId, Command, ExportItem, Feature, FeatureId, FeatureKind, ModelRef, PartId, Project, Transform, name_from,
+    AssemblyId, Command, ExportItem, Feature, FeatureKind, ModelRef, PartId, Project, Transform, name_from,
 };
 use allsmith_kernel_proto::{ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, PlacedState};
 use allsmith_kicad_format::LeftOut;
@@ -173,8 +173,7 @@ impl ProjectView<'_> {
 
 fn import_commands(path: &Path, file: String, part: Option<PartId>) -> Vec<Command> {
     let source_name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let kind = FeatureKind::Imported { file, source_name };
-    let feature = Feature { id: FeatureId::new(), name: String::new(), kind };
+    let feature = Feature::new(FeatureKind::Imported { file, source_name });
     let add = |part| Command::AddFeature { part, feature, after: None };
     match part {
         Some(part) => vec![add(part)],

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use allsmith_doc_model::{
-    Command, ConstraintId, ConstraintRule, ExportItem, Feature, FeatureId, FeatureKind, PartId, PlaneRef, ShapeKind,
-    ShapeRef, SketchConstraint, SketchEdit,
+    Command, ConstraintId, ConstraintRule, ExportItem, Feature, FeatureKind, PartId, PlaneRef, ShapeKind, ShapeRef,
+    SketchConstraint, SketchEdit,
 };
 use allsmith_kernel_proto::KernelError;
 use allsmith_rebuilder::{FailureCode, FeatureStatus};
@@ -52,14 +52,11 @@ fn t_session_02_a_refused_change_leaves_no_trace() {
     let (start, end) = (crossed.entities[0].id, crossed.entities[1].id);
     let distance = |value| ConstraintRule::Distance { a: start, b: end, value };
     let rules = [distance(5.0), distance(9.0), ConstraintRule::Horizontal { line }];
-    crossed.constraints = rules.map(|rule| SketchConstraint { id: ConstraintId::new(), rule }).into();
+    crossed.constraints = rules.map(SketchConstraint::new).into();
     let mut conflicting = sketch(PlaneRef::Xy { offset: 0.0 }, 1.0, 1.0);
     conflicting.kind = FeatureKind::Sketch { sketch: crossed };
     let edge = |name: String| ShapeRef { kind: ShapeKind::Edge, name, neighbors: vec![] };
-    let fillet = |radius, edge| {
-        let kind = FeatureKind::Fillet { edges: vec![edge], radius };
-        add(part.part, Feature { id: FeatureId::new(), name: String::new(), kind })
-    };
+    let fillet = |radius, edge| add(part.part, Feature::new(FeatureKind::Fillet { edges: vec![edge], radius }));
     let real_edge = edge(format!("{0}/cap/end|{0}/side/1", part.extrude));
     let lost_edge = edge(format!("{0}/cap/end|{0}/side/9", part.extrude));
     let cases = [
@@ -88,8 +85,7 @@ fn t_session_19_a_change_that_changes_nothing_leaves_no_trace() {
     let FeatureKind::Sketch { sketch } = &snapshot.project.parts[0].features[0].kind else { panic!("not a sketch") };
     let corner = sketch.entities[0].id;
     let edit = |edit| Command::EditSketch { part: part.part, sketch: part.sketch, edits: vec![edit] };
-    let fixed =
-        SketchConstraint { id: ConstraintId::new(), rule: ConstraintRule::Fixed { point: corner, at: [0.0, 0.0] } };
+    let fixed = SketchConstraint::new(ConstraintRule::Fixed { point: corner, at: [0.0, 0.0] });
     rig.user(vec![edit(SketchEdit::AddConstraint { constraint: fixed })]).unwrap();
     rig.user(vec![resize(&part, 12.0)]).unwrap();
     rig.session.undo(Actor::User, None).unwrap();
@@ -239,9 +235,8 @@ fn t_seam_08_a_conflicting_sketch_names_its_constraints() {
     let FeatureKind::Sketch { sketch } = &project.parts[0].features[0].kind else { panic!("the first is a sketch") };
     let (a, b) = (sketch.entities[0].id, sketch.entities[1].id);
     let constrain = |value| {
-        let id = ConstraintId::new();
-        let rule = ConstraintRule::Distance { a, b, value };
-        let constraint = SketchConstraint { id, rule };
+        let constraint = SketchConstraint::new(ConstraintRule::Distance { a, b, value });
+        let id = constraint.id;
         let edits = vec![SketchEdit::AddConstraint { constraint }];
         (id, Command::EditSketch { part: part.part, sketch: part.sketch, edits })
     };

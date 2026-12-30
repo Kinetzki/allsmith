@@ -22,6 +22,7 @@ fn describe(command: &Command) -> String {
         Command::EditFeature { kind, .. } => return format!("Edit {}", kind.label().to_lowercase()),
         Command::RenameProject { .. } => "Rename project",
         Command::SetUnits { .. } => "Set units",
+        Command::EditNumbers { .. } => "Edit numbers",
         Command::AddPart { .. } => "Add part",
         Command::RenamePart { .. } => "Rename part",
         Command::DeletePart { .. } => "Delete part",

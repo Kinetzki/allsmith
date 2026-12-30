@@ -17,6 +17,7 @@ all = { level = "warn", priority = -1 }
 [workspace.dependencies]
 allsmith-csv-table = { path = "crates/shared/csv-table" }
 allsmith-doc-checks = { path = "crates/shared/doc-checks" }
+allsmith-formula = { path = "crates/shared/formula" }
 allsmith-ids = { path = "crates/shared/ids" }
 allsmith-mesh-data = { path = "crates/shared/mesh-data" }
 allsmith-stroke-font = { path = "crates/shared/stroke-font" }

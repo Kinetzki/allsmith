@@ -75,7 +75,7 @@ fn files_of_version_1(project: &Project) -> ProjectFiles {
 
 /// `version-1` was saved by the released 0.1.0, `version-2` with the files of 0.2.0, and `version-3` with those of
 /// 0.3.0 before a view could be exploded.
-fn saved(folder: &str) -> ProjectFiles {
+pub fn saved(folder: &str) -> ProjectFiles {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(folder);
     let mut files = ProjectFiles::new();
     let mut folders = vec![String::new()];

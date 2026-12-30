@@ -6,10 +6,15 @@ import type { CircuitSymbol } from "./CircuitSymbol";
 import type { DisplayUnits } from "./DisplayUnits";
 import type { Drawing } from "./Drawing";
 import type { Footprint } from "./Footprint";
+import type { NamedNumber } from "./NamedNumber";
 import type { Part } from "./Part";
 import type { SimulationModel } from "./simulation/SimulationModel";
 
-export type Project = { name: string, units: DisplayUnits, parts: Array<Part>, assemblies: Array<Assembly>, drawings: Array<Drawing>, circuits: Array<Circuit>, boards: Array<Board>, 
+export type Project = { name: string, units: DisplayUnits, 
+/**
+ * In the order in which they were added.
+ */
+numbers: Array<NamedNumber>, parts: Array<Part>, assemblies: Array<Assembly>, drawings: Array<Drawing>, circuits: Array<Circuit>, boards: Array<Board>, 
 /**
  * Copies that belong to the project (A147), like the footprints.
  */

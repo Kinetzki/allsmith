@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{ConstraintId, EntityId, PlaneRef, Point2};
+use crate::{ConstraintId, EntityId, Formulas, PlaneRef, Point2};
 
 /// Closed loops of non-construction curves form the profile. Loops inside a loop are holes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
@@ -58,6 +58,16 @@ pub struct SketchConstraint {
     #[serde(default = "ConstraintId::new")]
     pub id: ConstraintId,
     pub rule: ConstraintRule,
+    /// What the number of a distance, radius or angle follows, such as `2 * wall`. The number in `rule` can then be any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub formula: Option<String>,
+}
+
+impl SketchConstraint {
+    pub fn new(rule: ConstraintRule) -> Self {
+        Self { id: ConstraintId::new(), rule, formula: None }
+    }
 }
 
 /// `a` and `b` name points, lines or circular entities as each variant says.
@@ -143,6 +153,30 @@ pub enum ConstraintRule {
     },
 }
 
+impl ConstraintRule {
+    /// The number of a distance, radius or angle.
+    pub(crate) fn number_mut(&mut self) -> Option<&mut f64> {
+        match self {
+            Self::Distance { value, .. }
+            | Self::HorizontalDistance { value, .. }
+            | Self::VerticalDistance { value, .. }
+            | Self::Radius { value, .. }
+            | Self::Angle { degrees: value, .. } => Some(value),
+            Self::Coincident { .. }
+            | Self::PointOn { .. }
+            | Self::Horizontal { .. }
+            | Self::Vertical { .. }
+            | Self::Parallel { .. }
+            | Self::Perpendicular { .. }
+            | Self::Tangent { .. }
+            | Self::Equal { .. }
+            | Self::Midpoint { .. }
+            | Self::Symmetric { .. }
+            | Self::Fixed { .. } => None,
+        }
+    }
+}
+
 /// One change inside an `edit_sketch` command.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -150,6 +184,11 @@ pub enum ConstraintRule {
 pub enum SketchEdit {
     SetPlane {
         plane: PlaneRef,
+        /// Formulas for numbers of the plane, by their place in the step: {"sketch.plane.offset": "2 * wall"}. When left
+        /// out, one stays as long as its number is the same.
+        #[serde(default)]
+        #[ts(optional)]
+        formulas: Option<Formulas>,
     },
     AddEntity {
         entity: SketchEntity,
@@ -176,9 +215,14 @@ pub enum SketchEdit {
     RemoveConstraint {
         constraint: ConstraintId,
     },
-    /// Changes the number of a distance, radius or angle constraint.
+    /// Changes the number of a distance, radius or angle constraint, and ends its formula.
     SetConstraintValue {
         constraint: ConstraintId,
         value: f64,
+    },
+    /// Lets the number of a distance, radius or angle constraint follow a formula.
+    SetConstraintFormula {
+        constraint: ConstraintId,
+        formula: String,
     },
 }

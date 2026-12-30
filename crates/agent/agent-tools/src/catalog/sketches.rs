@@ -1,6 +1,6 @@
 use allsmith_doc_model::{
-    Command, EntityId, Feature, FeatureId, FeatureKind, PartId, PlaneRef, Sketch, SketchConstraint, SketchEdit,
-    SketchEntity,
+    Command, EntityId, Feature, FeatureId, FeatureKind, Formulas, PartId, PlaneRef, Sketch, SketchConstraint,
+    SketchEdit, SketchEntity,
 };
 use allsmith_session::Snapshot;
 use schemars::JsonSchema;
@@ -68,6 +68,9 @@ struct AddSketch {
     #[serde(default)]
     name: String,
     plane: PlaneRef,
+    /// Lets numbers of the plane follow formulas with the numbers of edit_numbers: {"sketch.plane.offset": "2 * wall"}.
+    #[serde(default)]
+    formulas: Formulas,
     /// Ready-made outlines, drawn before `entities`.
     #[serde(default)]
     shapes: Vec<Shape>,
@@ -126,10 +129,10 @@ fn append(arguments: &mut Value, field: &str, items: Vec<Value>) -> Outcome<()> 
 }
 
 fn add_sketch(workspace: &mut dyn Workspace, arguments: AddSketch, labels: Labels) -> Outcome {
-    let AddSketch { base_revision, part, name, plane, shapes: _, entities, constraints, after } = arguments;
+    let AddSketch { base_revision, part, name, plane, formulas, shapes: _, entities, constraints, after } = arguments;
     let id = FeatureId::new();
     let kind = FeatureKind::Sketch { sketch: Sketch { plane, entities, constraints } };
-    let command = Command::AddFeature { part, feature: Feature { id, name, kind }, after };
+    let command = Command::AddFeature { part, feature: Feature { id, name, kind, formulas }, after };
     changes::apply(workspace, base_revision, vec![command], |snapshot| {
         let free = under_constrained(snapshot, part, id, &labels);
         let plane = snapshot.parts.get(&part).and_then(|state| state.sketch_planes.get(&id));

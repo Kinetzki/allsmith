@@ -354,6 +354,7 @@ version = "0.3.0"
 dependencies = [
  "allsmith-doc-checks",
  "allsmith-electronics-model",
+ "allsmith-formula",
  "allsmith-ids",
  "schemars 1.2.3",
  "serde",
@@ -514,6 +515,14 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+]
+
+[[package]]
+name = "allsmith-formula"
+version = "0.3.0"
+dependencies = [
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

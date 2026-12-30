@@ -16,6 +16,7 @@ testing = ["allsmith-electronics-model/testing"]
 [dependencies]
 allsmith-doc-checks.workspace = true
 allsmith-electronics-model.workspace = true
+allsmith-formula.workspace = true
 allsmith-ids.workspace = true
 schemars.workspace = true
 serde.workspace = true

@@ -2,4 +2,8 @@
 import type { ConstraintId } from "./ConstraintId";
 import type { ConstraintRule } from "./ConstraintRule";
 
-export type SketchConstraint = { id: ConstraintId, rule: ConstraintRule, };
+export type SketchConstraint = { id: ConstraintId, rule: ConstraintRule, 
+/**
+ * What the number of a distance, radius or angle follows, such as `2 * wall`. The number in `rule` can then be any.
+ */
+formula?: string, };

@@ -109,7 +109,7 @@ pub fn resize(part: &BoxPart, height: f64) -> Command {
         direction: Default::default(),
         operation: Default::default(),
     };
-    Command::EditFeature { part: part.part, feature: part.extrude, kind }
+    Command::EditFeature { part: part.part, feature: part.extrude, kind, formulas: None }
 }
 
 pub fn cap(extrude: FeatureId, end: &str) -> ShapeRef {

@@ -98,6 +98,7 @@ export function sampleProject(): Project {
   return {
     name: "Bracket",
     units: "millimeters",
+    numbers: [],
     parts: [
       { id: IDS.bracket, name: "Bracket plate", features: structuredClone(bracketSteps) },
       {

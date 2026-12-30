@@ -13,8 +13,8 @@ const DESIGNS: [&str; 5] = [
     "docs/design/exploded-view.md",
     "docs/design/board-3d-view.md",
 ];
-/// It is still being built, so its map also names places that do not exist yet.
-const BEGUN: &str = "docs/design/part-shapes.md";
+/// They are still being built, so their maps also name places that do not exist yet.
+const BEGUN: [&str; 2] = ["docs/design/part-shapes.md", "docs/design/more-tools.md"];
 const FEATURES: &str = "apps/desktop/src/features";
 
 fn root() -> PathBuf {
@@ -44,7 +44,7 @@ fn t_arch_05_t_arch_10_the_code_maps_name_every_crate_and_feature_where_it_is() 
     let gone: Vec<_> = mapped.iter().filter(|place| !root().join(place).exists()).collect();
     assert!(gone.is_empty(), "the designs name places that do not exist: {gone:?}");
 
-    mapped.extend(read(BEGUN));
+    mapped.extend(BEGUN.into_iter().flat_map(read));
     let crates = folders("crates").flat_map(|group| folders(&group).collect::<Vec<_>>());
     let all: BTreeSet<String> = crates.chain(folders(FEATURES)).collect();
     assert!(all.len() > 50, "only {} crates and features were found", all.len());

@@ -1,6 +1,6 @@
 //! Solid features of a part.
 
-use allsmith_doc_model::{Command, Feature, FeatureId, FeatureKind, PartId};
+use allsmith_doc_model::{Command, Feature, FeatureId, FeatureKind, Formulas, PartId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -62,6 +62,10 @@ struct AddFeature {
     #[serde(default)]
     name: String,
     kind: FeatureKind,
+    /// Lets numbers in `kind` follow formulas with the numbers of edit_numbers, by their place: {"distance": "2 * wall",
+    /// "depth.depth": "height - 1"}. The number in that place can then be any.
+    #[serde(default)]
+    formulas: Formulas,
     /// Inserts the feature after this one instead of at the end.
     after: Option<FeatureId>,
 }
@@ -74,6 +78,9 @@ struct EditFeature {
     part: PartId,
     feature: FeatureId,
     kind: FeatureKind,
+    /// All formulas of the feature from now on, as in add_feature. When left out, each one stays whose number you send
+    /// unchanged, and a new number ends it.
+    formulas: Option<Formulas>,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -95,19 +102,19 @@ pub fn tools() -> Vec<Tool> {
 }
 
 fn add_feature(workspace: &mut dyn Workspace, arguments: AddFeature) -> Outcome {
-    let AddFeature { base_revision, part, name, kind, after } = arguments;
+    let AddFeature { base_revision, part, name, kind, formulas, after } = arguments;
     refuse_others(&kind)?;
     let id = FeatureId::new();
-    let command = Command::AddFeature { part, feature: Feature { id, name, kind }, after };
+    let command = Command::AddFeature { part, feature: Feature { id, name, kind, formulas }, after };
     changes::apply(workspace, base_revision, vec![command], |snapshot| {
         vec![("feature", json!(id)), ("bodies", json!(bodies_of(snapshot, part, id)))]
     })
 }
 
 fn edit_feature(workspace: &mut dyn Workspace, arguments: EditFeature) -> Outcome {
-    let EditFeature { base_revision, part, feature, kind } = arguments;
+    let EditFeature { base_revision, part, feature, kind, formulas } = arguments;
     refuse_others(&kind)?;
-    let command = Command::EditFeature { part, feature, kind };
+    let command = Command::EditFeature { part, feature, kind, formulas };
     changes::apply(workspace, base_revision, vec![command], |snapshot| {
         vec![("bodies", json!(bodies_of(snapshot, part, feature)))]
     })

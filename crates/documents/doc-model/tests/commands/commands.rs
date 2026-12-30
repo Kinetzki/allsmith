@@ -74,7 +74,8 @@ fn features_can_be_inserted() {
 #[test]
 fn a_feature_keeps_its_type_when_edited() {
     let edit = |feature: u128, kind| {
-        validate(&full_project(), &Command::EditFeature { part: PART, feature: feature_id(feature), kind })
+        let feature = feature_id(feature);
+        validate(&full_project(), &Command::EditFeature { part: PART, feature, kind, formulas: None })
     };
     edit(EXTRUDE, extrude(3.0)).unwrap();
     let chamfer = FeatureKind::Chamfer { edges: vec![edge(EXTRUDE)], distance: 1.0 };
@@ -84,7 +85,8 @@ fn a_feature_keeps_its_type_when_edited() {
 #[test]
 fn t_rebuild_07_imported_geometry_cannot_be_edited() {
     let project = full_project();
-    let edit = |kind| validate(&project, &Command::EditFeature { part: PART, feature: feature_id(IMPORTED), kind });
+    let feature = feature_id(IMPORTED);
+    let edit = |kind| validate(&project, &Command::EditFeature { part: PART, feature, kind, formulas: None });
     let other = FeatureKind::Imported { file: "other.step".into(), source_name: "x".into() };
     assert!(matches!(edit(other), Err(DocError::InvalidArgs { .. })));
     let same = project.parts[0].features.last().unwrap().kind.clone();
@@ -124,6 +126,21 @@ fn sketch_edits_see_the_ones_before_them() {
     assert!(matches!(sketch.entities[7].geometry, SketchGeometry::Circle { radius: 7.0, .. }));
     assert!(matches!(sketch.constraints[7].rule, ConstraintRule::Distance { value: 33.0, .. }));
     assert_eq!(sketch.constraints.len(), 15);
+}
+
+#[test]
+fn t_doc_49_a_curve_gets_another_shape_and_keeps_all_else() {
+    let e = entity_id;
+    let shapes = [
+        (LINE_A, SketchGeometry::Line { start: e(11), end: e(13) }),
+        (23, SketchGeometry::Arc { center: e(14), start: e(13), end: e(12) }),
+        (24, SketchGeometry::Circle { center: e(11), radius: 3.5 }),
+    ];
+    for (id, geometry) in shapes {
+        let mut expected = sketch();
+        expected.entities.iter_mut().find(|entity| entity.id == e(id)).unwrap().geometry = geometry.clone();
+        assert_eq!(edit(vec![SketchEdit::Reshape { entity: e(id), geometry }]), expected);
+    }
 }
 
 #[test]

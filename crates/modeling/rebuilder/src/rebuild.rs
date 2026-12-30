@@ -20,13 +20,13 @@ pub(crate) fn rebuild(
     worker: &Worker<'_>,
     part: &Part,
     previous: Option<&BuiltPart>,
-    edit: Option<Edit<'_>>,
+    edits: &[Edit<'_>],
     may_go_on: &dyn Fn() -> bool,
 ) -> Result<BuiltPart, RebuildError> {
     let mut known = None;
     loop {
         let previous = known.as_ref().or(previous);
-        let mut run = Run { worker, previous, edit, may_go_on, built: BuiltPart::default(), steps: Vec::new() };
+        let mut run = Run { worker, previous, edits, may_go_on, built: BuiltPart::default(), steps: Vec::new() };
         if run.build(&part.features)? && run.show()? {
             return Ok(run.built);
         }
@@ -38,7 +38,7 @@ pub(crate) fn solve_sketch(part: &Part, edit: Edit<'_>, built: &mut BuiltPart) -
     let id = edit.feature;
     let feature = part.features.iter().find(|feature| feature.id == id);
     if let Some(FeatureKind::Sketch { sketch }) = feature.map(|feature| &feature.kind) {
-        let under_constrained = solve(id, sketch, Some(edit), built)?;
+        let under_constrained = solve(id, sketch, edit.placed, built)?;
         built.statuses.insert(id, FeatureStatus::Ok { under_constrained, remark: None });
     }
     Ok(())
@@ -47,10 +47,9 @@ pub(crate) fn solve_sketch(part: &Part, edit: Edit<'_>, built: &mut BuiltPart) -
 fn solve(
     id: FeatureId,
     sketch: &Sketch,
-    edit: Option<Edit<'_>>,
+    placed: &[EntityId],
     built: &mut BuiltPart,
 ) -> Result<Vec<EntityId>, FeatureFailure> {
-    let placed = edit.filter(|edit| edit.feature == id).map_or(&[][..], |edit| edit.placed);
     let solved = allsmith_sketch_solver::solve(sketch, placed).map_err(|error| from_solver(id, &error))?;
     built.sketch_points.insert(id, solved.points);
     built.sketch_radii.insert(id, solved.circle_radii);
@@ -78,7 +77,7 @@ pub(crate) fn restore(worker: &Worker<'_>, part: &Part, built: &BuiltPart) -> Re
 struct Run<'a> {
     worker: &'a Worker<'a>,
     previous: Option<&'a BuiltPart>,
-    edit: Option<Edit<'a>>,
+    edits: &'a [Edit<'a>],
     may_go_on: &'a dyn Fn() -> bool,
     built: BuiltPart,
     steps: Vec<Step>,
@@ -93,7 +92,7 @@ impl Run<'_> {
             let result = match inputs(features, index, &self.built.statuses) {
                 Inputs::Present => self.feature(feature),
                 Inputs::Deleted(failure) => Err(failure),
-                Inputs::BlockedBy(blocked_by) if self.is_edited(feature.id) => {
+                Inputs::BlockedBy(blocked_by) if self.has_to_build(feature.id) => {
                     return Err(RebuildError::Refused(blocked(feature.id, &self.built.failures[&blocked_by])));
                 }
                 Inputs::BlockedBy(blocked_by) => {
@@ -119,8 +118,8 @@ impl Run<'_> {
     fn show(&mut self) -> Result<bool, RebuildError> {
         let mut bad = self.steps.len();
         let Err(mut failure) = self.look(bad) else { return Ok(true) };
-        // The part could be shown before the edit, so no feature before the edited one is to blame.
-        let edited = self.edit.and_then(|edit| self.steps.iter().position(|step| step.feature.id == edit.feature));
+        // The part could be shown before the change, so no feature before the first edited one is to blame.
+        let edited = self.steps.iter().position(|step| self.edit_of(step.feature.id).is_some());
         let mut good = edited.unwrap_or(0);
         let mut next = edited.map_or(bad / 2, |edited| edited + 1);
         // A failure of an earlier step is that of a step which could not be built again.
@@ -145,8 +144,12 @@ impl Run<'_> {
         if (self.may_go_on)() { Ok(()) } else { Err(RebuildError::Stopped) }
     }
 
-    fn is_edited(&self, id: FeatureId) -> bool {
-        self.edit.is_some_and(|edit| edit.feature == id)
+    fn edit_of(&self, id: FeatureId) -> Option<&Edit<'_>> {
+        self.edits.iter().find(|edit| edit.feature == id)
+    }
+
+    fn has_to_build(&self, id: FeatureId) -> bool {
+        self.edit_of(id).is_some_and(|edit| edit.has_to_build)
     }
 
     fn feature(&mut self, feature: &Feature) -> Result<(), FeatureFailure> {
@@ -186,7 +189,7 @@ impl Run<'_> {
     /// edit elsewhere would be costly. Editing the feature itself, or anything before it, does
     /// try again.
     fn known_failure(&self, id: FeatureId, output: StateId) -> Option<FeatureFailure> {
-        let previous = self.previous.filter(|_| !self.is_edited(id))?;
+        let previous = self.previous.filter(|_| self.edit_of(id).is_none())?;
         let failure = previous.failures.get(&id).filter(|_| previous.reuse.attempts.get(&id) == Some(&output))?;
         let may_have_changed = matches!(failure.code, FailureCode::KernelUnavailable | FailureCode::ImportFailed);
         (!may_have_changed).then(|| failure.clone())
@@ -207,13 +210,14 @@ impl Run<'_> {
             self.built.sketch_radii.insert(id, radii.clone());
             return Ok(under_constrained.clone());
         }
-        solve(id, sketch, self.edit, &mut self.built)
+        let placed = self.edits.iter().find(|edit| edit.feature == id).map_or(&[][..], |edit| edit.placed);
+        solve(id, sketch, placed, &mut self.built)
     }
 
-    /// Refuses the edit if the edited feature failed, or else flags the feature.
+    /// Refuses the change if the feature has to build for it, or else flags the feature.
     fn record(&mut self, failure: FeatureFailure) -> Result<(), RebuildError> {
         let id = failure.feature;
-        if self.is_edited(id) {
+        if self.has_to_build(id) {
             return Err(RebuildError::Refused(failure));
         }
         if let Some(output) = self.built.states.remove(&id) {

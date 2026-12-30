@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{AxisRef, BodyId, FeatureId, PlaneRef, ShapeRef, Sketch};
+use crate::{AxisRef, BodyId, FeatureId, Formulas, PlaneRef, ShapeRef, Sketch};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
@@ -14,6 +14,29 @@ pub struct Feature {
     #[serde(default)]
     pub name: String,
     pub kind: FeatureKind,
+    /// Formulas for numbers in `kind`, by their place, such as `distance` or `depth.depth`. The number in that place is
+    /// what the formula gives (D140).
+    #[serde(default, skip_serializing_if = "Formulas::is_empty")]
+    #[ts(optional, as = "Option<Formulas>")]
+    pub formulas: Formulas,
+}
+
+impl Feature {
+    /// A step with a new id. It gets its name when it is added.
+    pub fn new(kind: FeatureKind) -> Self {
+        Self { id: FeatureId::new(), name: String::new(), kind, formulas: Formulas::new() }
+    }
+
+    /// Whether both make the same shape of the same things. Names and the texts of formulas do not count.
+    pub fn builds_like(&self, other: &Self) -> bool {
+        let (FeatureKind::Sketch { sketch: one }, FeatureKind::Sketch { sketch: two }) = (&self.kind, &other.kind)
+        else {
+            return self.kind == other.kind;
+        };
+        let rules = one.constraints.iter().map(|constraint| &constraint.rule);
+        (&one.plane, &one.entities) == (&two.plane, &two.entities)
+            && rules.eq(two.constraints.iter().map(|constraint| &constraint.rule))
+    }
 }
 
 /// What a solid-creating feature does with its result.

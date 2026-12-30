@@ -8,7 +8,7 @@ use allsmith_electronics_builder as electronics;
 use allsmith_kernel_proto::Kernel;
 use allsmith_part_library::PartSource;
 use allsmith_project_store::ProjectRepository;
-use allsmith_rebuilder::{BuiltPart, Edit, ImportSource, RebuildError, Rebuilder};
+use allsmith_rebuilder::{BuiltPart, Edit, FeatureStatus, ImportSource, RebuildError, Rebuilder};
 
 use crate::{
     ErrorCode, SessionError, assemblies,
@@ -67,26 +67,27 @@ impl Workshop {
         for command in commands {
             may_go_on()?;
             check_new_model(command)?;
-            project = apply(&project, command)?;
-            match effect(command) {
-                Effect::Rebuild(id, changed) => {
-                    let placed = placed_by(command);
-                    let edit = changed.map(|feature| Edit { feature, placed: &placed });
-                    if let Some(part) = project.part(id) {
-                        let previous = parts.get(&id).map(|built| &**built);
-                        let rebuilt = self.rebuilder.rebuild(part, previous, edit, &|| may_go_on().is_ok());
-                        if matches!(rebuilt, Err(RebuildError::Stopped)) {
-                            may_go_on()?;
-                        }
-                        let mut built = rebuilt?;
-                        if let Some(sketch) = changed {
-                            project = settled(project, id, sketch, &mut built)?;
-                        }
-                        parts.insert(id, Arc::new(built));
-                    }
+            let next = apply(&project, command)?;
+            let earlier = std::mem::replace(&mut project, next);
+            let placed = placed_by(command);
+            for (id, changed) in rebuilds(command, &earlier, &project, &parts) {
+                let Some(part) = project.part(id) else {
+                    parts.remove(&id);
+                    continue;
+                };
+                let edit =
+                    |step: &ChangedStep| Edit { feature: step.id, placed: &placed, has_to_build: step.has_to_build };
+                let edits: Vec<Edit<'_>> = changed.iter().map(edit).collect();
+                let previous = parts.get(&id).map(|built| &**built);
+                let rebuilt = self.rebuilder.rebuild(part, previous, &edits, &|| may_go_on().is_ok());
+                if matches!(rebuilt, Err(RebuildError::Stopped)) {
+                    may_go_on()?;
                 }
-                Effect::Remove(id) => drop(parts.remove(&id)),
-                Effect::None => {}
+                let mut built = rebuilt?;
+                for step in &changed {
+                    project = settled(project, id, step.id, &mut built)?;
+                }
+                parts.insert(id, Arc::new(built));
             }
         }
         let solve = |part: PartId, sketch: &Feature| solved(&parts, part, sketch);
@@ -152,22 +153,30 @@ pub(crate) fn placed_by(command: &Command) -> Vec<EntityId> {
     placed.collect()
 }
 
-/// What a command means for the parts. Everything else is worked out once after all commands.
-enum Effect {
-    /// The feature is the one added or edited, which has to build for the change to stand.
-    Rebuild(PartId, Option<FeatureId>),
-    Remove(PartId),
-    None,
+/// A step that a command adds or edits, or that has another number after it.
+struct ChangedStep {
+    id: FeatureId,
+    /// Whether the command is refused if the step cannot be built.
+    has_to_build: bool,
 }
 
-fn effect(command: &Command) -> Effect {
+/// The parts to build again after a command, or to forget when they are gone, each with its changed steps. Everything
+/// else is worked out once after all commands.
+fn rebuilds(
+    command: &Command,
+    before: &Project,
+    after: &Project,
+    built: &BTreeMap<PartId, Arc<BuiltPart>>,
+) -> Vec<(PartId, Vec<ChangedStep>)> {
+    let with = |part: &PartId, id: &FeatureId| vec![(*part, vec![ChangedStep { id: *id, has_to_build: true }])];
     match command {
-        Command::AddPart { id, .. } => Effect::Rebuild(*id, None),
-        Command::DeletePart { part } => Effect::Remove(*part),
-        Command::AddFeature { part, feature, .. } => Effect::Rebuild(*part, Some(feature.id)),
-        Command::EditFeature { part, feature, .. } => Effect::Rebuild(*part, Some(*feature)),
-        Command::EditSketch { part, sketch, .. } => Effect::Rebuild(*part, Some(*sketch)),
-        Command::DeleteFeature { part, .. } => Effect::Rebuild(*part, None),
+        Command::AddPart { id: part, .. } | Command::DeletePart { part } | Command::DeleteFeature { part, .. } => {
+            vec![(*part, Vec::new())]
+        }
+        Command::AddFeature { part, feature, .. } => with(part, &feature.id),
+        Command::EditFeature { part, feature, .. } => with(part, feature),
+        Command::EditSketch { part, sketch, .. } => with(part, sketch),
+        Command::EditNumbers { .. } => following(before, after, built),
 
         Command::RenameProject { .. }
         | Command::SetUnits { .. }
@@ -210,6 +219,23 @@ fn effect(command: &Command) -> Effect {
         | Command::DeleteFootprint { .. }
         | Command::AddSimulationModel { .. }
         | Command::RenameSimulationModel { .. }
-        | Command::DeleteSimulationModel { .. } => Effect::None,
+        | Command::DeleteSimulationModel { .. } => Vec::new(),
     }
+}
+
+/// The parts with steps that follow a named number and got another one. A step that was broken before cannot have the
+/// change refused (A709).
+fn following(
+    before: &Project,
+    after: &Project,
+    built: &BTreeMap<PartId, Arc<BuiltPart>>,
+) -> Vec<(PartId, Vec<ChangedStep>)> {
+    let parts = before.parts.iter().zip(&after.parts).map(|(old, new)| {
+        let statuses = built.get(&new.id).map(|part| &part.statuses);
+        let was_built = |id| matches!(statuses.and_then(|known| known.get(&id)), Some(FeatureStatus::Ok { .. }));
+        let steps = old.features.iter().zip(&new.features).filter(|(old, new)| !old.builds_like(new));
+        let steps = steps.map(|(_, step)| ChangedStep { id: step.id, has_to_build: was_built(step.id) });
+        (new.id, steps.collect::<Vec<_>>())
+    });
+    parts.filter(|(_, steps)| !steps.is_empty()).collect()
 }

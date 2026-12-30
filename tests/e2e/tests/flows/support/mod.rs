@@ -60,7 +60,7 @@ pub fn draft(session: &Session, circuit: CircuitId, steps: Value) {
 }
 
 pub fn add(part: PartId, kind: FeatureKind) -> (FeatureId, Command) {
-    let feature = Feature { id: FeatureId::new(), name: String::new(), kind };
+    let feature = Feature::new(kind);
     (feature.id, Command::AddFeature { part, feature, after: None })
 }
 
@@ -71,7 +71,7 @@ pub fn resize(part: &BoxPart, height: f64) -> Command {
         direction: Default::default(),
         operation: Default::default(),
     };
-    Command::EditFeature { part: part.part, feature: part.extrude, kind }
+    Command::EditFeature { part: part.part, feature: part.extrude, kind, formulas: None }
 }
 
 /// The part's only body.

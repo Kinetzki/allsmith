@@ -12,10 +12,12 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::{
-    AssemblyId, BoardId, CircuitId, DisplayUnits, DocError, DrawingId, FootprintId, PartId, Project, SCHEMA_VERSION,
-    SimulationModelId, SymbolId,
+    AssemblyId, BoardId, CircuitId, DisplayUnits, DocError, DrawingId, FootprintId, NamedNumber, PartId, Project,
+    SCHEMA_VERSION, SimulationModelId, SymbolId,
+    apply::{follow, work_out},
+    formulas::{Results, end_unknown},
     lookup::Identified,
-    validate::{project as check, values},
+    validate::{numbers, project as check, values},
 };
 
 /// Relative path with forward slashes to file content.
@@ -42,6 +44,9 @@ struct Index {
     schema_version: u32,
     name: String,
     units: DisplayUnits,
+    /// A project without any keeps the file that it had before there were numbers (Q45).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    numbers: Vec<NamedNumber>,
     parts: Vec<PartId>,
     assemblies: Vec<AssemblyId>,
     drawings: Vec<DrawingId>,
@@ -58,6 +63,7 @@ pub fn to_files(project: &Project) -> ProjectFiles {
         schema_version: SCHEMA_VERSION,
         name: project.name.clone(),
         units: project.units,
+        numbers: project.numbers.clone(),
         parts: project.parts.iter().map(|part| part.id).collect(),
         assemblies: project.assemblies.iter().map(|assembly| assembly.id).collect(),
         drawings: project.drawings.iter().map(|drawing| drawing.id).collect(),
@@ -85,11 +91,11 @@ fn written<T: Identified + DocumentFile>(folder: &str, documents: &[Arc<T>]) -> 
 
 /// Older format versions are upgraded.
 pub fn from_files(files: &ProjectFiles) -> Result<Project, DocError> {
-    read(read_index(files)?, files)
+    checked(read(read_index(files)?, files)?)
 }
 
 /// Like `from_files`, for files from two versions of a project. The documents that are there count, whatever
-/// `project.json` lists: those that it lists come first, in its order.
+/// `project.json` lists: those that it lists come first, in its order. A formula with a number that is gone ends.
 pub fn from_mixed_files(files: &ProjectFiles) -> Result<Project, DocError> {
     let mut index = read_index(files)?;
     relist(files, PARTS, &mut index.parts, PartId);
@@ -100,7 +106,10 @@ pub fn from_mixed_files(files: &ProjectFiles) -> Result<Project, DocError> {
     relist(files, SYMBOLS, &mut index.symbols, SymbolId);
     relist(files, FOOTPRINTS, &mut index.footprints, FootprintId);
     relist(files, SIMULATION_MODELS, &mut index.simulation_models, SimulationModelId);
-    read(index, files)
+    let mut project = read(index, files)?;
+    let results = Results::of(&project.numbers);
+    project.parts.iter_mut().flat_map(|part| &mut part.features).for_each(|step| end_unknown(step, &results));
+    checked(project)
 }
 
 fn relist<Id: Copy + PartialEq + Display>(
@@ -121,6 +130,7 @@ fn relist<Id: Copy + PartialEq + Display>(
 fn read(index: Index, files: &ProjectFiles) -> Result<Project, DocError> {
     let mut project = Project::new(index.name);
     project.units = index.units;
+    project.numbers = index.numbers;
     project.parts = documents(files, PARTS, &index.parts, plain)?;
     project.assemblies = documents(files, ASSEMBLIES, &index.assemblies, plain)?;
     project.drawings = documents(files, DRAWINGS, &index.drawings, plain)?;
@@ -129,10 +139,18 @@ fn read(index: Index, files: &ProjectFiles) -> Result<Project, DocError> {
     project.symbols = documents(files, SYMBOLS, &index.symbols, shared)?;
     project.footprints = documents(files, FOOTPRINTS, &index.footprints, shared)?;
     project.simulation_models = documents(files, SIMULATION_MODELS, &index.simulation_models, shared)?;
+    Ok(project)
+}
 
-    values::name("name", &project.name).map_err(|error| corrupt(PROJECT_FILE, error))?;
-    for part in &project.parts {
-        check::part(part).map_err(|error| corrupt(&path(PARTS, part.id), error))?;
+/// Formulas win over numbers that were changed by hand (A708).
+fn checked(mut project: Project) -> Result<Project, DocError> {
+    let in_index = |error| corrupt(PROJECT_FILE, error);
+    values::name("name", &project.name).map_err(in_index)?;
+    numbers::numbers(&project.numbers).and_then(|()| work_out(&mut project.numbers)).map_err(in_index)?;
+    let results = Results::of(&project.numbers);
+    for part in &mut project.parts {
+        let file = path(PARTS, part.id);
+        follow(part, &results).and_then(|()| check::part(part)).map_err(|error| corrupt(&file, error))?;
     }
     for assembly in &project.assemblies {
         check::assembly(&project, assembly).map_err(|error| corrupt(&path(ASSEMBLIES, assembly.id), error))?;

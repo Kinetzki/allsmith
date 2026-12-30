@@ -4,6 +4,7 @@ mod agents;
 mod boards_in_a_case;
 mod electronics;
 mod kicad_simulations;
+mod named_numbers;
 mod own_shapes;
 mod real_geometry;
 mod routing;

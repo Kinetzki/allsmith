@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use allsmith_doc_model::{
-    DocError, EntityId, Feature, FeatureId, FeatureKind, Part, PartId, PlaneRef, Point2, Project, Sketch, SketchEntity,
+    DocError, EntityId, Feature, FeatureKind, Part, PartId, PlaneRef, Point2, Project, Sketch, SketchEntity,
     SketchGeometry,
 };
 use allsmith_electronics_builder::{BoardVersion, ElectronicsState, Refusal, SolveSketch, follow_and_update, update};
@@ -55,7 +55,7 @@ impl Bench {
     fn new() -> Self {
         let sample = Sample::new().with("R", &["R1", "R2"]);
         let kind = FeatureKind::Sketch { sketch: plate(&CORNERS, [5.0, 5.0]) };
-        let feature = Feature { id: FeatureId::new(), name: "Outline".into(), kind };
+        let feature = Feature { name: "Outline".into(), ..Feature::new(kind) };
         let mut board = sample.board();
         board.tracks = track("SDA", CopperLayer::FRONT, &[Point::um(30_000, 5_000), Point::um(45_000, 25_000)]);
         let mut project = Project::new("Test");

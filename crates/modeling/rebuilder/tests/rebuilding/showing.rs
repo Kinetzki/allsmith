@@ -110,7 +110,7 @@ fn a_search_for_the_broken_feature_can_be_stopped() {
     let original = blocks();
     let kernel = BadShape::new(ids(&original)[5], KernelError::Timeout);
     let rebuilder = Rebuilder::new(kernel.clone(), Arc::new(NoImports));
-    let stopped = rebuilder.rebuild(&original, None, None, &|| kernel.failed_looks() == 0);
+    let stopped = rebuilder.rebuild(&original, None, &[], &|| kernel.failed_looks() == 0);
     assert_eq!(stopped.map(drop), Err(RebuildError::Stopped));
     assert_eq!(kernel.failed_looks(), 1);
 }

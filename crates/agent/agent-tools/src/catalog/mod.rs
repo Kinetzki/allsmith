@@ -12,6 +12,7 @@ pub mod items;
 pub mod library;
 pub mod log;
 pub mod model;
+pub mod numbers;
 pub mod parts;
 pub mod problems;
 pub mod project;

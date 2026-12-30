@@ -1,10 +1,12 @@
 //! Carries out validated commands on a copy of the project.
 
 mod electronics;
+mod numbers;
 mod sketch;
 mod views;
 
 pub(crate) use electronics::{edited_board, edited_circuit, edited_footprint, edited_symbol};
+pub(crate) use numbers::{follow, with_edited_numbers, work_out};
 pub(crate) use sketch::edited_sketch;
 pub(crate) use views::with_edited_view;
 
@@ -13,11 +15,13 @@ use std::{collections::BTreeSet, sync::Arc};
 use allsmith_electronics_model::{Circuit, ComponentId};
 
 use crate::{
-    Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Instance, Joint, JointMotion,
-    Part, Project, TitleBlock, Transform,
-    lookup::{find_mut, member_name, position, remove},
+    Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Formulas, Instance, Joint,
+    JointMotion, Part, PartId, Project, TitleBlock, Transform,
+    formulas::{self, Results},
+    lookup::{find, find_mut, member_name, position, remove},
     naming::name_or_next,
     validate,
+    validate::values::Within,
 };
 use electronics::renumber_pins;
 use views::delete_view;
@@ -34,6 +38,7 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
     match command {
         Command::RenameProject { name } => rename(&mut project.name, name),
         Command::SetUnits { units } => project.units = *units,
+        Command::EditNumbers { edits } => *project = with_edited_numbers(project, edits)?,
 
         Command::AddPart { id, name } => {
             let name = name.trim().to_owned();
@@ -53,10 +58,12 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
             }
         }
         Command::AddFeature { part, feature, after } => {
-            add_feature(find_mut(&mut project.parts, *part)?, feature, *after)?;
+            let feature = with_results(project, feature)?;
+            add_feature(find_mut(&mut project.parts, *part)?, &feature, *after)?;
         }
-        Command::EditFeature { part, feature, kind } => {
-            find_mut(&mut find_mut(&mut project.parts, *part)?.features, *feature)?.kind = kind.clone();
+        Command::EditFeature { part, feature, kind, formulas } => {
+            let edited = edited_feature(project, *part, *feature, kind, formulas.as_ref())?;
+            *find_mut(&mut find_mut(&mut project.parts, *part)?.features, *feature)? = edited;
         }
         Command::RenameFeature { part, feature, name } => {
             rename(&mut find_mut(&mut find_mut(&mut project.parts, *part)?.features, *feature)?.name, name);
@@ -65,9 +72,8 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
             remove(&mut find_mut(&mut project.parts, *part)?.features, *feature)?;
         }
         Command::EditSketch { part, sketch, edits } => {
-            let part = find_mut(&mut project.parts, *part)?;
-            let edited = edited_sketch(part, *sketch, edits)?;
-            find_mut(&mut part.features, *sketch)?.kind = FeatureKind::Sketch { sketch: edited };
+            let edited = edited_sketch(project, *part, *sketch, edits)?;
+            *find_mut(&mut find_mut(&mut project.parts, *part)?.features, *sketch)? = edited;
         }
 
         Command::AddAssembly { id, name } => project.assemblies.push(Assembly {
@@ -200,6 +206,25 @@ fn take_off_board(project: &mut Project, before: &Circuit, after: &Circuit) {
             Arc::make_mut(board).placements.retain(|placement| !gone.contains(&placement.component));
         }
     }
+}
+
+/// A new step, with what its formulas give.
+pub(crate) fn with_results(project: &Project, step: &Feature) -> Result<Feature, DocError> {
+    let mut step = step.clone();
+    formulas::follow(&mut step, &Results::of(&project.numbers)).within("kind")?;
+    Ok(step)
+}
+
+/// The step as it will be after an edit.
+pub(crate) fn edited_feature(
+    project: &Project,
+    part: PartId,
+    step: FeatureId,
+    kind: &FeatureKind,
+    formulas: Option<&Formulas>,
+) -> Result<Feature, DocError> {
+    let step = find(&find(&project.parts, part)?.features, step)?;
+    formulas::edited(step, kind, formulas, &Results::of(&project.numbers)).within("kind")
 }
 
 fn rename(name: &mut String, new: &str) {

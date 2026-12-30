@@ -15,13 +15,13 @@ use crate::{
 const GET_MODEL: &str = "\
 Shows what the project contains and its current `revision`. Call it before the first change and after STALE_REVISION.
 
-Without `item` it returns a short overview: id, name and size of every part, assembly, drawing, circuit and board, and \
-`problems`: every feature, joint and instance that is broken, with the reason. `left_out_of_export` stands at parts \
+Without `item` it returns a short overview: id, name and size of every part, assembly, drawing, circuit and board, the \
+named `numbers` of edit_numbers, and `problems`: every feature, joint and instance that is broken, with the reason. `left_out_of_export` stands at parts \
 and boards that choose_for_export has left out.
 
 With `item` it returns one of them in full. For circuits and boards use get_circuit and get_board.
 - part: its features in build order with all parameters (`kind`), their `status` (ok, failed with a reason, or skipped \
-because an earlier feature failed) and its bodies. For sketches, `solved` holds the real positions of points and radii \
+because an earlier feature failed) and its bodies. `formulas` stand at features with numbers that follow one. For sketches, `solved` holds the real positions of points and radii \
 of circles after the constraints were applied, by entity id, and the `plane` in the model that they are measured on. \
 `status.under_constrained` lists entities that can still move, which is allowed. `status.remark` tells what is odd \
 about a feature that works.
@@ -91,6 +91,7 @@ fn overview(snapshot: &Snapshot) -> Outcome {
     Ok(json!({
         "revision": snapshot.revision,
         "name": project.name,
+        "numbers": project.numbers,
         "parts": parts.collect::<Vec<_>>(),
         "assemblies": assemblies.collect::<Vec<_>>(),
         "drawings": drawings.collect::<Vec<_>>(),
@@ -110,6 +111,9 @@ fn part(snapshot: &Snapshot, part: &Part) -> Outcome {
             "status": state.features.get(&feature.id),
             "kind": feature.kind,
         });
+        if !feature.formulas.is_empty() {
+            shown["formulas"] = json!(feature.formulas);
+        }
         if let FeatureKind::Sketch { .. } = feature.kind {
             shown["solved"] = json!({
                 "points": state.sketch_points.get(&feature.id),

@@ -3,7 +3,7 @@
 use std::{convert::Infallible, fs, process::Command, sync::Arc};
 
 use allsmith_board_solid::BoardSolid;
-use allsmith_doc_model::{Feature, FeatureId, FeatureKind, Point3, Transform};
+use allsmith_doc_model::{Feature, FeatureKind, Point3, Transform};
 use allsmith_electronics_model::{ComponentModel, LooseFootprint};
 use allsmith_electronics_state::{FootprintOwner, PlacedFootprint};
 use allsmith_kernel_proto::{BodyTopology, Kernel, KernelRequest, PlacedState, StateId, SurfaceKind};
@@ -84,11 +84,7 @@ fn board_file() -> String {
 
 /// What a STEP file holds, one body for each solid.
 fn solids(worker: &RealWorker, file: Vec<u8>) -> Vec<BodyTopology> {
-    let feature = Feature {
-        id: FeatureId::new(),
-        name: String::new(),
-        kind: FeatureKind::Imported { file: String::new(), source_name: String::new() },
-    };
+    let feature = Feature::new(FeatureKind::Imported { file: String::new(), source_name: String::new() });
     let output = StateId([7; 32]);
     let request = KernelRequest::Build { input: None, output, feature: Box::new(feature), import: Some(file) };
     worker.call(request).unwrap();

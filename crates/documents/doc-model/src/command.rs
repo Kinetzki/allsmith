@@ -9,8 +9,8 @@ use ts_rs::TS;
 
 use crate::{
     AssemblyId, BoardId, CircuitId, Dimension, DimensionId, DisplayUnits, DrawingId, DrawingView, Feature, FeatureId,
-    FeatureKind, FootprintId, Instance, InstanceId, Joint, JointId, PartId, Sheet, SimulationModelId, SketchEdit,
-    SymbolId, TitleBlock, Transform, ViewId,
+    FeatureKind, FootprintId, Formulas, Instance, InstanceId, Joint, JointId, NumberEdit, PartId, Sheet,
+    SimulationModelId, SketchEdit, SymbolId, TitleBlock, Transform, ViewId,
 };
 
 /// What people export several of at once.
@@ -33,6 +33,10 @@ pub enum Command {
     },
     SetUnits {
         units: DisplayUnits,
+    },
+    /// Applies the edits in order as one change. Everything that uses the numbers follows.
+    EditNumbers {
+        edits: Vec<NumberEdit>,
     },
 
     AddPart {
@@ -65,6 +69,10 @@ pub enum Command {
         part: PartId,
         feature: FeatureId,
         kind: FeatureKind,
+        /// All its formulas from now on. When left out, one stays as long as its number is the same (A706).
+        #[serde(default)]
+        #[ts(optional)]
+        formulas: Option<Formulas>,
     },
     RenameFeature {
         part: PartId,

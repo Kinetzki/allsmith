@@ -4,7 +4,7 @@ use allsmith_doc_model::{
     AxisRef, BodyId, BodyOperation, BooleanOperation, Feature, FeatureKind, PlaneRef, SketchGeometry,
 };
 use allsmith_kernel_proto::KernelError;
-use allsmith_rebuilder::{FailureCode, FeatureStatus};
+use allsmith_rebuilder::{BuiltPart, FailureCode, FeatureStatus};
 use serde_json::json;
 
 use crate::common::{Rig, cube, extrude, feature, fillet, heights, ids, is_ok, part, set_distance, sketch, top};
@@ -253,4 +253,39 @@ fn a_step_on_top_of_a_broken_one_is_refused_and_names_the_cause() {
     assert_eq!(failure.details, json!({ "blocked_by": solid_id }));
     assert_eq!(failure.message, "it depends on a feature that is broken (too thin); repair that one first");
     assert_eq!(sent, []);
+}
+
+#[test]
+fn t_rebuild_21_steps_that_change_together_are_built_once() {
+    let rig = Rig::new();
+    let rounded = |at: u32| {
+        let [sketch, solid] = cube(f64::from(at) * 20.0, [30.0, 20.0, 10.0]);
+        let round = fillet(solid.id, 4.0);
+        [sketch, solid, round]
+    };
+    let original = part((0..4).flat_map(rounded));
+    let all = ids(&original);
+    let before = rig.build(&original);
+    let with = |[second, third]: [f64; 2], radius: f64| {
+        let mut changed = original.clone();
+        set_distance(&mut changed.features[4], second);
+        set_distance(&mut changed.features[7], third);
+        changed.features[11] = Feature { id: all[11], ..fillet(all[10], radius) };
+        changed
+    };
+    let edits = [(all[4], true), (all[7], true), (all[11], true)];
+    let failed = |built: &BuiltPart| built.failures.keys().copied().collect::<Vec<_>>();
+
+    let (built, sent) = rig.edit_all(&with([15.0, 16.0], 3.0), &before, &edits);
+    assert_eq!((sent, heights(&built.unwrap())), (all[4..].to_vec(), vec![10.0, 35.0, 56.0, 70.0]));
+    let refused = rig.edit_all(&with([15.0, 16.0], 6.0), &before, &edits).0.unwrap_err();
+    assert_eq!((refused.feature, refused.code), (all[11], FailureCode::BuildFailed));
+    let flagged = rig.edit_all(&with([15.0, 6.0], 3.0), &before, &edits).0.unwrap();
+    assert_eq!(failed(&flagged), [all[8]], "the rounding of the third box did not change itself");
+
+    let broken = rig.build(&with([10.0, 10.0], 6.0));
+    assert_eq!(failed(&broken), [all[11]]);
+    let edits = [(all[4], true), (all[7], true), (all[11], false)];
+    let still_broken = rig.edit_all(&with([15.0, 16.0], 7.0), &broken, &edits).0.unwrap();
+    assert_eq!((failed(&still_broken), heights(&still_broken)), (vec![all[11]], vec![10.0, 35.0, 56.0, 70.0]));
 }

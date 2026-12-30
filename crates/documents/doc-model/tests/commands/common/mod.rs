@@ -47,7 +47,7 @@ pub fn body(feature: u128) -> BodyId {
 }
 
 pub fn feature(id: u128, name: &str, kind: FeatureKind) -> Feature {
-    Feature { id: feature_id(id), name: name.into(), kind }
+    Feature { id: feature_id(id), name: name.into(), ..Feature::new(kind) }
 }
 
 fn entity(id: u128, geometry: SketchGeometry) -> SketchEntity {
@@ -92,7 +92,7 @@ pub fn sketch() -> Sketch {
         constraints: rules
             .into_iter()
             .zip(0x100..)
-            .map(|(rule, id)| SketchConstraint { id: ConstraintId(Uuid::from_u128(id)), rule })
+            .map(|(rule, id)| SketchConstraint { id: ConstraintId(Uuid::from_u128(id)), rule, formula: None })
             .collect(),
     }
 }
@@ -241,6 +241,7 @@ pub fn full_project() -> Project {
         simulation_models: Vec::new(),
         name: "Getriebe – 変速機".into(),
         units: DisplayUnits::Inches,
+        numbers: Vec::new(),
         parts: vec![Part { id: PART, name: "Gehäuse".into(), left_out_of_export: false, features: every_feature() }],
         assemblies: vec![Assembly {
             id: ASSEMBLY,

@@ -7,8 +7,10 @@ use sha2::{Digest, Sha256};
 
 pub(crate) type Fingerprint = [u8; 32];
 
+/// The text of a formula is left out, since only what it gives can change the result.
 pub(crate) fn of_sketch(drawn: &Sketch) -> Fingerprint {
-    hash(&[], drawn)
+    let rules: Vec<_> = drawn.constraints.iter().map(|constraint| (constraint.id, &constraint.rule)).collect();
+    hash(&[], &(&drawn.plane, &drawn.entities, rules))
 }
 
 /// `feature` is what the worker receives. Its name is left out, so renaming rebuilds nothing.

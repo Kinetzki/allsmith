@@ -1,7 +1,7 @@
 use std::f64::consts::{FRAC_PI_2, PI};
 
 use allsmith_doc_model::{
-    AxisRef, BodyOperation, BooleanOperation, FeatureId, FeatureKind, HoleDepth, HoleStyle, PlaneRef, ShapeRef,
+    AxisRef, BodyOperation, BooleanOperation, Feature, FeatureId, FeatureKind, HoleDepth, HoleStyle, PlaneRef, ShapeRef,
 };
 use allsmith_kernel_proto::{KernelError, KernelRequest, KernelResponse, StateId, Tolerance};
 
@@ -261,11 +261,7 @@ fn unknown_states_are_reported_for_every_request() {
     let (part, _) = block();
     let mut item = part.placed("lost", [0.0; 3]);
     item.state = state;
-    let feature = Box::new(allsmith_doc_model::Feature {
-        id: FeatureId::new(),
-        name: String::new(),
-        kind: extrude(FeatureId::new(), 1.0, JOIN),
-    });
+    let feature = Box::new(Feature::new(extrude(FeatureId::new(), 1.0, JOIN)));
     for request in [
         KernelRequest::Topology { state },
         KernelRequest::Tessellate { state, tolerance: Tolerance::default() },
@@ -279,8 +275,7 @@ fn unknown_states_are_reported_for_every_request() {
 #[test]
 fn building_the_same_state_again_answers_from_memory() {
     let (part, _) = block();
-    let kind = extrude(FeatureId::new(), 1.0, JOIN);
-    let feature = Box::new(allsmith_doc_model::Feature { id: FeatureId::new(), name: String::new(), kind });
+    let feature = Box::new(Feature::new(extrude(FeatureId::new(), 1.0, JOIN)));
     let known = KernelRequest::Build { input: None, output: part.state.unwrap(), feature, import: None };
     assert_eq!(part.kernel.call(known), Ok(KernelResponse::Built { sketch_plane: None, remark: None }));
 }

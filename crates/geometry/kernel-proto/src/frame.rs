@@ -68,7 +68,7 @@ mod tests {
             request: KernelRequest::Build {
                 input: Some(StateId([1; 32])),
                 output: StateId([2; 32]),
-                feature: Box::new(Feature { id: FeatureId::new(), name: "Box".into(), kind }),
+                feature: Box::new(Feature { name: "Box".into(), ..Feature::new(kind) }),
                 import: Some(vec![1, 2, 3]),
             },
         }

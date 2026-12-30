@@ -21,18 +21,20 @@ pub trait ImportSource: Send + Sync {
     fn read(&self, file: &str) -> Result<Vec<u8>, String>;
 }
 
-/// The feature being added or edited.
+/// A feature being added or edited, or one whose numbers change.
 #[derive(Debug, Clone, Copy)]
 pub struct Edit<'a> {
     pub feature: FeatureId,
     /// Sketch points and circles that the edit gave a place or size. They keep it if the
     /// constraints allow that.
     pub placed: &'a [EntityId],
+    /// Whether the change is refused if the feature cannot be built. Otherwise it is flagged.
+    pub has_to_build: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum RebuildError {
-    /// The edited feature itself cannot be built.
+    /// An edited feature itself cannot be built.
     Refused(FeatureFailure),
     /// The caller did not want to go on.
     Stopped,
@@ -50,16 +52,16 @@ impl Rebuilder {
 
     /// Builds `part`, reusing whatever `previous` already holds.
     ///
-    /// If the edited feature fails, the whole edit is refused. Later failures are recorded in
-    /// the result instead. `may_go_on` is asked before every feature.
+    /// If an edited feature fails that has to build, the whole change is refused. Other failures are
+    /// recorded in the result instead. `may_go_on` is asked before every feature.
     pub fn rebuild(
         &self,
         part: &Part,
         previous: Option<&BuiltPart>,
-        edit: Option<Edit<'_>>,
+        edits: &[Edit<'_>],
         may_go_on: &dyn Fn() -> bool,
     ) -> Result<BuiltPart, RebuildError> {
-        rebuild::rebuild(&self.worker(), part, previous, edit, may_go_on)
+        rebuild::rebuild(&self.worker(), part, previous, edits, may_go_on)
     }
 
     /// Builds several parts, each with what `rebuild` calls `previous`. If no worker can be
@@ -69,7 +71,7 @@ impl Rebuilder {
         parts: impl IntoIterator<Item = (&'p Part, Option<&'p BuiltPart>)>,
     ) -> Result<Vec<BuiltPart>, RebuildError> {
         let worker = self.worker();
-        parts.into_iter().map(|(part, previous)| rebuild::rebuild(&worker, part, previous, None, &|| true)).collect()
+        parts.into_iter().map(|(part, previous)| rebuild::rebuild(&worker, part, previous, &[], &|| true)).collect()
     }
 
     /// Makes the worker hold every state of `built` again, after it lost them in a restart.

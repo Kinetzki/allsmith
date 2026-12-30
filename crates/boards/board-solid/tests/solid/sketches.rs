@@ -105,18 +105,14 @@ fn as_board(bench: &Bench, sketch: &Sketch, feature: FeatureId) -> BodyTopology 
 }
 
 fn as_part(bench: &Bench, sketch: &Sketch, feature: FeatureId) -> BodyTopology {
-    let drawn =
-        Feature { id: FeatureId::new(), name: "Sketch".into(), kind: FeatureKind::Sketch { sketch: sketch.clone() } };
-    let extruded = Feature {
-        id: feature,
-        name: "Extrude".into(),
-        kind: FeatureKind::Extrude {
-            sketch: drawn.id,
-            distance: THICKNESS.mm(),
-            direction: ExtrudeDirection::Normal,
-            operation: BodyOperation::NewBody,
-        },
+    let drawn = Feature::new(FeatureKind::Sketch { sketch: sketch.clone() });
+    let kind = FeatureKind::Extrude {
+        sketch: drawn.id,
+        distance: THICKNESS.mm(),
+        direction: ExtrudeDirection::Normal,
+        operation: BodyOperation::NewBody,
     };
+    let extruded = Feature { id: feature, ..Feature::new(kind) };
     let states = [StateId([1; 32]), StateId([2; 32])];
     for (feature, input, output) in [(drawn, None, states[0]), (extruded, Some(states[0]), states[1])] {
         let feature = Box::new(feature);

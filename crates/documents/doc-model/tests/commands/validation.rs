@@ -14,11 +14,7 @@ fn invalid_field(command: Command) -> String {
 }
 
 fn add(kind: FeatureKind) -> Command {
-    Command::AddFeature {
-        part: PART,
-        feature: Feature { id: FeatureId::new(), name: String::new(), kind },
-        after: None,
-    }
+    Command::AddFeature { part: PART, feature: Feature::new(kind), after: None }
 }
 
 fn new_point(at: Point2) -> SketchEntity {
@@ -39,11 +35,31 @@ fn t_doc_04_lengths_must_be_finite_positive_and_bounded() {
         assert_eq!(invalid_field(add(extrude(value))), "feature.kind.distance", "{value}");
         let fillet = |radius| FeatureKind::Fillet { edges: vec![edge(EXTRUDE)], radius };
         assert_eq!(invalid_field(add(fillet(value))), "feature.kind.radius", "{value}");
-        let edit = Command::EditFeature { part: PART, feature: feature_id(FILLET), kind: fillet(value) };
+        let (feature, kind) = (feature_id(FILLET), fillet(value));
+        let edit = Command::EditFeature { part: PART, feature, kind, formulas: None };
         assert_eq!(invalid_field(edit), "kind.radius", "{value}");
     }
     for value in [f64::MIN_POSITIVE, 1.0, 1_000_000.0] {
         validate(&full_project(), &add(extrude(value))).unwrap();
+    }
+}
+
+#[test]
+fn t_doc_49_a_curve_stays_what_it_is() {
+    let e = entity_id;
+    let reshape = |entity, geometry| edit_sketch(SketchEdit::Reshape { entity: e(entity), geometry });
+    let line = |start, end| SketchGeometry::Line { start: e(start), end: e(end) };
+    let circle = |radius| SketchGeometry::Circle { center: e(11), radius };
+    let cases = [
+        (reshape(LINE_A, circle(1.0)), "edits[0].geometry"),
+        (reshape(23, circle(1.0)), "edits[0].geometry"),
+        (reshape(11, SketchGeometry::Point { at: [0.0, 0.0] }), "edits[0].entity"),
+        (reshape(LINE_A, line(11, 11)), "edits[0].geometry.end"),
+        (reshape(LINE_A, line(22, 11)), "edits[0].geometry.start"),
+        (reshape(24, circle(0.0)), "edits[0].geometry.radius"),
+    ];
+    for (command, field) in cases {
+        assert_eq!(invalid_field(command), field);
     }
 }
 
@@ -75,8 +91,7 @@ fn t_doc_04_pattern_counts_are_1_to_1000() {
 
 #[test]
 fn t_doc_04_a_sketch_has_at_most_4000_entities_and_2000_constraints() {
-    let level =
-        || SketchConstraint { id: ConstraintId::new(), rule: ConstraintRule::Horizontal { line: entity_id(LINE_A) } };
+    let level = || SketchConstraint::new(ConstraintRule::Horizontal { line: entity_id(LINE_A) });
     let drawn = sketch();
     let filled = |entities, constraints| {
         let mut sketch = drawn.clone();
@@ -188,7 +203,7 @@ fn t_doc_04_sketch_constraints_need_fitting_entities() {
         (Fixed { point: e(11), at: [f64::NAN, 0.0] }, "at"),
     ];
     for (rule, field) in cases {
-        let constraint = SketchConstraint { id: ConstraintId::new(), rule };
+        let constraint = SketchConstraint::new(rule);
         let command = edit_sketch(SketchEdit::AddConstraint { constraint });
         assert_eq!(invalid_field(command), format!("edits[0].constraint.rule.{field}"));
     }
@@ -242,9 +257,16 @@ fn t_doc_05_missing_ids_are_not_found() {
             "sketch entity",
         ),
         (add(FeatureKind::Sketch { sketch: on_missing_face }), "feature"),
-        (edit_sketch(SketchEdit::SetPlane { plane: PlaneRef::Face { face: face(0xdead) } }), "feature"),
+        (edit_sketch(SketchEdit::SetPlane { plane: PlaneRef::Face { face: face(0xdead) }, formulas: None }), "feature"),
         (edit_sketch(SketchEdit::MovePoint { point: entity_id(0xdead), to: [0.0, 0.0] }), "sketch entity"),
         (edit_sketch(SketchEdit::RemoveConstraint { constraint: ConstraintId::new() }), "constraint"),
+        (
+            edit_sketch(SketchEdit::Reshape {
+                entity: entity_id(LINE_A),
+                geometry: SketchGeometry::Line { start: entity_id(11), end: entity_id(0xdead) },
+            }),
+            "sketch entity",
+        ),
         (Command::DeleteAssembly { assembly: AssemblyId::new() }, "assembly"),
         (Command::DeleteInstance { assembly: ASSEMBLY, instance: InstanceId::new() }, "instance"),
         (Command::DeleteJoint { assembly: ASSEMBLY, joint: JointId::new() }, "joint"),
