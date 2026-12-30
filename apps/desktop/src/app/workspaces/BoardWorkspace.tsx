@@ -4,7 +4,9 @@ import { BoardPane, BoardPanel, BoardToolbar, BoardTree, placeOfProblem, showPro
 import { CheckedPanel, openTab } from "../../features/panels";
 import { ViewportPane } from "../../features/viewport";
 import type { Board, Project } from "../../shared/contract";
+import { CounterpartContext } from "../../shared/flat/Counterpart";
 import { onDetailsWanted } from "../../shared/state/detailsRequest";
+import { circuitFor } from "./counterparts";
 import type { Contents } from "./Layout";
 
 interface BoardProps {
@@ -33,7 +35,9 @@ function CheckedBoardPanel({ project, board }: BoardProps) {
       placeOf={placeOfProblem}
       onShow={(problem) => showProblem(project, board, problem)}
     >
-      <BoardPanel project={project} board={board} />
+      <CounterpartContext value={circuitFor(project, board)}>
+        <BoardPanel project={project} board={board} />
+      </CounterpartContext>
     </CheckedPanel>
   );
 }

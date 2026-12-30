@@ -1,6 +1,7 @@
 import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { letRouterWork } from "../../../test/support/circuitPage";
 import { CIRCUIT, ITEMS } from "../../../test/support/electronics";
 import { click, open } from "../../../test/support/flat";
 import { submit } from "../../../test/support/form";
@@ -71,8 +72,7 @@ describe("T-CIRCUITUI-11: a click while the simulation is open", () => {
   it("works while the router keeps the circuit from being changed", async () => {
     const { fake, renderer, places } = await openAndListen();
     await submit("Simulate");
-    act(() => void fake.router.start("user", ITEMS.board));
-    await settle();
+    await letRouterWork(fake);
     await click(renderer, PIN);
     expect(places).toEqual([{ pin: "R1.1" }]);
   });
@@ -97,11 +97,11 @@ describe("the way from the simulation to the schematic", () => {
     expect([pageName(), selected()]).toEqual(["Power", [`unit:${ITEMS.r10}:1`]]);
   });
 
-  it("turns to a component at a net, and says when there is no such net", async () => {
+  it("selects all that the page has of a net, and says when there is no such net", async () => {
     await open(CIRCUIT);
     const { project, circuit } = shown();
     await act(() => turnToNet(project, circuit, "LED"));
-    expect(selected()).toEqual([R1]);
+    expect(selected()).toEqual([PIN, WIRE, LABEL]);
     await act(() => turnToNet(project, circuit, "OUT"));
     expect(note()).toBe("The circuit has no net OUT any more.");
   });

@@ -121,6 +121,30 @@ fn t_shell_61_the_window_asks_for_groups_that_are_wired_alike() {
 }
 
 #[test]
+fn t_shell_61_the_window_asks_for_new_names_and_for_cables() {
+    let layout = Layout::new();
+    let window = &layout.rig.window;
+    let circuit = layout.rig.snapshot()["project"]["circuits"][0]["id"].clone();
+    let change =
+        |step: Value| window.call("change_draft", json!({ "circuit": circuit, "steps": [step], "label": null }));
+    let ask =
+        |only: Value| window.call("query_renumbered", json!({ "circuit": circuit, "order": "rows", "only": only }));
+    change(json!({ "type": "change_component", "component": "R1", "reference": "R7" }));
+    let new_names = ask(Value::Null);
+    assert_eq!((&new_names[0]["from"], &new_names[0]["to"]), (&json!("R7"), &json!("R1")), "{new_names}");
+    assert_eq!(ask(json!([])), json!([]), "none of them is meant");
+    change(json!({ "type": "renumber" }));
+    assert_eq!(ask(Value::Null), json!([]));
+
+    assert_eq!(window.call("query_plugs", json!({})), json!([]));
+    let plug = |component: &str| json!({ "circuit": circuit, "component": component });
+    let compare = |other: &str| json!({ "one": plug("R1"), "other": plug(other), "reversed": false });
+    let cable = window.call("query_cable", compare("R2"));
+    assert_eq!((cable["wires"].as_array().unwrap().len(), &cable["no_plugs"]), (2, &json!(["R1", "R2"])), "{cable}");
+    assert_eq!(window.refusal("query_cable", compare("R9"))["code"], "NOT_FOUND");
+}
+
+#[test]
 fn t_shell_61_a_case_is_planned_and_made_around_a_board() {
     let layout = Layout::new();
     let window = &layout.rig.window;

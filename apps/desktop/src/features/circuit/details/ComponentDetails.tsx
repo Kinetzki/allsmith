@@ -1,4 +1,5 @@
 import type { Caption, Component, ComponentChange, UnitPlace } from "../../../shared/contract";
+import { CounterpartButton } from "../../../shared/flat/Counterpart";
 import { nameIn } from "../../../shared/flat/facts";
 import { CAPTIONS } from "../../../shared/model/captions";
 import { CheckProperty, Facts } from "../../../shared/ui";
@@ -35,6 +36,9 @@ export function ComponentDetails({ open, component, place }: ComponentDetailsPro
       <FootprintProperty open={open} components={[component]} />
       <Facts facts={[["Symbol", nameIn(open.project.symbols, symbol)]]} />
       <RestOfUnits open={open} component={component} />
+      <div className="ui-chooser">
+        <CounterpartButton sought={{ component: component.id }} />
+      </div>
       <SimulationProperty open={open} component={component} />
       <div>
         <CheckProperty label="Fitted" value={fitted} send={(next) => set({ fitted: next })} />

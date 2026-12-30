@@ -14,6 +14,7 @@ import type {
   BoardWork,
   BomRow,
   BoxedComponent,
+  Cable,
   CaseChoices,
   CasePlan,
   ChangeOutcome,
@@ -23,9 +24,12 @@ import type {
   CircuitStep,
   Command,
   ComponentId,
+  CuttingFile,
   DataSheetKind,
   DrawingId,
   DrawingSheet,
+  DxfDrawing,
+  DxfInsertion,
   Exchanged,
   Exported,
   ExportedAll,
@@ -33,14 +37,18 @@ import type {
   ExportItem,
   ExportTarget,
   FeatureId,
+  FlatFileUnit,
+  FlatShape,
   FolderKind,
   FootprintId,
   GivenModel,
   ImportedParts,
+  InsertedDxf,
   InstanceId,
   InterferenceReport,
   JlcpcbKind,
   JobId,
+  KnownPlug,
   LibraryItem,
   LibraryRef,
   Lifted,
@@ -53,13 +61,18 @@ import type {
   ModelSource,
   Motion,
   NetName,
+  NewReference,
+  NumberOrder,
   OpenedKicad,
   OwnLibrary,
   PartId,
   PartKind,
   PartState,
+  PickedDxf,
   PickedModels,
   PlacedShape,
+  PlugName,
+  PrintingFile,
   ProblemCounts,
   Problems,
   ProjectInfo,
@@ -180,6 +193,15 @@ export const backend = {
     previewInSketch: (part: PartId, sketch: FeatureId, tool: SketchTool) =>
       call<SketchPreview>("tool_preview_in_sketch", { part, sketch, tool }),
   },
+  /** Drawings of other programs for a sketch. */
+  dxf: {
+    /** Asks for a file and reads it. `null` when the user cancels. */
+    pick: () => call<PickedDxf | null>("dxf_pick"),
+    /** What a picked file is when a length of 1 in it means this. */
+    read: (path: string, unit: FlatFileUnit) => call<DxfDrawing>("dxf_read", { path, unit }),
+    insert: (part: PartId, sketch: FeatureId, insertion: DxfInsertion) =>
+      call<InsertedDxf>("dxf_insert", { part, sketch, insertion }),
+  },
   query: {
     /** The app sends only what is new since the snapshot that the window has. */
     snapshot: async (known: Snapshot | null) => {
@@ -218,6 +240,14 @@ export const backend = {
     drawing: (drawing: DrawingId) => call<DrawingSheet>("drawing_render", { drawing }),
     /** Of pins, wires, pads, tracks and the like, by their names in the picture. `null` for one that has none. */
     nets: (request: SceneRequest, items: string[]) => call<Array<string | null>>("query_nets", { request, items }),
+    /** What components would be called after renumbering them: all, or `only` some. Lists those that would change. */
+    renumbered: (circuit: CircuitId, order: NumberOrder, only: ComponentId[] | null) =>
+      call<NewReference[]>("query_renumbered", { circuit, order, only }),
+    /** Everything that looks like a plug, in all circuits. */
+    plugs: () => call<KnownPlug[]>("query_plugs"),
+    /** What a cable between two plugs would connect. Reversed, the first pin of one meets the last pin of the other. */
+    cable: (one: PlugName, other: PlugName, reversed: boolean) =>
+      call<Cable>("query_cable", { one, other, reversed }),
     /** What has to be known of things on a board while they are moved. Refused when one of them is locked. */
     lifted: (board: BoardId, items: string[]) => call<Lifted>("query_lifted", { board, items }),
     /** What there is on a board in numbers. */
@@ -293,6 +323,10 @@ export const backend = {
     /** Writes a file or a folder for each of them into one folder. */
     exportAll: (items: ExportItem[], format: ExportFormat, despiteProblems = false) =>
       call<ExportedAll | null>("exchange_export_all", { items, format, despiteProblems }),
+    /** Writes a flat face or a sketch at its true size, for a laser cutter. */
+    exportCutting: (shape: FlatShape) => call<CuttingFile | null>("exchange_export_cutting", { shape }),
+    /** Writes all of them into one file, for a 3D printer. */
+    exportPrinting: (parts: PartId[]) => call<PrintingFile | null>("exchange_export_printing", { parts }),
   },
   settings: {
     get: () => call<Settings>("settings_get"),

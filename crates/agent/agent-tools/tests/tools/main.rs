@@ -18,6 +18,7 @@ mod electronics;
 mod equal_channels;
 mod examples;
 mod exchange;
+mod inserting_dxf;
 mod invalid_input;
 mod long_replies;
 mod looks;

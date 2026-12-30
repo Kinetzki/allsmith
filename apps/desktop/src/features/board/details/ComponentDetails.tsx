@@ -1,4 +1,5 @@
 import type { Component, Placement } from "../../../shared/contract";
+import { CounterpartButton } from "../../../shared/flat/Counterpart";
 import { componentFacts, statusFact } from "../../../shared/flat/facts";
 import { Button, Facts } from "../../../shared/ui";
 import { change } from "../changes";
@@ -34,6 +35,7 @@ export function ComponentDetails({ open, component, placement }: ComponentDetail
           Place on the board
         </Button>
       )}
+      <CounterpartButton sought={{ component: id }} />
       <PadNets open={open} item={item} footprint={footprint} />
     </div>
   );

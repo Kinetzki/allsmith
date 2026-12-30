@@ -4,6 +4,7 @@ import { openDetails } from "../../shared/state/detailsRequest";
 import { change } from "./changes";
 import { anchorsOf, middleOf, movable, withoutFollowing, withParts } from "./model/anchors";
 import { itemsIn, meantAt } from "./model/extent";
+import { itemOf } from "./model/items";
 import { GRID, type OpenPage } from "./model/open";
 
 /** What there is to select on a page, and what becomes of it. */
@@ -19,6 +20,13 @@ export const subjectsOf = (open: OpenPage): Subjects => ({
     const isTurned = hold.degrees !== 0 || hold.mirrored;
     const step = { type: "move", items, by, turn: turnOf(hold), mirrored: hold.mirrored } as const;
     return change(open.circuit.id, [{ ...step, around: isTurned ? around : null }], label);
+  },
+  // The text of a component is no thing of its own.
+  copyable: (items) => items.filter((item) => itemOf(open, item)?.type !== "caption"),
+  duplicate: ({ items, by, hold, around }) => {
+    const isTurned = hold.degrees !== 0 || hold.mirrored;
+    const step = { type: "duplicate", items, by, turn: turnOf(hold), mirrored: hold.mirrored } as const;
+    return change(open.circuit.id, [{ ...step, ...(isTurned && { around }) }], "Duplicate");
   },
   removable: (items) => withoutFollowing(open, items.filter((item) => !item.startsWith("pin:"))),
   remove: (items) => change(open.circuit.id, [{ type: "delete", items }], "Delete"),

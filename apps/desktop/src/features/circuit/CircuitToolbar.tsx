@@ -13,6 +13,7 @@ import { NO_SUPPLY } from "./tools/supply";
 import { NO_TEXT } from "./tools/text";
 import { NO_WIRE } from "./tools/wire";
 import { useCircuitTool } from "./useCircuitTool";
+import { WholeCircuit } from "./WholeCircuit";
 
 /** With KiCad's keys, because many users know them. */
 const TOOLS: { icon: IconName; label: string; key: string; tool: CircuitTool }[] = [
@@ -28,6 +29,7 @@ const ACTIONS: { icon: IconName; label: string; shortcut: string; key: string }[
   { icon: "move", label: "Move", shortcut: "M", key: "m" },
   { icon: "turn", label: "Turn", shortcut: "R", key: "r" },
   { icon: "mirror", label: "Mirror", shortcut: "X", key: "x" },
+  { icon: "copy", label: "Duplicate", shortcut: "Ctrl+D", key: "ctrl+d" },
   { icon: "delete", label: "Delete", shortcut: "Del", key: "Delete" },
 ];
 
@@ -51,7 +53,7 @@ export function CircuitToolbar({ project, circuit }: { project: Project; circuit
   });
 
   return (
-    <div className="ui-toolbar" role="toolbar" aria-label="Circuit">
+    <div className="ui-toolbar ci-toolbar" role="toolbar" aria-label="Circuit">
       <ToolButton
         icon="select"
         label="Select"
@@ -88,6 +90,7 @@ export function CircuitToolbar({ project, circuit }: { project: Project; circuit
         active={isSimulating}
         onClick={() => showSimulation(circuit.id, !isSimulating)}
       />
+      <WholeCircuit project={project} circuit={circuit} isLocked={isLocked} />
     </div>
   );
 }

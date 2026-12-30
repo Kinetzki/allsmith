@@ -1,7 +1,7 @@
 import { useNets } from "../../../shared/state/useNets";
 import { ErrorNote, Facts } from "../../../shared/ui";
 import { type OpenPage, requestFor } from "../model/open";
-import { RenameNet } from "./RenameNet";
+import { NetButtons } from "./NetButtons";
 
 /** The net that a wire or pin belongs to, also when it got its name elsewhere. */
 export function NetOf({ open, item }: { open: OpenPage; item: string }) {
@@ -11,7 +11,7 @@ export function NetOf({ open, item }: { open: OpenPage; item: string }) {
   return (
     <>
       <Facts facts={[["Net", net === undefined ? "" : (net ?? "None")]]} />
-      {net && <RenameNet open={open} net={net} />}
+      {net && <NetButtons open={open} net={net} />}
     </>
   );
 }

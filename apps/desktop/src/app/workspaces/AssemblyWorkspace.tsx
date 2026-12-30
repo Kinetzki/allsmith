@@ -1,20 +1,16 @@
-import { showComponent, turnFlat } from "../../features/board";
 import { AssemblyTaskPanel, AssemblyToolbar, AssemblyTree } from "../../features/panels";
 import { ViewportPane } from "../../features/viewport";
 import { BoxesLine } from "../../shared/boxes/Boxes";
 import type { Assembly, BoardId, Snapshot } from "../../shared/contract";
-import { openDocument } from "../../shared/state/workspace";
+import { showOnBoard } from "./counterparts";
 import type { Contents } from "./Layout";
 
 export function assemblyContents(snapshot: Snapshot, assembly: Assembly): Contents {
   const { project } = snapshot;
   const state = snapshot.assemblies[assembly.id];
-  const showOnBoard = (id: BoardId, item: string) => {
+  const showComponent = (id: BoardId, item: string) => {
     const board = project.boards.find((one) => one.id === id);
-    if (!board) return;
-    openDocument({ type: "board", id });
-    turnFlat(id);
-    showComponent(project, board, item);
+    if (board) showOnBoard(project, board, item);
   };
   return {
     toolbar: <AssemblyToolbar project={project} assembly={assembly} />,
@@ -28,6 +24,6 @@ export function assemblyContents(snapshot: Snapshot, assembly: Assembly): Conten
         />
       </div>
     ),
-    panel: <AssemblyTaskPanel project={project} assembly={assembly} state={state} onShowOnBoard={showOnBoard} />,
+    panel: <AssemblyTaskPanel project={project} assembly={assembly} state={state} onShowOnBoard={showComponent} />,
   };
 }

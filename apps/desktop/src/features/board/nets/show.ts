@@ -1,14 +1,15 @@
 import type { NetName } from "../../../shared/contract";
 import { backend } from "../../../shared/ipc/backend";
 import { toFailure } from "../../../shared/ipc/failure";
-import { itemSelection, showItems } from "../../../shared/state/itemSelection";
+import { itemSelection, type Place, showItems } from "../../../shared/state/itemSelection";
 import { tellOverBoard } from "../changes";
 import { editor } from "../editor";
 import { netItem } from "../model/nets";
 import { type OpenBoard, requestFor } from "../model/open";
 
 /** Selects a net. It lights up until something else is selected or nothing any more. */
-export const showNet = (net: NetName): void => showItems([netItem(net)], null);
+export const showNet = (net: NetName, sought: Place | "everything" | null = null): void =>
+  showItems([netItem(net)], sought);
 
 /** Selects the net of something, as soon as the app has said which one that is. */
 export async function showNetOf(open: OpenBoard, item: string): Promise<void> {

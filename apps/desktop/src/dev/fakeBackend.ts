@@ -9,16 +9,21 @@ import type {
   CheckedItem,
   CircuitStep,
   Command,
+  DxfInsertion,
   Exported,
   ExportedAll,
   ExportFormat,
   ExportItem,
   ExportTarget,
+  FlatFileUnit,
+  FlatShape,
   FolderKind,
   MeasuredThing,
   Member,
   ModelRef,
   Motion,
+  NumberOrder,
+  PlugName,
   Project,
   ProjectInfo,
   Recorded,
@@ -40,8 +45,9 @@ import { boxesOf, interferenceIn } from "./assemblyBodies";
 import { boardInNumbers } from "./boardFigures";
 import { planOfCase } from "./cases";
 import { applyCommand } from "./commands";
+import { FakeDxf } from "./dxfFiles";
 import { equalGroups } from "./equalGroups";
-import { exportedAllInto, exportedInto, jlcpcbKinds } from "./exporting";
+import { cutInto, exportedAllInto, exportedInto, jlcpcbKinds, printedInto } from "./exporting";
 import { FakeSession } from "./fakeSession";
 import { find } from "./lists";
 import { measuredIn } from "./measuring";
@@ -49,9 +55,11 @@ import { billOf, topologyOf } from "./members";
 import { modelScene } from "./modelScene";
 import { liftedFrom } from "./moving";
 import { netOnPage } from "./nets";
+import { renumbered } from "./numbering";
 import { FakeLibrary } from "./ownLibrary";
 import { FakeShapes } from "./ownShapes";
 import { netOnBoard } from "./pads";
+import { cableBetween, plugsIn } from "./plugs";
 import { acceptance, withdrawal } from "./problems";
 import { refusal } from "./refusal";
 import { renderSheet } from "./renderSheet";
@@ -69,7 +77,7 @@ type MeantProblem = { item: CheckedItem; rule: string; items: string[] };
 
 const FOLDER = "C:\\Projects\\Bracket";
 /** These go to the session, which exists only while a project is open. */
-const FOR_THE_SESSION = /^(change|drawing|exchange|flat_scene|library(?!_own)|query|routing|scene|simulation|tool)_|^project_(recover|reload|save)$/;
+const FOR_THE_SESSION = /^(change|drawing|dxf|exchange|flat_scene|library(?!_own)|query|routing|scene|simulation|tool)_|^project_(recover|reload|save)$/;
 
 /**
  * Answers the window's calls without the real app, for tests and for the browser. It refuses what the app
@@ -96,6 +104,7 @@ export class FakeBackend extends FakeSession {
   readonly models = new FakeModels(this);
   readonly library = new FakeLibrary(this);
   readonly shapes = new FakeShapes(this);
+  readonly dxf = new FakeDxf(this);
   /** What the user picks in the dialog for a folder. Nothing when they cancel it. */
   folder: string | null = null;
   /** What another program wrote since the work that waits for recovery was recorded. */
@@ -319,6 +328,13 @@ export class FakeBackend extends FakeSession {
         };
         return this.takeEdges("user", part, sketch, shapes, construction);
       }
+      case "dxf_pick":
+        return this.dxf.pick();
+      case "dxf_read":
+        return this.dxf.read(args.path as string, args.unit as FlatFileUnit);
+      case "dxf_insert":
+        this.refuseBeforeRecovery();
+        return this.dxf.insert(args.part as string, args.sketch as string, args.insertion as DxfInsertion);
       case "tool_exchange_part": {
         this.refuseBeforeRecovery();
         const { assembly, instances, part } = args as { assembly: string; instances: string[]; part: string };
@@ -367,6 +383,16 @@ export class FakeBackend extends FakeSession {
         return billOf(this.project, find(assemblies, args.assembly as string));
       case "query_nets":
         return this.netsOf(args.request as SceneRequest, args.items as string[]);
+      case "query_renumbered":
+        return renumbered(
+          find(this.project.circuits, args.circuit as string),
+          args.order as NumberOrder,
+          args.only as string[] | null,
+        );
+      case "query_plugs":
+        return plugsIn(this.project);
+      case "query_cable":
+        return cableBetween(this.project, args.one as PlugName, args.other as PlugName, args.reversed as boolean);
       case "query_lifted":
         return liftedFrom(this.project, args.board as string, args.items as string[]);
       case "query_board_figures":
@@ -434,6 +460,10 @@ export class FakeBackend extends FakeSession {
         return this.export(args.target as ExportTarget, args.format as ExportFormat, args.despiteProblems as boolean);
       case "exchange_export_all":
         return this.exportAll(args.items as ExportItem[], args.format as ExportFormat, args.despiteProblems as boolean);
+      case "exchange_export_cutting":
+        return cutInto(FOLDER, this, args.shape as FlatShape);
+      case "exchange_export_printing":
+        return printedInto(FOLDER, this, args.parts as string[]);
       case "settings_get":
         return this.settings;
       case "settings_set_theme":

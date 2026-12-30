@@ -8,4 +8,5 @@ export { isInUse as isBoardInUse } from "./editor";
 export { bringToTop } from "./layers/choice";
 export { lookIn, turnBoard, turnFlat } from "./look/look";
 export { showComponent } from "./model/components";
+export { showNet } from "./nets/show";
 export { placeOfProblem, showProblem } from "./problems";

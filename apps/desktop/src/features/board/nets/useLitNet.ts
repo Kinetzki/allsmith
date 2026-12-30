@@ -5,6 +5,7 @@ import { keepItems, useItemSelection } from "../../../shared/state/itemSelection
 import { useSession } from "../../../shared/state/session";
 import { useReply } from "../../../shared/state/useReply";
 import { tellOverBoard } from "../changes";
+import { editor } from "../editor";
 import { copperOfNet, netAmong, netItem, openLinesOf } from "../model/nets";
 import { type OpenBoard, requestFor } from "../model/open";
 import { padNames } from "../model/standing";
@@ -28,7 +29,9 @@ export function useLitNet(open: OpenBoard): string[] | undefined {
 
   const isGone = lit?.length === 0 && reply?.value !== undefined && reply.question === question;
   useEffect(() => {
-    if (net !== undefined && isGone) keepItems((item) => item !== netItem(net));
+    if (net === undefined || !isGone) return;
+    keepItems((item) => item !== netItem(net));
+    editor.set({ note: `Nothing on this board belongs to the net ${net}.` });
   }, [net, isGone]);
   const failure = question === undefined ? undefined : reply?.failure;
   useEffect(() => {

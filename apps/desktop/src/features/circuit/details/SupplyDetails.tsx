@@ -8,7 +8,7 @@ import { drawnAnew } from "../model/edits";
 import { symbolOf } from "../model/items";
 import type { OpenPage } from "../model/open";
 import { useNetNames } from "../useNetNames";
-import { RenameNet } from "./RenameNet";
+import { NetButtons } from "./NetButtons";
 
 export function SupplyDetails({ open, supply }: { open: OpenPage; supply: Supply }) {
   const { project, circuit, page } = open;
@@ -34,7 +34,7 @@ export function SupplyDetails({ open, supply }: { open: OpenPage; supply: Supply
         suggestions={names}
         send={(net) => correctExactly(circuit.id, [drawnAnew(page, { supplies: [{ ...supply, net }] })], "Change net name")}
       />
-      <RenameNet open={open} net={supply.net} />
+      <NetButtons open={open} net={supply.net} />
       <Facts facts={facts} />
     </div>
   );

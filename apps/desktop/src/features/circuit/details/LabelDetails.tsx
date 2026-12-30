@@ -5,7 +5,7 @@ import { correctExactly } from "../corrections";
 import { drawnAnew } from "../model/edits";
 import type { OpenPage } from "../model/open";
 import { useNetNames } from "../useNetNames";
-import { RenameNet } from "./RenameNet";
+import { NetButtons } from "./NetButtons";
 
 export function LabelDetails({ open, label }: { open: OpenPage; label: Label }) {
   const { circuit, page } = open;
@@ -19,7 +19,7 @@ export function LabelDetails({ open, label }: { open: OpenPage; label: Label }) 
         suggestions={useNetNames(open)}
         send={(net) => correctExactly(circuit.id, [drawnAnew(page, { labels: [{ ...label, net }] })], "Change net name")}
       />
-      <RenameNet open={open} net={label.net} />
+      <NetButtons open={open} net={label.net} />
       <Facts facts={[["Page", page.name]]} />
     </div>
   );

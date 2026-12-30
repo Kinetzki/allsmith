@@ -1,3 +1,10 @@
+/* The narrowest window has no room for the usual buttons. */
+@media (max-width: 1010px) {
+  .ci-toolbar .ui-tool-button {
+    min-width: 44px;
+  }
+}
+
 .ci-pane {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -102,7 +109,8 @@
   text-overflow: ellipsis;
 }
 
-.ci-model-actions {
+.ci-model-actions,
+.ci-net-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -150,6 +158,28 @@
   top: 0;
   z-index: 1;
   background: var(--surface-panel);
+}
+
+.ci-verdict {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ci-wrong > .ui-icon {
+  color: var(--danger);
+}
+
+.ci-doubtful > .ui-icon {
+  color: var(--warning);
+}
+
+.ci-good > .ui-icon {
+  color: var(--success);
+}
+
+.ci-open {
+  color: var(--text-faint);
 }
 
 /* The dialog belongs to the details, whose tables have no room to spare. */

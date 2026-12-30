@@ -4,8 +4,8 @@ import { reachOf } from "../../../shared/flat/reach";
 import { showItems } from "../../../shared/state/itemSelection";
 import { openPage } from "../pages/openPage";
 
-/** So much is seen around a small symbol, in millimetres. */
-const LEAST_REACH = 20;
+/** So much is seen around a small symbol or a short net, in millimetres. */
+export const LEAST_REACH = 20;
 
 export const listedComponents = ({ components }: Circuit): ListedComponent[] =>
   components.map(({ id, reference, value, units }) => ({

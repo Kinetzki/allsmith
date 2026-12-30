@@ -14,10 +14,12 @@ import { placedAt } from "../shared/model/captions";
 import { emptyPage } from "../shared/model/emptyPage";
 import { newId } from "../shared/model/ids";
 import { captionOf, captionsAmong, fromPage, placeText } from "./captions";
+import { copyItems } from "./duplicating";
 import { withBoards } from "./electronics";
 import { footprintFrom, symbolFrom } from "./library";
 import { find, without } from "./lists";
 import { checkNames, placed, renameNet, rounded } from "./nets";
+import { freeReference, renumbered } from "./numbering";
 import { refusal } from "./refusal";
 import { setValue } from "./simulationModels";
 
@@ -26,6 +28,8 @@ type Step<T extends CircuitStep["type"]> = Extract<CircuitStep, { type: T }>;
 const LARGEST_PAGE = 2000;
 const NAME_SIZE = 1.27;
 const PEN = 0.1524;
+/** Where copies go when nobody says it. The app looks for a free place. */
+const BELOW: Point = [0, -25.4];
 
 /**
  * Changes a circuit about as the app does it: enough to see the result in lists and details. Wires do not follow
@@ -54,6 +58,17 @@ function take(project: Project, circuit: Circuit, step: CircuitStep): void {
       return placeUnit(circuit, step);
     case "move":
       return move(project, circuit, step);
+    case "duplicate": {
+      const { by = BELOW, around = null, page: target, ...others } = step;
+      const items = copyItems(circuit, step.items, target);
+      return move(project, circuit, { ...others, type: "move", items, by, around });
+    }
+    case "renumber": {
+      const only = step.components?.map((name) => componentOf(circuit, name).id) ?? null;
+      const names = renumbered(circuit, step.order, only);
+      for (const { component, to } of names) componentOf(circuit, component).reference = to;
+      return;
+    }
     case "place_text":
       return placeText(project, componentOf(circuit, step.component), step);
     case "connect":
@@ -133,7 +148,7 @@ function newComponent(project: Project, circuit: Circuit, added: NewComponent): 
   const stands = page !== null && at !== null;
   return {
     id: newId(),
-    reference: added.reference ?? freeReference(circuit, symbol.prefix),
+    reference: added.reference ?? freeReference(circuit.components, symbol.prefix),
     value: added.value ?? symbol.value,
     symbol: symbol.id,
     footprint: footprint ? footprintFrom(project, footprint).id : null,
@@ -144,11 +159,6 @@ function newComponent(project: Project, circuit: Circuit, added: NewComponent): 
     fields: {},
     simulation: null,
   };
-}
-
-function freeReference({ components }: Circuit, prefix: string): string {
-  const taken = new Set(components.map(({ reference }) => reference));
-  for (let number = 1; ; number += 1) if (!taken.has(`${prefix}${number}`)) return `${prefix}${number}`;
 }
 
 function changeComponent(project: Project, circuit: Circuit, step: Step<"change_component">): void {
@@ -217,7 +227,7 @@ function remove(project: Project, circuit: Circuit, { items }: Step<"delete">): 
   }
 }
 
-function componentOf({ components }: Circuit, name: string): Component {
+export function componentOf({ components }: Circuit, name: string): Component {
   const component = components.find(({ id, reference }) => id === name || reference === name);
   if (!component) throw refusal("NOT_FOUND", `there is no component ${name}`);
   return component;

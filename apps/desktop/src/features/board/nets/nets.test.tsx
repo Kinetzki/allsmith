@@ -166,6 +166,7 @@ describe("T-BOARDUI-43 a net on the board", () => {
     const others = { vias: [], areas: [], texts: [], drawings: [], loose: [] };
     await changeAs(fake, "agent", [edit({ type: "delete", tracks: [ITEMS.track, ITEMS.missing], ...others })]);
     expect([selected(), lit(renderer)]).toEqual([[], new Set()]);
+    expect(alerts()).toEqual(["Nothing on this board belongs to the net CLK."]);
   });
 
   it("T-BOARDUI-43 shows its copper even when the app cannot name the nets of the pads", async () => {

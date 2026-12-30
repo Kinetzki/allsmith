@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::{
     electronics::{TwoResistors, place, two_resistors},
+    inserting_dxf::CIRCLE,
     support::{Bench, BoxIds},
 };
 
@@ -66,6 +67,7 @@ fn scene() -> (Bench, Value) {
     for path in ["vendor/motor.step", "vendor/switch.step"] {
         bench.repository.add_external(path, "solid");
     }
+    bench.repository.add_external("in/plate.dxf", CIRCLE);
     bench.add_kicad_project();
     bench.host.logs.lock().unwrap()[0] = Some(String::new());
     let BoxIds { part, extrude, .. } = bench.add_box("Plate", [40.0, 20.0, 10.0]);
@@ -175,7 +177,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 79, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 80, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

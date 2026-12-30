@@ -1,4 +1,5 @@
 import type { NetName } from "../../../shared/contract";
+import { CounterpartButton } from "../../../shared/flat/Counterpart";
 import { ErrorNote, Facts } from "../../../shared/ui";
 import { formatLengthWithUnit } from "../../../shared/units/length";
 import { LaidButtons, StitchButton } from "../copper/CopperButtons";
@@ -28,6 +29,7 @@ export function NetDetails({ open, net }: { open: OpenBoard; net: NetName }) {
         The length is that of its tracks and of the way through its vias.
         {figures?.has_areas && " Its copper areas are not in it."}
       </p>
+      <CounterpartButton sought={{ net }} />
       <StitchButton open={open} net={net} />
       <LaidButtons open={open} net={net} />
     </div>

@@ -13,12 +13,14 @@ import {
 import { CheckedPanel, openTab } from "../../features/panels";
 import { SimulationPanel } from "../../features/simulation";
 import type { Circuit, Project } from "../../shared/contract";
+import { CounterpartContext } from "../../shared/flat/Counterpart";
 import { EVERYTHING, withinReach } from "../../shared/model/paneLayout";
 import { onDetailsWanted } from "../../shared/state/detailsRequest";
 import { createDocumentMemory } from "../../shared/state/documentMemory";
 import { useIsSimulationOpen } from "../../shared/state/simulationPanel";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { exportCurves } from "../exchange";
+import { boardFor } from "./counterparts";
 import type { Contents } from "./Layout";
 import { PaneDivider, percent } from "./PaneDivider";
 
@@ -82,7 +84,9 @@ function CheckedCircuitPanel({ project, circuit }: CircuitProps) {
       placeOf={(problem) => placeOfProblem(circuit, problem)}
       onShow={(problem) => showProblem(project, circuit, problem)}
     >
-      <CircuitPanel project={project} circuit={circuit} />
+      <CounterpartContext value={boardFor(project, circuit)}>
+        <CircuitPanel project={project} circuit={circuit} />
+      </CounterpartContext>
     </CheckedPanel>
   );
 }

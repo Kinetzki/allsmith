@@ -15,10 +15,10 @@ interface RenameNetProps {
 export function RenameNet({ open, net }: RenameNetProps) {
   const [isAsking, setAsking] = useState(false);
   return (
-    <div className="ui-chooser">
+    <>
       <Button onClick={() => setAsking(true)}>Rename the net…</Button>
       {isAsking && <RenameNetDialog open={open} net={net} onClose={() => setAsking(false)} />}
-    </div>
+    </>
   );
 }
 

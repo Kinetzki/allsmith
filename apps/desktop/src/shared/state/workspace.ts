@@ -84,6 +84,12 @@ export const useModeIn = (pane: PaneId) => useWorkspace((state) => paneIn(state,
 
 export const documentIn = (state: WorkspaceState, pane: PaneId): DocumentRef | null => paneIn(state, pane).document;
 
+/** Of documents of one kind the one that a pane shows, or else the one that was open last, or else the first. */
+export function nearestOf<T extends { id: string }>(type: DocumentRef["type"], documents: T[]): T | undefined {
+  const near = [...shownDocuments(), workspace.get().latest[modeOf(type)]];
+  return near.flatMap((one) => documents.find(({ id }) => id === one?.id) ?? [])[0] ?? documents[0];
+}
+
 /** What is open in all panes. */
 export function shownDocuments(): DocumentRef[] {
   const state = workspace.get();
@@ -131,6 +137,14 @@ export function activatePane(pane: PaneId): void {
   const state = workspace.get();
   const { [pane]: next, ...others } = state.others;
   if (next) show({ ...next, active: pane, others: { ...others, [state.active]: activePane(state) } });
+}
+
+/** Goes to the pane that shows it already, or opens it in the active one. */
+export function turnToDocument(document: DocumentRef): void {
+  const state = workspace.get();
+  const pane = panesIn(state.layout).find((id) => documentIn(state, id)?.id === document.id);
+  if (pane === undefined) openDocument(document);
+  else activatePane(pane);
 }
 
 /** The last one stays. */
