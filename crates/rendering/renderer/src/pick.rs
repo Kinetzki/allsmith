@@ -7,7 +7,7 @@ use glam::{DMat4, DVec2, DVec3};
 use crate::{
     camera::Lens,
     scene::{Body, Scene},
-    spatial::{Segment, SurfaceHit},
+    spatial::{Rest, SurfaceHit},
 };
 
 /// How close to an edge the cursor must be, in CSS pixels.
@@ -55,12 +55,18 @@ pub(crate) fn pick(scene: &Scene, lens: &Lens, at: DVec2) -> Option<Pick> {
     Some(Pick { body: body.to_owned(), kind: PickKind::Face, index: hit.face? })
 }
 
-/// The first surface seen at a point.
+/// The first surface seen at a point. The face of a cut is one that belongs to no face of the body.
 pub(crate) fn surface_at<'a>(scene: &'a Scene, lens: &Lens, at: DVec2) -> Option<(&'a str, SurfaceHit)> {
     let sight = lens.sight(at);
+    let opened = lens.section.and_then(|section| section.opened(&sight));
     let mut crossed: Vec<_> = scene
         .iter()
         .filter_map(|(id, body)| {
+            let sight = match body.rest(lens.section) {
+                Rest::Whole => sight,
+                Rest::Cut => opened?,
+                Rest::Nothing => return None,
+            };
             let local = sight.transformed(&body.to_local);
             local.enters(body.shape.bounds.min, body.shape.bounds.max).map(|depth| (depth, id, body, local))
         })
@@ -71,7 +77,12 @@ pub(crate) fn surface_at<'a>(scene: &'a Scene, lens: &Lens, at: DVec2) -> Option
         if nearest.is_some_and(|(_, hit)| hit.depth <= depth) {
             break;
         }
-        if let Some(hit) = body.shape.nearest_surface(&local)
+        let hit = body.shape.nearest_surface(&local).map(|hit| {
+            // A line of sight that begins at the section and comes out of the body has begun inside it.
+            let is_cut = hit.is_inside && local.near > sight.near;
+            if is_cut { SurfaceHit { face: None, depth: local.near, ..hit } } else { hit }
+        });
+        if let Some(hit) = hit
             && nearest.is_none_or(|(_, known)| hit.depth < known.depth)
         {
             nearest = Some((id, hit));
@@ -82,6 +93,10 @@ pub(crate) fn surface_at<'a>(scene: &'a Scene, lens: &Lens, at: DVec2) -> Option
 
 /// The closest point of each edge that passes near the cursor.
 fn nearby_edges<'a>(id: &'a str, body: &Body, lens: &Lens, at: DVec2) -> Vec<EdgeCandidate<'a>> {
+    if body.rest(lens.section) == Rest::Nothing {
+        return Vec::new();
+    }
+    let section = lens.section.map(|section| section.seen_from(&body.to_world));
     let sight = lens.sight(at).transformed(&body.to_local);
     let to_view = lens.view * body.to_world;
     let local_reach = DVec3::from_array([0, 1, 2].map(|axis| body.to_local.row(axis).truncate().length())) * EDGE_REACH;
@@ -96,7 +111,10 @@ fn nearby_edges<'a>(id: &'a str, body: &Body, lens: &Lens, at: DVec2) -> Vec<Edg
     let mut nearest: BTreeMap<u32, EdgeCandidate> = BTreeMap::new();
     if touches(body.shape.bounds.min, body.shape.bounds.max) {
         body.shape.edges().each(touches, |segment| {
-            let Some((distance, at, depth)) = closest_point(segment, &to_view, lens, at) else { return };
+            let ends = [segment.start, segment.end].map(|end| end.as_dvec3());
+            let shown = section.map_or(Some(ends), |section| section.trimmed(ends));
+            let closest = shown.and_then(|ends| closest_point(ends, &to_view, lens, at));
+            let Some((distance, at, depth)) = closest else { return };
             if nearest.get(&segment.edge).is_none_or(|known| distance < known.distance) {
                 nearest.insert(segment.edge, EdgeCandidate { body: id, edge: segment.edge, distance, at, depth });
             }
@@ -105,9 +123,9 @@ fn nearby_edges<'a>(id: &'a str, body: &Body, lens: &Lens, at: DVec2) -> Vec<Edg
     nearest.into_values().collect()
 }
 
-/// Screen distance, screen position and depth of the segment's point closest to the cursor.
-fn closest_point(segment: &Segment, to_view: &DMat4, lens: &Lens, at: DVec2) -> Option<(f64, DVec2, f64)> {
-    let [mut start, mut end] = [segment.start, segment.end].map(|p| to_view.transform_point3(p.as_dvec3()));
+/// Screen distance, screen position and depth of the point closest to the cursor on a line between two ends.
+fn closest_point(ends: [DVec3; 2], to_view: &DMat4, lens: &Lens, at: DVec2) -> Option<(f64, DVec2, f64)> {
+    let [mut start, mut end] = ends.map(|end| to_view.transform_point3(end));
     if start.z > end.z {
         std::mem::swap(&mut start, &mut end);
     }

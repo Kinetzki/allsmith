@@ -276,7 +276,7 @@ describe("T-VIEW-09 the name beside the pointer", () => {
     fireEvent.pointerLeave(pane);
     expect(named()).toBeNull();
     at(PIN_BODY);
-    fireEvent.pointerEnter(sliderOf()!.closest(".vp-exploded")!);
+    fireEvent.pointerEnter(sliderOf()!.closest(".vp-bar")!);
     expect(named()).toBeNull();
     at(PIN_BODY);
     // With the keyboard, so that the pointer stays where it is.

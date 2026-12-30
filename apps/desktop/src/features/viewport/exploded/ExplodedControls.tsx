@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 
-import { OVER_PICTURE } from "../../../shared/renderer/overPicture";
 import { Button, Settling, Slider } from "../../../shared/ui";
 import type { ViewportController } from "../ViewportController";
 import type { ExplodedView } from "./setting";
@@ -32,19 +31,12 @@ interface ExplodedSliderProps {
   onChange(share: number): void;
   /** The app has said that it cannot tell where the parts go. */
   hasFailed: boolean;
-  /** What the pointer was on in the picture is no longer under it. */
-  onPointerEnter(): void;
 }
 
-export function ExplodedSlider({ controller, share, onChange, hasFailed, onPointerEnter }: ExplodedSliderProps) {
+export function ExplodedSlider({ controller, share, onChange, hasFailed }: ExplodedSliderProps) {
   const isApart = useSyncExternalStore(controller.onCamera, controller.getIsApart);
   return (
-    <div
-      className="vp-exploded"
-      {...OVER_PICTURE}
-      onPointerEnter={onPointerEnter}
-      onPointerMove={(event) => event.stopPropagation()}
-    >
+    <div className="vp-bar">
       {!isApart && !hasFailed && <Settling>Working out the order…</Settling>}
       <Slider label="Exploded" value={share} onChange={onChange} />
     </div>

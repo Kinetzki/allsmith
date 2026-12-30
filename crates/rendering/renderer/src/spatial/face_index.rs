@@ -16,6 +16,8 @@ pub(crate) struct FaceIndex {
 pub(crate) struct SurfaceHit {
     pub face: Option<u32>,
     pub depth: f64,
+    /// Whether the line of sight comes out of the body there.
+    pub is_inside: bool,
 }
 
 impl FaceIndex {
@@ -36,12 +38,13 @@ impl FaceIndex {
 
     /// `mesh` must be the one the index was made from, and `sight` in its space.
     pub fn nearest(&self, mesh: &Mesh, sight: &Sight) -> Option<SurfaceHit> {
-        let (triangle, depth) = self.triangles.nearest(
-            |min, max| sight.enters(min, max),
-            |triangle| sight.crosses(corners(mesh, triangle as usize).map(|corner| corner.as_dvec3())),
-        )?;
+        let exact_corners = |triangle: u32| corners(mesh, triangle as usize).map(|corner| corner.as_dvec3());
+        let hit = |triangle| sight.crosses(exact_corners(triangle));
+        let (triangle, depth) = self.triangles.nearest(|min, max| sight.enters(min, max), hit)?;
         let face = self.face_of_triangle[triangle as usize];
-        Some(SurfaceHit { face: (face != NO_FACE).then_some(face), depth })
+        let [a, b, c] = exact_corners(triangle);
+        let is_inside = sight.direction.dot((b - a).cross(c - a)) > 0.0;
+        Some(SurfaceHit { face: (face != NO_FACE).then_some(face), depth, is_inside })
     }
 }
 
@@ -82,7 +85,8 @@ mod tests {
         let index = FaceIndex::new(&mesh);
         for step in 0..100 {
             let hit = index.nearest(&mesh, &down_at(f64::from(step) + 0.3, 0.6));
-            assert_eq!(hit, Some(SurfaceHit { face: Some(step), depth: 1000.0 - f64::from(step) }));
+            let depth = 1000.0 - f64::from(step);
+            assert_eq!(hit, Some(SurfaceHit { face: Some(step), depth, is_inside: false }));
         }
         assert_eq!(index.nearest(&mesh, &down_at(-0.5, 0.5)), None);
     }
@@ -93,6 +97,6 @@ mod tests {
         mesh.positions.extend([0.0, 0.0, 5.0, 1.0, 0.0, 5.0, 0.0, 1.0, 5.0]);
         mesh.indices.extend([4, 5, 6]);
         let hit = FaceIndex::new(&mesh).nearest(&mesh, &down_at(0.2, 0.2));
-        assert_eq!(hit, Some(SurfaceHit { face: None, depth: 995.0 }));
+        assert_eq!(hit, Some(SurfaceHit { face: None, depth: 995.0, is_inside: false }));
     }
 }

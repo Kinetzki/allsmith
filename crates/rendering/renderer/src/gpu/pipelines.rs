@@ -67,58 +67,82 @@ pub(super) struct Pipelines {
 impl Pipelines {
     pub fn new(device: &Device, format: TextureFormat) -> Self {
         let uniforms = UniformLayout::new(device);
-        let shaders = Shaders::new(device, SHADERS, &uniforms, format);
+        let shaders = shaders(device, &uniforms, format);
         let build = |recipe| shaders.pipeline(recipe);
-        let depth = |is_written, compare, bias| {
-            Some(DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(is_written),
-                depth_compare: Some(compare),
-                stencil: Default::default(),
-                bias,
-            })
-        };
-        // The uniforms are frame, body and style.
-        let faces = || Recipe {
-            vertex: "surface",
-            fragment: "shaded",
-            buffers: MESH_VERTEX,
-            topology: PrimitiveTopology::TriangleList,
-            hidden_side: None,
-            uniforms: 2,
-            depth: depth(true, CompareFunction::GreaterEqual, BEHIND_LINES),
-            blend: None,
-            writes: ColorWrites::ALL,
-        };
-        let blend = Some(BlendState::ALPHA_BLENDING);
-        let blended_faces =
-            || Recipe { depth: depth(false, CompareFunction::GreaterEqual, BEHIND_LINES), blend, ..faces() };
-        let screen = |vertex, fragment, buffers| Recipe {
-            vertex,
-            fragment,
-            buffers,
-            uniforms: 1,
-            depth: depth(false, CompareFunction::Always, Default::default()),
-            ..faces()
-        };
-        let strip = PrimitiveTopology::TriangleStrip;
         Self {
             background: build(screen("gradient", "backdrop", &[])),
             opaque_faces: build(faces()),
             translucent_fronts: build(Recipe { hidden_side: Some(Face::Back), ..blended_faces() }),
             translucent_backs: build(Recipe { hidden_side: Some(Face::Front), ..blended_faces() }),
             face_tint: build(Recipe { fragment: "tinted", uniforms: 3, ..blended_faces() }),
-            edges: build(Recipe {
-                vertex: "edge",
-                fragment: "colored",
-                buffers: EDGE_SEGMENT,
-                topology: strip,
-                uniforms: 3,
-                depth: depth(true, CompareFunction::GreaterEqual, Default::default()),
-                ..faces()
+            edges: build(edges()),
+            triad: build(Recipe {
+                topology: PrimitiveTopology::TriangleStrip,
+                blend: Some(BlendState::ALPHA_BLENDING),
+                ..screen("stroke", "rounded", TRIAD_STROKE)
             }),
-            triad: build(Recipe { topology: strip, blend, ..screen("stroke", "rounded", TRIAD_STROKE) }),
             uniforms,
         }
     }
+}
+
+pub(super) fn shaders<'a>(device: &'a Device, uniforms: &'a UniformLayout, format: TextureFormat) -> Shaders<'a> {
+    Shaders::new(device, SHADERS, uniforms, format)
+}
+
+/// The uniforms are frame and body, and style for what has none of its own.
+pub(super) fn faces() -> Recipe<'static> {
+    Recipe {
+        vertex: "surface",
+        fragment: "shaded",
+        buffers: MESH_VERTEX,
+        topology: PrimitiveTopology::TriangleList,
+        hidden_side: None,
+        uniforms: 2,
+        depth: depth(true, CompareFunction::GreaterEqual, BEHIND_LINES),
+        blend: None,
+        writes: ColorWrites::ALL,
+    }
+}
+
+/// Faces that let what is behind them show. They leave the alpha of the picture alone.
+pub(super) fn blended_faces() -> Recipe<'static> {
+    Recipe {
+        depth: depth(false, CompareFunction::GreaterEqual, BEHIND_LINES),
+        blend: Some(BlendState::ALPHA_BLENDING),
+        writes: ColorWrites::COLOR,
+        ..faces()
+    }
+}
+
+pub(super) fn edges() -> Recipe<'static> {
+    Recipe {
+        vertex: "edge",
+        fragment: "colored",
+        buffers: EDGE_SEGMENT,
+        topology: PrimitiveTopology::TriangleStrip,
+        uniforms: 3,
+        depth: depth(true, CompareFunction::GreaterEqual, Default::default()),
+        ..faces()
+    }
+}
+
+/// What has its place in the picture and not in the scene.
+pub(super) fn screen(
+    vertex: &'static str,
+    fragment: &'static str,
+    buffers: &'static [Option<VertexBufferLayout<'static>>],
+) -> Recipe<'static> {
+    let depth = depth(false, CompareFunction::Always, Default::default());
+    Recipe { vertex, fragment, buffers, uniforms: 1, depth, ..faces() }
+}
+
+fn depth(is_written: bool, compare: CompareFunction, bias: DepthBiasState) -> Option<DepthStencilState> {
+    Some(DepthStencilState {
+        format: DEPTH_FORMAT,
+        depth_write_enabled: Some(is_written),
+        depth_compare: Some(compare),
+        stencil: Default::default(),
+        bias,
+    })
 }

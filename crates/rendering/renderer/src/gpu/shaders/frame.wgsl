@@ -10,6 +10,10 @@ struct Frame {
     line_lift: f32,
     near: f32,
     is_perspective: u32,
+    // Millimetres. What rises no further than this above the section only touches it.
+    section_margin: f32,
+    // The factors for x, y, z and 1 that add up to how far in front of the section a point of the world lies.
+    section: vec4f,
 }
 
 struct Body {

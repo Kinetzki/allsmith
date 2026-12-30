@@ -30,21 +30,47 @@
   pointer-events: auto;
 }
 
-.vp-exploded {
+.vp-bars {
   position: absolute;
-  /* The axis cross stands in the lower left corner. In a narrow view the slider keeps 200 px for as long as it can. */
+  /* The axis cross stands in the lower left corner. In a narrow view the bars keep 200 px for as long as they can. */
   inset: auto clamp(var(--gap-2), 100% - 310px, 110px) var(--gap-3) min(110px, 25%);
+  display: grid;
+  justify-items: center;
+  gap: var(--gap-2);
+  pointer-events: none;
+}
+
+.vp-bar {
+  width: 100%;
   max-width: 360px;
-  margin-inline: auto;
   padding: 4px 10px;
   border: 1px solid var(--line-soft);
   border-radius: 4px;
   background: var(--surface-panel);
   color: var(--text);
+  pointer-events: auto;
 }
 
-.vp-exploded .ui-field {
+.vp-bar .ui-field {
   grid-template-columns: auto minmax(0, 1fr);
+}
+
+.vp-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--gap-2);
+  max-width: 460px;
+  padding: 2px 4px;
+}
+
+.vp-section .ui-field {
+  flex: 1 1 180px;
+}
+
+/* Room for the longest place, so that the slider keeps its length while it is moved. */
+.vp-section .ui-slider span {
+  min-width: 10ch;
 }
 
 .vp-pointed {

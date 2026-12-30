@@ -4,11 +4,18 @@ use std::sync::{Mutex, PoisonError};
 
 use allsmith_flat_scene::FlatScene;
 use allsmith_mesh_data::SceneBody;
-use allsmith_renderer::{OffscreenRenderer, RenderError, ViewSpec};
+use allsmith_renderer::{OffscreenRenderer, RenderError, Section, ViewSpec};
 
 pub trait ModelRenderer: Send + Sync {
-    fn render_png(&self, scene: &[SceneBody], view: &ViewSpec, width: u32, height: u32)
-    -> Result<Vec<u8>, RenderError>;
+    /// Cut open at the section, if there is one.
+    fn render_png(
+        &self,
+        scene: &[SceneBody],
+        view: &ViewSpec,
+        section: Option<Section>,
+        width: u32,
+        height: u32,
+    ) -> Result<Vec<u8>, RenderError>;
     /// The scene's own view, which shows more on the sides that the picture is too long for.
     fn render_flat_png(&self, scene: &FlatScene, width: u32, height: u32) -> Result<Vec<u8>, RenderError>;
 }
@@ -18,10 +25,11 @@ impl ModelRenderer for OffscreenRenderer {
         &self,
         scene: &[SceneBody],
         view: &ViewSpec,
+        section: Option<Section>,
         width: u32,
         height: u32,
     ) -> Result<Vec<u8>, RenderError> {
-        Self::render_png(self, scene, view, width, height)
+        self.render_section_png(scene, view, section, width, height)
     }
 
     fn render_flat_png(&self, scene: &FlatScene, width: u32, height: u32) -> Result<Vec<u8>, RenderError> {
@@ -49,10 +57,11 @@ impl ModelRenderer for LazyRenderer {
         &self,
         scene: &[SceneBody],
         view: &ViewSpec,
+        section: Option<Section>,
         width: u32,
         height: u32,
     ) -> Result<Vec<u8>, RenderError> {
-        self.with(|renderer| renderer.render_png(scene, view, width, height))
+        self.with(|renderer| renderer.render_section_png(scene, view, section, width, height))
     }
 
     fn render_flat_png(&self, scene: &FlatScene, width: u32, height: u32) -> Result<Vec<u8>, RenderError> {

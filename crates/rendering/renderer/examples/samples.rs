@@ -5,7 +5,7 @@ use std::{error::Error, path::PathBuf};
 
 use allsmith_flat_scene::FlatScene;
 use allsmith_renderer::{
-    FlatViewport, Guide, OffscreenRenderer, Pick, PickKind, Pose, Projection, StandardView, ViewSpec, Viewport,
+    FlatViewport, Guide, OffscreenRenderer, Pick, PickKind, Pose, Projection, Section, StandardView, ViewSpec, Viewport,
 };
 
 #[path = "../tests/renderer/support/boards.rs"]
@@ -44,6 +44,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (size, wall) = ([400.0, 300.0, 600.0], 1.5);
     let closed = [enclosure(size, wall), ribs(size, wall)].concat();
     std::fs::write(folder.join("enclosure.png"), renderer.render_png(&closed, &view, 800, 800)?)?;
+
+    let half = Section { normal: [1.0, 0.0, 0.0], distance: 200.0 };
+    for (name, scene) in [("enclosure", closed), ("assembly", large_assembly())] {
+        let png = renderer.render_section_png(&scene, &view, Some(half), 1600, 1000)?;
+        std::fs::write(folder.join(format!("{name}-cut.png")), png)?;
+    }
 
     let components = board_with_components(12);
     for (name, eye) in [("above", [-40.0, -110.0, 130.0]), ("below", [-40.0, -110.0, -130.0])] {

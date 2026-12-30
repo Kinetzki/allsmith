@@ -123,14 +123,10 @@ fn facing(forward: DVec3, up: DVec3) -> Option<DQuat> {
 }
 
 fn rotation_from(view: StandardView) -> DQuat {
-    let (forward, up) = match view {
-        StandardView::Front => (DVec3::Y, DVec3::Z),
-        StandardView::Back => (DVec3::NEG_Y, DVec3::Z),
-        StandardView::Left => (DVec3::X, DVec3::Z),
-        StandardView::Right => (DVec3::NEG_X, DVec3::Z),
-        StandardView::Top => (DVec3::NEG_Z, DVec3::Y),
-        StandardView::Bottom => (DVec3::Z, DVec3::NEG_Y),
-        StandardView::Isometric => (DVec3::new(-1.0, 1.0, -1.0), DVec3::Z),
+    let up = match view {
+        StandardView::Top => DVec3::Y,
+        StandardView::Bottom => DVec3::NEG_Y,
+        _ => DVec3::Z,
     };
-    facing(forward, up).unwrap_or_default()
+    facing(DVec3::from_array(view.direction().map(f64::from)), up).unwrap_or_default()
 }

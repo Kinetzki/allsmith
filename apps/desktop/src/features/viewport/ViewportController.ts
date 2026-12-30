@@ -39,6 +39,9 @@ export class ViewportController {
   private isApart = false;
   /** Whether the app has last refused to say what is to be shown. */
   private hasFailed = false;
+  private hidden: readonly string[] = [];
+  private section: Float32Array | undefined;
+  private extent: Float64Array | undefined;
   private renderer: Renderer | undefined;
   /** Revisions of the bodies on screen, of the last change to their model and of the last change to anything. */
   private revisions = { picture: -1, model: 0, project: 0 };
@@ -64,6 +67,9 @@ export class ViewportController {
   /** Whether the parts are on their ways. Whoever listens to the camera hears of it. */
   readonly getIsApart = (): boolean => this.isApart;
 
+  /** How far the model reaches, as the renderer says it. Whoever listens to the camera hears of a new one. */
+  readonly getExtent = (): Float64Array | undefined => this.extent;
+
   readonly onCamera = (listener: () => void): (() => void) => {
     this.cameraListeners.add(listener);
     return () => this.cameraListeners.delete(listener);
@@ -88,7 +94,7 @@ export class ViewportController {
     this.isEmpty = result.bodyCount === 0;
     const exploded = hasWays ? this.exploded : undefined;
     if (result.isNewModel || appears || this.isApart !== (exploded !== undefined)) this.frame(exploded);
-    this.cameraChanged();
+    this.sceneChanged();
     return result;
   }
 
@@ -103,8 +109,24 @@ export class ViewportController {
     if (!this.isApart) return isSwitched && (exploded !== undefined || this.hasFailed);
     if (exploded === undefined) this.frame(undefined);
     else this.renderer?.explode(exploded);
-    this.cameraChanged();
+    this.sceneChanged();
     return isSwitched && this.hasFailed;
+  }
+
+  /** Hides the bodies whose names start like these, also those that come later, and shows all others. */
+  hide(starts: readonly string[]): void {
+    if (String(starts) === String(this.hidden)) return;
+    this.hidden = starts;
+    this.renderer?.setHidden([...starts]);
+    this.sceneChanged();
+  }
+
+  /** Cuts the model open at a plane as the renderer takes it, or closes it again. */
+  cut(section: Float32Array | undefined): void {
+    if (section === this.section) return;
+    this.section = section;
+    this.renderer?.setSection(section);
+    this.cameraChanged();
   }
 
   /** The ids of all bodies in the picture that start like this. */
@@ -220,6 +242,13 @@ export class ViewportController {
     if (!Number.isFinite(factor) || factor <= 0) return;
     this.pan(width / 2 - (left + right) / 2, height / 2 - (top + bottom) / 2);
     this.zoom(factor);
+  }
+
+  /** To be called instead of `cameraChanged` when the model may reach further than before, or less far. */
+  private sceneChanged(): void {
+    const extent = this.renderer?.extent();
+    if (String(extent) !== String(this.extent)) this.extent = extent;
+    this.cameraChanged();
   }
 
   private cameraChanged(): void {

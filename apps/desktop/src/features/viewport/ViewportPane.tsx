@@ -14,6 +14,9 @@ import { useSelection } from "../../shared/state/selection";
 import { ExplodedSlider, ExplodedSwitch } from "./exploded/ExplodedControls";
 import { PointedName, usePointedName } from "./exploded/pointedName";
 import { useExplodedView } from "./exploded/setting";
+import { useHiddenBodies } from "./hiddenBodies";
+import { SectionBar } from "./section/SectionBar";
+import { useSectionView } from "./section/setting";
 import { useStandpoint } from "./standpoints";
 import { useComponentPicking } from "./useComponentPicking";
 import { useNavigation } from "./useNavigation";
@@ -64,6 +67,8 @@ export function ViewportPane({
   useEffect(() => {
     if (standpoint) controller?.resume(standpoint);
   }, [controller]);
+  const hiding = useHiddenBodies(controller, model);
+  const section = useSectionView(controller, model);
   const { failure, isEmpty, withoutBody, updates } = useScene(controller, model, { exploded: share });
   const shapes = usePicking({ controller, document: board ? null : model, updates, isCovered: overlay !== undefined });
   const components = useComponentPicking({ controller, board, updates });
@@ -87,7 +92,7 @@ export function ViewportPane({
       controls={
         <>
           {controls}
-          {controller && <ViewControls controller={controller} />}
+          {controller && <ViewControls {...{ controller, hiding, section }} />}
           {controller && exploded && <ExplodedSwitch view={exploded} />}
           {prompt && <p className="vp-prompt">{prompt}</p>}
         </>
@@ -103,13 +108,18 @@ export function ViewportPane({
           {hint}
         </p>
       )}
-      {controller && exploded && share !== undefined && (
-        <ExplodedSlider
-          {...{ controller, share }}
-          onChange={exploded.pullTo}
-          hasFailed={failure !== null}
+      {controller && (
+        <div
+          className="vp-bars"
+          {...OVER_PICTURE}
           onPointerEnter={pointing.clearHover}
-        />
+          onPointerMove={(event) => event.stopPropagation()}
+        >
+          {section.isOn && section.isPossible && <SectionBar section={section} />}
+          {exploded && share !== undefined && (
+            <ExplodedSlider {...{ controller, share }} onChange={exploded.pullTo} hasFailed={failure !== null} />
+          )}
+        </div>
       )}
       {controller && pointed && <PointedName pointed={pointed} camera={controller.getCamera()} />}
     </CanvasFrame>

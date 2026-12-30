@@ -5,9 +5,11 @@ import type { IconName } from "../../../shared/icons/paths";
 import { sentence } from "../../../shared/ipc/failure";
 import { whyNoBody } from "../../../shared/model/boxes";
 import { instanceName } from "../../../shared/model/lookup";
-import { AT_ORIGIN } from "../../../shared/model/members";
+import { AT_ORIGIN, hasBody } from "../../../shared/model/members";
+import { bodiesOfInstance, useHiding } from "../../../shared/state/hiding";
 import { openDocument, startTask, useTask } from "../../../shared/state/workspace";
 import { Button, ErrorNote, IconButton, Section } from "../../../shared/ui";
+import { Eye } from "../project/Eye";
 import { Row } from "../project/Row";
 import { useEdits } from "../project/useEdits";
 import { insertions } from "./insertions";
@@ -50,6 +52,7 @@ function noteOf(instance: Instance, isMissing: boolean, obstacle: string | undef
 export function AssemblyTree({ project, assembly, state }: AssemblyTreeProps) {
   const task = useTask();
   const { failure, edit } = useEdits();
+  const hiding = useHiding(assembly.id);
   const nameOf = (id: string) => instanceName(project, assembly, id);
   return (
     <>
@@ -101,6 +104,7 @@ export function AssemblyTree({ project, assembly, state }: AssemblyTreeProps) {
                       }),
                   },
                 ]}
+                mark={hasBody(id, state) && <Eye name={nameOf(id)} bodies={bodiesOfInstance(id)} hiding={hiding} />}
               />
             );
           })}

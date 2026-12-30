@@ -25,5 +25,5 @@ pub use offscreen::OffscreenRenderer;
 pub use pick::{Pick, PickKind};
 #[cfg(target_arch = "wasm32")]
 pub use screen::{Backend, Screen, Trouble};
-pub use view::{Projection, StandardView, ViewSpec};
+pub use view::{Projection, Section, StandardView, ViewSpec};
 pub use viewport::Viewport;

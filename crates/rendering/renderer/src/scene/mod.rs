@@ -28,6 +28,8 @@ pub(crate) struct Scene {
     ways: BTreeMap<String, DVec3>,
     /// How much of their ways they have gone, from 0 to 1.
     exploded: f64,
+    /// Bodies whose names begin like one of these are hidden. In order, and none begins like another one.
+    hidden: Vec<String>,
 }
 
 impl Scene {
@@ -61,10 +63,19 @@ impl Scene {
         self.move_bodies();
     }
 
+    /// Hides the bodies whose names begin like one of these, and shows all others.
+    pub fn hide(&mut self, mut beginnings: Vec<String>) {
+        beginnings.sort_unstable();
+        beginnings.dedup_by(|longer, shorter| longer.starts_with(shorter.as_str()));
+        self.hidden = beginnings;
+        self.hide_bodies();
+    }
+
     pub fn get(&self, id: &str) -> Option<&Body> {
         self.bodies.get(id)
     }
 
+    /// All bodies, also hidden ones.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &Body)> {
         self.bodies.iter().map(|(id, body)| (id.as_str(), body))
     }
@@ -73,9 +84,9 @@ impl Scene {
         self.shapes.get(&key)
     }
 
-    /// Corner points of a box around each body, enough to frame the scene.
+    /// Corner points of a box around each body that is not hidden, enough to frame the scene.
     pub fn corners(&self) -> impl Iterator<Item = DVec3> {
-        self.bodies.values().flat_map(|body| body.corners())
+        self.bodies.values().filter(|body| !body.is_hidden).flat_map(|body| body.corners())
     }
 
     fn change(
@@ -87,6 +98,7 @@ impl Scene {
         let result = checked.map(|bodies| apply(&mut self.bodies, bodies));
         self.drop_unused_shapes();
         self.move_bodies();
+        self.hide_bodies();
         result
     }
 
@@ -96,6 +108,13 @@ impl Scene {
             let nearest = self.ways.range::<str, _>((Bound::Unbounded, Bound::Included(id.as_str()))).next_back();
             let way = nearest.filter(|(beginning, _)| id.starts_with(*beginning)).map(|(_, way)| *way);
             body.move_by(way.unwrap_or_default() * self.exploded);
+        }
+    }
+
+    fn hide_bodies(&mut self) {
+        for (id, body) in &mut self.bodies {
+            let nearest = self.hidden[..self.hidden.partition_point(|beginning| beginning <= id)].last();
+            body.is_hidden = nearest.is_some_and(|beginning| id.starts_with(beginning.as_str()));
         }
     }
 

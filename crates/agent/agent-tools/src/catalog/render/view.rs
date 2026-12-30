@@ -1,10 +1,14 @@
-use allsmith_doc_model::{AssemblyId, BoardId, PartId, Point3};
+use allsmith_doc_model::{AssemblyId, BoardId, InstanceId, PartId, Point3};
+use allsmith_mesh_data::SceneBody;
 use allsmith_renderer::{Projection, StandardView, ViewSpec};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::size;
+use super::{
+    inside::{Cut, leave_out},
+    size,
+};
 use crate::{
     AgentTools, ToolOutput, errors,
     tool::{Outcome, Tool},
@@ -26,9 +30,15 @@ use render_sheet.
 order in which they lie on each other, each board with all that is on it. So the picture shows what is inside and how \
 it goes together. The project stays as it is: take no distances between parts from such a picture.
 
+`hide` leaves instances of an assembly out, `only` leaves out all others. `section` cuts the model open: across \
+`axis`, `at` a place on it in mm. The half that is nearer to you is taken away, so \"y\" goes with `from: \"front\"` \
+or \"back\", \"x\" with \"left\" or \"right\", \"z\" with \"top\" or \"bottom\", and each of them with isometric. Bodies \
+that are cut are filled there in a darker colour of their own. What the user sees does not change.
+
 Examples:
 render_view {model: {type: \"part\", id: \"<uuid>\"}, from: \"top\"}
 render_view {model: {type: \"assembly\", id: \"<uuid>\"}, exploded: 1}
+render_view {model: {type: \"part\", id: \"<uuid>\"}, from: \"front\", section: {axis: \"y\", at: 10}}
 render_view {model: {type: \"board\", id: \"<uuid>\"}}";
 
 /// A thousand times the size a model may have.
@@ -43,6 +53,14 @@ struct RenderView {
     /// Only for an assembly: how far it is pulled apart, from 0 to 1. 0 when left out.
     #[serde(default)]
     exploded: f64,
+    /// Only for an assembly: ids of the instances that the picture leaves out.
+    #[serde(default)]
+    hide: Vec<InstanceId>,
+    /// Only for an assembly: ids of the instances that the picture shows, without all others.
+    #[serde(default)]
+    only: Vec<InstanceId>,
+    /// Cuts the model open. Whole when left out.
+    section: Option<Cut>,
     /// Shows distant parts smaller. Off when left out, so parallel edges stay parallel.
     #[serde(default)]
     perspective: bool,
@@ -101,18 +119,31 @@ pub fn tool() -> Tool {
 
 fn render_view(tools: &AgentTools, arguments: RenderView) -> Outcome<ToolOutput> {
     let view = view(&arguments)?;
-    let project = tools.session().view();
-    let scene = match arguments.model {
-        Model::Assembly(id) => project.exploded_scene(id, arguments.exploded)?,
-        _ if arguments.exploded != 0.0 => {
-            return Err(errors::invalid("exploded: only an assembly can be pulled apart"));
-        }
-        Model::Part(id) => project.part_scene(id)?,
-        Model::Board(id) => project.loaded_board_scene(id)?,
-    };
+    let scene = scene(tools, &arguments)?;
+    let section = arguments.section.map(|cut| cut.section(&scene, &view)).transpose()?;
     let (width, height) = size(arguments.width, arguments.height);
-    let png = tools.renderer().render_png(&scene, &view, width, height).map_err(errors::from_render)?;
+    let png = tools.renderer().render_png(&scene, &view, section, width, height).map_err(errors::from_render)?;
     Ok(ToolOutput::Image { png_base64: STANDARD.encode(png) })
+}
+
+fn scene(tools: &AgentTools, arguments: &RenderView) -> Outcome<Vec<SceneBody>> {
+    let RenderView { model, exploded, hide, only, .. } = arguments;
+    let project = tools.session().view();
+    match *model {
+        Model::Assembly(id) => {
+            let mut scene = project.exploded_scene(id, *exploded)?;
+            let snapshot = project.snapshot();
+            let instances = snapshot.project.assembly(id).map_or(&[][..], |assembly| &assembly.instances);
+            leave_out(&mut scene, instances, hide, only)?;
+            Ok(scene)
+        }
+        _ if *exploded != 0.0 => Err(errors::invalid("exploded: only an assembly can be pulled apart")),
+        _ if !(hide.is_empty() && only.is_empty()) => {
+            Err(errors::invalid("hide and only: only an assembly has instances that can be left out"))
+        }
+        Model::Part(id) => Ok(project.part_scene(id)?),
+        Model::Board(id) => Ok(project.loaded_board_scene(id)?),
+    }
 }
 
 fn view(arguments: &RenderView) -> Outcome<ViewSpec> {

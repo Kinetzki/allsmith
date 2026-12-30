@@ -119,6 +119,34 @@ export async function pullsApart(opened) {
   return { pixels, picks: { together, halfway }, refusal: refusal(() => viewport.setWays(["right"], new Float32Array(2))) };
 }
 
+/** Hides a cube with a smaller one behind it, and then cuts both open, looking and clicking at the same places. */
+export async function hidesAndCuts(opened) {
+  const { viewport } = opened;
+  viewport.setScene(await fetchScene("rows"));
+  viewport.setStandardView("front");
+  const places = { middle: [400, 450], corner: [200, 250], right: [1200, 450] };
+  const seen = () => ({
+    pixels: look(opened, places),
+    picks: Object.fromEntries(Object.entries(places).map(([name, place]) => [name, viewport.pick(...place)?.body])),
+    extent: Array.from(viewport.extent() ?? []),
+  });
+  const whole = seen();
+  viewport.setHidden(["left"]);
+  const hidden = seen();
+  viewport.setHidden([]);
+  const cutAt = (y) => {
+    viewport.setSection(new Float32Array([0, -1, 0, -y]));
+    return seen();
+  };
+  const [cut, beyond] = [cutAt(10), cutAt(25)];
+  const refusals = [3, 4].map((count) => refusal(() => viewport.setSection(new Float32Array(count))));
+  const afterRefusals = seen();
+  viewport.setSection(undefined);
+  const closed = seen();
+  viewport.setHidden(["left", "right", "behind"]);
+  return { whole, hidden, cut, beyond, refusals, afterRefusals, closed, nothing: seen() };
+}
+
 /** Clicks on two colours of one face, turns away and goes back, and then shows a scene of the demo. */
 export async function showsPaint(opened) {
   const { viewport } = opened;
@@ -224,6 +252,12 @@ export async function explodes(opened) {
   opened.viewport.setWays(beginnings, new Float32Array(beginnings.flatMap((_, index) => [index % 7, index % 11, index])));
   return runs(opened, (viewport, frame) => viewport.explode(Math.abs((frame % 120) - 60) / 60));
 }
+
+/** Moves a cut from one end of the large assembly to the other and back. */
+export const cuts = (opened) =>
+  runs(opened, (viewport, frame) =>
+    viewport.setSection(new Float32Array([1, 0, 0, (370 * Math.abs((frame % 120) - 60)) / 60])),
+  );
 
 /** Changes the picture with `turn`, first one finished frame at a time, then paced by the display. */
 async function runs({ viewport, graphics }, turn) {

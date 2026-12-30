@@ -36,6 +36,15 @@ export interface Renderer extends CanvasRenderer {
   setWays(beginnings: string[], ways: Float32Array): void;
   /** How much of their ways the bodies have gone, from 0 to 1. Leaves the camera alone. */
   explode(share: number): void;
+  /** Hides the bodies whose names begin like these, also those that come later, and shows all others. */
+  setHidden(beginnings: string[]): void;
+  /**
+   * Cuts the model open, or closes it again. The plane has three numbers for its normal and one for its distance from
+   * the origin. What lies where the normal points to is not shown.
+   */
+  setSection(plane: Float32Array | undefined): void;
+  /** The least and the greatest corner of all that is not hidden, whether it is cut away or not. */
+  extent(): Float64Array | undefined;
   orbit(dx: number, dy: number): void;
   setStandardView(name: StandardView): void;
   setProjection(projection: Projection): void;
@@ -58,7 +67,7 @@ export interface FlatRenderer extends CanvasRenderer {
   update(bytes: Uint8Array): void;
   /** Tells which content each piece of the picture has, by the piece's name. */
   marks(): Record<string, string>;
-  /** Forgets the scene, the highlight, the preview and the lines above it. */
+  /** Forgets the scene, what is lit in it, the highlight, the preview and the lines above it. */
   clear(): void;
   /** Brings a place into view, as soon as there is a scene. With `isClose` it also comes as near as `radius`. */
   show(x: number, y: number, radius: number, isClose: boolean): void;
@@ -68,6 +77,8 @@ export interface FlatRenderer extends CanvasRenderer {
   position(x: number, y: number): Float64Array;
   /** Stays over updates, and waits for items that are not in the scene yet. */
   setHighlight(hover: string | undefined, selected: string[]): void;
+  /** Dims everything but these items, until there are none. Stays over updates, like the highlight. */
+  setLit(items: string[]): void;
   /** Shows an encoded scene above the picture, in place of the last preview. Throws when it is damaged. */
   setPreview(bytes: Uint8Array): void;
   /** Takes items out of the picture and shows them as the preview instead, also over updates. */

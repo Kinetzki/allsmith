@@ -6,7 +6,7 @@ use std::{
 use wgpu::{BufferUsages, PollType, TextureView};
 
 use super::*;
-use crate::{Projection, StandardView};
+use crate::{Projection, Section, StandardView};
 
 #[path = "../../tests/renderer/support/components.rs"]
 #[allow(dead_code, reason = "shared with the integration tests")]
@@ -212,6 +212,16 @@ fn t_render_14_a_large_assembly_is_pulled_apart_at_60_fps() {
             viewport.set_ways(ways.clone()).unwrap();
         }
         viewport.explode(done);
+    });
+}
+
+#[test]
+#[ignore = "slow"]
+fn t_render_41_a_section_goes_through_a_large_assembly_at_60_fps() {
+    const END: f64 = 370.0;
+    runs_at_60_fps(shapes::large_assembly(), |viewport, done| {
+        let section = Section { normal: [1.0, 0.0, 0.0], distance: (END * (1.0 - done)) as f32 };
+        viewport.set_section(Some(section)).unwrap();
     });
 }
 

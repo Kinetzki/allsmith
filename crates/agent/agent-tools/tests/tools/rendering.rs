@@ -7,7 +7,7 @@ use allsmith_electronics_model::{
     testing::{controller, two_pins},
 };
 use allsmith_flat_scene::{FlatScene, View};
-use allsmith_renderer::{Projection, RenderError, StandardView, ViewSpec};
+use allsmith_renderer::{Projection, RenderError, Section, StandardView, ViewSpec};
 use allsmith_session::{Actor, ChangeRequest, HostMode};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
@@ -118,6 +118,115 @@ fn t_tools_38_only_an_assembly_is_pulled_apart_and_no_further_than_fully() {
     }
     assert!(bench.renderer.drawn.lock().unwrap().is_empty());
     assert_eq!(picture(&bench.tools, json!({ "model": part, "exploded": 0 })), FAKE_PNG, "as if it were left out");
+}
+
+/// The ids of the base and the lid.
+fn instances(bench: &Bench) -> [Value; 2] {
+    let assembly = &bench.snapshot().project.assemblies[0];
+    [0, 1].map(|index| json!(assembly.instances[index].id))
+}
+
+/// Calls `render_view` for a model.
+fn with(model: &Value, mut more: Value) -> Value {
+    more["model"] = model.clone();
+    more
+}
+
+#[test]
+fn t_tools_111_instances_of_an_assembly_are_left_out() {
+    for host in [HostMode::App, HostMode::Headless] {
+        let bench = Bench::hosted_by(host);
+        let model = base_and_lid(&bench);
+        let ([base, lid], before) = (instances(&bench), bench.state());
+        for (chosen, heights) in [
+            (json!({ "hide": [], "only": [] }), &[0.0, 10.0][..]),
+            (json!({ "hide": [lid] }), &[0.0]),
+            (json!({ "only": [lid] }), &[10.0]),
+            (json!({ "only": [lid, base] }), &[0.0, 10.0]),
+            (json!({ "only": [lid], "exploded": 1 }), &[12.0]),
+            (json!({ "hide": [base, lid] }), &[]),
+        ] {
+            assert_eq!(picture(&bench.tools, with(&model, chosen.clone())), FAKE_PNG);
+            let drawn = bench.renderer.drawn.lock().unwrap().pop().unwrap();
+            let drawn_at: Vec<f32> = drawn.scene.iter().map(|body| body.transform[14]).collect();
+            assert_eq!((&*drawn_at, drawn.section), (heights, None), "{chosen}");
+        }
+        assert_eq!(bench.state(), before);
+        assert!(bench.host.window.shown.lock().unwrap().is_empty(), "the window shows what it did");
+    }
+}
+
+#[test]
+fn t_tools_111_only_instances_that_are_there_can_be_left_out() {
+    let bench = Bench::new();
+    let assembly = base_and_lid(&bench);
+    let [base, lid] = instances(&bench);
+    let part = part_ref(&bench.add_box("Plate", [40.0, 20.0, 10.0]).part);
+    let board = json!({ "type": "board", "id": two_resistors(&bench).board });
+    let missing = "00000000-0000-0000-0000-00000000dead";
+    for (model, chosen, code, reason) in [
+        (&assembly, json!({ "hide": [lid, missing] }), "NOT_FOUND", missing),
+        (&assembly, json!({ "only": [missing] }), "NOT_FOUND", missing),
+        (&assembly, json!({ "hide": [lid], "only": [base] }), "INVALID_ARGS", "either hide or only"),
+        (&part, json!({ "hide": [lid] }), "INVALID_ARGS", "only an assembly"),
+        (&board, json!({ "only": [lid] }), "INVALID_ARGS", "only an assembly"),
+    ] {
+        let error = bench.call("render_view", with(model, chosen.clone())).unwrap_err();
+        assert_eq!((&*error.code, error.message.contains(reason)), (code, true), "{chosen}: {error}");
+    }
+    assert!(bench.renderer.drawn.lock().unwrap().is_empty());
+}
+
+#[test]
+fn t_tools_111_a_cut_takes_away_the_half_that_is_nearer_to_the_viewer() {
+    let bench = Bench::new();
+    let part = part_ref(&bench.add_box("Plate", [40.0, 20.0, 10.0]).part);
+    let from_below = json!({ "eye": [5, 5, -80], "target": [20, 10, 0] });
+    for (look, axis, at, normal, distance) in [
+        (json!({}), "x", 30.0, [1.0, 0.0, 0.0], 30.0),
+        (json!({}), "y", 5.0, [0.0, -1.0, 0.0], -5.0),
+        (json!({}), "z", 4.0, [0.0, 0.0, 1.0], 4.0),
+        (json!({ "from": "front" }), "y", 0.5, [0.0, -1.0, 0.0], -0.5),
+        (json!({ "from": "back", "perspective": true }), "y", 19.5, [0.0, 1.0, 0.0], 19.5),
+        (json!({ "from": "left" }), "x", 30.0, [-1.0, 0.0, 0.0], -30.0),
+        (json!({ "from": "bottom" }), "z", 4.0, [0.0, 0.0, -1.0], -4.0),
+        (json!({ "camera": from_below }), "z", 4.0, [0.0, 0.0, -1.0], -4.0),
+        (json!({ "camera": from_below }), "x", 30.0, [-1.0, 0.0, 0.0], -30.0),
+    ] {
+        let mut arguments = with(&part, look);
+        arguments["section"] = json!({ "axis": axis, "at": at });
+        assert_eq!(picture(&bench.tools, arguments.clone()), FAKE_PNG);
+        let drawn = bench.renderer.drawn.lock().unwrap().pop().unwrap();
+        assert_eq!((drawn.scene.len(), drawn.section), (1, Some(Section { normal, distance })), "{arguments}");
+    }
+}
+
+#[test]
+fn t_tools_111_a_cut_that_would_show_nothing_is_refused_with_the_reason() {
+    let bench = Bench::new();
+    let assembly = base_and_lid(&bench);
+    let [_, lid] = instances(&bench);
+    let part = part_ref(&bench.add_box("Plate", [40.0, 20.0, 10.0]).part);
+    let empty = part_ref(&bench.change("add_part", json!({ "name": "Empty" }))["part"]);
+    let along_x = "from 0 to 40 mm along x";
+    for (model, look, axis, at, reason) in [
+        (&part, json!({}), "x", 80.0, along_x),
+        (&part, json!({}), "x", -3.0, along_x),
+        (&part, json!({}), "x", 40.0, along_x),
+        (&part, json!({}), "x", 0.0, along_x),
+        (&part, json!({ "from": "front" }), "x", 20.0, "seen from its edge"),
+        (&part, json!({ "from": "top" }), "y", 10.0, "seen from its edge"),
+        (&empty, json!({}), "x", 20.0, "no body to cut"),
+        (&assembly, json!({}), "z", 16.0, "from 0 to 15 mm along z"),
+        (&assembly, json!({ "only": [lid] }), "z", 5.0, "from 10 to 15 mm along z"),
+        (&assembly, json!({ "exploded": 1 }), "z", 18.0, "from 0 to 17 mm along z"),
+    ] {
+        let mut arguments = with(model, look);
+        arguments["section"] = json!({ "axis": axis, "at": at });
+        let error = bench.call("render_view", arguments.clone()).unwrap_err();
+        assert_eq!((&*error.code, error.message.contains(reason)), ("INVALID_ARGS", true), "{arguments}: {error}");
+    }
+    assert!(bench.renderer.drawn.lock().unwrap().is_empty());
 }
 
 /// A board with R1 on its front at the left and R2 on its back at the right.
@@ -237,6 +346,29 @@ fn t_seam_72_the_real_renderer_shows_background_between_parts_that_are_apart() {
         bands(&picture(&tools, size))
     };
     assert_eq!([0.0, 1.0].map(bands_at), [1, 2]);
+}
+
+#[test]
+fn t_tools_111_the_real_renderer_shows_the_inside_in_this_picture_only() {
+    let bench = Bench::new();
+    let (model, tools) = (base_and_lid(&bench), really_drawing(&bench));
+    let [_, lid] = instances(&bench);
+    let draw = |more: Value| {
+        let mut arguments = with(&model, more);
+        (arguments["width"], arguments["height"]) = (json!(200), json!(150));
+        picture(&tools, arguments)
+    };
+    let seen_from = |from: &str| {
+        let whole = draw(json!({ "from": from }));
+        let cut = draw(json!({ "from": from, "section": { "axis": "y", "at": 10 } }));
+        assert_ne!(whole, cut, "the half toward the viewer is gone, from the {from}");
+        assert_eq!(whole, draw(json!({ "from": from })));
+        (whole, cut)
+    };
+    let (whole, cut) = seen_from("front");
+    let open = draw(json!({ "from": "front", "hide": [lid] }));
+    assert!(open != whole && open != cut);
+    seen_from("back");
 }
 
 #[test]

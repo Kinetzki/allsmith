@@ -8,7 +8,7 @@ use allsmith_mesh_data::SceneBody;
 use wgpu::{Backends, Instance, InstanceDescriptor, Limits, PowerPreference, RequestAdapterOptions, TextureFormat};
 
 use crate::{
-    FlatViewport, RenderError, ViewSpec, Viewport,
+    FlatViewport, RenderError, Section, ViewSpec, Viewport,
     error::MAX_IMAGE_SIZE,
     gpu::{Drawable, FlatPainter, Gpu, Painter},
     image::{encode_png, read_pixels, target_texture},
@@ -60,10 +60,23 @@ impl OffscreenRenderer {
         width: u32,
         height: u32,
     ) -> Result<Vec<u8>, RenderError> {
+        self.render_section_png(scene, view, None, width, height)
+    }
+
+    /// Cut open at the section, if there is one.
+    pub fn render_section_png(
+        &self,
+        scene: &[SceneBody],
+        view: &ViewSpec,
+        section: Option<Section>,
+        width: u32,
+        height: u32,
+    ) -> Result<Vec<u8>, RenderError> {
         check_size(width, height)?;
         let mut viewport = Viewport::default();
         viewport.resize(width.into(), height.into(), 1.0);
         viewport.set_scene(scene.to_vec())?;
+        viewport.set_section(section)?;
         viewport.set_view(view)?;
         self.render_viewport(&viewport)
     }

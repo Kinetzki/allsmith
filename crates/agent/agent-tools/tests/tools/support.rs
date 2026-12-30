@@ -19,7 +19,7 @@ use allsmith_electronics_model::{
 use allsmith_flat_scene::FlatScene;
 use allsmith_kicad_format::testing::BLINKER;
 use allsmith_mesh_data::SceneBody;
-use allsmith_renderer::{RenderError, ViewSpec};
+use allsmith_renderer::{RenderError, Section, ViewSpec};
 use allsmith_router_client::{RouterError, testing::FakeRouter};
 use allsmith_routing_jobs::RoutingJobs;
 use allsmith_session::{
@@ -35,6 +35,7 @@ pub const FAKE_PNG: &[u8] = b"\x89PNG fake";
 pub struct Drawn {
     pub scene: Vec<SceneBody>,
     pub view: ViewSpec,
+    pub section: Option<Section>,
     pub size: (u32, u32),
 }
 
@@ -51,13 +52,15 @@ impl ModelRenderer for RecordingRenderer {
         &self,
         scene: &[SceneBody],
         view: &ViewSpec,
+        section: Option<Section>,
         width: u32,
         height: u32,
     ) -> Result<Vec<u8>, RenderError> {
         if let Some(failure) = self.failure.lock().unwrap().clone() {
             return Err(failure);
         }
-        self.drawn.lock().unwrap().push(Drawn { scene: scene.to_vec(), view: *view, size: (width, height) });
+        let drawn = Drawn { scene: scene.to_vec(), view: *view, section, size: (width, height) };
+        self.drawn.lock().unwrap().push(drawn);
         Ok(FAKE_PNG.to_vec())
     }
 

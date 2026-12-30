@@ -101,6 +101,64 @@ fn t_seam_73_a_scene_is_pulled_apart_with_webgl2() {
     a_scene_is_pulled_apart("webgl2");
 }
 
+/// The smaller cube stands behind the middle of the left one. Cut at 10 mm, the cubes are filled there. Cut at 25 mm,
+/// the front row is gone.
+fn a_view_is_hidden_and_cut(backend: &str) {
+    let cube = |size: f32| cuboid([size, size, 20.0]);
+    let row = [
+        body("left", cube(20.0)),
+        moved(body("right", cube(20.0)), [30.0, 0.0, 0.0]),
+        moved(body("behind", cube(10.0)), [5.0, 30.0, 0.0]),
+    ];
+    let result = run_case("hidesAndCuts", backend, whole("rows", &row));
+    let places = ["middle", "corner", "right"];
+    let color = |step: &str, place: &str| -> [i64; 4] {
+        serde_json::from_value(result[step]["pixels"][place].clone()).expect("a pixel has four channels")
+    };
+    // The background is not the same from top to bottom, so each place is compared with itself.
+    let assert_seen = |step: &str, like: [&str; 3], picks: Value, extent: Value| {
+        for (place, like) in places.into_iter().zip(like) {
+            let expected = if like == "filling" { [111, 114, 118, 255] } else { color(like, place) };
+            let actual = color(step, place);
+            let is_equal = actual.iter().zip(expected).all(|(a, b)| (a - b).abs() <= 2);
+            assert!(is_equal, "{step}, {place}: {actual:?} instead of {expected:?}");
+        }
+        assert_eq!(result[step]["picks"], picks, "{step}");
+        assert_eq!(result[step]["extent"], extent, "{step}");
+    };
+    let everything = json!([0, 0, 0, 50, 40, 20]);
+    let all = json!({ "middle": "left", "corner": "left", "right": "right" });
+    let only_behind = json!({ "middle": "behind" });
+    for place in places {
+        let [face, background] = ["whole", "nothing"].map(|step| color(step, place)[0]);
+        assert!(face + 20 < background, "{place}: {result}");
+    }
+    assert_seen("whole", ["whole"; 3], all.clone(), everything.clone());
+    let without_left = json!({ "middle": "behind", "right": "right" });
+    let from_behind = json!([5, 0, 0, 50, 40, 20]);
+    assert_seen("hidden", ["whole", "nothing", "whole"], without_left, from_behind);
+    assert_seen("cut", ["filling"; 3], json!({}), everything.clone());
+    for step in ["beyond", "afterRefusals"] {
+        assert_seen(step, ["whole", "nothing", "nothing"], only_behind.clone(), everything.clone());
+    }
+    let reasons = ["a section needs exactly 4 numbers", "rendering failed: the section has no direction or no place"];
+    assert_eq!(result["refusals"], json!(reasons));
+    assert_seen("closed", ["whole"; 3], all, everything);
+    assert_seen("nothing", ["nothing"; 3], json!({}), json!([]));
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_seam_114_a_view_is_hidden_and_cut_with_webgpu() {
+    a_view_is_hidden_and_cut("webgpu");
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_seam_114_a_view_is_hidden_and_cut_with_webgl2() {
+    a_view_is_hidden_and_cut("webgl2");
+}
+
 /// Written and taken apart by the window's own scripts, as while it runs in a plain browser.
 fn scene_of_the_demo() -> Vec<u8> {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -344,6 +402,18 @@ fn t_render_14_a_large_assembly_is_pulled_apart_at_60_fps_with_webgpu() {
 #[ignore = "needs a browser"]
 fn t_render_14_a_large_assembly_is_pulled_apart_at_60_fps_with_webgl2() {
     is_pulled_apart_at_60_fps("webgl2");
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_render_41_a_section_goes_through_a_large_assembly_at_60_fps_with_webgpu() {
+    runs_at_60_fps("cuts", "webgpu", &large_assembly(), None);
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn t_render_41_a_section_goes_through_a_large_assembly_at_60_fps_with_webgl2() {
+    runs_at_60_fps("cuts", "webgl2", &large_assembly(), None);
 }
 
 #[test]

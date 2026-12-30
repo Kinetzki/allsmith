@@ -1,7 +1,10 @@
 use glam::{DMat4, DVec2, DVec3, DVec4};
 
 use super::{Camera, FIELD_OF_VIEW, Size};
-use crate::{Projection, spatial::Sight};
+use crate::{
+    Projection,
+    spatial::{Plane, Sight},
+};
 
 /// How far edge lines are drawn in front of where they are, in CSS pixels. Keeps rounding from breaking up a
 /// line on a surface, and is little enough for a thin wall to hide the lines behind it.
@@ -17,6 +20,8 @@ pub(crate) struct Lens {
     pub near: f64,
     pub far: f64,
     pub is_perspective: bool,
+    /// Where the view is cut open.
+    pub section: Option<Plane>,
     eye: DVec3,
     /// Camera axes: right, up, forward.
     axes: [DVec3; 3],
@@ -55,6 +60,7 @@ impl Camera {
             near,
             far,
             is_perspective,
+            section: None,
             eye,
             axes: [self.right(), self.up(), self.forward()],
             pixel,

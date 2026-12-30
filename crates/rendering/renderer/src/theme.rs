@@ -15,6 +15,9 @@ pub(crate) const BACKGROUND_BOTTOM: Color = srgb(0xCB, 0xD3, 0xDC, 1.0);
 
 pub(crate) const EDGE: LineStyle = LineStyle { color: srgb(0x1F, 0x24, 0x2B, 1.0), width: 1.5, lift: 1.0 };
 
+/// Where a section goes through the surface of a body. It covers the ends of edges that are cut there.
+pub(crate) const CUT: LineStyle = LineStyle { lift: 2.0, ..EDGE };
+
 pub(crate) const HOVER_FACE: Color = srgb(0xFF, 0xB0, 0x2E, 0.45);
 pub(crate) const HOVER_EDGE: LineStyle = LineStyle { color: srgb(0xF0, 0x8C, 0x00, 1.0), width: 3.5, lift: 4.0 };
 pub(crate) const SELECTED_FACE: Color = srgb(0x1C, 0x7E, 0xF2, 0.6);
@@ -24,6 +27,8 @@ pub(crate) const SELECTED_EDGE: LineStyle = LineStyle { color: srgb(0x0B, 0x5F, 
 pub(crate) const PAPER: [u8; 4] = [0xFF; 4];
 pub(crate) const SELECTED_ITEM: Color = srgb(0x40, 0x9C, 0xFF, 0.75);
 pub(crate) const HOVER_ITEM: Color = srgb(0xFF, 0xB0, 0x2E, 0.6);
+/// How much of everything that is not lit is lost in the background.
+pub(crate) const DIMMED: f32 = 0.75;
 /// The part of a highlight's alpha that is left for surfaces on light paper. The texts of a page lie on its symbols,
 /// often in items of their own, and must stay readable while the symbol is highlighted.
 pub(crate) const HIGHLIGHT_ON_PAPER: f32 = 0.4;

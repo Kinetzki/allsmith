@@ -2,11 +2,15 @@ use std::collections::HashMap;
 
 use allsmith_mesh_data::ShapeKey;
 use bytemuck::{bytes_of, cast_slice};
-use wgpu::{BindGroup, Buffer, BufferUsages, Color, CommandEncoderDescriptor, RenderPass, TextureFormat, TextureView};
+use wgpu::{
+    BindGroup, Buffer, BufferUsages, Color, CommandEncoderDescriptor, RenderPass, RenderPipeline, TextureFormat,
+    TextureView,
+};
 
 use super::{
     Gpu,
     body_buffers::BodyBuffers,
+    cut::Cutter,
     mesh_buffers::MeshBuffers,
     pipelines::Pipelines,
     targets::Targets,
@@ -17,6 +21,7 @@ use crate::{
     camera::Lens,
     pick::{Pick, PickKind},
     scene::{Body, Scene},
+    spatial::Rest,
     theme,
     viewport::Highlight,
 };
@@ -31,6 +36,9 @@ pub struct Painter {
     meshes: HashMap<ShapeKey, MeshBuffers>,
     bodies: HashMap<String, BodyBuffers>,
     targets: Targets,
+    /// Made when a view is cut open for the first time.
+    cutter: Option<Cutter>,
+    format: TextureFormat,
 }
 
 /// A body of the scene with what is drawn for it.
@@ -38,6 +46,8 @@ struct Shown<'a> {
     body: &'a Body,
     own: &'a BodyBuffers,
     mesh: &'a MeshBuffers,
+    /// Whether the section goes through it.
+    is_cut: bool,
 }
 
 struct Styles {
@@ -74,13 +84,17 @@ impl Painter {
         let triad = gpu.buffer("triad", &[0; MAX_STROKES * size_of::<Stroke>()], BufferUsages::VERTEX);
         let targets = Targets::new(format, true);
         let (meshes, bodies) = (HashMap::new(), HashMap::new());
-        Self { pipelines, styles, frame_buffer, frame, triad, meshes, bodies, targets }
+        Self { pipelines, styles, frame_buffer, frame, triad, meshes, bodies, targets, cutter: None, format }
     }
 
     /// Uploads what changed and submits one frame.
     pub(crate) fn paint(&mut self, gpu: &Gpu, picture: &Picture, into: &TextureView) {
         let Picture { lens, width, height, .. } = *picture;
         self.upload_changes(gpu, picture.scene);
+        if let Some(section) = lens.section {
+            let new = || Cutter::new(gpu, self.format, &self.pipelines.uniforms);
+            self.cutter.get_or_insert_with(new).outline.upload_changes(gpu, section, picture.scene);
+        }
         gpu.queue.write_buffer(&self.frame_buffer, 0, bytes_of(&FrameUniform::new(&lens, width, height)));
         let strokes = triad::strokes(&lens.view, height.into(), f64::from(height) / lens.size.height);
         gpu.queue.write_buffer(&self.triad, 0, cast_slice(&strokes));
@@ -110,51 +124,60 @@ impl Painter {
         pass.set_pipeline(&self.pipelines.background);
         pass.draw(0..3, 0..1);
 
-        let shown = self.in_drawing_order(picture.scene);
+        let cutter = picture.lens.section.and(self.cutter.as_ref());
+        let shown = self.in_drawing_order(picture);
         self.draw_faces(pass, &shown, &picture.lens);
 
-        pass.set_pipeline(&self.pipelines.face_tint);
         let Styles { selected_face, hover_face, selected_edge, hover_edge, .. } = &self.styles;
-        self.draw_highlights(pass, picture, selected_face, hover_face, |pass, mesh, pick| match pick.kind {
-            PickKind::Face => {
-                mesh.bind_faces(pass);
-                mesh.draw_face(pass, pick.index);
+        self.draw_highlights(pass, picture, selected_face, hover_face, |pass, shown, pick| {
+            if pick.kind != PickKind::Edge {
+                self.tint(pass, shown, pick);
             }
-            PickKind::Body => {
-                mesh.bind_faces(pass);
-                mesh.draw_faces(pass);
-            }
-            PickKind::Edge => {}
         });
 
-        pass.set_pipeline(&self.pipelines.edges);
+        pass.set_pipeline(cutter.map_or(&self.pipelines.edges, |cutter| &cutter.edges));
         pass.set_bind_group(2, &self.styles.edge, &[]);
         for Shown { own, mesh, .. } in shown.iter().filter(|shown| shown.mesh.has_edges()) {
             pass.set_bind_group(1, &own.uniform, &[]);
             mesh.draw_edges(pass);
         }
-        self.draw_highlights(pass, picture, selected_edge, hover_edge, |pass, mesh, pick| {
+        self.draw_highlights(pass, picture, selected_edge, hover_edge, |pass, shown, pick| {
             if pick.kind == PickKind::Edge {
-                mesh.draw_edge(pass, pick.index);
+                shown.mesh.draw_edge(pass, pick.index);
             }
         });
+
+        if let Some(cutter) = cutter {
+            pass.set_pipeline(&cutter.seal);
+            pass.draw(0..3, 0..1);
+            pass.set_pipeline(&self.pipelines.edges);
+            pass.set_bind_group(1, &cutter.world, &[]);
+            pass.set_bind_group(2, &cutter.outline_style, &[]);
+            cutter.outline.draw(pass);
+        }
 
         pass.set_pipeline(&self.pipelines.triad);
         pass.set_vertex_buffer(0, self.triad.slice(..));
         pass.draw(0..4, 0..stroke_count);
     }
 
+    /// Nothing for a body that is not to be seen.
+    fn shown<'a>(&'a self, id: &str, body: &'a Body, lens: &Lens) -> Option<Shown<'a>> {
+        let rest = body.rest(lens.section);
+        let (own, mesh) = (self.bodies.get(id)?, self.meshes.get(&body.shape.source.key())?);
+        (rest != Rest::Nothing).then_some(Shown { body, own, mesh, is_cut: rest == Rest::Cut })
+    }
+
     /// Bodies in the order of their ids, except that each is followed by all others of the same shape. That way the
     /// buffers of a shape are bound only once.
-    fn in_drawing_order<'a>(&'a self, scene: &'a Scene) -> Vec<Shown<'a>> {
+    fn in_drawing_order<'a>(&'a self, Picture { scene, lens, .. }: &Picture<'a>) -> Vec<Shown<'a>> {
         let mut first_places = HashMap::new();
         let mut placed: Vec<(usize, Shown)> = scene
             .iter()
             .enumerate()
             .filter_map(|(place, (id, body))| {
-                let key = body.shape.source.key();
-                let shown = Shown { body, own: self.bodies.get(id)?, mesh: self.meshes.get(&key)? };
-                Some((*first_places.entry(key).or_insert(place), shown))
+                let shown = self.shown(id, body, lens)?;
+                Some((*first_places.entry(body.shape.source.key()).or_insert(place), shown))
             })
             .collect();
         placed.sort_by_key(|(first_place, _)| *first_place);
@@ -165,13 +188,11 @@ impl Painter {
     fn draw_faces(&self, pass: &mut RenderPass, shown: &[Shown], lens: &Lens) {
         let (translucent, solid): (Vec<&Shown>, Vec<&Shown>) =
             shown.iter().partition(|shown| shown.body.is_translucent());
-        pass.set_pipeline(&self.pipelines.opaque_faces);
-        for alike in solid.chunk_by(|a, b| std::ptr::eq(a.mesh, b.mesh)) {
-            alike[0].mesh.bind_faces(pass);
-            for Shown { own, mesh, .. } in alike {
-                pass.set_bind_group(1, &own.uniform, &[]);
-                mesh.draw_faces(pass);
-            }
+        let (cut, whole): (Vec<&Shown>, Vec<&Shown>) = solid.into_iter().partition(|shown| shown.is_cut);
+        draw_bodies(pass, &self.pipelines.opaque_faces, &whole);
+        if let Some(Cutter { outsides, insides, .. }) = &self.cutter {
+            draw_bodies(pass, outsides, &cut);
+            draw_bodies(pass, insides, &cut);
         }
 
         let depth = |shown: &Shown| -> f64 {
@@ -179,14 +200,40 @@ impl Painter {
         };
         let mut translucent: Vec<(f64, &Shown)> = translucent.into_iter().map(|shown| (depth(shown), shown)).collect();
         translucent.sort_by(|(a, _), (b, _)| b.total_cmp(a));
-        let Pipelines { translucent_fronts: fronts, translucent_backs: backs, .. } = &self.pipelines;
-        for (_, Shown { body, own, mesh }) in translucent {
-            pass.set_bind_group(1, &own.uniform, &[]);
-            mesh.bind_faces(pass);
-            // The far side of the body comes first, because it shows through the near one.
-            for pipeline in if body.is_mirrored() { [fronts, backs] } else { [backs, fronts] } {
+        for (_, shown) in translucent {
+            pass.set_bind_group(1, &shown.own.uniform, &[]);
+            shown.mesh.bind_faces(pass);
+            for pipeline in self.sides_of_glass(shown) {
                 pass.set_pipeline(pipeline);
+                shown.mesh.draw_faces(pass);
+            }
+        }
+    }
+
+    /// The far side of a translucent body comes first, because it shows through the near one.
+    fn sides_of_glass(&self, Shown { body, is_cut, .. }: &Shown) -> [&RenderPipeline; 2] {
+        let Pipelines { translucent_fronts: fronts, translucent_backs: backs, .. } = &self.pipelines;
+        match &self.cutter {
+            Some(cutter) if *is_cut => [&cutter.glass_insides, &cutter.glass_outsides],
+            _ if body.is_mirrored() => [fronts, backs],
+            _ => [backs, fronts],
+        }
+    }
+
+    /// Colours a face or a whole body, whose cut belongs to it as well.
+    fn tint(&self, pass: &mut RenderPass, Shown { mesh, is_cut, .. }: &Shown, pick: &Pick) {
+        let is_whole = pick.kind == PickKind::Body;
+        let pipelines = match &self.cutter {
+            Some(cutter) if *is_cut => [Some(&cutter.outside_tint), is_whole.then_some(&cutter.inside_tint)],
+            _ => [Some(&self.pipelines.face_tint), None],
+        };
+        mesh.bind_faces(pass);
+        for pipeline in pipelines.into_iter().flatten() {
+            pass.set_pipeline(pipeline);
+            if is_whole {
                 mesh.draw_faces(pass);
+            } else {
+                mesh.draw_face(pass, pick.index);
             }
         }
     }
@@ -195,22 +242,31 @@ impl Painter {
     fn draw_highlights(
         &self,
         pass: &mut RenderPass,
-        Picture { scene, highlight, .. }: &Picture,
+        Picture { scene, lens, highlight, .. }: &Picture,
         selected: &BindGroup,
         hover: &BindGroup,
-        draw: impl Fn(&mut RenderPass, &MeshBuffers, &Pick),
+        draw: impl Fn(&mut RenderPass, &Shown, &Pick),
     ) {
         for (picks, style) in [(&highlight.selected[..], selected), (highlight.hover.as_slice(), hover)] {
             pass.set_bind_group(2, style, &[]);
             for pick in picks {
-                let Some(own) = self.bodies.get(&pick.body) else { continue };
-                let Some(mesh) = scene.get(&pick.body).and_then(|body| self.meshes.get(&body.shape.source.key()))
-                else {
-                    continue;
-                };
-                pass.set_bind_group(1, &own.uniform, &[]);
-                draw(pass, mesh, pick);
+                let shown = scene.get(&pick.body).and_then(|body| self.shown(&pick.body, body, lens));
+                let Some(shown) = shown else { continue };
+                pass.set_bind_group(1, &shown.own.uniform, &[]);
+                draw(pass, &shown, pick);
             }
+        }
+    }
+}
+
+/// Bodies with the same mesh must follow each other, which then is bound only once.
+fn draw_bodies(pass: &mut RenderPass, pipeline: &RenderPipeline, shown: &[&Shown]) {
+    pass.set_pipeline(pipeline);
+    for alike in shown.chunk_by(|a, b| std::ptr::eq(a.mesh, b.mesh)) {
+        alike[0].mesh.bind_faces(pass);
+        for Shown { own, mesh, .. } in alike {
+            pass.set_bind_group(1, &own.uniform, &[]);
+            mesh.draw_faces(pass);
         }
     }
 }

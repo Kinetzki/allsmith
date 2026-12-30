@@ -1,7 +1,7 @@
 //! Translates between JavaScript values and renderer types.
 
 use allsmith_mesh_data::{SceneBody, decode_scene};
-use allsmith_renderer::{Backend, Guide, Pick, PickKind, Projection, StandardView, Viewport};
+use allsmith_renderer::{Backend, Guide, Pick, PickKind, Projection, Section, StandardView, Viewport};
 use js_sys::{Object, Reflect};
 use wasm_bindgen::prelude::*;
 
@@ -71,6 +71,13 @@ pub fn bodies(bytes: &[u8], viewport: &Viewport) -> Result<Vec<SceneBody>, JsErr
 
 pub fn vector(values: &[f32]) -> Result<[f32; 3], JsError> {
     values.try_into().map_err(|_| JsError::new("a vector needs exactly 3 numbers"))
+}
+
+/// Three numbers for the normal, and one for the distance along it.
+pub fn section(plane: Vec<f32>) -> Result<Section, JsError> {
+    let numbers: Result<[f32; 4], _> = plane.try_into();
+    let [x, y, z, distance] = numbers.map_err(|_| JsError::new("a section needs exactly 4 numbers"))?;
+    Ok(Section { normal: [x, y, z], distance })
 }
 
 /// `counts` says how many of the strokes have each of the colours.

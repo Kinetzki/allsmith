@@ -29,12 +29,16 @@ export class FakeRenderer extends CallRecorder implements Renderer {
   under: Pick | undefined;
   /** What it says when it is asked for its camera. */
   standpoint = new Float64Array([1, 2, 3]);
+  /** What it says when it is asked how far the model reaches. */
+  reach: Float64Array | undefined = new Float64Array([0, 0, 0, 60, 40, 20]);
 
   setScene = this.record("setScene");
   updateBodies = this.record("updateBodies");
   removeBody = this.record("removeBody");
   setWays = this.record("setWays");
   explode = this.record("explode");
+  setHidden = this.record("setHidden");
+  setSection = this.record("setSection");
   resize = this.record("resize");
   orbit = this.record("orbit");
   pan = this.record("pan");
@@ -49,6 +53,11 @@ export class FakeRenderer extends CallRecorder implements Renderer {
   pick(): Pick | undefined {
     this.check();
     return this.under;
+  }
+
+  extent(): Float64Array | undefined {
+    this.check();
+    return this.reach;
   }
 
   camera(): Float64Array {

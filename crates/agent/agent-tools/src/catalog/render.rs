@@ -1,5 +1,6 @@
 //! Pictures of the project as it is now.
 
+mod inside;
 mod sheet;
 mod view;
 

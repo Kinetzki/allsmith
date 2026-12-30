@@ -1,11 +1,13 @@
 //! Rust twins of the structures in `shaders/frame.wgsl`.
 
+use allsmith_mesh_data::SceneBody;
 use bytemuck::{Pod, Zeroable};
 use glam::DMat3;
 
 use crate::{
     camera::Lens,
     scene::Body,
+    spatial::Plane,
     theme::{BACKGROUND_BOTTOM, BACKGROUND_TOP, Color, LineStyle},
 };
 
@@ -21,8 +23,13 @@ pub(super) struct FrameUniform {
     line_lift: f32,
     near: f32,
     is_perspective: u32,
-    padding: [u32; 2],
+    section_margin: f32,
+    padding: u32,
+    section: [f32; 4],
 }
+
+/// Nothing lies in front of it.
+const NO_SECTION: [f32; 4] = [0.0, 0.0, 0.0, -1.0];
 
 impl FrameUniform {
     /// `width` and `height` are in device pixels.
@@ -37,7 +44,9 @@ impl FrameUniform {
             line_lift: lens.line_lift() as f32,
             near: lens.near as f32,
             is_perspective: lens.is_perspective.into(),
-            padding: [0; 2],
+            section_margin: Plane::MARGIN as f32,
+            padding: 0,
+            section: lens.section.map_or(NO_SECTION, |section| section.factors()),
         }
     }
 }
@@ -53,6 +62,15 @@ pub(super) struct BodyUniform {
 }
 
 impl BodyUniform {
+    /// Of something that is given in the coordinates of the world.
+    pub const WORLD: Self = Self {
+        transform: SceneBody::IDENTITY,
+        normal: [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]],
+        color: [0.0; 4],
+        is_mirrored: 0,
+        padding: [0; 3],
+    };
+
     pub fn new(body: &Body) -> Self {
         let normal = DMat3::from_mat4(body.to_local).transpose();
         Self {

@@ -5,7 +5,8 @@ use web_sys::HtmlCanvasElement;
 
 use crate::{
     convert::{
-        ProjectionName, ViewName, backend_name, bodies, pick_from_js, pick_to_js, projection, standard_view, vector,
+        ProjectionName, ViewName, backend_name, bodies, pick_from_js, pick_to_js, projection, section, standard_view,
+        vector,
     },
     host::Host,
 };
@@ -69,6 +70,26 @@ impl Viewport {
     /// Shows the bodies this far along their ways, from 0 for put together to 1 for fully apart.
     pub fn explode(&self, share: f64) {
         self.host.borrow_mut().viewport.explode(share);
+    }
+
+    /// Hides the bodies whose ids begin like these, also those that come later, and shows all others.
+    #[wasm_bindgen(js_name = setHidden)]
+    pub fn set_hidden(&self, beginnings: Vec<String>) {
+        self.host.borrow_mut().viewport.set_hidden(beginnings);
+    }
+
+    /// Cuts the view open until the next call, or closes it without a `plane`. That has three numbers for its normal
+    /// and one for its distance from the origin along it. What lies where the normal points to is not shown. Throws
+    /// and changes nothing for any other numbers.
+    #[wasm_bindgen(js_name = setSection)]
+    pub fn set_section(&self, plane: Option<Vec<f32>>) -> Result<(), JsError> {
+        let section = plane.map(section).transpose()?;
+        Ok(self.host.borrow_mut().viewport.set_section(section)?)
+    }
+
+    /// The smallest and the largest corner of all that is not hidden, whether it is cut away or not.
+    pub fn extent(&self) -> Option<Box<[f64]>> {
+        self.host.borrow().viewport.extent().map(|corners| corners.as_flattened().into())
     }
 
     pub fn resize(

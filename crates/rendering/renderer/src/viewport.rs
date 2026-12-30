@@ -5,11 +5,12 @@ use glam::{DVec2, DVec3};
 use wgpu::{TextureFormat, TextureView};
 
 use crate::{
-    Pick, Projection, RenderError, StandardView, ViewSpec,
+    Pick, Projection, RenderError, Section, StandardView, ViewSpec,
     camera::{Camera, Lens, Size},
     gpu::{Drawable, Gpu, Painter, Picture},
     pick::{pick, surface_at},
     scene::Scene,
+    spatial::{Bounds, Plane},
 };
 
 /// An interactive view of a scene, without the drawing. Positions and sizes are in CSS pixels
@@ -18,6 +19,7 @@ pub struct Viewport {
     scene: Scene,
     camera: Camera,
     highlight: Highlight,
+    section: Option<Plane>,
     size: Size,
     pixel_ratio: f64,
 }
@@ -34,6 +36,7 @@ impl Default for Viewport {
             scene: Scene::default(),
             camera: Camera::default(),
             highlight: Highlight::default(),
+            section: None,
             size: Size { width: 1.0, height: 1.0 },
             pixel_ratio: 1.0,
         }
@@ -79,6 +82,29 @@ impl Viewport {
         if !share.is_nan() {
             self.scene.explode(share.clamp(0.0, 1.0));
         }
+    }
+
+    /// Hides all bodies whose names begin like one of these, also those that come later, and shows all others. A
+    /// hidden body is neither drawn nor picked, and does not count for `fit`.
+    pub fn set_hidden(&mut self, beginnings: Vec<String>) {
+        self.scene.hide(beginnings);
+    }
+
+    /// Cuts the view open until the next call. What lies in front of the section is neither drawn nor picked, and the
+    /// bodies behind it are filled where it goes through them. One without a direction or a place changes nothing.
+    pub fn set_section(&mut self, section: Option<Section>) -> Result<(), RenderError> {
+        let plane = |Section { normal, distance }: Section| {
+            Plane::new(DVec3::from_array(normal.map(f64::from)), distance.into())
+                .ok_or_else(|| RenderError::Failed("the section has no direction or no place".to_owned()))
+        };
+        self.section = section.map(plane).transpose()?;
+        Ok(())
+    }
+
+    /// The smallest and the largest corner of all that is not hidden, whether it is cut away or not.
+    pub fn extent(&self) -> Option<[[f64; 3]; 2]> {
+        let Bounds { min, max } = Bounds::around(self.scene.corners());
+        min.is_finite().then(|| [min.to_array(), max.to_array()])
     }
 
     fn forget_highlight(&mut self, id: &str) {
@@ -175,7 +201,9 @@ impl Viewport {
     }
 
     fn lens(&self) -> Lens {
-        self.camera.lens(self.scene.corners(), self.size)
+        let mut lens = self.camera.lens(self.scene.corners(), self.size);
+        lens.section = self.section;
+        lens
     }
 }
 
