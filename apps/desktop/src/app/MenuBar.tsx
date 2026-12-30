@@ -14,18 +14,10 @@ import {
   workspace,
 } from "../shared/state/workspace";
 import { IconButton, Menu, type MenuEntry, useShortcuts } from "../shared/ui";
-import {
-  exportFactoryFiles,
-  exportForJlcpcb,
-  exportModel,
-  exportSchematic,
-  importFile,
-  modelOf,
-  openKicadProject,
-  saveAsKicad,
-} from "./exchange";
+import { exportFactoryFiles, exportForJlcpcb } from "./boardFiles";
+import { exportModel, exportSchematic, importFile, modelOf, openKicadProject, saveAsKicad } from "./exchange";
 import { closeProject, closeWindow, createProject, openProject, saveProject } from "./projects";
-import { ask, attempt, useShell } from "./shell";
+import { ask, attempt, type BoardFormat, useShell } from "./shell";
 
 const SEPARATOR: MenuEntry = { type: "separator" };
 
@@ -109,6 +101,8 @@ function FileMenu({ isOpen }: { isOpen: boolean }) {
   const circuit = document?.type === "circuit" ? document.id : undefined;
   const electronics = document?.type === "circuit" || document?.type === "board" ? document : undefined;
   const hasParts = useSession((state) => (state.snapshot?.project.parts.length ?? 0) > 0);
+  const hasBoards = useSession((state) => (state.snapshot?.project.boards.length ?? 0) > 0);
+  const exportSeveral = (format: BoardFormat) => ask({ type: "boards_to_export", format });
   const entries: MenuEntry[] = [
     { type: "item", label: "New project…", shortcut: "Ctrl+N", run: () => void createProject() },
     { type: "item", label: "Open project…", shortcut: "Ctrl+O", run: () => void openProject() },
@@ -128,6 +122,13 @@ function FileMenu({ isOpen }: { isOpen: boolean }) {
     },
     { type: "item", label: "Export factory files…", disabled: !board, run: () => void (board && exportFactoryFiles(board)) },
     { type: "item", label: "Export for JLCPCB…", disabled: !board, run: () => void (board && exportForJlcpcb(board)) },
+    {
+      type: "item",
+      label: "Export boards as factory files…",
+      disabled: !hasBoards,
+      run: () => exportSeveral("fabrication"),
+    },
+    { type: "item", label: "Export boards for JLCPCB…", disabled: !hasBoards, run: () => exportSeveral("jlcpcb") },
     {
       type: "item",
       label: "Save as KiCad project…",

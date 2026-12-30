@@ -19,6 +19,11 @@ use crate::{
 pub struct Board {
     pub id: BoardId,
     pub name: String,
+    /// Whether it gets no files when several boards are exported at once. Only the file of a board that is left out says
+    /// so, and all others stay as they are (A588).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub left_out_of_export: bool,
     /// A board that was opened without a schematic has none (A152).
     #[serde(default)]
     pub circuit: Option<CircuitId>,
@@ -67,6 +72,7 @@ impl Board {
         Self {
             id,
             name: name.into(),
+            left_out_of_export: false,
             circuit,
             outline: BoardOutline::None,
             thickness: usual_thickness(),

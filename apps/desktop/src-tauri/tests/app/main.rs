@@ -16,6 +16,7 @@ mod problems;
 mod routing;
 mod scenes;
 mod schematic;
+mod several_boards;
 mod simulation;
 mod snapshots;
 mod stl_files;

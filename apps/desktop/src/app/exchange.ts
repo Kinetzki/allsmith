@@ -1,25 +1,22 @@
 import type {
   AddedParts,
   AssemblyId,
-  BoardId,
   CircuitId,
   ErrorCode,
   Exported,
   ExportFormat,
+  ExportItem,
   JobId,
   LeftOut,
   ModelRef,
   PartId,
-  Problem,
   Recorded,
 } from "../shared/contract";
 import { backend } from "../shared/ipc/backend";
 import { type Failure, toFailure } from "../shared/ipc/failure";
-import { formatCopper } from "../shared/model/copper";
 import { importStep, openKicad, session } from "../shared/state/session";
 import { type DocumentRef, isOpenDocument, openDocument, startTask, workspace } from "../shared/state/workspace";
 import { countsInWords } from "../shared/units/count";
-import { copperInWords, sidesOf } from "./copperToOrder";
 import { createProject } from "./projects";
 import { ask, attempt, closeQuestionOf, type ElectronicsRef, inform, type NoticeAction, warn } from "./shell";
 
@@ -73,12 +70,12 @@ const showBoxes = (assembly: AssemblyId): NoticeAction => ({
 /** Asks for a folder, and writes a file for each of these parts into it (D126). */
 export const writeStlFiles = (parts: PartId[]): Promise<void> =>
   attempt(async () => {
-    const folder = await exportFolder(
+    const written = await exportFolder(
       "The STL files are not saved yet",
       () => writeStlFiles(parts),
-      () => backend.exchange.exportParts(parts),
+      () => backend.exchange.exportAll(parts.map((id): ExportItem => ({ type: "part", id })), "stl"),
     );
-    if (folder) inform(`Exported ${countsInWords([[parts.length, "STL file"]])} to ${folder}`);
+    if (written) inform(`Exported ${countsInWords([[parts.length, "STL file"]])} to ${written.folder}`);
   });
 
 /** All pages of the schematic. */
@@ -99,7 +96,7 @@ export const exportCurves = (job: JobId, of: Recorded[], part: [from: number, to
 const ABOUT_THE_FOLDER: readonly ErrorCode[] = ["FILE_EXISTS", "INVALID_ARGS", "SAVE_FAILED"];
 
 /** When only the folder is refused, the user can `retry` with another one. */
-async function exportFolder<T>(
+export async function exportFolder<T>(
   title: string,
   retry: () => Promise<void>,
   exportIt: () => Promise<T | null>,
@@ -137,69 +134,6 @@ export const saveAsKicad = (target: ElectronicsRef): Promise<void> =>
     if (left_out.length > 0) return ask({ type: "left_out_for_kicad", path, left_out });
     inform(`The KiCad project is saved in ${path}`);
   });
-
-/** Makes the files that a manufacturer needs. When the board has errors, the user decides. */
-export const exportFactoryFiles = (board: BoardId, despiteProblems = false): Promise<void> =>
-  attempt(() =>
-    askAboutErrors(board, () => exportFactoryFiles(board, true), async () => {
-      const exported = await backend.exchange.exportTo({ type: "board", id: board }, "fabrication", despiteProblems);
-      if (exported) informToOrder(exported);
-    }),
-  );
-
-/** The factory files name the thickness of the copper, but it is chosen with the order (D123). */
-function informToOrder({ path, copper }: Exported): void {
-  if (!copper) return informExported(path);
-  const toOrder = copperInWords(sidesOf(copper), ({ thickness }) => formatCopper(thickness));
-  inform(`Exported to ${path}. Order the board with ${toOrder}.`);
-}
-
-/** The same for JLCPCB, which solders the parts as well. The user chooses first which ones (D125). */
-export const exportForJlcpcb = (board: BoardId, despiteProblems = false): Promise<void> =>
-  attempt(() =>
-    askAboutErrors(board, () => exportForJlcpcb(board, true), async () => {
-      const kinds = await backend.query.jlcpcbKinds(board, despiteProblems);
-      const goOn = () => writeForJlcpcb(board, despiteProblems);
-      if (kinds.length === 0) return goOn();
-      ask({ type: "parts_for_jlcpcb", board, kinds, goOn });
-    }),
-  );
-
-const writeForJlcpcb = (board: BoardId, despiteProblems: boolean): Promise<void> =>
-  attempt(() =>
-    askAboutErrors(board, () => writeForJlcpcb(board, true), async () => {
-      const exported = await exportFolder(
-        "The files for JLCPCB are not saved yet",
-        () => writeForJlcpcb(board, despiteProblems),
-        () => backend.exchange.exportTo({ type: "board", id: board }, "jlcpcb", despiteProblems),
-      );
-      if (!exported) return;
-      const { path, without_number, by_hand, copper, too_fine } = exported;
-      ask({ type: "files_for_jlcpcb", path, without_number, by_hand, copper, too_fine });
-    }),
-  );
-
-async function askAboutErrors(
-  board: BoardId,
-  exportAnyway: () => Promise<void>,
-  work: () => Promise<void>,
-): Promise<void> {
-  try {
-    await work();
-  } catch (cause) {
-    const { code, details } = toFailure(cause);
-    if (code !== "BOARD_HAS_PROBLEMS" || !areErrors(details)) throw cause;
-    ask({ type: "board_problems", board, ...details, exportAnyway });
-  }
-}
-
-/** What the app says about a refused board: how many errors it has, and the first of them. */
-const areErrors = (details: unknown): details is { total: number; problems: Problem[] } =>
-  typeof details === "object" &&
-  details !== null &&
-  "total" in details &&
-  "problems" in details &&
-  Array.isArray(details.problems);
 
 export const informExported = (path: string) => inform(`Exported to ${path}`);
 

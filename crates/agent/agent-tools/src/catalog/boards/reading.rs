@@ -85,6 +85,9 @@ fn overview(state: &BoardState) -> Value {
     if board.copper_layers > 2 {
         shown["inner_copper"] = json!(board.copper_thickness.inner);
     }
+    if board.left_out_of_export {
+        shown["left_out_of_export"] = json!(true);
+    }
     match &state.outline {
         Outline::Missing { reason } => shown["no_outline"] = json!(reason),
         Outline::Closed { edge, .. } => {

@@ -59,7 +59,8 @@ export async function startWithFlatView(prepare: (project: Project) => void) {
 export const callsOf = (fake: FakeBackend, ...commands: string[]) =>
   fake.calls.filter(({ command }) => commands.includes(command)).map(({ command, args }) => [command, args]);
 
-export const dialog = () => screen.getByRole("dialog");
+/** The one on top. What lies below cannot be reached. */
+export const dialog = () => screen.getAllByRole("dialog").at(-1)!;
 
 export async function answer(name: string): Promise<void> {
   fireEvent.click(within(dialog()).getByRole("button", { name }));

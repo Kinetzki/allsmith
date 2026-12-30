@@ -94,6 +94,8 @@ pub trait ProjectRepository: Send + Sync {
         overwrite: bool,
         scope: ExportScope,
     ) -> Result<PathBuf, StoreError>;
+    /// Fails as `write_export_folder` would because of what is there already, and changes nothing.
+    fn check_export_folder(&self, path: &Path, overwrite: bool, scope: ExportScope) -> Result<(), StoreError>;
     /// Like `write_export`, for a whole folder: all of its files arrive or none.
     ///
     /// Fails with `ForeignFiles` when something else has written into the folder that is to be replaced.

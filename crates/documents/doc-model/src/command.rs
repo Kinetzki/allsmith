@@ -14,11 +14,12 @@ use crate::{
 };
 
 /// What people export several of at once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", content = "id", rename_all = "snake_case")]
 #[ts(export)]
 pub enum ExportItem {
     Part(PartId),
+    Board(BoardId),
 }
 
 /// Every change to a project. Ids left out by the caller are generated while deserializing,

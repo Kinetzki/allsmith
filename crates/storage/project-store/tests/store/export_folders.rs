@@ -1,4 +1,4 @@
-//! T-STORE-11: folders that go out as a whole.
+//! T-STORE-11 and T-STORE-14: folders that go out as a whole.
 
 use std::{fs, io, path::Path};
 
@@ -168,6 +168,54 @@ fn a_folder_never_takes_the_place_of_a_file() {
         let error = export(&repository, &mixer(), true, scope).expect_err("a file");
         assert_eq!(describe(&error), ("Io", "kicad/mixer".to_owned()));
         assert_eq!(workspace.read("kicad/mixer"), "a file");
+    }
+}
+
+#[test]
+fn t_store_14_a_check_beforehand_gives_the_answer_that_writing_would_give() {
+    type Prepare = fn(&Workspace);
+    let cases: [(&str, Prepare); 7] = [
+        ("nothing", |_| {}),
+        ("an empty folder", |workspace| fs::create_dir(workspace.file("kicad/mixer")).expect("creates")),
+        ("a file", |workspace| workspace.write("kicad/mixer", "a file")),
+        ("as we wrote it", |workspace| {
+            export(&workspace.open(), &mixer(), false, ExportScope::Anywhere).expect("ours")
+        }),
+        ("a file is gone", |workspace| {
+            export(&workspace.open(), &mixer(), false, ExportScope::Anywhere).expect("ours");
+            fs::remove_file(workspace.file("kicad/mixer/mixer.kicad_sch")).expect("removes");
+        }),
+        ("a file is changed", |workspace| {
+            export(&workspace.open(), &mixer(), false, ExportScope::Anywhere).expect("ours");
+            workspace.write("kicad/mixer/mixer.kicad_sch", "saved by KiCad");
+        }),
+        ("somebody else's folder", |workspace| workspace.write("kicad/mixer/mixer.kicad_sch", "by hand")),
+    ];
+    let answer = |result: Result<(), StoreError>| result.map_err(|error| describe(&error));
+    for (there, prepare) in cases {
+        for (scope, overwrite) in BOTH.into_iter().flat_map(|scope| [(scope, false), (scope, true)]) {
+            let workspace = workspace();
+            prepare(&workspace);
+            let repository = workspace.open();
+            let before = files_below(workspace.outer());
+            let checked = answer(repository.check_export_folder(Path::new("kicad/mixer"), overwrite, scope));
+            assert_eq!(files_below(workspace.outer()), before, "{there}: nothing changes");
+            let written = answer(export(&repository, &mixer(), overwrite, scope));
+            assert_eq!(checked, written, "{there}, {scope:?}, overwrite {overwrite}");
+        }
+    }
+}
+
+#[test]
+fn t_store_14_a_check_beforehand_creates_no_folder_and_stays_inside_the_project() {
+    let workspace = Workspace::new();
+    let repository = workspace.open_with_project();
+    let check = |path: &str| repository.check_export_folder(Path::new(path), true, ExportScope::ProjectOnly);
+    check("new/mixer").expect("nothing is there");
+    assert!(!workspace.file("new").exists());
+    for path in ["../mixer", "parts/mixer", ".allsmith/mixer"] {
+        let error = check(path).expect_err(path);
+        assert_eq!(describe(&error), ("OutsideProject", path.to_owned()));
     }
 }
 

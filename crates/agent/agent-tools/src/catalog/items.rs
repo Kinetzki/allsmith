@@ -41,10 +41,10 @@ const SET_UNITS: &str = "\
 Sets the units people see in the app and in drawings. Tools always take and return millimetres, whatever is set here.";
 
 const CHOOSE_FOR_EXPORT: &str = "\
-Says which parts get a file when the user exports several parts as STL files at once, such as for a 3D printer. All of \
-them do until somebody leaves some out. The parts that you do not name keep their choice, and get_model shows \
-`left_out_of_export` for those that are left out. This writes no files: export_file does, for one part at a time and \
-whatever is chosen here.
+Says which parts and boards get files when the user exports several at once: parts as STL files, such as for a 3D \
+printer, and boards for JLCPCB or as factory files. All of them do until somebody leaves some out. Those that you do \
+not name keep their choice, and get_model shows `left_out_of_export` at those that are left out. This writes no files: \
+export_file does, for one part or board at a time and whatever is chosen here.
 
 Example: choose_for_export {base_revision, items: [{type: \"part\", id: \"<uuid>\"}], chosen: false}";
 

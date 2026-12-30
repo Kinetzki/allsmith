@@ -7,7 +7,9 @@ import type {
   CircuitStep,
   Command,
   Exported,
+  ExportedAll,
   ExportFormat,
+  ExportItem,
   ExportTarget,
   FolderKind,
   Member,
@@ -26,7 +28,7 @@ import type {
 import { isPort, portStatus } from "./agentPort";
 import { boxesOf, interferenceIn } from "./assemblyBodies";
 import { applyCommand } from "./commands";
-import { exportedInto, jlcpcbKinds } from "./exporting";
+import { exportedAllInto, exportedInto, jlcpcbKinds } from "./exporting";
 import { FakeSession } from "./fakeSession";
 import { find } from "./lists";
 import { billOf, topologyOf } from "./members";
@@ -146,6 +148,23 @@ export class FakeBackend extends FakeSession {
   private export(target: ExportTarget, format: ExportFormat, despiteProblems: boolean): Exported {
     if (format === "fabrication" || format === "jlcpcb") this.checkCanBeMade(target, despiteProblems);
     return exportedInto(FOLDER, this, target, format);
+  }
+
+  /** Boards with errors are told all at once. Anything else that is wrong with one of them ends the export at once. */
+  private exportAll(items: ExportItem[], format: ExportFormat, despiteProblems: boolean): ExportedAll {
+    const boards: object[] = [];
+    for (const target of items) {
+      try {
+        if (target.type === "board") this.checkCanBeMade(target, despiteProblems);
+      } catch (cause) {
+        const { code, message, details } = cause as SessionError;
+        const about = { ...(details as object | null), target };
+        if (code !== "BOARD_HAS_PROBLEMS") throw refusal(code, `${find(this.project.boards, target.id).name}: ${message}`, about);
+        boards.push(about);
+      }
+    }
+    if (boards.length > 0) throw refusal("BOARD_HAS_PROBLEMS", "some of the boards have errors", { boards });
+    return exportedAllInto(FOLDER, this, items, format);
   }
 
   private useFolder(kind: FolderKind, folder: string | null): Settings {
@@ -341,8 +360,8 @@ export class FakeBackend extends FakeSession {
         return this.library.importFile();
       case "exchange_export":
         return this.export(args.target as ExportTarget, args.format as ExportFormat, args.despiteProblems as boolean);
-      case "exchange_export_parts":
-        return FOLDER;
+      case "exchange_export_all":
+        return this.exportAll(args.items as ExportItem[], args.format as ExportFormat, args.despiteProblems as boolean);
       case "settings_get":
         return this.settings;
       case "settings_set_theme":

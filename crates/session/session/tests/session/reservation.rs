@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use allsmith_doc_model::{BoardId, Command, FeatureKind, SketchEdit, SketchGeometry};
+use allsmith_doc_model::{BoardId, Command, ExportItem, FeatureKind, SketchEdit, SketchGeometry};
 use allsmith_electronics_model::{
     BoardEdit, BoardOutline, CircuitEdit, CopperLayer, Point, Track,
     testing::{Sample, track},
@@ -79,16 +79,20 @@ fn t_route_01_what_touches_the_board_waits_and_everything_else_goes_on() {
 
     let circuit = bench.sample.circuit.id;
     let symbol = CircuitEdit::AddComponent { component: bench.sample.component("R", "R4") };
+    let leave_out = Command::ChooseForExport { items: vec![ExportItem::Board(bench.board)], chosen: false };
     let refused = [
         ("a track", bench.edit(BoardEdit::Lay { tracks: row(), vias: Vec::new() })),
         ("a symbol", bench.rig.user(vec![Command::EditCircuit { circuit, edits: vec![symbol] }])),
         ("the outline's sketch", bench.widen_the_case()),
+        ("whether it is exported with others", bench.rig.user(vec![leave_out])),
         ("the whole board", bench.rig.user(vec![Command::DeleteBoard { board: bench.board }])),
         ("its circuit", bench.rig.user(vec![Command::DeleteCircuit { circuit }])),
         ("an undo that reaches it", bench.rig.session.undo(Actor::User, None)),
     ];
     for (what, result) in refused {
-        assert_eq!(code(result), ErrorCode::BoardBusy, "{what}");
+        let error = result.unwrap_err();
+        assert_eq!(error.code, ErrorCode::BoardBusy, "{what}");
+        assert!(error.message.starts_with("the router is working on Main,"), "{what}: {error}");
     }
     assert_eq!(bench.rig.fingerprint(), before);
     assert_eq!(code(bench.reserve(bench.rig.base()).map(|_| ())), ErrorCode::RouterBusy);

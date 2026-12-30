@@ -1,14 +1,18 @@
 //! Several parts that become STL files at once.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use allsmith_desktop_lib::{
     dialogs::Existing,
-    exchange::{export_parts_as_user, stl_files},
+    exchange::{export_all_as_user, export_names},
 };
-use allsmith_doc_model::{Part, PartId, Project};
+use allsmith_doc_model::{ExportItem, Part, PartId, Project};
 use allsmith_project_store::check_file_name;
-use allsmith_session::{ErrorCode, testing::samples::box_part};
+use allsmith_session::{ErrorCode, ExportFormat, Session, SessionError, testing::samples::box_part};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -26,8 +30,8 @@ fn project(names: &[&str]) -> Project {
 /// In the order of the parts.
 fn files(names: &[&str]) -> Vec<String> {
     let project = project(names);
-    let files = stl_files(&project);
-    project.parts.iter().map(|part| files[&part.id].clone()).collect()
+    let files = export_names(&project, ExportFormat::Stl);
+    project.parts.iter().map(|part| files[&ExportItem::Part(part.id)].clone()).collect()
 }
 
 #[test]
@@ -73,6 +77,21 @@ fn t_shell_49_no_two_parts_share_a_file() {
         fs::write(folder.path().join(file), file).unwrap();
     }
     assert_eq!(fs::read_dir(folder.path()).unwrap().count(), names.len(), "Windows takes none of them for another");
+}
+
+/// Returns the folder, or nothing when nothing was written.
+fn export(
+    session: &Session,
+    parts: &[PartId],
+    pick: impl FnMut() -> Result<Option<PathBuf>, SessionError>,
+    ask: impl FnMut(&[&str]) -> Existing,
+) -> Result<Option<PathBuf>, SessionError> {
+    let items: Vec<_> = parts.iter().copied().map(ExportItem::Part).collect();
+    let written = export_all_as_user(session, &items, ExportFormat::Stl, false, pick, ask)?;
+    Ok(written.map(|written| {
+        assert_eq!(written.exported.len(), parts.len());
+        written.folder
+    }))
 }
 
 struct Printing {
@@ -121,19 +140,19 @@ fn t_shell_50_existing_files_are_asked_about_once_and_only_they_are_replaced() {
     let session = printing.window.session();
     let before = printing.found();
     let mut asked = Vec::new();
-    let mut export = |parts: &[PartId], answer| {
+    let mut print = |parts: &[PartId], answer| {
         let ask = |names: &[&str]| {
             asked.push(names.join(", "));
             answer
         };
-        let written = export_parts_as_user(&session, parts, || Ok(Some(folder.path().to_owned())), ask).unwrap();
+        let written = export(&session, parts, || Ok(Some(folder.path().to_owned())), ask).unwrap();
         written.map(|written| assert_eq!(written, folder.path())).is_some()
     };
 
-    assert!(!export(&[*holder, *nose], Existing::Keep));
+    assert!(!print(&[*holder, *nose], Existing::Keep));
     assert_eq!(printing.found(), before);
-    assert!(export(&[*holder], Existing::Keep), "nothing is in its way");
-    assert!(export(&[*holder, *nose], Existing::Replace));
+    assert!(print(&[*holder], Existing::Keep), "nothing is in its way");
+    assert!(print(&[*holder, *nose], Existing::Replace));
     assert_eq!(asked, ["Nose.stl", "Holder.stl, Nose.stl"]);
     let after = printing.found();
     assert_eq!(after.keys().collect::<Vec<_>>(), ["Holder.stl", "Nose.stl", "print.3mf"]);
@@ -147,14 +166,14 @@ fn t_shell_50_all_files_go_to_another_folder_instead_or_nowhere() {
     let Printing { folder, nose, holder, .. } = &printing;
     let session = printing.window.session();
     let (before, other) = (printing.found(), TempDir::new().unwrap());
-    let export = |folders: &[&Path]| {
+    let print = |folders: &[&Path]| {
         let mut folders = folders.iter();
         let pick = || Ok(folders.next().map(|folder| folder.to_path_buf()));
-        export_parts_as_user(&session, &[*nose, *holder], pick, |_| Existing::PickAgain).unwrap()
+        export(&session, &[*nose, *holder], pick, |_| Existing::PickAgain).unwrap()
     };
 
-    assert_eq!(export(&[folder.path()]), None, "the user picks no other");
-    assert_eq!(export(&[folder.path(), other.path()]).as_deref(), Some(other.path()));
+    assert_eq!(print(&[folder.path()]), None, "the user picks no other");
+    assert_eq!(print(&[folder.path(), other.path()]).as_deref(), Some(other.path()));
     assert_eq!(printing.found(), before);
     assert_eq!(files_in(other.path()).keys().collect::<Vec<_>>(), ["Holder.stl", "Nose.stl"]);
 }
@@ -166,7 +185,7 @@ fn t_shell_50_a_file_that_nobody_was_asked_about_is_never_replaced() {
     let session = printing.window.session();
     let late = folder.path().join("Holder.stl");
     let pick = || Ok(Some(folder.path().to_owned()));
-    let refused = export_parts_as_user(&session, &[*nose, *holder], pick, |names| {
+    let refused = export(&session, &[*nose, *holder], pick, |names| {
         assert_eq!(names, ["Nose.stl"]);
         fs::write(&late, "somebody else's").unwrap();
         Existing::Replace
@@ -179,7 +198,6 @@ fn t_shell_50_a_file_that_nobody_was_asked_about_is_never_replaced() {
 fn t_shell_50_nobody_picks_a_folder_for_a_part_that_is_gone() {
     let printing = Printing::new();
     let parts = [printing.nose, PartId::new()];
-    let gone =
-        export_parts_as_user(&printing.window.session(), &parts, || panic!("a folder"), |_| panic!("a question"));
+    let gone = export(&printing.window.session(), &parts, || panic!("a folder"), |_| panic!("a question"));
     assert_eq!(gone.unwrap_err().code, ErrorCode::NotFound);
 }

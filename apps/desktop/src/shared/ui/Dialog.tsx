@@ -14,6 +14,21 @@ interface DialogProps {
   width?: "medium" | "wide";
 }
 
+/** The dialog that has got the latest single click, or the first half of the latest double click. */
+let clicked: Element | null = null;
+
+/**
+ * A double click can open a dialog, or close the one on top of it, with its first half. The second half is not meant for
+ * what is there then.
+ */
+function dropRestOfDoubleClick(event: MouseEvent): void {
+  const dialog = (event.target as Element).closest("dialog");
+  if (event.detail < 2) clicked = dialog;
+  if (clicked === dialog) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 /** A modal dialog. The browser keeps the focus inside and gives it back afterwards. */
 export function Dialog({ title, children, actions, onCancel, width }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,14 +39,6 @@ export function Dialog({ title, children, actions, onCancel, width }: DialogProp
     if (!element || element.open) return;
     element.showModal();
     focusDefault();
-  };
-  const isNew = useRef(true);
-  // A double click can begin on what was there before. Its second half is not meant for this dialog.
-  const dropRestOfDoubleClick = (event: MouseEvent) => {
-    if (event.detail < 2) isNew.current = false;
-    if (!isNew.current) return;
-    event.preventDefault();
-    event.stopPropagation();
   };
   // The browser gives the focus back only as long as the dialog is still in the document when it closes.
   useLayoutEffect(() => {

@@ -42,8 +42,14 @@ fn carry_out(project: &mut Project, command: &Command) -> Result<(), DocError> {
         Command::RenamePart { part, name } => rename(&mut find_mut(&mut project.parts, *part)?.name, name),
         Command::DeletePart { part } => drop(remove(&mut project.parts, *part)?),
         Command::ChooseForExport { items, chosen } => {
-            for ExportItem::Part(part) in items {
-                find_mut(&mut project.parts, *part)?.left_out_of_export = !chosen;
+            for item in items {
+                let is_left_out = match item {
+                    ExportItem::Part(part) => &mut find_mut(&mut project.parts, *part)?.left_out_of_export,
+                    ExportItem::Board(board) => {
+                        &mut Arc::make_mut(find_mut(&mut project.boards, *board)?).left_out_of_export
+                    }
+                };
+                *is_left_out = !chosen;
             }
         }
         Command::AddFeature { part, feature, after } => {

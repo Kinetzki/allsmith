@@ -325,8 +325,22 @@
   user-select: text;
 }
 
-.ap-errors h3 {
+.ap-errors :is(h3, h4) {
   color: var(--danger);
+}
+
+/* What to order for one of several boards. */
+.ap-order {
+  display: grid;
+  gap: var(--gap-2);
+  padding: var(--gap-2) 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* As wide as the longest name, so that the values of all boards stand below each other. */
+.ap-order .ui-facts {
+  grid-template-columns: minmax(150px, max-content) minmax(0, 1fr);
+  padding: 0;
 }
 
 /* The whole of a line can be clicked, and all lines share their columns. */
@@ -359,12 +373,33 @@
   white-space: nowrap;
 }
 
+/* A button at the end of a line is no part of what is ticked. */
+.ap-ticks li:has(> button) > .ui-checkbox {
+  grid-column: 1 / -2;
+}
+
+.ap-ticks li > button {
+  align-self: center;
+  justify-self: end;
+  margin-right: var(--gap-2);
+}
+
+.ap-ticks-below {
+  grid-column: 2 / -1;
+  min-height: 1lh;
+  padding-bottom: 6px;
+}
+
 .ap-remark {
   color: var(--text-muted);
 }
 
 .ap-remark-failed {
   color: var(--warning);
+}
+
+.ap-remark-error {
+  color: var(--danger);
 }
 
 .ap-ticks .ap-ticks-all {

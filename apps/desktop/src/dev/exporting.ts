@@ -1,4 +1,13 @@
-import type { CopperToOrder, Exported, ExportFormat, ExportTarget, JlcpcbKind, Project } from "../shared/contract";
+import type {
+  CopperToOrder,
+  Exported,
+  ExportedAll,
+  ExportFormat,
+  ExportItem,
+  ExportTarget,
+  JlcpcbKind,
+  Project,
+} from "../shared/contract";
 import { compareNames } from "../shared/flat/listing";
 import { copperOf } from "../shared/model/copper";
 import { boxesIn, standInsIn } from "./assemblyBodies";
@@ -7,7 +16,13 @@ import { find } from "./lists";
 import { standingOn } from "./standing";
 
 /** What the app writes when the user keeps the name that the dialog proposes, more or less. */
-export function exportedInto(folder: string, session: FakeSession, target: ExportTarget, format: ExportFormat): Exported {
+export function exportedInto(
+  folder: string,
+  session: FakeSession,
+  target: ExportTarget,
+  format: ExportFormat,
+  name = nameFor(target, format),
+): Exported {
   const { project, loading } = session;
   const model = target.type === "model" ? target.id : undefined;
   const boxes = model?.type === "assembly" ? boxesIn(project, find(project.assemblies, model.id), loading) : [];
@@ -15,7 +30,7 @@ export function exportedInto(folder: string, session: FakeSession, target: Expor
   const references = (of: JlcpcbKind[], isSoldered: boolean) =>
     of.flatMap(({ parts }) => parts.filter(({ is_soldered }) => is_soldered === isSoldered).map(({ reference }) => reference));
   return {
-    path: `${folder}\\${nameFor(target, format)}`,
+    path: `${folder}\\${name}`,
     unknown_heights: boxes.filter(({ is_height_known }) => !is_height_known),
     boxes: standInsIn(boxes),
     left_out: [],
@@ -24,6 +39,17 @@ export function exportedInto(folder: string, session: FakeSession, target: Expor
     copper: format === "jlcpcb" || format === "fabrication" ? copperToOrder(session, target, format) : null,
     too_fine: { total: 0, worst: [] },
   };
+}
+
+/** A file or a folder for each. The app also sees to it that no two have the same name. */
+export function exportedAllInto(folder: string, session: FakeSession, items: ExportItem[], format: ExportFormat): ExportedAll {
+  const { parts, boards } = session.project;
+  const exported = items.map((item) =>
+    item.type === "part"
+      ? exportedInto(folder, session, { type: "model", id: item }, format, `${find(parts, item.id).name}.stl`)
+      : exportedInto(folder, session, item, format, `${find(boards, item.id).name}${format === "jlcpcb" ? " JLCPCB" : ".zip"}`),
+  );
+  return { folder, exported };
 }
 
 /** In ounces. The app knows that JLCPCB offers fewer of them for some layers. */

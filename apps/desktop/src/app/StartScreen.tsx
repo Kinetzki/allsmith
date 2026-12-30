@@ -1,4 +1,5 @@
 import { Icon } from "../shared/icons/Icon";
+import { fileName } from "../shared/model/fileName";
 import { Button, ErrorNote, IconButton, oncePerDoubleClick } from "../shared/ui";
 import { openKicadInNewProject } from "./exchange";
 import { createProject, forgetRecent, openProject, openRecent } from "./projects";
@@ -35,12 +36,12 @@ export function StartScreen({ isOpening }: { isOpening: boolean }) {
                   <div className="ap-recent-line">
                     <button type="button" onClick={() => void openRecent(folder)}>
                       <Icon name="folder" />
-                      <span className="ap-recent-name">{nameOf(folder)}</span>
+                      <span className="ap-recent-name">{fileName(folder)}</span>
                       <span className="ap-recent-path">{folder}</span>
                     </button>
                     <IconButton
                       icon="close"
-                      label={`Remove ${nameOf(folder)} from the list`}
+                      label={`Remove ${fileName(folder)} from the list`}
                       onClick={oncePerDoubleClick(() => void forgetRecent(folder))}
                     />
                   </div>
@@ -54,5 +55,3 @@ export function StartScreen({ isOpening }: { isOpening: boolean }) {
     </main>
   );
 }
-
-const nameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;

@@ -31,16 +31,6 @@ impl<'a> ProjectView<'a> {
         self.board(board)
     }
 
-    /// Fails as an export of the factory files would, so that nobody picks a file in vain.
-    pub fn check_factory_files(&self, board: BoardId) -> Result<(), SessionError> {
-        self.model().board_to_make(board, false).map(drop)
-    }
-
-    /// The same for the files for JLCPCB, which a component can keep back, too (A534).
-    pub fn check_files_for_jlcpcb(&self, board: BoardId, despite_problems: bool) -> Result<(), SessionError> {
-        self.model().jlcpcb_order(board, despite_problems).map(drop)
-    }
-
     /// What JLCPCB can solder, for the user to choose from (D125). A board that cannot be made is refused as in an
     /// export, so that nobody chooses in vain.
     pub fn jlcpcb_kinds(&self, board: BoardId, despite_problems: bool) -> Result<Vec<JlcpcbKind>, SessionError> {

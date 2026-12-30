@@ -264,8 +264,9 @@ fn t_session_89_a_board_that_cannot_be_made_gives_no_files_for_jlcpcb() {
     let order = Order::new("");
     let view = order.rig.session.view();
     assert_eq!(code(order.export("order", false, false)), ErrorCode::BoardHasProblems);
-    assert_eq!(code(view.check_files_for_jlcpcb(order.board, false)), ErrorCode::BoardHasProblems);
-    view.check_files_for_jlcpcb(order.board, true).unwrap();
+    let check = |despite| view.check_export(ExportTarget::Board(order.board), ExportFormat::Jlcpcb, despite);
+    assert_eq!(code(check(false)), ErrorCode::BoardHasProblems);
+    check(true).unwrap();
     let edits = vec![BoardEdit::SetOutline { outline: BoardOutline::None }];
     order.rig.user(vec![Command::EditBoard { board: order.board, edits }]).unwrap();
     assert_eq!(code(order.export("order", false, true)), ErrorCode::NoOutline);
@@ -275,7 +276,8 @@ fn t_session_89_a_board_that_cannot_be_made_gives_no_files_for_jlcpcb() {
 #[test]
 fn t_session_89_a_turn_that_is_no_angle_is_refused_with_its_component() {
     let order = Order::new("left");
-    let checked = order.rig.session.view().check_files_for_jlcpcb(order.board, true);
+    let target = ExportTarget::Board(order.board);
+    let checked = order.rig.session.view().check_export(target, ExportFormat::Jlcpcb, true);
     for refused in [checked.unwrap_err(), order.export("order", false, true).unwrap_err()] {
         assert_eq!((refused.code, &refused.details["reference"]), (ErrorCode::InvalidArgs, &"R2".into()));
         assert!(refused.message.contains("\"left\""), "{refused}");
@@ -523,6 +525,7 @@ fn t_session_93_files_that_are_there_or_cannot_be_written_are_named() {
     assert!(error.message.contains("Nose.stl"), "{error}");
     assert_eq!(rig.repository.export("Nose.stl").unwrap(), old);
     assert!(rig.repository.export("Plate.stl").is_some(), "those before it are written");
+    assert_eq!(error.details["written"], json!(["Plate.stl"]));
     rig.session.export_all(&both(true)).unwrap();
     assert_ne!(rig.repository.export("Nose.stl").unwrap(), old);
 
@@ -530,6 +533,7 @@ fn t_session_93_files_that_are_there_or_cannot_be_written_are_named() {
     let error = rig.session.export_all(&both(true)).unwrap_err();
     assert_eq!(error.code, ErrorCode::SaveFailed);
     assert!(error.message.contains("Plate.stl"), "{error}");
+    assert!(error.details["written"].is_null(), "{error:?}");
 }
 
 #[test]
@@ -547,4 +551,149 @@ fn t_session_93_all_files_show_the_project_at_one_revision() {
     });
     let plate = String::from_utf8(rig.repository.export("p.stl").unwrap()).unwrap();
     assert!(plate.contains("10.0]") && !plate.contains("99.0"), "{plate}");
+}
+
+/// Several boards that are exported at once.
+struct Boards {
+    rig: Rig,
+    ids: Vec<BoardId>,
+}
+
+impl Boards {
+    /// Those with two resistors have four errors, because nothing joins the pins.
+    fn new(named: &[(&str, bool)]) -> Self {
+        let rig = Rig::app();
+        let add = |(name, has_resistors): &(&str, bool)| {
+            let resistors: &[&str] = if *has_resistors { &["R1", "R2"] } else { &[] };
+            let sample = Sample::new().with("R", resistors);
+            let board = Board { name: (*name).to_owned(), ..sample.board() };
+            let id = board.id;
+            rig.user(electronics(&sample, board)).unwrap();
+            id
+        };
+        let ids = named.iter().map(add).collect();
+        Self { rig, ids }
+    }
+
+    fn targets(&self) -> Vec<ExportTarget> {
+        self.ids.iter().copied().map(ExportTarget::Board).collect()
+    }
+
+    /// To the folders or files "0", "1" and so on.
+    fn export(
+        &self,
+        format: ExportFormat,
+        overwrite: bool,
+        despite_problems: bool,
+    ) -> Result<Vec<Exported>, SessionError> {
+        let request = |(at, target)| ExportRequest {
+            actor: Actor::User,
+            target,
+            format,
+            path: at_place(at),
+            overwrite,
+            despite_problems,
+        };
+        let requests: Vec<_> = self.targets().into_iter().enumerate().map(request).collect();
+        self.rig.session.export_all(&requests)
+    }
+
+    fn check(&self, format: ExportFormat, despite_problems: bool) -> Result<(), SessionError> {
+        self.rig.session.view().check_exports(&self.targets(), format, despite_problems)
+    }
+
+    /// Of which boards there are files.
+    fn written(&self) -> Vec<bool> {
+        let is_there = |path: PathBuf| self.rig.repository.export(path).is_some();
+        let places = (0..self.ids.len()).map(at_place);
+        places.map(|place| is_there(place.clone()) || is_there(place.join("gerbers.zip"))).collect()
+    }
+}
+
+fn at_place(at: usize) -> PathBuf {
+    PathBuf::from(at.to_string())
+}
+
+const BOTH_FOR_MAKERS: [ExportFormat; 2] = [ExportFormat::Jlcpcb, ExportFormat::Fabrication];
+
+#[test]
+fn t_session_94_each_of_several_boards_says_what_to_order_for_it() {
+    for format in BOTH_FOR_MAKERS {
+        let boards = Boards::new(&[("Main", false), ("Power", false)]);
+        let copper_thickness = CopperThickness { outer: Length::from_um(70), ..CopperThickness::USUAL };
+        let (copper_layers, thickness) = (2, Length::from_um(1_600));
+        let edits = vec![BoardEdit::SetLayers { copper_layers, thickness, copper_thickness }];
+        boards.rig.user(vec![Command::EditBoard { board: boards.ids[1], edits }]).unwrap();
+        boards.check(format, false).unwrap();
+        assert_eq!(boards.written(), [false, false], "a check writes nothing");
+        let exported = boards.export(format, false, false).unwrap();
+        assert_eq!(exported.iter().map(|one| one.path.clone()).collect::<Vec<_>>(), [0, 1].map(at_place));
+        let copper = exported.iter().map(|one| one.copper.unwrap().outer.thickness);
+        assert_eq!(copper.collect::<Vec<_>>(), [35, 70].map(Length::from_um));
+        assert_eq!(boards.written(), [true, true]);
+    }
+}
+
+#[test]
+fn t_session_94_the_errors_of_all_boards_are_told_at_once() {
+    for format in BOTH_FOR_MAKERS {
+        let boards = Boards::new(&[("Main", true), ("Sub", false), ("Power", true)]);
+        for refused in [boards.check(format, false).unwrap_err(), boards.export(format, false, false).unwrap_err()] {
+            assert_eq!(refused.code, ErrorCode::BoardHasProblems);
+            assert!(refused.message.contains("Main: ") && refused.message.contains("Power: "), "{refused}");
+            let told = refused.details["boards"].as_array().unwrap();
+            let named: Vec<_> = told.iter().map(|board| board["target"].clone()).collect();
+            assert_eq!(named, [0, 2].map(|at| json!({ "type": "board", "id": boards.ids[at] })));
+            for board in told {
+                assert_eq!((&board["total"], &board["problems"][0]["rule"]), (&json!(4), &json!("pin_not_connected")));
+            }
+        }
+        assert_eq!(boards.written(), [false; 3]);
+        boards.check(format, true).unwrap();
+        boards.export(format, false, true).unwrap();
+        assert_eq!(boards.written(), [true; 3]);
+    }
+}
+
+#[test]
+fn t_session_94_one_board_that_cannot_be_made_keeps_all_files_back() {
+    for format in BOTH_FOR_MAKERS {
+        let mut boards = Boards::new(&[("Main", true), ("Sub", false)]);
+        let refused = |boards: &Boards, code, message: &str| {
+            for refused in [boards.check(format, false).unwrap_err(), boards.export(format, true, false).unwrap_err()] {
+                assert_eq!(refused.code, code, "{refused}");
+                assert!(refused.message.starts_with(message), "{refused}");
+            }
+            assert!(!boards.written().contains(&true));
+        };
+        let edits = vec![BoardEdit::SetOutline { outline: BoardOutline::None }];
+        boards.rig.user(vec![Command::EditBoard { board: boards.ids[1], edits }]).unwrap();
+        refused(&boards, ErrorCode::NoOutline, "Sub: ");
+        boards.ids[1] = BoardId::new();
+        refused(&boards, ErrorCode::NotFound, "");
+    }
+}
+
+#[test]
+fn t_session_94_no_folder_is_replaced_unless_all_can_be() {
+    let boards = Boards::new(&[("Main", false), ("Sub", false)]);
+    boards.export(ExportFormat::Jlcpcb, false, false).unwrap();
+    for file in ["gerbers.zip", "bom.csv", "cpl.csv"] {
+        boards.rig.repository.remove_export(at_place(0).join(file));
+    }
+    let error = boards.export(ExportFormat::Jlcpcb, false, false).unwrap_err();
+    assert_eq!(error.code, ErrorCode::FileExists);
+    assert_eq!(boards.written(), [false, true], "the first one waits for the second");
+    boards.export(ExportFormat::Jlcpcb, true, false).unwrap();
+    assert_eq!(boards.written(), [true, true]);
+}
+
+#[test]
+fn t_session_94_what_is_there_already_is_told_when_a_later_file_is_refused() {
+    let boards = Boards::new(&[("Main", false), ("Sub", false)]);
+    boards.export(ExportFormat::Fabrication, false, false).unwrap();
+    boards.rig.repository.remove_export(at_place(0));
+    let error = boards.export(ExportFormat::Fabrication, false, false).unwrap_err();
+    assert_eq!((error.code, &error.details["written"]), (ErrorCode::FileExists, &json!(["0"])));
+    assert_eq!(boards.written(), [true, true]);
 }

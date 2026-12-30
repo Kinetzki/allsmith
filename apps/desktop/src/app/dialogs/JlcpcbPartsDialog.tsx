@@ -1,37 +1,50 @@
-import type { JlcpcbKind, JlcpcbPart } from "../../shared/contract";
+import type { BoardId, JlcpcbKind, JlcpcbPart } from "../../shared/contract";
 import { compareNames } from "../../shared/flat/listing";
-import { backend } from "../../shared/ipc/backend";
 import { commonTo } from "../../shared/model/commonTo";
-import { useSession } from "../../shared/state/session";
-import { useReply } from "../../shared/state/useReply";
 import { Button, Checkbox, Dialog, ErrorNote } from "../../shared/ui";
 import { namesInWords } from "../../shared/units/count";
-import { choosePartsForJlcpcb } from "../partsForJlcpcb";
-import { closeQuestion, type Question } from "../shell";
+import { choosePartsForJlcpcb, useKindsForJlcpcb } from "../partsForJlcpcb";
 import { useTicks } from "./useTicks";
 
+interface JlcpcbPartsProps {
+  board: BoardId;
+  /** Shown until the app has said what they are now. */
+  kinds: JlcpcbKind[];
+  title: string;
+  /** What the button says that keeps the choice. */
+  action: string;
+  onClose(): void;
+  /** Comes after `onClose`, once the project has kept the choice. */
+  onKept?(): void;
+}
+
 /** An agent can go on working while the list is open, so the list follows the project. */
-export function JlcpcbPartsDialog({ question }: { question: Extract<Question, { type: "parts_for_jlcpcb" }> }) {
-  const { board } = question;
-  const revision = useSession((state) => state.snapshot?.revision);
-  const reply = useReply(String(revision), () => backend.query.jlcpcbKinds(board, true));
-  const kinds = reply?.value ?? question.kinds;
-  const { ticks, tick, goOn, busy, failure } = useTicks(question);
+export function JlcpcbPartsDialog({ board, kinds: first, title, action, onClose, onKept }: JlcpcbPartsProps) {
+  const reply = useKindsForJlcpcb(board);
+  const kinds = reply?.value ?? first;
+  const { ticks, tick, goOn, busy, failure } = useTicks();
 
   const isSoldered = ({ item, is_soldered }: JlcpcbPart) => ticks.get(item) ?? is_soldered;
-  const goAhead = () => goOn((choice) => choosePartsForJlcpcb(board, choice), question.goOn);
+  const goAhead = () =>
+    goOn(
+      (choice) => choosePartsForJlcpcb(board, choice),
+      () => {
+        onClose();
+        onKept?.();
+      },
+    );
 
   const problem = reply?.failure ?? failure;
   return (
     <Dialog
-      title="Which parts should JLCPCB solder?"
+      title={title}
       width="medium"
-      onCancel={closeQuestion}
+      onCancel={onClose}
       actions={
         <>
-          <Button onClick={closeQuestion}>Cancel</Button>
+          <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" data-autofocus disabled={busy || !!reply?.failure} onClick={goAhead}>
-            Export…
+            {action}
           </Button>
         </>
       }

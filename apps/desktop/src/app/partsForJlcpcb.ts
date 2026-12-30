@@ -1,8 +1,16 @@
 import type { BoardId, CircuitEdit, Command, Presence, Project } from "../shared/contract";
-import { applyToLatest, session } from "../shared/state/session";
+import { backend } from "../shared/ipc/backend";
+import { applyToLatest, session, useSession } from "../shared/state/session";
+import { useReply } from "../shared/state/useReply";
 
 /** Whether JLCPCB solders a part, by the name of the part in a picture. Only for those that the project has otherwise. */
 type SolderingChoice = ReadonlyMap<string, boolean>;
+
+/** Which parts JLCPCB could solder, also on a board with errors. Follows the project. */
+export function useKindsForJlcpcb(board: BoardId) {
+  const revision = useSession((state) => state.snapshot?.revision);
+  return useReply(String(revision), () => backend.query.jlcpcbKinds(board, true));
+}
 
 /** The choice is the tick "In the placement list" of each part, so the project keeps it (D125). */
 export const choosePartsForJlcpcb = (board: BoardId, choice: SolderingChoice): Promise<void> =>

@@ -6,5 +6,6 @@ import { dialog } from "./app";
 export const boxes = () => within(dialog()).getAllByRole<HTMLInputElement>("checkbox");
 export const box = (line: string) => within(dialog()).getByRole<HTMLInputElement>("checkbox", { name: line });
 export const isTicked = ({ checked, indeterminate }: HTMLInputElement) => (indeterminate ? "in part" : checked);
-export const lines = () => boxes().map((one) => [one.closest("label")?.textContent?.replace(/\s+/g, " "), isTicked(one)]);
+export const lines = () =>
+  boxes().map((one) => [one.closest("label")?.textContent?.replace(/\s+/g, " ").trim(), isTicked(one)]);
 export const click = (line: string) => fireEvent.click(box(line));

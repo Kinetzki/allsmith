@@ -41,7 +41,10 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
         Command::DeletePart { part: id } => part(*id).map(drop),
         Command::ChooseForExport { items, chosen: _ } => {
             ensure(!items.is_empty(), "items", "must not be empty")?;
-            items.iter().try_for_each(|ExportItem::Part(id)| part(*id).map(drop))
+            items.iter().try_for_each(|item| match item {
+                ExportItem::Part(id) => part(*id).map(drop),
+                ExportItem::Board(id) => board(*id).map(drop),
+            })
         }
         Command::AddFeature { part: id, feature, after } => new_feature(part(*id)?, feature, *after).within("feature"),
         Command::EditFeature { part: id, feature, kind } => replaced_kind(part(*id)?, *feature, kind).within("kind"),

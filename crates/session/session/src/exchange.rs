@@ -1,9 +1,12 @@
 //! Files in and out: STEP import, model and drawing export.
 
-use std::path::{Path, PathBuf};
+use std::{
+    ffi::OsStr,
+    path::{Path, PathBuf},
+};
 
 use allsmith_doc_model::{
-    AssemblyId, Command, Feature, FeatureId, FeatureKind, ModelRef, PartId, Project, Transform, name_from,
+    AssemblyId, Command, ExportItem, Feature, FeatureId, FeatureKind, ModelRef, PartId, Project, Transform, name_from,
 };
 use allsmith_kernel_proto::{ExchangeFormat, Kernel, KernelError, KernelRequest, KernelResponse, PlacedState};
 use allsmith_kicad_format::LeftOut;
@@ -56,17 +59,28 @@ impl Session {
         self.write(&request, contents)
     }
 
-    /// Exports several things as they are at one revision (D126).
+    /// Exports several things as they are at one revision (D126, D127).
     ///
-    /// All of them are made before the first one is written. So when one cannot be exported, which the error names, no
-    /// file changes.
+    /// All of them are made before the first one is written, and no folder is replaced when somebody else has written
+    /// into one of them. When the disk refuses one all the same, the error says which ones are there already.
     pub fn export_all(&self, requests: &[ExportRequest]) -> Result<Vec<Exported>, SessionError> {
         let view = self.view();
-        let made = requests.iter().map(|request| {
-            contents(&view, request).map_err(|error| about(request.target, &view.model().project, error))
-        });
-        let made = made.collect::<Result<Vec<_>, _>>()?;
-        requests.iter().zip(made).map(|(request, contents)| self.write(request, contents)).collect()
+        let targets = requests.iter().map(|request| (request.target, request));
+        let made = for_each(&view.model().project, targets, |request| contents(&view, request))?;
+        for (request, contents) in requests.iter().zip(&made) {
+            let ExportRequest { actor, path, overwrite, .. } = request;
+            if let Data::Folder(_) = contents.data {
+                self.repository.check_export_folder(path, *overwrite, scope(*actor)).map_err(while_writing)?;
+            }
+        }
+        let mut written = Vec::new();
+        for (request, contents) in requests.iter().zip(made) {
+            match self.write(request, contents) {
+                Ok(exported) => written.push(exported),
+                Err(error) => return Err(after(&written, error)),
+            }
+        }
+        Ok(written)
     }
 
     fn write(&self, request: &ExportRequest, contents: Contents) -> Result<Exported, SessionError> {
@@ -124,6 +138,39 @@ impl Session {
     }
 }
 
+impl ProjectView<'_> {
+    /// Fails as an export would, if that is quick to find out. So nobody picks a file or folder in vain.
+    pub fn check_export(
+        &self,
+        target: ExportTarget,
+        format: ExportFormat,
+        despite_problems: bool,
+    ) -> Result<(), SessionError> {
+        match (target, format) {
+            (ExportTarget::Board(board), ExportFormat::Fabrication) => {
+                self.model().board_to_make(board, despite_problems).map(drop)
+            }
+            // A component can keep these back, too (A534).
+            (ExportTarget::Board(board), ExportFormat::Jlcpcb) => {
+                self.model().jlcpcb_order(board, despite_problems).map(drop)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The same for `export_all`.
+    pub fn check_exports(
+        &self,
+        targets: &[ExportTarget],
+        format: ExportFormat,
+        despite_problems: bool,
+    ) -> Result<(), SessionError> {
+        let targets = targets.iter().map(|target| (*target, *target));
+        let check = |target| self.check_export(target, format, despite_problems);
+        for_each(&self.model().project, targets, check).map(drop)
+    }
+}
+
 fn import_commands(path: &Path, file: String, part: Option<PartId>) -> Vec<Command> {
     let source_name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let kind = FeatureKind::Imported { file, source_name };
@@ -136,6 +183,15 @@ fn import_commands(path: &Path, file: String, part: Option<PartId>) -> Vec<Comma
             let name = name_from(&path.file_stem().unwrap_or_default().to_string_lossy());
             let name = name.unwrap_or_else(|| "Imported part".to_owned());
             vec![Command::AddPart { id, name }, add(id)]
+        }
+    }
+}
+
+impl From<ExportItem> for ExportTarget {
+    fn from(item: ExportItem) -> Self {
+        match item {
+            ExportItem::Part(part) => Self::Model(ModelRef::Part(part)),
+            ExportItem::Board(board) => Self::Board(board),
         }
     }
 }
@@ -153,14 +209,47 @@ impl ExportTarget {
     }
 }
 
+/// Does this for each of several exports. The first error ends it and names its target. Only the boards with errors on
+/// them are told all at once, so that the user is asked about them once (A592).
+fn for_each<E, T>(
+    project: &Project,
+    exports: impl Iterator<Item = (ExportTarget, E)>,
+    make: impl Fn(E) -> Result<T, SessionError>,
+) -> Result<Vec<T>, SessionError> {
+    let (mut made, mut with_problems) = (Vec::new(), Vec::new());
+    for (target, export) in exports {
+        match make(export).map_err(|error| about(target, project, error)) {
+            Ok(done) => made.push(done),
+            Err(error) if error.code == ErrorCode::BoardHasProblems => with_problems.push(error),
+            Err(error) => return Err(error),
+        }
+    }
+    if with_problems.is_empty() {
+        return Ok(made);
+    }
+    let message = with_problems.iter().map(|error| &*error.message).collect::<Vec<_>>().join("; ");
+    let boards: Vec<_> = with_problems.into_iter().map(|error| error.details).collect();
+    Err(SessionError::new(ErrorCode::BoardHasProblems, message).with_details(json!({ "boards": boards })))
+}
+
 /// Says which of several exports went wrong.
 fn about(target: ExportTarget, project: &Project, mut error: SessionError) -> SessionError {
     if let Some(name) = target.name(project) {
         error.message = format!("{name}: {}", error.message);
     }
+    with_detail(error, "target", json!(target))
+}
+
+/// Says what the files and folders are called that are there already, although a later one could not be written.
+fn after(written: &[Exported], error: SessionError) -> SessionError {
+    let names: Vec<_> = written.iter().filter_map(|one| one.path.file_name()).map(OsStr::to_string_lossy).collect();
+    if names.is_empty() { error } else { with_detail(error, "written", json!(names)) }
+}
+
+fn with_detail(mut error: SessionError, name: &str, value: Value) -> SessionError {
     match &mut error.details {
-        Value::Object(details) => drop(details.insert("target".to_owned(), json!(target))),
-        details => *details = json!({ "target": target }),
+        Value::Object(details) => drop(details.insert(name.to_owned(), value)),
+        details => *details = json!({ name: value }),
     }
     error
 }

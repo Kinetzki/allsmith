@@ -4,6 +4,7 @@ import { backend } from "../../shared/ipc/backend";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { attempt, closeQuestion, type Question, shell, useShell } from "../shell";
 import { BoardProblemsDialog } from "./BoardProblemsDialog";
+import { BoardsDialog } from "./BoardsDialog";
 import { ExternalChangeDialog } from "./ExternalChangeDialog";
 import { FolderRefusedDialog } from "./FolderRefusedDialog";
 import { JlcpcbDialog } from "./JlcpcbDialog";
@@ -67,9 +68,20 @@ function Asked({ question }: { question: Question }) {
     case "board_problems":
       return <BoardProblemsDialog question={question} />;
     case "parts_for_stl":
-      return <StlPartsDialog question={question} />;
+      return <StlPartsDialog />;
+    case "boards_to_export":
+      return <BoardsDialog question={question} />;
     case "parts_for_jlcpcb":
-      return <JlcpcbPartsDialog question={question} />;
+      return (
+        <JlcpcbPartsDialog
+          board={question.board}
+          kinds={question.kinds}
+          title="Which parts should JLCPCB solder?"
+          action="Export…"
+          onClose={closeQuestion}
+          onKept={() => void question.goOn()}
+        />
+      );
     case "files_for_jlcpcb":
       return <JlcpcbDialog question={question} />;
     case "settings":

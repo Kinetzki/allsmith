@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use allsmith_doc_model::{
-    Command, DocError, Project, apply,
+    Command, DocError, ExportItem, PartId, Project, apply,
     files::{from_files, to_files},
 };
 use allsmith_electronics_model::{
@@ -134,6 +134,39 @@ fn names_are_trimmed_and_never_empty() {
     let renamed = apply(&renamed, &Command::RenameBoard { board, name: "Power board ".into() }).unwrap();
     assert_eq!((renamed.circuits[0].name.as_str(), renamed.boards[0].name.as_str()), ("Power", "Power board"));
     assert!(apply(&project, &Command::RenameBoard { board, name: "  ".into() }).is_err());
+}
+
+#[test]
+fn t_doc_28_boards_are_left_out_of_an_export_of_several_and_put_back() {
+    let (second, lid) = (BoardId::new(), PartId::new());
+    let added = [
+        Command::AddBoard { board: Arc::new(Board::new(second, "Second", None)) },
+        Command::AddPart { id: lid, name: "Lid".into() },
+    ];
+    let before = added.iter().fold(electronic_project(), |project, command| apply(&project, command).unwrap());
+    let first = before.boards[0].id;
+    let choose = |project: &Project, items: &[ExportItem], chosen| {
+        apply(project, &Command::ChooseForExport { items: items.to_vec(), chosen })
+    };
+    let is_said = |project: &Project, board: BoardId| {
+        to_files(project)[&format!("boards/{board}.json")].contains("left_out_of_export")
+    };
+    assert!([first, second].iter().all(|board| !is_said(&before, *board)), "files from before B87 stay as they are");
+
+    let both_kinds = [ExportItem::Board(first), ExportItem::Part(lid)];
+    let left_out = choose(&before, &both_kinds, false).unwrap();
+    assert_eq!([first, second].map(|board| is_said(&left_out, board)), [true, false]);
+    let is_left_out = |project: &Project| {
+        (project.board(first).unwrap().left_out_of_export, project.part(lid).unwrap().left_out_of_export)
+    };
+    assert_eq!((is_left_out(&before), is_left_out(&left_out)), ((false, false), (true, true)));
+    assert!(Arc::ptr_eq(&left_out.boards[1], &before.boards[1]), "nobody works out the other board again");
+    assert_eq!(from_files(&to_files(&left_out)).unwrap(), left_out);
+    assert_eq!(choose(&left_out, &both_kinds, true).unwrap(), before, "nothing else has changed");
+
+    let nobody = ExportItem::Board(BoardId::new());
+    let refused = choose(&before, &[ExportItem::Board(first), nobody], false);
+    assert!(matches!(refused, Err(DocError::NotFound { what: "board", .. })), "{refused:?}");
 }
 
 #[test]

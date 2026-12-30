@@ -33,7 +33,8 @@ const question = () => screen.queryByRole("dialog");
 const title = () => within(dialog()).getByRole("heading", { level: 2 }).textContent;
 const sum = () => within(dialog()).getByText(/^\d+ of \d+ parts|^No part/).textContent;
 const goesOn = () => !within(dialog()).getByRole<HTMLButtonElement>("button", { name: "Export…" }).disabled;
-const exported = (fake: FakeBackend) => callsOf(fake, "exchange_export_parts").map(([, args]) => args);
+const exported = (fake: FakeBackend) =>
+  callsOf(fake, "exchange_export_all").map(([, args]) => (args as { items: ExportItem[] }).items.map((item) => item.id));
 
 const choice = (parts: string[], chosen: boolean): Command => {
   return { type: "choose_for_export", items: parts.map((part): ExportItem => ({ type: "part", id: part })), chosen };
@@ -130,7 +131,7 @@ describe("T-PANEL-45 the list of the parts for STL files", () => {
     await changeAs(fake, "agent", [choice([NOSE], false)]);
     expect(isTicked(box("Nose"))).toBe(false);
     await answer("Export…");
-    expect([fake.count("change_apply"), exported(fake)]).toEqual([0, [{ parts: [IDS.bracket, IDS.pin] }]]);
+    expect([fake.count("change_apply"), exported(fake)]).toEqual([0, [[IDS.bracket, IDS.pin]]]);
   });
 });
 
@@ -141,11 +142,13 @@ describe("T-PANEL-45 the choice of the parts for STL files", () => {
     click("Bracket plate");
     click("Nose");
     await answer("Export…");
-    expect(callsOf(fake, "change_apply", "exchange_export_parts").map(([command]) => command)).toEqual([
+    expect(callsOf(fake, "change_apply", "exchange_export_all").map(([command]) => command)).toEqual([
       "change_apply",
-      "exchange_export_parts",
+      "exchange_export_all",
     ]);
-    expect(exported(fake)).toEqual([{ parts: [IDS.pin] }]);
+    expect(callsOf(fake, "exchange_export_all")).toEqual([
+      ["exchange_export_all", { items: [{ type: "part", id: IDS.pin }], format: "stl", despiteProblems: false }],
+    ]);
     const expected = structuredClone(before);
     for (const part of [expected.parts[0]!, expected.parts[2]!]) part.left_out_of_export = true;
     expect(fake.project).toEqual(expected);
@@ -168,7 +171,7 @@ describe("T-PANEL-45 the choice of the parts for STL files", () => {
     expect(fake.applied).toEqual([
       { commands: [choice([IDS.pin], true), choice([NOSE], false)], label: "Choose parts for STL files" },
     ]);
-    expect([leftOut(fake), exported(fake)]).toEqual([["Nose"], [{ parts: [IDS.bracket, IDS.pin] }]]);
+    expect([leftOut(fake), exported(fake)]).toEqual([["Nose"], [[IDS.bracket, IDS.pin]]]);
   });
 
   it("T-PANEL-45 leaves a part without a body as it is, so that it is ticked once it has one", async () => {
@@ -176,7 +179,7 @@ describe("T-PANEL-45 the choice of the parts for STL files", () => {
     click("All parts");
     click("Pin block");
     await answer("Export…");
-    expect([leftOut(fake), exported(fake)]).toEqual([["Bracket plate", "Nose"], [{ parts: [IDS.pin] }]]);
+    expect([leftOut(fake), exported(fake)]).toEqual([["Bracket plate", "Nose"], [[IDS.pin]]]);
   });
 
   it("T-PANEL-45 sends nothing when all is as before", async () => {
@@ -184,7 +187,7 @@ describe("T-PANEL-45 the choice of the parts for STL files", () => {
     click("Pin block");
     click("Pin block");
     await answer("Export…");
-    expect([fake.count("change_apply"), exported(fake)]).toEqual([0, [{ parts: [IDS.bracket, IDS.pin, NOSE] }]]);
+    expect([fake.count("change_apply"), exported(fake)]).toEqual([0, [[IDS.bracket, IDS.pin, NOSE]]]);
   });
 
   it.each([
@@ -214,7 +217,7 @@ describe("T-PANEL-45 the choice of the parts for STL files", () => {
     await answer("Export…");
     await changeAs(fake, "agent", [{ type: "delete_part", part: NOSE }]);
     await goOn();
-    expect([question(), exported(fake)]).toEqual([null, [{ parts: [IDS.bracket, IDS.pin] }]]);
+    expect([question(), exported(fake)]).toEqual([null, [[IDS.bracket, IDS.pin]]]);
   });
 
   it("T-PANEL-45 asks for no folder when the user gives up while the change still waits", async () => {
@@ -254,7 +257,7 @@ describe("T-PANEL-46 the STL files of several parts", () => {
 
   it("T-PANEL-46 are not mentioned when no folder is chosen, but the choice stays", async () => {
     const fake = await openList();
-    fake.on("exchange_export_parts", () => null);
+    fake.on("exchange_export_all", () => null);
     click("Nose");
     await answer("Export…");
     expect([question(), shell.get().notice, leftOut(fake)]).toEqual([null, null, ["Nose"]]);
@@ -264,20 +267,20 @@ describe("T-PANEL-46 the STL files of several parts", () => {
     const fake = await openList();
     click("Nose");
     const message = `${FOLDER}\\Pin block.stl could not be written: disk full`;
-    fake.refuse("exchange_export_parts", { code: "SAVE_FAILED", message });
+    fake.refuse("exchange_export_all", { code: "SAVE_FAILED", message });
     await answer("Export…");
     expect(title()).toBe("The STL files are not saved yet");
     expect(within(dialog()).getByRole("alert").textContent).toBe(`${message}.`);
-    fake.off("exchange_export_parts");
+    fake.off("exchange_export_all");
     await answer(AGAIN);
-    expect(exported(fake)).toEqual([{ parts: [IDS.bracket, IDS.pin] }, { parts: [IDS.bracket, IDS.pin] }]);
+    expect(exported(fake)).toEqual([[IDS.bracket, IDS.pin], [IDS.bracket, IDS.pin]]);
     expect([question(), leftOut(fake)]).toEqual([null, ["Nose"]]);
     expect(text("status")).toContain(`Exported 2 STL files to ${FOLDER}`);
   });
 
   it("T-PANEL-46 do not blame the whole folder for a file that has turned up in it", async () => {
     const fake = await openList();
-    fake.refuse("exchange_export_parts", { code: "FILE_EXISTS", message: `${FOLDER}\\Nose.stl already exists` });
+    fake.refuse("exchange_export_all", { code: "FILE_EXISTS", message: `${FOLDER}\\Nose.stl already exists` });
     await answer("Export…");
     expect(within(dialog()).getByRole("alert").textContent).toBe(`${FOLDER}\\Nose.stl already exists.`);
     expect(dialog().textContent).not.toContain("Only a folder whose files are all as allsmith saved them");
@@ -289,7 +292,7 @@ describe("T-PANEL-46 the STL files of several parts", () => {
   ] as const)("T-PANEL-46 name a part that %s, and the choice stays", async (_, code, message) => {
     const fake = await openList();
     const details = { target: { type: "model", id: { type: "part", id: NOSE } } };
-    fake.refuse("exchange_export_parts", { code, message, details });
+    fake.refuse("exchange_export_all", { code, message, details });
     click("Pin block");
     await answer("Export…");
     expect(question()).toBeNull();

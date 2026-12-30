@@ -80,37 +80,59 @@ pub fn pick_export<R: Runtime>(
     name: &str,
     format: ExportFormat,
 ) -> Result<Option<PathBuf>, SessionError> {
-    let name = file_stem(name);
-    let (label, extension) = match format {
-        ExportFormat::Kicad => {
-            return pick_new_folder(app, "Save as KiCad project: choose a place and a name for its folder", &name);
-        }
-        ExportFormat::Jlcpcb => {
-            let title = "Export for JLCPCB: choose a place and a name for the folder";
-            return pick_new_folder(app, title, &format!("{name} JLCPCB"));
-        }
+    let name = export_name(&file_stem(name), format);
+    let Some((label, extension)) = file_type(format) else {
+        let title = match format {
+            ExportFormat::Jlcpcb => "Export for JLCPCB: choose a place and a name for the folder",
+            _ => "Save as KiCad project: choose a place and a name for its folder",
+        };
+        return pick_new_folder(app, title, &name);
+    };
+    let picked = over_main_window(app)
+        .set_title(format!("Export {label}"))
+        .set_file_name(name)
+        .add_filter(label, &[extension])
+        .blocking_save_file();
+    picked.map(local_path).transpose()
+}
+
+/// What the dialogs call files of this format, and their ending. None when it is a folder.
+fn file_type(format: ExportFormat) -> Option<(&'static str, &'static str)> {
+    Some(match format {
         ExportFormat::Step => ("STEP", "step"),
         ExportFormat::Stl => ("STL", "stl"),
         ExportFormat::Pdf => ("PDF", "pdf"),
         ExportFormat::Dxf => ("DXF", "dxf"),
         ExportFormat::Fabrication => ("factory files", "zip"),
         ExportFormat::Csv => ("CSV", "csv"),
+        ExportFormat::Jlcpcb | ExportFormat::Kicad => return None,
+    })
+}
+
+/// What the file or folder is called that shows something of this name.
+pub fn export_name(stem: &str, format: ExportFormat) -> String {
+    match file_type(format) {
+        Some((_, extension)) => format!("{stem}.{extension}"),
+        None if format == ExportFormat::Jlcpcb => format!("{stem} JLCPCB"),
+        None => stem.to_owned(),
+    }
+}
+
+/// Asks for a folder for several files or folders, which may hold others.
+pub fn pick_folder_for_all<R: Runtime>(
+    app: &AppHandle<R>,
+    format: ExportFormat,
+) -> Result<Option<PathBuf>, SessionError> {
+    let title = match format {
+        ExportFormat::Stl => "Export STL files: choose a folder",
+        ExportFormat::Fabrication => "Export factory files: choose a folder",
+        ExportFormat::Jlcpcb => "Export for JLCPCB: choose a folder",
+        _ => "Export: choose a folder",
     };
-    let picked = over_main_window(app)
-        .set_title(format!("Export {label}"))
-        .set_file_name(format!("{name}.{extension}"))
-        .add_filter(label, &[extension])
-        .blocking_save_file();
-    picked.map(local_path).transpose()
+    over_main_window(app).set_title(title).blocking_pick_folder().map(local_path).transpose()
 }
 
-/// Asks for a folder for several files, which may hold others.
-pub fn pick_folder_for_stl<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
-    let picked = over_main_window(app).set_title("Export STL files: choose a folder").blocking_pick_folder();
-    picked.map(local_path).transpose()
-}
-
-/// What the user wants done about files that are in a folder already.
+/// What the user wants done about files or folders that are there already.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Existing {
     Replace,
@@ -120,7 +142,7 @@ pub enum Existing {
 }
 
 /// The question that Windows asks itself about a single file. Enter presses the first button, so that one loses nothing.
-pub fn ask_to_replace<R: Runtime>(app: &AppHandle<R>, names: &[&str]) -> Existing {
+pub fn ask_to_replace<R: Runtime>(app: &AppHandle<R>, names: &[&str], format: ExportFormat) -> Existing {
     const PICK_AGAIN: &str = "Another folder…";
     const REPLACE: &str = "Replace";
     const NAMED: usize = 10;
@@ -128,14 +150,16 @@ pub fn ask_to_replace<R: Runtime>(app: &AppHandle<R>, names: &[&str]) -> Existin
     if names.len() > NAMED {
         list += &format!("\nand {} more", names.len() - NAMED);
     }
+    let kind = if file_type(format).is_some() { "file" } else { "folder" };
     let (are_there, question) = match names {
-        [_] => ("This file is", "Replace it?"),
-        _ => ("These files are", "Replace them?"),
+        [_] => (format!("This {kind} is"), "Replace it?"),
+        _ => (format!("These {kind}s are"), "Replace them?"),
     };
-    let text = format!("{are_there} in the folder already:\n\n{list}\n\n{question}");
+    let text = format!("{are_there} there already:\n\n{list}\n\n{question}");
     let buttons =
         MessageDialogButtons::YesNoCancelCustom(PICK_AGAIN.to_owned(), REPLACE.to_owned(), "Cancel".to_owned());
-    match message_over_main_window(app, text, "Replace files").buttons(buttons).blocking_show_with_result() {
+    let title = format!("Replace {kind}s");
+    match message_over_main_window(app, text, &title).buttons(buttons).blocking_show_with_result() {
         MessageDialogResult::Custom(label) if label == REPLACE => Existing::Replace,
         MessageDialogResult::Custom(label) if label == PICK_AGAIN => Existing::PickAgain,
         _ => Existing::Keep,

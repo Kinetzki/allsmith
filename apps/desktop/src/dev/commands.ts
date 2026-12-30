@@ -22,10 +22,10 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
       project.parts = without(project.parts, command.part);
       return [{ type: "part", id: command.part }];
     case "choose_for_export":
-      for (const { id } of command.items) {
-        const part = find(project.parts, id);
-        if (command.chosen) delete part.left_out_of_export;
-        else part.left_out_of_export = true;
+      for (const { type, id } of command.items) {
+        const item = type === "part" ? find(project.parts, id) : find(project.boards, id);
+        if (command.chosen) delete item.left_out_of_export;
+        else item.left_out_of_export = true;
       }
       return command.items;
     case "add_feature":

@@ -38,7 +38,8 @@ impl Reserved {
     pub fn check(&self, before: &Model, after: &Model) -> Result<(), SessionError> {
         let kept = [Some(ChangedItem::Board(self.board)), self.circuit.map(ChangedItem::Circuit)];
         if changes(before, after).into_iter().any(|changed| kept.contains(&Some(changed))) {
-            let message = "the router is working on this board, so neither the board nor its schematic can change";
+            let name = before.project.board(self.board).map_or("this board", |board| &board.name);
+            let message = format!("the router is working on {name}, so neither the board nor its schematic can change");
             return Err(SessionError::new(ErrorCode::BoardBusy, message).with_details(json!({ "board": self.board })));
         }
         Ok(())

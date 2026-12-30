@@ -20,7 +20,9 @@ import type {
   DrawingId,
   DrawingSheet,
   Exported,
+  ExportedAll,
   ExportFormat,
+  ExportItem,
   ExportTarget,
   FolderKind,
   GivenModel,
@@ -221,8 +223,9 @@ export const backend = {
     /** Files to make a board with errors are refused, unless they are wanted `despiteProblems`. */
     exportTo: (target: ExportTarget, format: ExportFormat, despiteProblems = false) =>
       call<Exported | null>("exchange_export", { target, format, despiteProblems }),
-    /** Returns the folder with an STL file for each of them. */
-    exportParts: (parts: PartId[]) => call<string | null>("exchange_export_parts", { parts }),
+    /** Writes a file or a folder for each of them into one folder. */
+    exportAll: (items: ExportItem[], format: ExportFormat, despiteProblems = false) =>
+      call<ExportedAll | null>("exchange_export_all", { items, format, despiteProblems }),
   },
   settings: {
     get: () => call<Settings>("settings_get"),

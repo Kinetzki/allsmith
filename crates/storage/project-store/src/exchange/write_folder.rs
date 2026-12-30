@@ -95,7 +95,7 @@ fn check_names(files: &FolderFiles) -> io::Result<()> {
 }
 
 /// Whether there is something that has to make way, or why it may not.
-fn is_replaced(target: &Path, existing: Existing) -> Result<bool, FolderError> {
+pub fn is_replaced(target: &Path, existing: Existing) -> Result<bool, FolderError> {
     let is_folder = match fs::symlink_metadata(target) {
         Ok(metadata) => metadata.is_dir(),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),

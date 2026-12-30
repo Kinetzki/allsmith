@@ -75,6 +75,15 @@ impl FolderRepository {
     fn save_area(&self) -> SaveArea<'_> {
         SaveArea::new(&self.folder, self.disk.as_ref())
     }
+
+    fn folder_error(&self, target: &Path, error: FolderError) -> StoreError {
+        let path = self.folder.label(target);
+        match error {
+            FolderError::Exists => StoreError::AlreadyExists { path },
+            FolderError::Foreign(files) => StoreError::ForeignFiles { path, files },
+            FolderError::Io(source) => StoreError::Io { path, source },
+        }
+    }
 }
 
 impl ProjectRepository for FolderRepository {
@@ -209,6 +218,11 @@ impl ProjectRepository for FolderRepository {
         Ok(without_verbatim(&target.path))
     }
 
+    fn check_export_folder(&self, path: &Path, overwrite: bool, scope: ExportScope) -> Result<(), StoreError> {
+        let target = exchange::export_path(&self.folder, path, scope)?;
+        exchange::is_replaced(&target, existing(overwrite)).map(drop).map_err(|error| self.folder_error(&target, error))
+    }
+
     fn write_export_folder(
         &self,
         path: &Path,
@@ -217,14 +231,8 @@ impl ProjectRepository for FolderRepository {
         scope: ExportScope,
     ) -> Result<PathBuf, StoreError> {
         let target = exchange::export_target(&self.folder, path, scope)?;
-        exchange::write_folder(self.disk.as_ref(), &target, files, existing(overwrite)).map_err(|error| {
-            let path = self.folder.label(&target.path);
-            match error {
-                FolderError::Exists => StoreError::AlreadyExists { path },
-                FolderError::Foreign(files) => StoreError::ForeignFiles { path, files },
-                FolderError::Io(source) => StoreError::Io { path, source },
-            }
-        })?;
+        exchange::write_folder(self.disk.as_ref(), &target, files, existing(overwrite))
+            .map_err(|error| self.folder_error(&target.path, error))?;
         Ok(without_verbatim(&target.path))
     }
 }

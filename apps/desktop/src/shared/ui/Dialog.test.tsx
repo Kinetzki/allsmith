@@ -46,6 +46,36 @@ it("a double click that has opened a dialog presses nothing in it", () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("a double click that has closed a dialog presses nothing in the one below", () => {
+  const onPress = vi.fn();
+  function Below() {
+    const [isOpen, setOpen] = useState(true);
+    return (
+      <>
+        <Dialog title="Below" actions={<Button onClick={onPress}>Go on</Button>}>
+          …
+        </Dialog>
+        {isOpen && (
+          <Dialog title="On top" actions={<Button onClick={() => setOpen(false)}>OK</Button>}>
+            …
+          </Dialog>
+        )}
+      </>
+    );
+  }
+  render(<Below />);
+  const goOn = screen.getByRole("button", { name: "Go on" });
+  fireEvent.click(goOn, { detail: 1 });
+  expect(onPress).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "OK" }), { detail: 1 });
+  expect(screen.queryByRole("button", { name: "OK" })).toBeNull();
+  fireEvent.click(goOn, { detail: 2 });
+  expect(onPress).toHaveBeenCalledTimes(1);
+  fireEvent.click(goOn, { detail: 1 });
+  fireEvent.click(goOn, { detail: 2 });
+  expect(onPress, "both halves of its own").toHaveBeenCalledTimes(3);
+});
+
 it("a dialog stays open after Escape when whoever asks wants an answer", () => {
   const onCancel = vi.fn();
   render(<Asking onCancel={onCancel} />);

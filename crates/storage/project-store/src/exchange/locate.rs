@@ -23,24 +23,29 @@ pub struct ExportTarget {
 
 /// Creates missing folders inside the project, never elsewhere.
 pub fn export_target(folder: &ProjectFolder, path: &Path, scope: ExportScope) -> Result<ExportTarget, StoreError> {
-    match scope {
+    let target = export_path(folder, path, scope)?;
+    let scratch = match scope {
         ExportScope::ProjectOnly => {
-            let target = locate_confined(folder, path)?;
-            let relative = target.strip_prefix(folder.root()).map_err(|_| outside(path))?;
-            let first = relative.components().next().ok_or_else(|| outside(path))?;
-            if layout::is_reserved_entry(&first.as_os_str().to_string_lossy()) {
-                return Err(outside(path));
-            }
-            let parent = target.parent().ok_or_else(|| outside(path))?;
-            create_parent(folder, path, parent)?;
-            Ok(ExportTarget { scratch: folder.ensure_folder(SCRATCH_FOLDER)?, path: target })
+            create_parent(folder, path, target.parent().ok_or_else(|| outside(path))?)?;
+            folder.ensure_folder(SCRATCH_FOLDER)?
         }
-        ExportScope::Anywhere => {
-            let target = locate_unconfined(folder, path)?;
-            let scratch = target.parent().unwrap_or(&target).to_owned();
-            Ok(ExportTarget { path: target, scratch })
-        }
+        ExportScope::Anywhere => target.parent().unwrap_or(&target).to_owned(),
+    };
+    Ok(ExportTarget { path: target, scratch })
+}
+
+/// Where an export goes. Creates nothing.
+pub fn export_path(folder: &ProjectFolder, path: &Path, scope: ExportScope) -> Result<PathBuf, StoreError> {
+    if scope == ExportScope::Anywhere {
+        return locate_unconfined(folder, path);
     }
+    let target = locate_confined(folder, path)?;
+    let relative = target.strip_prefix(folder.root()).map_err(|_| outside(path))?;
+    let first = relative.components().next().ok_or_else(|| outside(path))?;
+    if layout::is_reserved_entry(&first.as_os_str().to_string_lossy()) {
+        return Err(outside(path));
+    }
+    Ok(target)
 }
 
 pub fn import_source(folder: &ProjectFolder, path: &Path, scope: ExportScope) -> Result<PathBuf, StoreError> {

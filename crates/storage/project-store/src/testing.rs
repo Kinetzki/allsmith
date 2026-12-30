@@ -278,6 +278,14 @@ impl ProjectRepository for MemoryRepository {
         Ok(path.to_owned())
     }
 
+    fn check_export_folder(&self, path: &Path, overwrite: bool, scope: ExportScope) -> Result<(), StoreError> {
+        check_scope(path, scope)?;
+        if !overwrite && self.contents().exports.keys().any(|file| file.starts_with(path)) {
+            return Err(StoreError::AlreadyExists { path: path.to_string_lossy().into_owned() });
+        }
+        Ok(())
+    }
+
     fn write_export_folder(
         &self,
         path: &Path,
@@ -285,14 +293,10 @@ impl ProjectRepository for MemoryRepository {
         overwrite: bool,
         scope: ExportScope,
     ) -> Result<PathBuf, StoreError> {
-        check_scope(path, scope)?;
+        self.check_export_folder(path, overwrite, scope)?;
         let mut contents = self.contents();
-        let label = path.to_string_lossy();
         if contents.fail_saves {
-            return Err(disk_error(&label));
-        }
-        if !overwrite && contents.exports.keys().any(|file| file.starts_with(path)) {
-            return Err(StoreError::AlreadyExists { path: label.into_owned() });
+            return Err(disk_error(&path.to_string_lossy()));
         }
         contents.exports.retain(|file, _| !file.starts_with(path));
         contents.exports.extend(files.iter().map(|(name, bytes)| (path.join(name), bytes.clone())));

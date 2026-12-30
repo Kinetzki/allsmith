@@ -123,3 +123,36 @@ fn t_tools_81_an_agent_sees_and_chooses_which_parts_are_exported() {
     }
     assert_eq!(bench.state(), state);
 }
+
+#[test]
+fn t_tools_82_an_agent_sees_and_chooses_which_boards_are_exported() {
+    let bench = Bench::new();
+    let nose = bench.add_box("Nose", [4.0, 2.0, 1.0]).part;
+    let [main, power] =
+        ["Main", "Power"].map(|name| bench.change("add_board", json!({ "name": name }))["board"].clone());
+    let shown = |board: &Value| {
+        let overview = bench.call("get_model", json!({})).unwrap();
+        let listed = overview["boards"].as_array().unwrap().iter().find(|one| one["id"] == *board).cloned().unwrap();
+        let alone = bench.call("get_board", json!({ "board": board })).unwrap();
+        assert_eq!(listed.get("left_out_of_export"), alone.get("left_out_of_export"));
+        listed.get("left_out_of_export").cloned()
+    };
+    let board_ref = |board: &Value| json!({ "type": "board", "id": board });
+    assert_eq!([&main, &power].map(shown), [None, None]);
+
+    let items = json!([board_ref(&power), part_ref(&nose)]);
+    bench.change("choose_for_export", json!({ "items": items, "chosen": false }));
+    assert_eq!([&main, &power].map(shown), [None, Some(json!(true))]);
+    let part = bench.call("get_model", json!({ "item": part_ref(&nose) })).unwrap();
+    assert_eq!(part["left_out_of_export"], true, "both kinds in one call");
+    bench.change("choose_for_export", json!({ "items": [board_ref(&power)], "chosen": true }));
+    assert_eq!([&main, &power].map(shown), [None, None]);
+
+    let state = bench.state();
+    let stale = json!({ "base_revision": 1, "items": [board_ref(&main)], "chosen": false });
+    assert_eq!(bench.call("choose_for_export", stale).unwrap_err().code, "STALE_REVISION");
+    let nobody = json!("00000000-0000-0000-0000-000000000001");
+    let refused = bench.refused("choose_for_export", json!({ "items": [board_ref(&nobody)], "chosen": false }));
+    assert_eq!(refused.code, "NOT_FOUND");
+    assert_eq!(bench.state(), state);
+}

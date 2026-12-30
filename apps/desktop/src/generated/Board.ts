@@ -20,6 +20,11 @@ import type { Via } from "./Via";
  */
 export type Board = { id: BoardId, name: string, 
 /**
+ * Whether it gets no files when several boards are exported at once. Only the file of a board that is left out says
+ * so, and all others stay as they are (A588).
+ */
+left_out_of_export?: boolean, 
+/**
  * A board that was opened without a schematic has none (A152).
  */
 circuit: CircuitId | null, outline: BoardOutline, thickness: Length, copper_layers: number, 

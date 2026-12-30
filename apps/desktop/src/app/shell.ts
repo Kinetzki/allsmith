@@ -3,6 +3,7 @@ import type {
   AgentStatus,
   BoardId,
   Exported,
+  ExportFormat,
   ExportTarget,
   JlcpcbKind,
   LeftOut,
@@ -11,6 +12,21 @@ import type {
 } from "../shared/contract";
 import { type Failure, toFailure } from "../shared/ipc/failure";
 import { createStore, useStore } from "../shared/state/store";
+
+/** What boards are made from. */
+export type BoardFormat = Extract<ExportFormat, "fabrication" | "jlcpcb">;
+
+/** Files to make it were refused. `problems` are the first of all errors of the board and its circuit. */
+export interface RefusedBoard {
+  board: BoardId;
+  /** What the question calls it. */
+  name: string;
+  total: number;
+  problems: Problem[];
+}
+
+/** What the user has to know about the files of a board. */
+export type FilesOfBoard = Pick<Exported, "path" | "without_number" | "by_hand" | "copper" | "too_fine">;
 
 /** What the user has to answer or read before anything else happens. */
 export type Question =
@@ -29,12 +45,13 @@ export type Question =
   | { type: "models_left_out"; left_out: LeftOut[] }
   /** `failure` names the folder and what is wrong with it, `retry` lets the user choose another one. */
   | { type: "folder_refused"; title: string; failure: Failure; retry(): Promise<void> }
-  /** Files to make the board were refused. `problems` are the first of all errors of the board and its circuit. */
-  | { type: "board_problems"; board: BoardId; total: number; problems: Problem[]; exportAnyway(): Promise<void> }
+  | { type: "board_problems"; refused: RefusedBoard[]; exportAnyway(): Promise<void> }
   | { type: "parts_for_stl" }
+  | { type: "boards_to_export"; format: BoardFormat }
   /** Which parts JLCPCB solders. `goOn` writes the files. */
   | { type: "parts_for_jlcpcb"; board: BoardId; kinds: JlcpcbKind[]; goOn(): Promise<void> }
-  | ({ type: "files_for_jlcpcb" } & Pick<Exported, "path" | "without_number" | "by_hand" | "copper" | "too_fine">)
+  /** `path` is the folder of the only board, or the one with a folder for each. */
+  | { type: "files_for_jlcpcb"; path: string; boards: FilesOfBoard[] }
   | { type: "settings" };
 
 /** What KiCad has files for, too. */

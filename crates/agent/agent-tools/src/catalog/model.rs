@@ -17,7 +17,7 @@ Shows what the project contains and its current `revision`. Call it before the f
 
 Without `item` it returns a short overview: id, name and size of every part, assembly, drawing, circuit and board, and \
 `problems`: every feature, joint and instance that is broken, with the reason. `left_out_of_export` stands at parts \
-that choose_for_export has left out.
+and boards that choose_for_export has left out.
 
 With `item` it returns one of them in full. For circuits and boards use get_circuit and get_board.
 - part: its features in build order with all parameters (`kind`), their `status` (ok, failed with a reason, or skipped \
@@ -68,7 +68,7 @@ fn overview(snapshot: &Snapshot) -> Outcome {
     let parts = project.parts.iter().map(|part| {
         let (features, bodies) = (part.features.len(), bodies(part));
         let shown = json!({ "id": part.id, "name": part.name, "features": features, "bodies": bodies });
-        with_choice(part, shown)
+        with_choice(part.left_out_of_export, shown)
     });
     let assemblies = project.assemblies.iter().map(|assembly| {
         let (instances, joints) = (assembly.instances.len(), assembly.joints.len());
@@ -84,7 +84,9 @@ fn overview(snapshot: &Snapshot) -> Outcome {
     });
     let boards = project.boards.iter().map(|board| {
         let (placed, tracks) = (board.placements.len(), board.tracks.len());
-        json!({ "id": board.id, "name": board.name, "circuit": board.circuit, "placed": placed, "tracks": tracks })
+        let shown =
+            json!({ "id": board.id, "name": board.name, "circuit": board.circuit, "placed": placed, "tracks": tracks });
+        with_choice(board.left_out_of_export, shown)
     });
     Ok(json!({
         "revision": snapshot.revision,
@@ -124,12 +126,12 @@ fn part(snapshot: &Snapshot, part: &Part) -> Outcome {
         "features": features.collect::<Vec<_>>(),
         "bodies": state.bodies,
     });
-    Ok(with_choice(part, shown))
+    Ok(with_choice(part.left_out_of_export, shown))
 }
 
-/// Few parts are left out, or nobody has chosen yet, so only those that are say something.
-fn with_choice(part: &Part, mut shown: Value) -> Value {
-    if part.left_out_of_export {
+/// Few parts and boards are left out, or nobody has chosen yet, so only those that are say something.
+fn with_choice(is_left_out: bool, mut shown: Value) -> Value {
+    if is_left_out {
         shown["left_out_of_export"] = json!(true);
     }
     shown

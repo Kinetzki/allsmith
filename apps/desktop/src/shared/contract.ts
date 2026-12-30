@@ -248,6 +248,7 @@ export type { ChangedValue } from "../generated/simulation/ChangedValue";
 export type { Connection } from "../generated/desktop/Connection";
 export type { DrawingSheet } from "../generated/desktop/DrawingSheet";
 export type { FailedRun } from "../generated/simulation/FailedRun";
+export type { ExportedAll } from "../generated/desktop/ExportedAll";
 export type { FolderKind } from "../generated/desktop/FolderKind";
 export type { Influence } from "../generated/simulation/Influence";
 export type { LibraryItem } from "../generated/desktop/LibraryItem";

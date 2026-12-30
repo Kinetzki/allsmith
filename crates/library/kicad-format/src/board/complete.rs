@@ -36,6 +36,7 @@ pub fn complete(contents: Contents<'_>, settings: &Settings, file: &str) -> Read
     let board = Board {
         id: BoardId::new(),
         name: name_of(file),
+        left_out_of_export: false,
         circuit: None,
         outline: if edge.is_empty() { BoardOutline::None } else { BoardOutline::Own { shapes: edge } },
         thickness: setup.thickness,

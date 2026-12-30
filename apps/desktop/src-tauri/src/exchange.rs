@@ -6,12 +6,14 @@ use std::{
     sync::Arc,
 };
 
-use allsmith_doc_model::{ModelRef, PartId, Project};
+use allsmith_doc_model::{ExportItem, PartId, Project};
 use allsmith_session::{
     Actor, ChangeOutcome, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, ImportedParts, OpenedKicad,
     Session, SessionError,
 };
+use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
+use ts_rs::TS;
 
 use crate::{
     background,
@@ -32,35 +34,48 @@ pub fn export_as_user(
     session.export(ExportRequest { actor, target, format, path, overwrite, despite_problems })
 }
 
-/// Writes an STL file for each of these parts into the folder that `pick` returns, beside whatever is there. When files
-/// with their names are, `ask` hears of all of them at once. Returns the folder, or nothing when nothing was written.
-pub fn export_parts_as_user(
+/// What came of exporting several things.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "desktop/")]
+pub struct ExportedAll {
+    pub folder: PathBuf,
+    /// For each of them, in the order in which they were asked for.
+    pub exported: Vec<Exported>,
+}
+
+/// Writes a file or folder for each of these into the folder that `pick` returns, beside whatever is there. When some
+/// with the same names are, `ask` hears of all of them at once. Returns nothing when nothing was written.
+pub fn export_all_as_user(
     session: &Session,
-    parts: &[PartId],
+    items: &[ExportItem],
+    format: ExportFormat,
+    despite_problems: bool,
     mut pick: impl FnMut() -> Result<Option<PathBuf>, SessionError>,
     mut ask: impl FnMut(&[&str]) -> Existing,
-) -> Result<Option<PathBuf>, SessionError> {
-    let files = || {
-        let all = stl_files(&session.snapshot().project);
-        parts.iter().map(|part| all.get(part).cloned().ok_or_else(no_longer_there)).collect::<Result<Vec<_>, _>>()
+) -> Result<Option<ExportedAll>, SessionError> {
+    let targets: Vec<_> = items.iter().copied().map(ExportTarget::from).collect();
+    let names = || {
+        let all = export_names(&session.snapshot().project, format);
+        items.iter().map(|item| all.get(item).cloned().ok_or_else(no_longer_there)).collect::<Result<Vec<_>, _>>()
     };
-    // The user does not pick a folder in vain when a part is gone.
-    files()?;
+    // The user does not pick a folder in vain.
+    names()?;
+    session.view().check_exports(&targets, format, despite_problems)?;
     loop {
         let Some(folder) = pick()? else { return Ok(None) };
-        let requests: Vec<_> = files()?
+        let requests: Vec<_> = names()?
             .into_iter()
-            .zip(parts)
-            .map(|(file, part)| {
-                let path = folder.join(file);
+            .zip(&targets)
+            .map(|(name, target)| {
+                let path = folder.join(name);
                 ExportRequest {
                     actor: Actor::User,
-                    target: ExportTarget::Model(ModelRef::Part(*part)),
-                    format: ExportFormat::Stl,
-                    // A file that turns up only after the question is not replaced.
+                    target: *target,
+                    format,
+                    // What turns up only after the question is not replaced.
                     overwrite: path.symlink_metadata().is_ok(),
                     path,
-                    despite_problems: false,
+                    despite_problems,
                 }
             })
             .collect();
@@ -72,8 +87,8 @@ pub fn export_parts_as_user(
         let answer = if existing.is_empty() { Existing::Replace } else { ask(&existing) };
         match answer {
             Existing::Replace => {
-                session.export_all(&requests)?;
-                return Ok(Some(folder));
+                let exported = session.export_all(&requests)?;
+                return Ok(Some(ExportedAll { folder, exported }));
             }
             Existing::PickAgain => {}
             Existing::Keep => return Ok(None),
@@ -81,35 +96,45 @@ pub fn export_parts_as_user(
     }
 }
 
-/// The file of each part, called like the part. Those that would have the same name get a number. It counts all parts of
-/// the project, so that a part keeps its file whichever others are exported (A556).
-///
+/// What the file or folder of each part and each board is called. Those that would have the same name get a number. It
+/// counts all parts or all boards of the project, so that each keeps its name whichever others are exported (A556,
+/// A589).
+pub fn export_names(project: &Project, format: ExportFormat) -> BTreeMap<ExportItem, String> {
+    let parts = project.parts.iter().map(|part| (ExportItem::Part(part.id), &*part.name));
+    let boards = project.boards.iter().map(|board| (ExportItem::Board(board.id), &*board.name));
+    let stems = told_apart(parts.collect()).chain(told_apart(boards.collect()));
+    stems.map(|(item, stem)| (item, dialogs::export_name(&stem, format))).collect()
+}
+
 /// Names are compared in capitals, as Windows does. In small letters "ΜΕΡΟΣ" and "μεροσ" differ, and one of the two files
 /// would replace the other.
-pub fn stl_files(project: &Project) -> BTreeMap<PartId, String> {
-    let stems = || project.parts.iter().map(|part| (part.id, dialogs::file_stem(&part.name)));
-    let mut taken: HashSet<String> = stems().map(|(_, stem)| stem.to_uppercase()).collect();
+fn told_apart(names: Vec<(ExportItem, &str)>) -> impl Iterator<Item = (ExportItem, String)> {
+    let stems: Vec<_> = names.into_iter().map(|(item, name)| (item, dialogs::file_stem(name))).collect();
+    let mut taken: HashSet<String> = stems.iter().map(|(_, stem)| stem.to_uppercase()).collect();
     let mut given = HashSet::new();
-    let files = stems().map(|(id, stem)| {
+    stems.into_iter().map(move |(item, stem)| {
         let is_first = given.insert(stem.to_uppercase());
         let mut numbered = (2_u32..).map(|number| format!("{stem} ({number})"));
         let free = if is_first { None } else { numbered.find(|name| taken.insert(name.to_uppercase())) };
-        (id, format!("{}.stl", free.unwrap_or(stem)))
-    });
-    files.collect()
+        (item, free.unwrap_or(stem))
+    })
 }
 
-/// Returns the folder with an STL file for each of these parts, or nothing when cancelled.
+/// Returns the folder with what was written, or nothing when cancelled. Boards with errors are refused before the user
+/// has to pick a folder, unless they want the files `despite_problems`.
 #[tauri::command]
-pub async fn exchange_export_parts<R: Runtime>(
+pub async fn exchange_export_all<R: Runtime>(
     app: AppHandle<R>,
     desktop: State<'_, Arc<Desktop>>,
-    parts: Vec<PartId>,
-) -> Result<Option<PathBuf>, SessionError> {
+    items: Vec<ExportItem>,
+    format: ExportFormat,
+    despite_problems: bool,
+) -> Result<Option<ExportedAll>, SessionError> {
     let session = desktop.projects.session()?;
     background::run(move || {
-        let pick = || dialogs::pick_folder_for_stl(&app);
-        export_parts_as_user(&session, &parts, pick, |names| dialogs::ask_to_replace(&app, names))
+        let pick = || dialogs::pick_folder_for_all(&app, format);
+        let ask = |names: &[&str]| dialogs::ask_to_replace(&app, names, format);
+        export_all_as_user(&session, &items, format, despite_problems, pick, ask)
     })
     .await
 }
@@ -127,15 +152,7 @@ pub async fn exchange_export<R: Runtime>(
     let session = desktop.projects.session()?;
     background::run(move || {
         let name = target.name(&session.snapshot().project).ok_or_else(no_longer_there)?.to_owned();
-        match (target, format) {
-            (ExportTarget::Board(board), ExportFormat::Fabrication) if !despite_problems => {
-                session.view().check_factory_files(board)?;
-            }
-            (ExportTarget::Board(board), ExportFormat::Jlcpcb) => {
-                session.view().check_files_for_jlcpcb(board, despite_problems)?;
-            }
-            _ => {}
-        }
+        session.view().check_export(target, format, despite_problems)?;
         match dialogs::pick_export(&app, &name, format)? {
             Some(path) => export_as_user(&session, target, format, path, despite_problems).map(Some),
             None => Ok(None),
