@@ -1,13 +1,11 @@
+use allsmith_lettering::Font;
 use pdf_writer::{
     Content, Name, Str,
     types::{LineCapStyle, LineJoinStyle},
 };
 
 use super::{POINTS_PER_MM, font::SubsetFont};
-use crate::{
-    font::Font,
-    page::{Anchor, Layer, Page, Primitive, Text},
-};
+use crate::page::{Anchor, Layer, Page, Primitive, Text};
 
 pub const FONT: &[u8] = b"F1";
 

@@ -17,10 +17,12 @@ pub(crate) mod bridge {
         Line,
         Arc,
         Circle,
+        /// As in the outlines of letters.
+        Parabola,
     }
 
     /// One curve of a loop, in the direction the loop runs. Lines ignore the circle's fields,
-    /// and a circle starts and ends at `start`.
+    /// and a circle starts and ends at `start`. A parabola leaves `start` towards `center` and arrives at `end` from there.
     #[derive(Debug, Clone, Copy, PartialEq)]
     struct Segment {
         kind: SegmentKind,
@@ -105,6 +107,29 @@ pub(crate) mod bridge {
         /// Red, green and blue of every face, solid after solid.
         colors: Vec<u8>,
         left_out: u32,
+    }
+
+    /// Climbs from the origin of `axis` along its normal, beginning at its X direction.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct Spiral {
+        axis: Frame,
+        radius: f64,
+        /// How far it climbs in one turn.
+        pitch: f64,
+        turns: f64,
+        left_handed: bool,
+    }
+
+    /// The side of a shaft or of a hole.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct RoundFace {
+        /// On the axis, where the face begins. The normal points along the face.
+        begin: Frame,
+        radius: f64,
+        length: f64,
+        is_hole: bool,
+        /// Whether it goes all the way around. Openings in it may take up to half of it.
+        is_whole: bool,
     }
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -265,6 +290,7 @@ pub(crate) mod bridge {
         fn extrude(profile: &Shape, vector: &[f64; 3]) -> Result<Traced>;
         fn revolve(profile: &Shape, origin: &[f64; 3], direction: &[f64; 3], degrees: f64) -> Result<Traced>;
         fn sweep(profile: &Shape, path: &Shape) -> Result<Traced>;
+        fn coil(profile: &Shape, spiral: &Spiral) -> Result<Traced>;
         fn loft(profiles: &[Operand], ruled: bool) -> Result<Traced>;
 
         fn boolean(target: &Shape, tools: &[Operand], kind: BooleanKind) -> Result<Traced>;
@@ -284,6 +310,8 @@ pub(crate) mod bridge {
         fn measure(shape: &Shape) -> Result<Measures>;
         fn face_of(shape: &Shape, index: u32) -> Result<SharedPtr<Shape>>;
         fn edge_of(shape: &Shape, index: u32) -> Result<SharedPtr<Shape>>;
+        fn round_face(shape: &Shape, index: u32) -> Result<RoundFace>;
+        fn is_solid_around(shape: &Shape, circle: &Frame, radius: f64) -> Result<bool>;
 
         fn tessellate(shape: &Shape, linear: f64, degrees: f64) -> Result<MeshData>;
         fn meshed(shape: &Shape, linear: f64, degrees: f64) -> Result<SharedPtr<Shape>>;

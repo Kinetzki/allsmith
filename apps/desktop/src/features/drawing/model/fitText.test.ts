@@ -7,7 +7,7 @@ import { fitText } from "./fitText";
 
 const EXPORT_FONT = join(
   import.meta.dirname,
-  "../../../../../../crates/drawings/drawing-exporter/assets/DejaVuSansCondensed.ttf",
+  "../../../../../../crates/shared/lettering/assets/DejaVuSansCondensed.ttf",
 );
 
 /** Reads the height of an H and the widths of all characters from a TrueType font. */

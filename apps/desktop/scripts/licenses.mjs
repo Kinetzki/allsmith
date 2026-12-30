@@ -133,7 +133,7 @@ const OTHERS = [
     name: "DejaVu Sans Condensed 2.37",
     license: "Bitstream-Vera",
     source: "https://dejavu-fonts.github.io",
-    texts: ["crates/drawings/drawing-exporter/assets/DejaVuSansCondensed-LICENSE.txt"],
+    texts: ["crates/shared/lettering/assets/DejaVuSansCondensed-LICENSE.txt"],
   },
   {
     // The crate webview2-com-sys links it into the app without passing its license on.

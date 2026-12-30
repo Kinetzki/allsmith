@@ -1,7 +1,7 @@
 use cxx::SharedPtr;
 
 use crate::{
-    EdgeData, FaceData, Measures, MeshData, OcctError,
+    EdgeData, FaceData, Frame, Measures, MeshData, OcctError, RoundFace,
     ffi::bridge::{self, Operand, Placed},
 };
 
@@ -32,6 +32,16 @@ impl Shape {
     /// One of the `edges` as a shape of its own.
     pub fn edge(&self, index: usize) -> Result<Self, OcctError> {
         Ok(Self(bridge::edge_of(&self.0, index as u32)?))
+    }
+
+    /// One of the `faces`, which has to be a cylinder.
+    pub fn round_face(&self, index: usize) -> Result<RoundFace, OcctError> {
+        Ok(bridge::round_face(&self.0, index as u32)?)
+    }
+
+    /// Whether the circle around the frame's normal runs through the material, tried at eight places.
+    pub fn is_solid_around(&self, circle: &Frame, radius: f64) -> Result<bool, OcctError> {
+        Ok(bridge::is_solid_around(&self.0, circle, radius)?)
     }
 
     pub fn measure(&self) -> Result<Measures, OcctError> {

@@ -10,7 +10,10 @@ use super::{
 use crate::{
     BodyId, BodyMotion, BodyOperation, ExtrudeDirection, ExtrudeEnd, Feature, FeatureId, FeatureKind, HoleDepth,
     HoleStyle, ShapeKind, ShapeRef,
-    limits::{MAX_BODY_COPIES, MAX_LENGTH_MM, MAX_PATTERN_COUNT, MAX_REPEATED_STEPS, MAX_SCALE, MIN_SCALE},
+    limits::{
+        MAX_BODY_COPIES, MAX_LENGTH_MM, MAX_LETTER_HEIGHT, MAX_LETTERS, MAX_PATTERN_COUNT, MAX_PITCH,
+        MAX_REPEATED_STEPS, MAX_SCALE, MIN_LETTER_HEIGHT, MIN_PITCH, MIN_SCALE,
+    },
 };
 
 pub(crate) fn feature(scope: Scope<'_>, feature: &Feature) -> Check {
@@ -85,6 +88,26 @@ pub(crate) fn kind(scope: Scope<'_>, kind: &FeatureKind) -> Check {
                 text("thread", thread)?;
             }
             target.map_or(Ok(()), |target| scope.body("target", target))
+        }
+        FeatureKind::Text { plane, text, height, depth, x, y, align: _, angle, reverse: _, operation } => {
+            scope.plane("plane", plane)?;
+            letters("text", text)?;
+            let is_usable = (MIN_LETTER_HEIGHT..=MAX_LETTER_HEIGHT).contains(height);
+            ensure(is_usable, "height", &format!("must be from {MIN_LETTER_HEIGHT} to {MAX_LETTER_HEIGHT} mm"))?;
+            length("depth", *depth)?;
+            coordinate("x", *x)?;
+            coordinate("y", *y)?;
+            full_turns("angle", *angle)?;
+            scope.operation(operation)
+        }
+        FeatureKind::Thread { face, pitch, length: along, from_end: _, left_handed: _, play } => {
+            scope.shape("face", face, ShapeKind::Face)?;
+            let is_usable = (MIN_PITCH..=MAX_PITCH).contains(pitch);
+            ensure(is_usable, "pitch", &format!("must be from {MIN_PITCH} to {MAX_PITCH} mm"))?;
+            along.map_or(Ok(()), |along| length("length", along))?;
+            // The flanks of a metric thread reach 0.54 of the pitch into each other, and both parts can have play.
+            let holds = (0.0..=pitch / 4.0).contains(play);
+            ensure(holds, "play", "must be from 0 to a quarter of the pitch, because nothing would hold with more")
         }
         FeatureKind::LinearPattern { source, axis, spacing, count, second } => {
             repeated(scope, source)?;
@@ -206,7 +229,7 @@ fn body_motion(scope: Scope<'_>, motion: &BodyMotion) -> Check {
         }
         BodyMotion::Turn { axis, angle } => {
             scope.axis("axis", axis)?;
-            ensure(angle.abs() <= 360.0, "angle", "must be between -360 and 360 degrees")
+            full_turns("angle", *angle)
         }
         BodyMotion::Mirror { plane } => scope.plane("plane", plane),
         BodyMotion::Scale { factor } => {
@@ -214,6 +237,17 @@ fn body_motion(scope: Scope<'_>, motion: &BodyMotion) -> Check {
             ensure(is_usable, "factor", &format!("must be a number from {MIN_SCALE} to {MAX_SCALE}"))
         }
     }
+}
+
+fn full_turns(field: &str, degrees: f64) -> Check {
+    ensure(degrees.abs() <= 360.0, field, "must be between -360 and 360 degrees")
+}
+
+/// Letters that the font does not have are refused when the step is built.
+fn letters(field: &str, text: &str) -> Check {
+    ensure(!text.trim().is_empty(), field, "must not be empty")?;
+    ensure(!text.chars().any(char::is_control), field, "must be a single line without control characters")?;
+    ensure(text.chars().count() <= MAX_LETTERS, field, &format!("must be at most {MAX_LETTERS} characters"))
 }
 
 fn pattern_count(field: &str, count: u32) -> Check {

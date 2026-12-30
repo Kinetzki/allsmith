@@ -38,7 +38,7 @@ impl<'a> Scope<'a> {
     }
 
     pub fn repeatable(&self, field: &str, id: FeatureId) -> Check {
-        self.expect(field, id, "must be an extrude, revolve, sweep, loft or hole", |kind| {
+        self.expect(field, id, "must be an extrude, revolve, sweep, loft, hole or text", |kind| {
             matches!(
                 kind,
                 FeatureKind::Extrude { .. }
@@ -46,6 +46,7 @@ impl<'a> Scope<'a> {
                     | FeatureKind::Sweep { .. }
                     | FeatureKind::Loft { .. }
                     | FeatureKind::Hole { .. }
+                    | FeatureKind::Text { .. }
             )
         })
     }

@@ -7,8 +7,10 @@
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <Bnd_Box.hxx>
+#include <Geom_BezierCurve.hxx>
 #include <Geom_Circle.hxx>
 #include <Geom_Line.hxx>
+#include <NCollection_Array1.hxx>
 #include <Precision.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Compound.hxx>
@@ -93,6 +95,14 @@ TopoDS_Edge make_edge(const SketchPlane& plane, const Segment& segment, const To
   {
     const double length = start.Distance(end);
     return make_edge(new Geom_Line(start, gp_Dir(gp_Vec(start, end))), first, last, 0.0, length);
+  }
+  if (segment.kind == SegmentKind::Parabola)
+  {
+    NCollection_Array1<gp_Pnt> poles(1, 3);
+    poles.SetValue(1, start);
+    poles.SetValue(2, plane.place(segment.center));
+    poles.SetValue(3, end);
+    return make_edge(new Geom_BezierCurve(poles), first, last, 0.0, 1.0);
   }
   const gp_Circ circle = plane.circle(segment, start);
   if (segment.kind == SegmentKind::Circle)

@@ -151,6 +151,17 @@ pub enum KeptHalves {
     Back,
 }
 
+/// What of a line of text stands at its place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -267,7 +278,50 @@ pub enum FeatureKind {
         #[serde(default)]
         target: Option<BodyId>,
     },
-    /// Repeats extrudes, revolves, sweeps, lofts and holes together. `count` includes the original.
+    /// One line of letters, in the font of drawings. They rise from the plane to where it points. With cut and intersect
+    /// they go the other way, into the body on which the plane lies.
+    Text {
+        plane: PlaneRef,
+        text: String,
+        /// That of a capital letter.
+        height: f64,
+        /// How far the letters rise from the plane or go into the body.
+        depth: f64,
+        /// Where the text stands on the plane. The letters stand on `y`.
+        #[serde(default)]
+        x: f64,
+        #[serde(default)]
+        y: f64,
+        #[serde(default)]
+        align: TextAlign,
+        /// Degrees from -360 to 360, counter-clockwise around (`x`, `y`).
+        #[serde(default)]
+        angle: f64,
+        /// Goes to the other side of the plane.
+        #[serde(default)]
+        reverse: bool,
+        #[serde(default)]
+        operation: BodyOperation,
+    },
+    /// Cuts a real metric thread into a whole round face: the side of a shaft, which is then as thick as the screw, or of
+    /// a hole, which then has the size for cutting the thread.
+    Thread {
+        face: ShapeRef,
+        pitch: f64,
+        /// How far the thread goes. Without it, it is as long as the face.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        length: Option<f64>,
+        /// Begins at the other end of the face.
+        #[serde(default)]
+        from_end: bool,
+        #[serde(default)]
+        left_handed: bool,
+        /// How far the thread stands back from the exact one all around, so that a printed one can be turned.
+        #[serde(default)]
+        play: f64,
+    },
+    /// Repeats extrudes, revolves, sweeps, lofts, holes and texts together. `count` includes the original.
     LinearPattern {
         #[serde(with = "one_or_more")]
         #[schemars(with = "OneOrMore")]
@@ -338,6 +392,8 @@ impl FeatureKind {
             Self::Chamfer { .. } => "Chamfer",
             Self::Shell { .. } => "Shell",
             Self::Hole { .. } => "Hole",
+            Self::Text { .. } => "Text",
+            Self::Thread { .. } => "Thread",
             Self::LinearPattern { .. } => "Linear pattern",
             Self::CircularPattern { .. } => "Circular pattern",
             Self::Mirror { .. } => "Mirror",

@@ -205,6 +205,34 @@ pub fn every_feature() -> Vec<Feature> {
             "Split",
             FeatureKind::SplitBody { body: body(17), plane: PlaneRef::on(face(3)), keep: KeptHalves::Front },
         ),
+        feature(
+            19,
+            "Text",
+            FeatureKind::Text {
+                plane: PlaneRef::on(face(3)),
+                text: "Ø8 % \"東\"".into(),
+                height: 5.0,
+                depth: 0.4,
+                x: -1.5,
+                y: 2.5,
+                align: TextAlign::Center,
+                angle: 90.0,
+                reverse: true,
+                operation: BodyOperation::Cut { target: Some(body(3)) },
+            },
+        ),
+        feature(
+            20,
+            "Thread",
+            FeatureKind::Thread {
+                face: shape(ShapeKind::Face, 4, "side/1"),
+                pitch: 1.25,
+                length: Some(12.0),
+                from_end: true,
+                left_handed: true,
+                play: 0.1,
+            },
+        ),
     ]
 }
 
@@ -305,6 +333,8 @@ pub fn full_project() -> Project {
                 dimension(0x3204, 0x3101, DimensionKind::Diameter { edge: on(edge(4), None) }),
                 dimension(0x3205, 0x3101, DimensionKind::Angle { a: on(face(3), None), b: on(face(4), None) }),
             ],
+            notes: vec![],
+            parts_list: false,
         }],
     }
 }

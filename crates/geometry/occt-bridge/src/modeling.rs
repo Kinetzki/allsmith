@@ -1,7 +1,7 @@
 use cxx::Exception;
 
 use crate::{
-    BooleanKind, Frame, OcctError, Origin, Region, Segment, Shape,
+    BooleanKind, Frame, OcctError, Origin, Region, Segment, Shape, Spiral,
     ffi::bridge::{self, Traced},
 };
 
@@ -44,6 +44,12 @@ pub fn revolve(profile: &Shape, origin: [f64; 3], direction: [f64; 3], degrees: 
 
 pub fn sweep(profile: &Shape, path: &Shape) -> Result<Built, OcctError> {
     built(bridge::sweep(&profile.0, &path.0))
+}
+
+/// Sweeps a profile along a spiral. It has to lie in the half plane from the axis through the spiral's beginning, and
+/// stays upright on the way. `around` of a side tells its turn, counted from 0. The turns must not touch each other.
+pub fn coil(profile: &Shape, spiral: &Spiral) -> Result<Built, OcctError> {
+    built(bridge::coil(&profile.0, spiral))
 }
 
 pub fn loft(profiles: &[Shape], ruled: bool) -> Result<Built, OcctError> {

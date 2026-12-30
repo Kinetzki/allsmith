@@ -38,5 +38,6 @@ mod sketch_tools;
 mod steps;
 mod support;
 mod test_setups;
+mod text_and_threads;
 mod transactions;
 mod window;

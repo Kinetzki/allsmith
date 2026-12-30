@@ -61,7 +61,7 @@ pub fn flat_face(state: &PartState, face: &ShapeRef, reason: &str) -> Result<Fra
 }
 
 /// The same plane, moved along its normal.
-fn moved(frame: &Frame, by: f64) -> Frame {
+pub fn moved(frame: &Frame, by: f64) -> Frame {
     let origin = DVec3::from_array(frame.origin) + DVec3::from_array(frame.normal) * by;
     Frame { origin: origin.to_array(), ..*frame }
 }

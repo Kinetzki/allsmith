@@ -1,14 +1,14 @@
 use allsmith_doc_model::Point2;
+use allsmith_lettering::Font;
 use allsmith_sheet_model::{
     ARROW_LENGTH, CUTTING_LABEL_HEIGHT, CuttingLine, DIMENSION_TEXT_HEIGHT, DimensionOutcome, PIECE_GAP, ROW_PITCH,
     RenderedDimension, RenderedView, SMALL_TEXT_HEIGHT, STACK_GAP, TextPiece, ViewOutcome,
 };
 
 use super::{
-    Anchor, Layer, Page, Primitive,
+    Anchor, Layer, Page, Primitive, notes,
     text::{one_line, wrap},
 };
-use crate::font::Font;
 
 const CAPTION_HEIGHT: f64 = 3.5;
 const CAPTION_GAP: f64 = 5.0;
@@ -23,7 +23,18 @@ const LOOSE_LEADER: f64 = 10.0;
 pub fn draw(page: &mut Page, view: &RenderedView, font: &Font) {
     let first = page.items.len();
     match &view.outcome {
-        ViewOutcome::Drawn { visible, hidden, smooth, cut_faces, hatch, dimensions, cutting_lines, .. } => {
+        ViewOutcome::Drawn {
+            visible,
+            hidden,
+            smooth,
+            cut_faces,
+            hatch,
+            dimensions,
+            cutting_lines,
+            notes,
+            part_numbers,
+            ..
+        } => {
             for segment in hatch {
                 page.line(Layer::Hatch, *segment);
             }
@@ -45,9 +56,16 @@ pub fn draw(page: &mut Page, view: &RenderedView, font: &Font) {
             for cutting_line in cutting_lines {
                 draw_cutting_line(page, cutting_line);
             }
+            if let Some(part_numbers) = part_numbers {
+                notes::draw_part_numbers(page, part_numbers);
+            }
             if let Some(bottom) = lowest(&page.items[first..]) {
                 let at = [view.position[0], bottom - CAPTION_GAP - CAPTION_HEIGHT];
                 page.text(Layer::Notes, at, Anchor::Middle, CAPTION_HEIGHT, one_line(&view.name));
+            }
+            // The name stays where it is, however far away somebody puts a note.
+            for note in notes {
+                notes::draw_note(page, note);
             }
         }
         ViewOutcome::Failed { reason } => draw_failure(page, view, reason, font),
@@ -68,7 +86,7 @@ fn draw_dimension(page: &mut Page, dimension: &RenderedDimension, view_centre: P
                 page.line(Layer::Dimensions, *line);
             }
             for [tip, direction] in arrows {
-                page.items.push(arrowhead(*tip, *direction));
+                page.arrowhead(Layer::Dimensions, *tip, *direction, ARROW_LENGTH);
             }
             draw_rows(page, dimension.text_at, rows, font);
         }
@@ -130,17 +148,6 @@ fn draw_cutting_line(page: &mut Page, CuttingLine { label, line, ends, .. }: &Cu
         let baseline = [end.label_at[0], end.label_at[1] - CUTTING_LABEL_HEIGHT / 2.0];
         page.text(Layer::CuttingEnds, baseline, Anchor::Middle, CUTTING_LABEL_HEIGHT, one_line(label));
     }
-}
-
-fn arrowhead([x, y]: Point2, [dx, dy]: Point2) -> Primitive {
-    let back = [x - dx * ARROW_LENGTH, y - dy * ARROW_LENGTH];
-    let half_width = ARROW_LENGTH / 6.0;
-    let corners = [
-        [x, y],
-        [back[0] - dy * half_width, back[1] + dx * half_width],
-        [back[0] + dy * half_width, back[1] - dx * half_width],
-    ];
-    Primitive::Triangle { layer: Layer::Dimensions, corners }
 }
 
 /// Nothing is left to point at, so a short line leads from the text towards the view.

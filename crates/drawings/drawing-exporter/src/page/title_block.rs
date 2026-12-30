@@ -1,17 +1,11 @@
 use allsmith_doc_model::{DisplayUnits, Point2, ProjectionAngle, Sheet, TitleBlock};
+use allsmith_lettering::Font;
+use allsmith_sheet_model::SheetFrame;
 
 use super::{
     Anchor, Layer, Page, projection_symbol,
     text::{fit, one_line},
 };
-use crate::font::Font;
-
-/// Size of the title block on sheets from A4 up. Smaller sheets shrink it.
-const SIZE: Point2 = [180.0, 36.0];
-const MARGIN: f64 = 10.0;
-/// The left margin leaves room for filing holes.
-const FILING_MARGIN: f64 = 20.0;
-const SMALLEST_FULL_SIDE: f64 = 210.0;
 
 const LABEL_HEIGHT: f64 = 1.8;
 const VALUE_HEIGHT: f64 = 3.5;
@@ -20,6 +14,7 @@ const PADDING: f64 = 1.5;
 /// Where a value stands in its cell, as a share of the cell's height. The tails of the large title need more room.
 const BASELINE: f64 = 0.15;
 
+/// As on sheets from A4 up. Smaller sheets shrink it.
 struct Cell<'a> {
     at: Point2,
     size: Point2,
@@ -29,14 +24,10 @@ struct Cell<'a> {
 }
 
 pub fn draw(page: &mut Page, sheet: &Sheet, units: DisplayUnits, title: &TitleBlock, font: &Font) {
-    let shrink = (page.width.min(page.height) / SMALLEST_FULL_SIDE).min(1.0);
-    let border = [FILING_MARGIN * shrink, MARGIN * shrink];
-    let border_size = [page.width - (FILING_MARGIN + MARGIN) * shrink, page.height - 2.0 * MARGIN * shrink];
-    page.rectangle(Layer::Border, border, border_size);
-
-    let corner = [page.width - (MARGIN + SIZE[0]) * shrink, MARGIN * shrink];
-    let place = |[x, y]: Point2| [corner[0] + x * shrink, corner[1] + y * shrink];
-    page.rectangle(Layer::Border, corner, SIZE.map(|side| side * shrink));
+    let SheetFrame { shrink, border, title_block } = SheetFrame::of(sheet);
+    page.rectangle(Layer::Border, border.at, border.size);
+    page.rectangle(Layer::Border, title_block.at, title_block.size);
+    let place = |[x, y]: Point2| [title_block.at[0] + x * shrink, title_block.at[1] + y * shrink];
 
     let scale = format_scale(sheet.scale);
     let projection = match sheet.projection {

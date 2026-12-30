@@ -76,7 +76,12 @@ pub fn bodies(
     Ok(())
 }
 
-fn combine(body: &NamedShape, tools: &[NamedShape], kind: BooleanKind, feature: FeatureId) -> Result<NamedShape> {
+pub(super) fn combine(
+    body: &NamedShape,
+    tools: &[NamedShape],
+    kind: BooleanKind,
+    feature: FeatureId,
+) -> Result<NamedShape> {
     // One call with several tools intersects with their union, but the body must lie in all.
     let steps: Vec<&[NamedShape]> =
         if kind == BooleanKind::Intersect { tools.chunks(1).collect() } else { vec![tools] };

@@ -7,6 +7,7 @@ import { openSample, settle } from "../../../../test/support/open";
 import {
   edge,
   edit,
+  face,
   input,
   open,
   optionsOf,
@@ -108,6 +109,44 @@ const CASES: [FormType, () => unknown, FeatureKind][] = [
       style: { type: "counterbore", diameter: 11, depth: 6 },
       thread: "M6x1",
       target: plate,
+    },
+  ],
+  [
+    "text",
+    async () => {
+      fill("Text", "Ø8");
+      await pickPart("face", 1);
+      fill("Position X", "-4");
+      fill("Alignment", "Begins there");
+    },
+    {
+      type: "text",
+      text: "Ø8",
+      plane: { type: "face", face: face("top"), offset: 0 },
+      operation: { type: "cut", target: null },
+      height: 10,
+      depth: 0.5,
+      reverse: false,
+      x: -4,
+      y: 0,
+      align: "left",
+      angle: 0,
+    },
+  ],
+  [
+    "thread",
+    async () => {
+      await pickPart("face", 6);
+      fill("Pitch", "1.25");
+      tick("Left-handed");
+    },
+    {
+      type: "thread",
+      face: { kind: "face", name: `${IDS.hole}/wall/0`, neighbors: [] },
+      pitch: 1.25,
+      from_end: false,
+      left_handed: true,
+      play: 0,
     },
   ],
   [

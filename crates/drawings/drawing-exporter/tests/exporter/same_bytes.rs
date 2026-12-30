@@ -12,6 +12,9 @@ fn t_drawexp_11_a_sheet_of_before_is_written_with_the_same_bytes() {
     let digest = |bytes: Vec<u8>| Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect::<String>();
     assert_eq!(
         [digest(to_pdf(&sheet).unwrap()), digest(to_dxf(&sheet).unwrap())],
-        ["PDF", "DXF"],
+        [
+            "4ad71e5e61ba34b015cd3e1503e643c39d903f7410f98c97db8df315d1a1e960",
+            "130d2ec13977598de1cacae18da73375ff840321c7e117c126e13682f5db2e9a",
+        ],
     );
 }

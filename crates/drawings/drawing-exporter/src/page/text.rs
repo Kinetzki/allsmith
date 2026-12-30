@@ -1,4 +1,4 @@
-use crate::font::Font;
+use allsmith_lettering::Font;
 
 /// Text gets no smaller than this part of its intended height to make it fit.
 const SMALLEST: f64 = 0.6;

@@ -1,4 +1,4 @@
-import type { ShapeRef } from "../contract";
+import type { ShapeRef, SurfaceKind } from "../contract";
 import type { PickedShape } from "../state/selection";
 import { ShapesField } from "./ShapesField";
 import type { IsLost } from "./useLostShapes";
@@ -27,5 +27,10 @@ export const FaceField = ({ value, onChange, prompt = "Pick a flat face", autoPi
   />
 );
 
+const isA = (surface: SurfaceKind, { info }: PickedShape) => "surface" in info && info.surface === surface;
+
 export const refuseCurved = (shape: PickedShape): string | undefined =>
-  "surface" in shape.info && shape.info.surface === "plane" ? undefined : "Pick a flat face.";
+  isA("plane", shape) ? undefined : "Pick a flat face.";
+
+export const refuseUnlessRound = (shape: PickedShape): string | undefined =>
+  isA("cylinder", shape) ? undefined : "Pick the side of a shaft or of a hole.";

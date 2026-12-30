@@ -16,7 +16,7 @@ use crate::{
 };
 
 const ADD_FEATURE: &str = "\
-Adds a solid feature to a part. Returns its id as `feature` and its new bodies as `bodies`. `kind.type` selects it:
+Adds a solid feature to a part. Returns its id as `feature` and new bodies as `bodies`. `kind.type` selects it:
 - extrude: pushes the closed outlines of `sketch` along its normal, by `distance` or `until` a flat face or through \
 all. `direction` reverse goes the other way, symmetric half of it each way.
 - revolve: turns the outlines about `axis`, which must not cross them, by `angle` degrees.
@@ -25,23 +25,24 @@ a closed one crosses it.
 - loft: connects two or more sketches.
 - hole: drills at every point of `sketch` that no curve uses, against its normal. So put the sketch on the face where \
 it enters, or on xy with `offset` at the height of the top. `screw` knows its numbers.
+- text: a line of letters, engraved in the face of its `plane` with operation cut or raised on it with join.
+- thread: a real one in a round `face`. Slow, so only for printing, with `play` 0.1 to 0.2. Otherwise `screw` will do.
 - fillet and chamfer take `edges`, shell takes `openings` (faces to remove): references from get_topology.
-- linear_pattern, circular_pattern and mirror repeat `source`, one or several of extrude, revolve, sweep, loft and \
-hole. `count` includes the original.
+- linear_pattern, circular_pattern and mirror repeat `source`, one or more of extrude, revolve, sweep, loft, hole \
+and text. `count` includes the original.
 - move_bodies moves, turns, mirrors or scales whole bodies, or makes `copies`. split_body cuts one along a plane. \
 boolean combines several.
 
-`operation` of extrude, revolve, sweep and loft: new_body (default), or join, cut, intersect with `target` or else the \
-body created last. For a pocket, sketch on the face and cut in direction reverse.
+`operation` of all but boolean: new_body (default), or join, cut, intersect with `target` or else the body created \
+last. For a pocket, sketch on the face and cut in direction reverse.
 
-What cannot be built is refused with BUILD_FAILED. Use add_sketch for sketches and import_step for STEP files.
+Use add_sketch for sketches and import_step for STEP files.
 
 Examples of `kind`:
-{type: \"extrude\", sketch: \"<uuid>\", distance: 10, operation: {type: \"join\"}}
 {type: \"extrude\", sketch: \"<uuid>\", direction: \"reverse\", until: {type: \"through_all\"}, operation: {type: \"cut\"}}
 {type: \"hole\", sketch: \"<uuid>\", diameter: 6, depth: {type: \"blind\", depth: 8}}
-{type: \"chamfer\", edges: [<reference of an edge>], distance: 1, second: {distance: 3, on: <reference of a face>}}
-{type: \"move_bodies\", bodies: [{feature: \"<uuid>\", index: 0}], motion: {type: \"move\", z: 20}}";
+{type: \"text\", plane: {type: \"face\", face: <reference of a face>}, text: \"V1\", height: 5, depth: 1, operation: \
+{type: \"cut\"}}";
 
 const EDIT_FEATURE: &str = "\
 Changes a feature or its place, all in one step.
@@ -59,6 +60,10 @@ Example: edit_feature {base_revision, part: \"<uuid>\", feature: \"<uuid>\", off
 
 const DELETE_FEATURE: &str = "\
 Deletes a feature or sketch. Features that depend on it are kept, fail, and are listed under `problems`.";
+
+const THREADS_TAKE_TIME: &str = "\
+A real thread takes time whenever this part is built, shown, drawn or exported. Unless it gets printed, the note of a \
+hole says the same.";
 
 /// These kinds have tools of their own.
 const NOT_HERE: [&str; 2] = ["sketch", "imported"];
@@ -139,11 +144,13 @@ fn add_feature(workspace: &mut dyn Workspace, arguments: AddFeature) -> Outcome 
     refuse_others(&kind)?;
     let hole = screw.map(|screw| screw.fit_into(&mut kind)).transpose()?;
     let id = FeatureId::new();
+    let is_slow = matches!(kind, FeatureKind::Thread { .. });
     let feature = Feature { id, name, formulas, ..Feature::new(kind) };
     let command = Command::AddFeature { part, feature, after };
     changes::apply(workspace, base_revision, vec![command], |snapshot| {
         let made = [("feature", json!(id)), ("bodies", json!(bodies_of(snapshot, part, id)))];
-        made.into_iter().chain(for_screw(hole)).chain(switched_off(snapshot, part, id)).collect()
+        let remark = is_slow.then(|| ("remark", json!(THREADS_TAKE_TIME)));
+        made.into_iter().chain(for_screw(hole)).chain(remark).chain(switched_off(snapshot, part, id)).collect()
     })
 }
 

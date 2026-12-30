@@ -81,6 +81,20 @@ impl FakePart {
                 };
                 block.volume -= holes as f64 * PI * diameter * diameter / 4.0 * depth;
             }
+            FeatureKind::Text { plane, text, height, depth, x, y, reverse, operation, .. } => {
+                let [origin, across, up] = frame(plane, self)?;
+                let goes_in = matches!(operation, BodyOperation::Cut { .. } | BodyOperation::Intersect { .. });
+                let way = across.cross(up) * if goes_in == *reverse { *depth } else { -depth };
+                let start = origin + across * *x + up * *y;
+                let end = start + across * *height * text.chars().count() as f64 + up * *height + way;
+                let (min, max) = bounds([start, end].into_iter());
+                self.combine(block(id, min, max, way), *operation)?;
+            }
+            FeatureKind::Thread { face, .. } => {
+                let lost = || KernelError::RefLost { reference: face.clone() };
+                let block = self.blocks.iter_mut().find(|block| block.has_face(&face.name)).ok_or_else(lost)?;
+                block.volume *= 0.99;
+            }
             FeatureKind::LinearPattern { source, axis, spacing, count, second } => {
                 let step = self.axis(axis)?.1 * *spacing;
                 let (across, rows) = match second {

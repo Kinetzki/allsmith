@@ -67,6 +67,8 @@ private:
 struct Frame;
 struct Region;
 struct Segment;
+struct Spiral;
+struct RoundFace;
 struct Profile;
 struct Traced;
 struct Operand;
@@ -95,6 +97,7 @@ std::shared_ptr<Shape> make_path(const Frame& frame, rust::Slice<const Segment> 
 Traced extrude(const Shape& profile, const Point& vector);
 Traced revolve(const Shape& profile, const Point& origin, const Point& direction, double degrees);
 Traced sweep(const Shape& profile, const Shape& path);
+Traced coil(const Shape& profile, const Spiral& spiral);
 Traced loft(rust::Slice<const Operand> profiles, bool ruled);
 
 Traced boolean(const Shape& target, rust::Slice<const Operand> tools, BooleanKind kind);
@@ -115,6 +118,8 @@ rust::Vec<EdgeData> describe_edges(const Shape& shape);
 Measures measure(const Shape& shape);
 std::shared_ptr<Shape> face_of(const Shape& shape, std::uint32_t index);
 std::shared_ptr<Shape> edge_of(const Shape& shape, std::uint32_t index);
+RoundFace round_face(const Shape& shape, std::uint32_t index);
+bool is_solid_around(const Shape& shape, const Frame& circle, double radius);
 
 MeshData tessellate(const Shape& shape, double linear, double degrees);
 std::shared_ptr<Shape> meshed(const Shape& shape, double linear, double degrees);

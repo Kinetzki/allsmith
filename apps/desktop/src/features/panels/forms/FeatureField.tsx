@@ -10,6 +10,7 @@ import type {
   ShapeRef,
 } from "../../../shared/contract";
 import { AxisField } from "../../../shared/fields/AxisField";
+import { FaceField, refuseUnlessRound } from "../../../shared/fields/FaceField";
 import { type PlaneDraft, PlaneField } from "../../../shared/fields/PlaneField";
 import { ShapesField } from "../../../shared/fields/ShapesField";
 import type { IsLost } from "../../../shared/fields/useLostShapes";
@@ -18,10 +19,11 @@ import type { HoleNumbers } from "../../../shared/model/screws";
 import { AngleInput, Checkbox, CountInput, LengthInput, Select, TextInput } from "../../../shared/ui";
 import { BodiesField, BodyField } from "./BodyField";
 import { type Draft, type FieldSpec, REPEATABLE } from "./definitions";
-import { type EndDraft, ExtrudeEndField, OtherSideField } from "./ExtrudeFields";
+import { type EndDraft, ExtrudeEndField } from "./ExtrudeFields";
 import { HoleDepthField } from "./HoleFields";
 import { CopiesField, type MotionDraft, MotionField } from "./MotionField";
 import { OperationField } from "./OperationField";
+import { OptionalLengthField } from "./OptionalLengthField";
 import { RepeatedField } from "./RepeatedField";
 import { ScrewField } from "./ScrewField";
 import { type SecondRowDraft, SecondRowField } from "./SecondRowField";
@@ -78,13 +80,23 @@ export function FeatureField(props: FeatureFieldProps) {
         />
       );
     case "length":
-      return <LengthInput {...common} units={units} value={value as number | undefined} formula={formulaAt(spec.key)} />;
+      return (
+        <LengthInput
+          {...common}
+          hint={spec.hint}
+          units={units}
+          value={value as number | undefined}
+          formula={formulaAt(spec.key)}
+        />
+      );
     case "angle":
       return <AngleInput {...common} value={value as number | undefined} formula={formulaAt(spec.key)} />;
     case "count":
       return <CountInput {...common} value={value as number | undefined} formula={formulaAt(spec.key)} />;
     case "flag":
       return <Checkbox {...common} value={value as boolean} />;
+    case "text":
+      return <TextInput {...common} value={value as string} />;
     case "optional_text":
       return (
         <TextInput
@@ -146,8 +158,26 @@ export function FeatureField(props: FeatureFieldProps) {
       );
     case "extrude_end":
       return <ExtrudeEndField {...common} value={value as EndDraft} {...{ units, formulaAt, isLost, failedPart }} />;
-    case "other_side":
-      return <OtherSideField {...common} value={value as number | null} units={units} formula={formulaAt(spec.key)} />;
+    case "optional_length":
+      return (
+        <OptionalLengthField
+          {...common}
+          question={spec.question}
+          value={value as number | null}
+          units={units}
+          formula={formulaAt(spec.key)}
+        />
+      );
+    case "round_face":
+      return (
+        <FaceField
+          {...common}
+          value={value as ShapeRef | undefined}
+          prompt="Pick the side of a shaft or of a hole"
+          refuse={refuseUnlessRound}
+          isLost={isLost}
+        />
+      );
     case "second_size":
       return <SecondSizeField {...common} value={value as SecondDraft} {...{ units, formulaAt, isLost, failedPart }} />;
     case "repeated":

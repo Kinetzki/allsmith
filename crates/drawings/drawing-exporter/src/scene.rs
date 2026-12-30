@@ -1,12 +1,10 @@
 //! A page as a flat scene, for pictures. It shows what the PDF shows, black on white.
 
 use allsmith_flat_scene::{Color, FlatScene, Pen, View};
+use allsmith_lettering::Font;
 use allsmith_stroke_font::{Horizontal, Layout, Vertical, strokes};
 
-use crate::{
-    font::Font,
-    page::{Anchor, Page, Primitive, Text},
-};
+use crate::page::{Anchor, Page, Primitive, Text};
 
 const PAPER: Color = [255, 255, 255, 255];
 const INK: Color = [0, 0, 0, 255];

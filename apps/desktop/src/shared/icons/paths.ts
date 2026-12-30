@@ -23,6 +23,7 @@ export const ICON_PATHS = {
   chamfer: "M2.5 13.5V8.5l6-6h5M2.5 5.5v-3h3",
   shell: "M2.5 2.5v11h11v-11h-2.5V11H5V2.5z",
   hole: "M2 5.5C2 4 4.7 3 8 3s6 1 6 2.5S11.3 8 8 8 2 7 2 5.5ZM5.5 7.8v5.7h5V7.8",
+  thread: "M5 2v12M11 2v12M5 5.2l6-1.6M5 8.8l6-1.6M5 12.4l6-1.6",
   linear_pattern: "M1.5 6h3.5v4H1.5zM6.25 6h3.5v4h-3.5zM11 6h3.5v4H11z",
   circular_pattern: "M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M8 6.5a1.5 1.5 0 1 0 .01 0M3.4 3.4l2.1 2.1M10.5 10.5l2.1 2.1M12.6 3.4l-2.1 2.1M5.5 10.5l-2.1 2.1",
   mirror: "M8 1.5v13M6 4 1.5 12H6zM10 4l4.5 8H10z",

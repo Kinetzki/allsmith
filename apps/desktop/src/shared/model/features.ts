@@ -12,6 +12,8 @@ export const FEATURE_LABELS: Record<FeatureType, string> = {
   chamfer: "Chamfer",
   shell: "Shell",
   hole: "Hole",
+  text: "Text",
+  thread: "Thread",
   linear_pattern: "Linear pattern",
   circular_pattern: "Circular pattern",
   mirror: "Mirror",

@@ -1,9 +1,14 @@
 #include "history.hxx"
 
 #include <BRepAlgoAPI_Cut.hxx>
+#include <BRepBuilderAPI_MakeEdge.hxx>
+#include <BRepBuilderAPI_MakeWire.hxx>
+#include <BRepLib.hxx>
 #include <BRepOffsetAPI_MakePipeShell.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Builder.hxx>
+#include <Geom2d_Line.hxx>
+#include <Geom_CylindricalSurface.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
@@ -12,13 +17,18 @@
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
+#include <gp_Ax3.hxx>
 
+#include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
 namespace allsmith {
 
 namespace {
+
+constexpr double kMostTurns = 200;
 
 // A face made on the way to the result, with the part of the profile it came from and, for a
 // side, the path edge it follows.
@@ -36,13 +46,22 @@ struct Pipe
   std::vector<Made> faces;
 };
 
-Pipe make_pipe(const TopoDS_Wire& outline, const Shape& profile, int profile_face, const Shape& spine)
+struct Path
 {
-  const TopoDS_Wire& path = TopoDS::Wire(spine.get());
+  TopoDS_Wire wire;
+  // Around which it winds. The profile keeps its angle to this instead of turning with the path.
+  std::optional<gp_Dir> axis;
+};
+
+Pipe make_pipe(const TopoDS_Wire& outline, const Shape& profile, int profile_face, const Path& path)
+{
   TopoDS_Vertex start, end;
-  TopExp::Vertices(path, start, end);
-  BRepOffsetAPI_MakePipeShell pipe(path);
-  pipe.SetTransitionMode(BRepBuilderAPI_RightCorner);
+  TopExp::Vertices(path.wire, start, end);
+  BRepOffsetAPI_MakePipeShell pipe(path.wire);
+  if (path.axis)
+    pipe.SetMode(*path.axis);
+  else
+    pipe.SetTransitionMode(BRepBuilderAPI_RightCorner);
   pipe.Add(outline, start);
   if (!pipe.IsReady())
     throw std::runtime_error("the path cannot carry the profile");
@@ -88,10 +107,31 @@ void cut_out(Pipe& body, const Pipe& hole)
   body = {cut.Shape(), std::move(kept)};
 }
 
-} // namespace
+// A straight line on the unrolled cylinder. Each turn gets a curve of its own: with a face that runs around its axis
+// several times, cuts give an empty or an unchanged body and report no error.
+TopoDS_Wire make_spiral(const Spiral& spiral)
+{
+  const double turn = spiral.left_handed ? -2 * M_PI : 2 * M_PI;
+  const double length = std::hypot(turn, spiral.pitch) * spiral.turns;
+  const occ::handle<Geom_CylindricalSurface> cylinder =
+    new Geom_CylindricalSurface(gp_Ax3(to_axes(spiral.axis)), spiral.radius);
+  const occ::handle<Geom2d_Line> line = new Geom2d_Line(gp_Pnt2d(0, 0), gp_Dir2d(turn, spiral.pitch));
+  const int pieces = static_cast<int>(std::ceil(spiral.turns));
+  BRepBuilderAPI_MakeWire wire;
+  for (int i = 0; i < pieces; ++i)
+  {
+    BRepBuilderAPI_MakeEdge edge(line, cylinder, length * i / pieces, length * (i + 1) / pieces);
+    if (!edge.IsDone() || !BRepLib::BuildCurves3d(edge.Edge()))
+      throw std::runtime_error("the spiral cannot be drawn");
+    wire.Add(edge.Edge());
+  }
+  if (!wire.IsDone())
+    throw std::runtime_error("the turns of the spiral do not meet");
+  return wire.Wire();
+}
 
 // A pipe carries one loop at a time, so holes are swept on their own and cut out.
-Traced sweep(const Shape& profile, const Shape& path)
+Traced sweep_along(const Shape& profile, const Path& path)
 {
   const BRep_Builder builder;
   TopoDS_Compound all;
@@ -115,6 +155,22 @@ Traced sweep(const Shape& profile, const Shape& path)
     history.add(face.face, face.relation, face.source, face.along);
   traced.origins = history.take();
   return traced;
+}
+
+} // namespace
+
+Traced sweep(const Shape& profile, const Shape& path)
+{
+  return sweep_along(profile, {TopoDS::Wire(path.get()), {}});
+}
+
+Traced coil(const Shape& profile, const Spiral& spiral)
+{
+  if (!(spiral.turns > 0 && spiral.turns <= kMostTurns))
+    throw std::invalid_argument("a spiral needs more than 0 and at most 200 turns");
+  if (!(spiral.radius > 0 && spiral.pitch > 0))
+    throw std::invalid_argument("a spiral needs a radius and a pitch above 0");
+  return sweep_along(profile, {make_spiral(spiral), to_direction(spiral.axis.normal)});
 }
 
 } // namespace allsmith

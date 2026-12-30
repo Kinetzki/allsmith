@@ -39,7 +39,8 @@ pub fn creates_bodies(features: &[Feature], kind: &FeatureKind) -> bool {
         FeatureKind::Extrude { operation, .. }
         | FeatureKind::Revolve { operation, .. }
         | FeatureKind::Sweep { operation, .. }
-        | FeatureKind::Loft { operation, .. } => *operation == BodyOperation::NewBody,
+        | FeatureKind::Loft { operation, .. }
+        | FeatureKind::Text { operation, .. } => *operation == BodyOperation::NewBody,
         FeatureKind::LinearPattern { source, .. }
         | FeatureKind::CircularPattern { source, .. }
         | FeatureKind::Mirror { source, .. } => {
@@ -64,6 +65,7 @@ pub fn creates_bodies(features: &[Feature], kind: &FeatureKind) -> bool {
         | FeatureKind::Chamfer { .. }
         | FeatureKind::Shell { .. }
         | FeatureKind::Hole { .. }
+        | FeatureKind::Thread { .. }
         | FeatureKind::Boolean { .. } => false,
     }
 }
@@ -84,7 +86,8 @@ fn takes_latest_body(kind: &FeatureKind) -> bool {
         FeatureKind::Extrude { operation, .. }
         | FeatureKind::Revolve { operation, .. }
         | FeatureKind::Sweep { operation, .. }
-        | FeatureKind::Loft { operation, .. } => *operation != BodyOperation::NewBody && operation.target().is_none(),
+        | FeatureKind::Loft { operation, .. }
+        | FeatureKind::Text { operation, .. } => *operation != BodyOperation::NewBody && operation.target().is_none(),
         FeatureKind::Hole { target, .. } => target.is_none(),
         _ => false,
     }
@@ -154,6 +157,11 @@ impl FeatureKind {
                 found.push(*sketch);
                 found.extend(body(*target));
             }
+            Self::Text { plane: on, operation, .. } => {
+                found.extend(plane(on));
+                found.extend(body(operation.target()));
+            }
+            Self::Thread { face, .. } => found.extend(face.features()),
             Self::LinearPattern { source, axis: along, second, .. } => {
                 found.extend(source);
                 found.extend([along].into_iter().chain(second.iter().map(|second| &second.axis)).flat_map(axis));

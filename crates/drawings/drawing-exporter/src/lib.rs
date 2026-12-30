@@ -4,16 +4,15 @@
 //! all of them always show the same drawing.
 
 mod dxf;
-mod font;
 mod page;
 mod pdf;
 mod scene;
 
 use allsmith_flat_scene::FlatScene;
+use allsmith_lettering::{Damaged, Font};
 use allsmith_sheet_model::RenderedSheet;
 use thiserror::Error;
 
-use font::Font;
 use page::Page;
 
 #[derive(Debug, Error)]
@@ -22,6 +21,12 @@ pub enum EncodeError {
     PageTooLarge { limit: f64 },
     #[error("the sheet could not be encoded: {0}")]
     Failed(String),
+}
+
+impl From<Damaged> for EncodeError {
+    fn from(error: Damaged) -> Self {
+        Self::Failed(error.to_string())
+    }
 }
 
 /// One page of the sheet's size, at 1:1.

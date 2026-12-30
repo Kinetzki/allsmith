@@ -6,7 +6,7 @@ import { type FormType, REPEATABLE } from "./definitions";
 
 const GROUPS: FormType[][] = [
   ["extrude", "revolve", "sweep", "loft"],
-  ["hole", "fillet", "chamfer", "shell"],
+  ["hole", "thread", "fillet", "chamfer", "shell", "text"],
   ["linear_pattern", "circular_pattern", "mirror"],
   ["move_bodies", "split_body", "boolean"],
 ];
@@ -31,6 +31,9 @@ function missingFor(type: FormType, part: Part, state: PartState | undefined): s
       return hasSketch ? undefined : "Draw a sketch first";
     case "hole":
       return hasSketch && bodies > 0 ? undefined : "Needs a body and a sketch with points";
+    case "text":
+      return undefined;
+    case "thread":
     case "fillet":
     case "chamfer":
     case "shell":

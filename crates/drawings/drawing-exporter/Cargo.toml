@@ -12,15 +12,16 @@ workspace = true
 [dependencies]
 allsmith-doc-model.workspace = true
 allsmith-flat-scene.workspace = true
+allsmith-lettering.workspace = true
 allsmith-sheet-model.workspace = true
 allsmith-stroke-font.workspace = true
 miniz_oxide = "0.9"
 pdf-writer = "0.16"
 subsetter = { version = "0.2", default-features = false }
 thiserror.workspace = true
-ttf-parser = "0.25"
 
 [dev-dependencies]
 lopdf = { version = "0.48", default-features = false }
 sha2.workspace = true
+ttf-parser = "0.25"
 uuid.workspace = true

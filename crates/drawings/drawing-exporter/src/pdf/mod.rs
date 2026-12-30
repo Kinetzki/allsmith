@@ -3,12 +3,12 @@
 mod content;
 mod font;
 
+use allsmith_lettering::Font;
 use miniz_oxide::deflate::compress_to_vec_zlib;
 use pdf_writer::{Filter, Finish, Name, Pdf, Rect, Ref, TextStr};
 
 use crate::{
     EncodeError,
-    font::Font,
     page::{Page, Primitive},
 };
 use font::SubsetFont;

@@ -9,6 +9,8 @@ mod moving;
 mod pattern;
 mod solid;
 mod splitting;
+mod text;
+mod thread;
 
 use std::rc::Rc;
 
@@ -18,7 +20,7 @@ use glam::DVec3;
 
 use crate::{
     datum,
-    error::{Rejection, Result},
+    error::{Rejection, Result, positive},
     named::NamedShape,
     state::{PartState, PlacedSketch, Tool},
 };
@@ -52,6 +54,21 @@ pub fn build(input: &PartState, feature: &Feature, import: Option<&[u8]>) -> Res
             let drill = hole::Drill { diameter: *diameter, depth: *depth, style: *style };
             let cutters = hole::cutters(input, feature.id, *sketch, &drill, body)?;
             apply(&mut state, feature, cutters, operation)?;
+        }
+        FeatureKind::Text { plane, text, height, depth, x, y, align, angle, reverse, operation } => {
+            positive("the depth", *depth)?;
+            let goes_in = matches!(operation, BodyOperation::Cut { .. } | BodyOperation::Intersect { .. });
+            let depth = if goes_in == *reverse { *depth } else { -depth };
+            let frame = text::turned(&datum::plane(input, plane)?, [*x, *y], *angle)?;
+            let line = text::Line { text, height: *height, align: *align };
+            let letters = text::solid(feature.id, &line, &frame, depth)?;
+            apply(&mut state, feature, vec![letters], *operation)?;
+        }
+        FeatureKind::Thread { face, pitch, length, from_end, left_handed, play } => {
+            let (pitch, length, play) = (*pitch, *length, *play);
+            let (from_end, left_handed) = (*from_end, *left_handed);
+            let thread = thread::Thread { face, pitch, length, from_end, left_handed, play };
+            thread::cut(&mut state, feature.id, &thread)?;
         }
         FeatureKind::Fillet { edges, radius } => dress::fillet(&mut state, feature.id, edges, *radius)?,
         FeatureKind::Chamfer { edges, distance, second } => {

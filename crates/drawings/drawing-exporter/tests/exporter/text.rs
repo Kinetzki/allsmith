@@ -63,7 +63,7 @@ fn t_drawexp_02_the_embedded_font_draws_the_text() {
     assert!(bytes.len() < 60_000, "{} bytes for a small subset", bytes.len());
     let page = pdf_reader::read(&bytes);
     let embedded = Face::parse(&page.font_file, 0).expect("a readable font");
-    let original = Face::parse(include_bytes!("../../assets/DejaVuSansCondensed.ttf"), 0).unwrap();
+    let original = Face::parse(allsmith_lettering::DATA, 0).unwrap();
     let title = page.text("⌀8 Größe");
     for (glyph, character) in title.glyphs.iter().zip(title.content.chars()) {
         let expected = original.glyph_index(character).unwrap();

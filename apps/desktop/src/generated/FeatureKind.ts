@@ -15,6 +15,7 @@ import type { SecondRow } from "./SecondRow";
 import type { SecondSize } from "./SecondSize";
 import type { ShapeRef } from "./ShapeRef";
 import type { Sketch } from "./Sketch";
+import type { TextAlign } from "./TextAlign";
 
 export type FeatureKind = { "type": "sketch", sketch: Sketch, } | { "type": "extrude", sketch: FeatureId, 
 /**
@@ -48,7 +49,39 @@ outward?: boolean, } | { "type": "hole", sketch: FeatureId, diameter: number, de
 /**
  * Thread callout such as `M6x1`. Annotation only; no thread geometry is modelled.
  */
-thread: string | null, target: BodyId | null, } | { "type": "linear_pattern", source: FeatureId | Array<FeatureId>, axis: AxisRef, spacing: number, count: number, 
+thread: string | null, target: BodyId | null, } | { "type": "text", plane: PlaneRef, text: string, 
+/**
+ * That of a capital letter.
+ */
+height: number, 
+/**
+ * How far the letters rise from the plane or go into the body.
+ */
+depth: number, 
+/**
+ * Where the text stands on the plane. The letters stand on `y`.
+ */
+x: number, y: number, align: TextAlign, 
+/**
+ * Degrees from -360 to 360, counter-clockwise around (`x`, `y`).
+ */
+angle: number, 
+/**
+ * Goes to the other side of the plane.
+ */
+reverse: boolean, operation: BodyOperation, } | { "type": "thread", face: ShapeRef, pitch: number, 
+/**
+ * How far the thread goes. Without it, it is as long as the face.
+ */
+length?: number, 
+/**
+ * Begins at the other end of the face.
+ */
+from_end: boolean, left_handed: boolean, 
+/**
+ * How far the thread stands back from the exact one all around, so that a printed one can be turned.
+ */
+play: number, } | { "type": "linear_pattern", source: FeatureId | Array<FeatureId>, axis: AxisRef, spacing: number, count: number, 
 /**
  * Repeats the whole row in another direction. Both counts together make 1000 places at most.
  */

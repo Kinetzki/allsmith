@@ -388,6 +388,7 @@ version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-proto",
+ "allsmith-lettering",
  "allsmith-shape-refs",
  "allsmith-sheet-model",
  "glam",
@@ -401,6 +402,7 @@ version = "0.3.0"
 dependencies = [
  "allsmith-doc-model",
  "allsmith-flat-scene",
+ "allsmith-lettering",
  "allsmith-sheet-model",
  "allsmith-stroke-font",
  "lopdf",
@@ -3431,6 +3433,7 @@ dependencies = [
  "allsmith-doc-model",
  "allsmith-kernel-client",
  "allsmith-kernel-proto",
+ "allsmith-lettering",
  "allsmith-mesh-data",
  "allsmith-occt-bridge",
  "allsmith-shape-refs",

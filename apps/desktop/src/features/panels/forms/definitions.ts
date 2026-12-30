@@ -11,14 +11,16 @@ import type { SecondRowDraft } from "./SecondRowField";
 export type FieldSpec = { key: string; label: string } & (
   | { type: "step"; accepts: FeatureType[] }
   | { type: "steps"; accepts: FeatureType[] }
-  | { type: "length" | "angle" | "count" | "flag" | "axis" | "plane" | "operation" }
+  | { type: "angle" | "count" | "flag" | "axis" | "plane" | "operation" | "text" | "round_face" }
+  | { type: "length"; hint?: string }
+  | { type: "optional_length"; question: string }
   | { type: "choice"; options: readonly Option<string>[] }
   | { type: "optional_text"; hint: string }
   | { type: "shapes"; accepts: ShapeKind }
   | { type: "body"; isOptional: boolean }
   | { type: "bodies" }
   | { type: "hole_depth" | "hole_style" }
-  | { type: "extrude_end" | "other_side" | "second_size" }
+  | { type: "extrude_end" | "second_size" }
   | { type: "repeated" | "motion" }
   | { type: "second_row"; initial: SecondRowDraft }
   | { type: "copies"; isMany: boolean }
@@ -48,7 +50,7 @@ interface FormDefinition {
 
 export type FormType = Exclude<FeatureType, "sketch" | "imported">;
 
-export const REPEATABLE: FeatureType[] = ["extrude", "revolve", "sweep", "loft", "hole"];
+export const REPEATABLE: FeatureType[] = ["extrude", "revolve", "sweep", "loft", "hole", "text"];
 const SKETCH: FeatureType[] = ["sketch"];
 
 const lengthOf = (units: DisplayUnits, mm: number, inches: number) => (units === "inches" ? inches * 25.4 : mm);
@@ -92,7 +94,9 @@ export const FORMS: Record<FormType, FormDefinition> = {
       ];
       if (!end) fields.push({ type: "length", key: "distance", label: "Distance" });
       fields.push({ type: "choice", key: "direction", label: "Direction", options });
-      if (!end && direction !== "symmetric") fields.push({ type: "other_side", key: "other_side", label: "Other side" });
+      if (!end && direction !== "symmetric") {
+        fields.push({ type: "optional_length", key: "other_side", label: "Other side", question: "Also to the other side" });
+      }
       return [...fields, operation];
     },
     unsaid: { distance: undefined, until: null, other_side: null },
@@ -175,6 +179,63 @@ export const FORMS: Record<FormType, FormDefinition> = {
       thread: null,
       target: null,
     }),
+  },
+  text: {
+    fields: [
+      { type: "text", key: "text", label: "Text" },
+      { type: "plane", key: "plane", label: "On" },
+      operation,
+      { type: "length", key: "height", label: "Height", hint: "That of a capital letter." },
+      { type: "length", key: "depth", label: "Depth" },
+      { type: "flag", key: "reverse", label: "To the other side" },
+      { type: "length", key: "x", label: "Position X" },
+      { type: "length", key: "y", label: "Position Y" },
+      {
+        type: "choice",
+        key: "align",
+        label: "Alignment",
+        options: [
+          { value: "left", label: "Begins there" },
+          { value: "center", label: "Centered there" },
+          { value: "right", label: "Ends there" },
+        ],
+      },
+      { type: "angle", key: "angle", label: "Angle" },
+    ],
+    initial: ({ bodies, units }) => ({
+      text: "",
+      plane: bodies.length > 0 ? { type: "face", face: undefined, offset: 0 } : { type: "xy", offset: 0 },
+      operation: bodies.length > 0 ? { type: "cut", target: null } : { type: "new_body" },
+      height: lengthOf(units, 10, 0.5),
+      depth: lengthOf(units, 0.5, 0.02),
+      reverse: false,
+      x: 0,
+      y: 0,
+      align: "center",
+      angle: 0,
+    }),
+  },
+  thread: {
+    fields: [
+      { type: "round_face", key: "face", label: "Round face" },
+      {
+        type: "length",
+        key: "pitch",
+        label: "Pitch",
+        hint: "M3 has 0.5 mm, M4 0.7, M5 0.8, M6 1, M8 1.25 and M10 1.5.",
+      },
+      { type: "optional_length", key: "length", label: "Length", question: "Only a part of the face" },
+      { type: "flag", key: "from_end", label: "Begins at the other end" },
+      { type: "flag", key: "left_handed", label: "Left-handed" },
+      {
+        type: "length",
+        key: "play",
+        label: "Play",
+        hint: "All around. For printed threads 0.1 to 0.2 mm are usual.",
+      },
+    ],
+    initial: () => ({ face: undefined, pitch: 1, from_end: false, left_handed: false, play: 0 }),
+    unsaid: { length: null },
   },
   linear_pattern: {
     fields: ({ axis, spacing }) => [
@@ -274,7 +335,7 @@ export function draftOf(type: FormType, kind: FeatureKind): Draft {
   const { type: _, ...parameters } = kind;
   const draft: Draft = { ...FORMS[type].unsaid, ...parameters };
   if ("source" in kind) draft.source = [kind.source].flat();
-  if (kind.type === "mirror" || kind.type === "split_body") draft.plane = draftOfPlane(kind.plane);
+  if (kind.type === "mirror" || kind.type === "split_body" || kind.type === "text") draft.plane = draftOfPlane(kind.plane);
   if (kind.type === "move_bodies" && kind.motion.type === "mirror") {
     draft.motion = { ...kind.motion, plane: draftOfPlane(kind.motion.plane) };
   }
@@ -295,6 +356,7 @@ export function gapIn(spec: FieldSpec, value: unknown): string | undefined {
     return spec.type === "shapes" ? `Pick at least one ${spec.accepts}.` : "Choose at least one body.";
   }
   if (spec.type === "copies" && value === 0) return "Make at least one copy.";
+  if (spec.type === "text" && String(value).trim() === "") return "Enter a text.";
   if (!hasGap(value)) return undefined;
   switch (spec.type) {
     case "step":
@@ -308,9 +370,11 @@ export function gapIn(spec: FieldSpec, value: unknown): string | undefined {
       return "Choose an axis.";
     case "body":
       return "Choose a body.";
+    case "round_face":
+      return "Pick a round face.";
     case "hole_depth":
     case "hole_style":
-    case "other_side":
+    case "optional_length":
     case "length":
       return "Enter a length.";
     default:

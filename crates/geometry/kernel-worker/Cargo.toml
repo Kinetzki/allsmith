@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 allsmith-doc-model.workspace = true
 allsmith-kernel-proto.workspace = true
+allsmith-lettering.workspace = true
 allsmith-mesh-data.workspace = true
 allsmith-occt-bridge.workspace = true
 allsmith-shape-refs.workspace = true

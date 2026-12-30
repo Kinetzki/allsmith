@@ -128,6 +128,15 @@ fn slots(kind: &mut FeatureKind) -> Vec<(String, Slot<'_>)> {
             }
             slots
         }
+        FeatureKind::Text { plane: on, height, depth, x, y, angle, .. } => {
+            let own = [("height", height), ("depth", depth), ("x", x), ("y", y), ("angle", angle)];
+            let own = own.map(|(place, number)| (place.to_owned(), Measure(number)));
+            return plane("plane", on).into_iter().chain(own).collect();
+        }
+        FeatureKind::Thread { pitch, length, play, .. } => {
+            let length = length.as_mut().map(|length| ("length", Measure(length)));
+            [("pitch", Measure(pitch)), ("play", Measure(play))].into_iter().chain(length).collect()
+        }
         FeatureKind::LinearPattern { spacing, count, second, .. } => {
             let second = second.as_mut().map(|second| {
                 [("second.spacing", Measure(&mut second.spacing)), ("second.count", Count(&mut second.count))]

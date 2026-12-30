@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use allsmith_lettering::{DATA, Font};
 use miniz_oxide::deflate::compress_to_vec_zlib;
 use pdf_writer::{
     Filter, Finish, Name, Pdf, Rect, Ref, Str,
@@ -8,10 +9,7 @@ use pdf_writer::{
 use subsetter::{GlyphRemapper, subset};
 
 use super::COMPRESSION_LEVEL;
-use crate::{
-    EncodeError,
-    font::{DATA, Font},
-};
+use crate::EncodeError;
 
 const SYSTEM_INFO: SystemInfo<'static> =
     SystemInfo { registry: Str(b"Adobe"), ordering: Str(b"Identity"), supplement: 0 };

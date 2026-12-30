@@ -152,6 +152,8 @@ fn schemas_offer_only_what_the_tool_accepts() {
             "chamfer",
             "shell",
             "hole",
+            "text",
+            "thread",
             "linear_pattern",
             "circular_pattern",
             "mirror",

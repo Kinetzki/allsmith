@@ -1,14 +1,18 @@
 //! What is drawn where on the sheet, in paper millimetres from the lower-left corner.
 
+mod notes;
 mod projection_symbol;
 mod text;
 mod title_block;
 mod views;
 
+use std::f64::consts::TAU;
+
 use allsmith_doc_model::Point2;
+use allsmith_lettering::Font;
 use allsmith_sheet_model::RenderedSheet;
 
-use crate::{EncodeError, font::Font};
+use crate::EncodeError;
 
 pub struct Page {
     pub width: f64,
@@ -96,7 +100,13 @@ impl Page {
         for view in &sheet.views {
             views::draw(&mut page, view, font);
         }
+        for note in &sheet.notes {
+            notes::draw_note(&mut page, note);
+        }
         title_block::draw(&mut page, &sheet.sheet, sheet.units, &sheet.title_block, font);
+        if let Some(parts_list) = &sheet.parts_list {
+            notes::draw_parts_list(&mut page, parts_list, font);
+        }
         if page.items.iter().all(Primitive::is_finite) {
             Ok(page)
         } else {
@@ -114,6 +124,26 @@ impl Page {
 
     fn rectangle(&mut self, layer: Layer, [x, y]: Point2, [width, height]: Point2) {
         self.outline(layer, [[x, y], [x + width, y], [x + width, y + height], [x, y + height]]);
+    }
+
+    fn circle(&mut self, layer: Layer, [x, y]: Point2, radius: f64) {
+        let point = |step: u32| {
+            let (sin, cos) = (TAU * f64::from(step) / 48.0).sin_cos();
+            [x + radius * cos, y + radius * sin]
+        };
+        self.outline(layer, (0..48).map(point).collect::<Vec<_>>());
+    }
+
+    /// `direction` is the way that it points, 1 long.
+    fn arrowhead(&mut self, layer: Layer, [x, y]: Point2, [dx, dy]: Point2, length: f64) {
+        let back = [x - dx * length, y - dy * length];
+        let half_width = length / 6.0;
+        let corners = [
+            [x, y],
+            [back[0] - dy * half_width, back[1] + dx * half_width],
+            [back[0] + dy * half_width, back[1] - dx * half_width],
+        ];
+        self.items.push(Primitive::Triangle { layer, corners });
     }
 
     fn text(&mut self, layer: Layer, at: Point2, anchor: Anchor, height: f64, content: String) {
