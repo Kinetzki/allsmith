@@ -1,7 +1,10 @@
-import type { Footprint } from "../contract";
+import type { BoxedComponent, DisplayUnits, Footprint } from "../contract";
 import { fieldReason, toFailure } from "../ipc/failure";
 import { apply, onOtherProject } from "../state/session";
 import { createStore, useStore } from "../state/store";
+import { formatLengthWithUnit } from "../units/length";
+
+export type MadeUpHeight = Pick<BoxedComponent, "is_loading" | "is_height_known" | "usual_height">;
 
 interface HeightsState {
   /** Why a height was refused whose field was gone by then, because something else was selected right after. */
@@ -12,6 +15,13 @@ const store = createStore<HeightsState>({ lostRefusal: null });
 
 export const forgetLostRefusal = () => store.set({ lostRefusal: null });
 export const useLostRefusal = (): string | null => useStore(store, ({ lostRefusal }) => lostRefusal);
+
+/** Nothing for a height that somebody has entered, because its field shows it, or that its 3D shape will soon show. */
+export function madeUpHeight({ is_loading, is_height_known, usual_height }: MadeUpHeight, units: DisplayUnits): string | null {
+  if (is_loading || is_height_known) return null;
+  if (usual_height === null) return "allsmith does not know how high this kind usually is.";
+  return `Its height is about ${formatLengthWithUnit(usual_height, units)}, usual for this kind.`;
+}
 
 /** The height belongs to the footprint, so it holds for all components with it. Nothing means that nobody knows it. */
 export async function setHeight(

@@ -11,7 +11,7 @@ use super::Prism;
 use crate::ids::id_from;
 
 /// How the kernel makes a prism: from a sketch, and from that sketch extruded.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Extrusion {
     /// Each with the state after it.
     steps: [(Feature, StateId); 2],

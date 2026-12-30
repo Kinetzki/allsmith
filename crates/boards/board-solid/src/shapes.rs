@@ -1,4 +1,4 @@
-//! What the boards of a project share: 3D shapes, which are loaded one after the other, and boxes.
+//! What the boards of a project share: 3D shapes, which are loaded one after the other, boxes and simple bodies.
 
 mod files;
 mod key;
@@ -13,6 +13,7 @@ use std::{
 use allsmith_electronics_model::{BoardId, ComponentModel};
 use allsmith_electronics_state::PlacedFootprint;
 use allsmith_kernel_proto::{Kernel, KernelError, StateId};
+use allsmith_stand_in::SimpleBody;
 
 pub use files::ShapeFiles;
 pub(crate) use key::ShapeKey;
@@ -21,6 +22,7 @@ use loading::{Content, LoadError, extent};
 use crate::{
     component::stands_on_board,
     kernel::holds,
+    simple::Simple,
     solid::{BoxSize, Origin, Solid},
 };
 
@@ -33,6 +35,7 @@ pub struct Shapes {
     /// Told whenever a shape stops waiting.
     changed: Condvar,
     boxes: Mutex<HashMap<BoxSize, Arc<Solid>>>,
+    simple: Mutex<Vec<(SimpleBody, Simple)>>,
 }
 
 #[derive(Default)]
@@ -98,7 +101,8 @@ impl Found {
 
 impl Shapes {
     pub fn new(kernel: Arc<dyn Kernel>, files: Arc<dyn ShapeFiles>) -> Self {
-        Self { kernel, files, progress: Mutex::default(), changed: Condvar::new(), boxes: Mutex::default() }
+        let (progress, boxes, simple) = Default::default();
+        Self { kernel, files, progress, changed: Condvar::new(), boxes, simple }
     }
 
     /// Says which boards are shown from now on. Their shapes get their turn in the order of the components, and those
@@ -193,6 +197,18 @@ impl Shapes {
         let solid = Arc::new(Solid::cuboid(size));
         boxes.insert(size, solid.clone());
         solid
+    }
+
+    /// Simple bodies that are the same share their solids.
+    pub(crate) fn simple(&self, body: SimpleBody) -> Simple {
+        let mut all = self.simple.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, known)) = all.iter().find(|(other, _)| *other == body) {
+            return known.clone();
+        }
+        all.retain(|(_, simple)| Arc::strong_count(&simple.block) > 1);
+        let simple = Simple::new(&body);
+        all.push((body, simple.clone()));
+        simple
     }
 
     /// Builds the solid again if the kernel has lost it.

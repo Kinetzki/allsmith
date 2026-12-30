@@ -25,6 +25,8 @@ use crate::{
 
 const RESISTOR: &str = "Resistors.3dshapes/R_0603.step";
 const HEADER: &str = "Pins.3dshapes/Pins_1x02.step";
+/// The kernel that is played gives every 3D shape this colour. Neither a plate nor a simple body has it.
+const KERNELS_GREY: [u8; 3] = [153; 3];
 
 /// The board "Main" with R1 on its front, R2 on its back, the pins J1, and a jumper that is in no circuit.
 struct Bench {
@@ -318,7 +320,7 @@ fn t_session_74_the_boxes_on_a_board_by_itself_say_why_they_are_there() {
     let edits = vec![FootprintEdit::SetHeight { height: Some(Length::from_um(8_500)) }];
     bench.rig.user(vec![Command::EditFootprint { footprint, edits }]).unwrap();
     assert_eq!(bench.boxes(), shapeless(true));
-    assert_eq!(heights(&bench.scene()[3]), [1.6, 10.1]);
+    assert_eq!(heights(&bench.scene()[3]), [-1.4, 10.1], "the pins go through the board");
 
     let other = another_board(bench.sample.footprint("R_0603").id);
     let id = other.id;
@@ -439,10 +441,10 @@ fn t_session_73_an_agent_can_look_at_a_board_that_its_transaction_has_just_made(
     assert_eq!(announced(), [BTreeSet::from([id])]);
 }
 
-/// The components that are shown with their own 3D shape. The first body is the plate, and boxes have no colours.
+/// The components that are shown with their own 3D shape.
 fn shapes(scene: &[SceneBody]) -> Vec<&str> {
-    let components = scene.iter().skip(1);
-    components.filter(|body| !body.shape.colors().is_empty()).map(|body| body.id.as_str()).collect()
+    let is_shape = |body: &&SceneBody| body.shape.colors().first().is_some_and(|run| run.color == KERNELS_GREY);
+    scene.iter().filter(is_shape).map(|body| body.id.as_str()).collect()
 }
 
 #[test]

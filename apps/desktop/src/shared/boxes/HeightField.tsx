@@ -7,7 +7,7 @@ import { usersOf } from "../model/usage";
 import { Button, ErrorNote, OptionalLengthProperty } from "../ui";
 import { forgetLostRefusal, setHeight, useLostRefusal } from "./heights";
 
-/** How far a component stands out from its board, which can be entered wherever a box stands in for it. */
+/** How far a component stands out from its board, which can be entered wherever it has a simple body. */
 export function HeightField({ project, footprint }: { project: Project; footprint: Footprint }) {
   const uses = usersOf(project, { type: "footprint", id: footprint.id }).amount;
   const isThere = useRef(false);

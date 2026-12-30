@@ -10,15 +10,20 @@ export type Color = [number, number, number, number];
 /** The same colours as in the app. */
 const PLATE: Color = [0.05, 0.24, 0.12, 1];
 const SHAPE: Color = [0.18, 0.19, 0.21, 1];
-const BOX: Color = [0.48, 0.55, 0.72, 1];
-const GUESS: Color = [0.85, 0.45, 0.1, 1];
+const SIMPLE: Color = [0.15, 0.15, 0.15, 1];
 
 /** In millimetres: from the plate to a component, how far one reaches beyond its pads, and how high unknown ones look. */
 const GAP = 0.05;
 const RIM = 0.3;
 const GUESSED_HEIGHT = 1;
-/** Less is no height: nothing stands there. */
-const LEAST_HEIGHT = 0.01;
+/** By the library. The app knows those of all that ship. */
+const USUAL_HEIGHTS = new Map([
+  ["Resistor_SMD", 0.5],
+  ["Capacitor_SMD", 5.4],
+  ["Connector_JST", 6],
+]);
+/** What is lower has no body. */
+const LEAST_HEIGHT = 0.1;
 /** The stand-in has no 3D shapes, so all of them are this high. */
 const SHAPE_HEIGHT = 1.8;
 
@@ -29,8 +34,8 @@ export interface BoardBody {
   color: Color;
   /** Nothing for the plate itself. */
   component: ComponentName | null;
-  /** Why it is a box, if it is one. */
-  box?: Pick<BoxedComponent, "reason" | "is_loading" | "is_height_known">;
+  /** Why it is a simple body, if it is one. */
+  box?: Pick<BoxedComponent, "reason" | "is_loading" | "is_height_known" | "usual_height">;
 }
 
 /** Why a board has no body. */
@@ -70,9 +75,9 @@ function componentsOf(project: Project, board: Board, loading: ReadonlySet<strin
     const isListed = owner.presence.in_bill || owner.presence.in_placement;
     const isComponent = knownHeight(footprint) !== undefined || (isListed && footprint.height === null);
     if (footprint.models.length === 0 && !isComponent) return [];
-    const height = box ? (knownHeight(footprint) ?? GUESSED_HEIGHT) : SHAPE_HEIGHT;
+    const height = box ? (knownHeight(footprint) ?? box.usual_height ?? GUESSED_HEIGHT) : SHAPE_HEIGHT;
     const bottom = stand.side === "front" ? board.thickness + GAP : -GAP - height;
-    const color = !box ? SHAPE : box.is_height_known ? BOX : GUESS;
+    const color = box ? SIMPLE : SHAPE;
     const component = { item: name, reference: owner.reference };
     const solid = raised(plate(name, corners, height, []), bottom);
     return [{ name: `${name}:0`, solid, color, component, ...(box ? { box } : {}) }];
@@ -82,11 +87,13 @@ function componentsOf(project: Project, board: Board, loading: ReadonlySet<strin
 const knownHeight = ({ height }: Footprint): number | undefined =>
   height !== null && height >= LEAST_HEIGHT ? height : undefined;
 
-/** Why a box stands in for the components with this footprint. */
+/** Why the components with this footprint have a simple body. */
 function boxOf(footprint: Footprint, loading: ReadonlySet<string>): BoardBody["box"] {
   const is_height_known = knownHeight(footprint) !== undefined;
-  if (footprint.models.length === 0) return { reason: "its footprint has no 3D shape", is_loading: false, is_height_known };
-  return loading.has(footprint.id) ? { reason: "its 3D shape is still loading", is_loading: true, is_height_known } : undefined;
+  const usual_height = is_height_known ? null : (USUAL_HEIGHTS.get(footprint.source?.split(":")[0] ?? "") ?? null);
+  const heights = { is_height_known, usual_height };
+  if (footprint.models.length === 0) return { reason: "its footprint has no 3D shape", is_loading: false, ...heights };
+  return loading.has(footprint.id) ? { reason: "its 3D shape is still loading", is_loading: true, ...heights } : undefined;
 }
 
 function outlineOf({ pads }: Footprint): Vec2[] {

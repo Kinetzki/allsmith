@@ -166,13 +166,13 @@ describe("T-PANEL-06 interference with a board", () => {
     expect(texts("Interference")[0]).toBe(text);
   });
 
-  it("T-PANEL-06 says how many were compared as boxes", async () => {
+  it("T-PANEL-06 says how many were compared as simple bodies", async () => {
     const fake = await open(withBoardInAssembly);
     fake.on("query_interference", () => report({ boxes: [boxed(ON_BOARD.j1, "J1", true, LOADING)] }));
     await check();
     expect(texts("Interference")).toEqual([
       "No parts overlap.",
-      "1 component was compared as boxes, because their 3D shapes are not loaded.",
+      "1 component was compared as a simple body, because its 3D shape is not loaded.",
     ]);
   });
 
@@ -194,7 +194,7 @@ describe("T-PANEL-06 components without a 3D shape", () => {
     await open(withBoardInAssembly);
     expect(line()).toBe("3 components have no 3D shape.");
     press("Show the list");
-    const list = panel("Shown as boxes");
+    const list = panel("Simple bodies");
     expect([...list.querySelectorAll("h3")].map(({ textContent }) => textContent)).toEqual(["Its footprint has no 3D shape. 3"]);
     const kinds = ["Header 1x02", "Coil 5 mm"].map((name) => within(within(list).getByRole("group", { name })));
     expect(kinds.map((kind) => kind.getAllByRole("button").map(({ textContent }) => textContent))).toEqual([["J1"], ["L1", "L2"]]);
@@ -203,12 +203,12 @@ describe("T-PANEL-06 components without a 3D shape", () => {
     expect(within(list).getByRole("button", { name: "L1" }).getAttribute("aria-current")).toBe("true");
   });
 
-  it("T-PANEL-06 is silent when nothing is shown as a box", async () => {
+  it("T-PANEL-06 is silent when no body is made up", async () => {
     const fake = await open();
     expect(screen.queryByRole("button", { name: "Show the list" })).toBeNull();
     expect(fake.count("query_boxed_components")).toBe(0);
     act(() => startTask({ type: "boxed_components" }));
-    expect(texts("Shown as boxes")).toEqual(["No component is shown as a box."]);
+    expect(texts("Simple bodies")).toEqual(["All components are shown with their 3D shapes."]);
   });
 
   it("T-PANEL-06 says how many 3D shapes are still loading, until they are there", async () => {
@@ -221,7 +221,7 @@ describe("T-PANEL-06 components without a 3D shape", () => {
     expect(line()).toBe("The 3D shapes of 2 components are still loading. 3 components have no 3D shape.");
     press("Show the list");
     // What will be there soon needs no attention, so it comes last.
-    const reasons = [...panel("Shown as boxes").querySelectorAll("h3 > span:first-child")];
+    const reasons = [...panel("Simple bodies").querySelectorAll("h3 > span:first-child")];
     expect(reasons.map(({ textContent }) => textContent)).toEqual(["Its footprint has no 3D shape.", "Its 3D shape is still loading."]);
     await act(() => fake.loadShapes());
     await settle();
@@ -249,9 +249,9 @@ describe("T-PANEL-06 components without a 3D shape", () => {
     fake.refuse("query_boxed_components", { code: "INTERNAL", message: "the session is gone" });
     await act(() => fake.emit({ type: "shapes_loaded", boards: [ITEMS.board] }));
     await settle();
-    expect(line()).toBe("3 components have no 3D shape. The list of boxes could not be refreshed.");
+    expect(line()).toBe("3 components have no 3D shape. The list of simple bodies could not be refreshed.");
     press("Show the list");
-    expect(reasons()).toEqual(["The list of boxes could not be refreshed. The session is gone."]);
+    expect(reasons()).toEqual(["The list of simple bodies could not be refreshed. The session is gone."]);
   });
 
   it("T-PANEL-06 tells components on two boards apart", async () => {

@@ -18,6 +18,7 @@ allsmith-kernel-proto.workspace = true
 allsmith-mesh-data.workspace = true
 allsmith-shape-refs.workspace = true
 allsmith-sketch-outline.workspace = true
+allsmith-stand-in.workspace = true
 glam.workspace = true
 i_triangle = "0.53"
 serde_json.workspace = true

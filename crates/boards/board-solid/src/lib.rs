@@ -12,6 +12,7 @@ mod place;
 mod plate;
 mod prism;
 mod shapes;
+mod simple;
 mod solid;
 
 pub use board::{BoardSolid, Source};
@@ -19,3 +20,5 @@ pub use component::{ComponentSolid, Reason, StandIn};
 pub use plate::{BoardSolidError, Plate};
 pub use shapes::{Loading, ShapeFiles, Shapes};
 pub use solid::{Body, Solid};
+
+pub use allsmith_stand_in::{Height, HeightOrigin};

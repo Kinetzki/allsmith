@@ -1,6 +1,6 @@
 use allsmith_doc_model::{Point2, Point3};
 use allsmith_mesh_data::{IndexRange, Mesh, SceneShape};
-use allsmith_sketch_outline::{Loop, Segment, SegmentKind};
+use allsmith_sketch_outline::{Segment, SegmentKind};
 use i_triangle::{i_overlay::i_float::int::point::IntPoint, int::triangulator::IntTriangulator};
 
 use super::Prism;
@@ -12,55 +12,83 @@ impl Prism<'_> {
     /// of the body.
     pub fn look(&self, colors: &[[u8; 3]]) -> SceneShape {
         let mut mesh = Mesh::default();
-        self.add_caps(&mut mesh);
-        for line in self.area.loops() {
-            for segment in line.segments() {
-                self.add_side(&mut mesh, segment, line);
-            }
-        }
+        let levels = [0.0, self.height];
+        let lines: Vec<Vec<Segment>> = self.area.loops().map(|line| line.segments().copied().collect()).collect();
+        let cap = Cap::new(&lines);
+        cap.add_underside(&mut mesh, levels[0]);
+        cap.add_top(&mut mesh, levels[1]);
+        lines.iter().for_each(|line| add_sides(&mut mesh, line, levels));
         SceneShape::with_face_colors(mesh, colors)
     }
+}
 
-    fn add_caps(&self, mesh: &mut Mesh) {
-        let ring = |line: &Loop| line.corners().into_iter().map(in_nanometres).collect();
-        let rings: Vec<Vec<IntPoint<i64>>> = self.area.loops().map(ring).collect();
+/// An area in triangles.
+pub(crate) struct Cap {
+    corners: Vec<Point2>,
+    triangles: Vec<[u32; 3]>,
+}
+
+impl Cap {
+    /// Of what the first line encloses, without what is inside of the others. Those run clockwise.
+    pub fn new(lines: &[impl AsRef<[Segment]>]) -> Self {
+        let ring = |line: &[Segment]| line.iter().flat_map(Segment::corners).map(in_nanometres).collect();
+        let rings: Vec<Vec<IntPoint<i64>>> = lines.iter().map(|line| ring(line.as_ref())).collect();
         // Straight pieces can cross where the curves themselves only come close. This puts them in order first.
         let mut triangulator = IntTriangulator::<i64, u32>::default();
         // Corners between two pieces of the same straight line are corners of the sides, so the caps need them too.
         triangulator.overlay.options.preserve_input_collinear = true;
         let cut = triangulator.triangulate_shape(&rings);
-        let triangles = cut.indices.as_chunks().0;
-        for (z, up) in [(0.0, -1.0), (self.height, 1.0)] {
-            let first = next_vertex(mesh);
-            for corner in &cut.points {
-                add_vertex(mesh, on_grid(*corner), z, [0.0, 0.0, up]);
-            }
-            let turned = triangles.iter().map(|[a, b, c]| if up > 0.0 { [*a, *b, *c] } else { [*a, *c, *b] });
-            add_face(mesh, turned.map(|corners| corners.map(|corner| first + corner)));
-        }
+        Self { corners: cut.points.into_iter().map(on_grid).collect(), triangles: cut.indices.as_chunks().0.to_vec() }
     }
 
-    fn add_side(&self, mesh: &mut Mesh, segment: &Segment, line: &Loop) {
+    pub fn add_top(&self, mesh: &mut Mesh, z: f64) {
+        self.add(mesh, z, 1.0, |[a, b, c]| [a, b, c]);
+    }
+
+    pub fn add_underside(&self, mesh: &mut Mesh, z: f64) {
+        self.add(mesh, z, -1.0, |[a, b, c]| [a, c, b]);
+    }
+
+    fn add(&self, mesh: &mut Mesh, z: f64, up: f64, turned: fn([u32; 3]) -> [u32; 3]) {
+        let first = next_vertex(mesh);
+        self.corners.iter().for_each(|corner| add_vertex(mesh, *corner, z, [0.0, 0.0, up]));
+        let triangles = self.triangles.iter().map(|triangle| turned(*triangle));
+        add_face(mesh, triangles.map(|corners| corners.map(|corner| first + corner)));
+    }
+}
+
+/// A face for each piece of a closed line from one height up to another, with its edges. The material lies on the left of
+/// the line.
+pub(crate) fn add_sides(mesh: &mut Mesh, line: &[Segment], [low, high]: [f64; 2]) {
+    for segment in line {
         let first = next_vertex(mesh);
         let mut corners = Vec::new();
         for corner in segment.corners().chain([segment.end]) {
             let normal = outward(segment, corner);
             let corner = on_grid(in_nanometres(corner));
-            add_vertex(mesh, corner, 0.0, normal);
-            add_vertex(mesh, corner, self.height, normal);
+            add_vertex(mesh, corner, low, normal);
+            add_vertex(mesh, corner, high, normal);
             corners.push(corner);
         }
-        // The material lies on the left of the curve, so it runs from left to right for who looks at it from outside.
+        // So it runs from left to right for who looks at it from outside.
         let pieces = (0..corners.len() as u32 - 1).map(|piece| first + 2 * piece);
         add_face(mesh, pieces.flat_map(|low| [[low, low + 2, low + 3], [low, low + 3, low + 1]]));
 
-        for z in [0.0, self.height] {
+        for z in [low, high] {
             add_edge(mesh, corners.iter().map(|[x, y]| [*x, *y, z]));
         }
-        if line.curves.len() > 1 {
-            add_edge(mesh, [0.0, self.height].map(|z| [corners[0][0], corners[0][1], z]));
+        if line.len() > 1 {
+            add_edge(mesh, [low, high].map(|z| [corners[0][0], corners[0][1], z]));
         }
     }
+}
+
+/// Makes one face of what `add` puts into the mesh.
+pub(crate) fn as_one_face(mesh: &mut Mesh, add: impl FnOnce(&mut Mesh)) {
+    let (faces, start) = (mesh.faces.len(), mesh.indices.len() as u32);
+    add(mesh);
+    mesh.faces.truncate(faces);
+    mesh.faces.push(IndexRange { start, count: mesh.indices.len() as u32 - start });
 }
 
 fn outward(segment: &Segment, [x, y]: Point2) -> Point3 {

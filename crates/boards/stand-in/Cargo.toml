@@ -1,0 +1,20 @@
+[package]
+name = "allsmith-stand-in"
+description = "Makes up a simple body for a part without a 3D shape."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-doc-model.workspace = true
+allsmith-electronics-model.workspace = true
+allsmith-sketch-outline.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }
+allsmith-part-library.workspace = true

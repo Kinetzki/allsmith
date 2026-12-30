@@ -58,7 +58,7 @@ impl ProjectView<'_> {
         })
     }
 
-    /// The components of a board by itself that a box stands in for.
+    /// The components of a board by itself that a simple body stands in for.
     pub fn boxes_on_board(&self, board: BoardId) -> Result<Vec<BoxedComponent>, SessionError> {
         let solid = self.board_in_space(board)?;
         Ok(solid.map_or_else(|_| Vec::new(), |solid| boxes_on(&solid, None).collect()))
@@ -134,7 +134,7 @@ impl ProjectView<'_> {
         self.session.workshop.ways.of(model, assembly)
     }
 
-    /// The components of its boards that a box stands in for.
+    /// The components of its boards that a simple body stands in for.
     pub fn boxed_components(&self, assembly: AssemblyId) -> Result<Vec<BoxedComponent>, SessionError> {
         self.shown_model().boxed_components(assembly)
     }

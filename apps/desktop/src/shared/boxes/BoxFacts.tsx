@@ -3,6 +3,7 @@ import "./boxes.css";
 import type { BoxedComponent, Footprint, Project } from "../contract";
 import { sentence } from "../ipc/failure";
 import { HeightField } from "./HeightField";
+import { madeUpHeight } from "./heights";
 
 interface BoxFactsProps {
   project: Project;
@@ -11,12 +12,13 @@ interface BoxFactsProps {
   footprint: Footprint | undefined;
 }
 
-/** Why a box stands in for a component, and how high it is. */
+/** Why allsmith has made up the body of a component, and how high it is. */
 export function BoxFacts({ project, box, footprint }: BoxFactsProps) {
   if (!box) return null;
+  const facts = ["allsmith has made up a simple body for it.", sentence(box.reason), madeUpHeight(box, project.units)];
   return (
     <>
-      <p className="bx-remark">A box stands in for it. {sentence(box.reason)}</p>
+      <p className="bx-remark">{facts.filter(Boolean).join(" ")}</p>
       {footprint && <HeightField key={footprint.id} project={project} footprint={footprint} />}
     </>
   );

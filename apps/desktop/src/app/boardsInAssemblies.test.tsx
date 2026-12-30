@@ -34,10 +34,10 @@ async function exportWith(boxes: BoxedComponent[], unknown_heights: BoxedCompone
 
 describe("T-PANEL-06 exporting an assembly with a board", () => {
   it.each<[string, BoxedComponent[], BoxedComponent[], "alert" | "status", string]>([
-    ["one box", [J1], [], "status", "1 component is a box."],
-    ["several boxes", [J1, J1], [], "status", "2 components are boxes."],
+    ["one simple body", [J1], [], "status", "1 component is a simple body."],
+    ["several simple bodies", [J1, J1], [], "status", "2 components are simple bodies."],
     ["one that is missing", [], [L1], "alert", "1 component of unknown height is missing in the file."],
-    ["boxes and missing ones", [J1, J1, J1], [L1, L2], "alert", "3 components are boxes, 2 of unknown height are missing in the file."],
+    ["simple bodies and missing ones", [J1, J1, J1], [L1, L2], "alert", "3 components are simple bodies, 2 of unknown height are missing in the file."],
   ])("T-PANEL-06 says what the file holds in place of 3D shapes: %s", async (_, boxes, missing, role, said) => {
     await exportWith(boxes, missing);
     expect(text(role)).toContain(`Exported to ${PATH}. ${said}`);
@@ -50,7 +50,7 @@ describe("T-PANEL-06 exporting an assembly with a board", () => {
     press("Show the list");
     await settle();
     expect(workspace.get()).toMatchObject({ document: ASSEMBLY, task: { type: "boxed_components" } });
-    expect(screen.getByRole("region", { name: "Shown as boxes" })).toBeDefined();
+    expect(screen.getByRole("region", { name: "Simple bodies" })).toBeDefined();
     expect(notice.isConnected).toBe(false);
   });
 
@@ -88,11 +88,11 @@ describe("T-VIEW-04 from an assembly to the board", () => {
     expect(facts()[0]).toEqual(["Reference", "R1"]);
   });
 
-  it("T-VIEW-04 says below the tools how many components are boxes, and follows the project", async () => {
+  it("T-VIEW-04 says below the tools how many components have no 3D shape, and follows the project", async () => {
     const fake = await startInAssembly();
     expect(screen.getByText("3 components have no 3D shape.")).toBeDefined();
     await changeAs(fake, "agent", [heightOf(COIL, 4)]);
-    // A height does not make a 3D shape of a box.
+    // A height is no 3D shape.
     expect(screen.getByText("3 components have no 3D shape.")).toBeDefined();
     await changeAs(fake, "agent", [REMOVE_PLACE]);
     expect(screen.queryByText(/no 3D shape/)).toBeNull();

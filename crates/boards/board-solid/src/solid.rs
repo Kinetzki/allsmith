@@ -4,6 +4,7 @@ use allsmith_doc_model::{EntityId, FeatureId, Transform};
 use allsmith_kernel_proto::StateId;
 use allsmith_mesh_data::SceneShape;
 use allsmith_sketch_outline::{Curve, Loop, Region, Segment};
+use allsmith_stand_in::Block;
 
 use crate::{
     ids::id_from,
@@ -22,7 +23,7 @@ pub struct Solid {
 }
 
 /// How the kernel comes by a solid.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum Origin {
     Extruded(Box<Extrusion>),
     Loaded(ShapeKey),
@@ -57,12 +58,23 @@ impl Solid {
         let millimetres = |length: i64| length as f64 / 1e6;
         let (x, y) = (millimetres(width) / 2.0, millimetres(depth) / 2.0);
         let corners = [[-x, -y], [x, -y], [x, y], [-x, y]];
-        let side = |index: usize| Curve {
-            entity: EntityId(id_from(&format!("side {index} of a box"))),
-            segment: Segment::line(corners[index], corners[(index + 1) % corners.len()]),
-        };
-        let area = Region { edge: Loop { curves: (0..corners.len()).map(side).collect() }, cutouts: Vec::new() };
+        let side = |index: usize| Segment::line(corners[index], corners[(index + 1) % corners.len()]);
         let feature = FeatureId(id_from(&format!("box of {width} x {depth} x {height} nm")));
+        let area = inside((0..corners.len()).map(side));
         Self::extruded(Prism { area: &area, height: millimetres(height) }, feature, &[])
     }
+
+    /// Of a simple body, which stands on z = 0.
+    pub(crate) fn block(Block { outline, to, color, .. }: &Block) -> Self {
+        let area = inside(outline.iter().copied());
+        // Underside, top and sides.
+        let colors = vec![*color; outline.len() + 2];
+        Self::extruded(Prism { area: &area, height: *to }, FeatureId(id_from("simple body")), &colors)
+    }
+}
+
+/// What these sides go around, counter-clockwise. The kernel names faces after the ids of the sides.
+fn inside(sides: impl Iterator<Item = Segment>) -> Region {
+    let side = |(index, segment)| Curve { entity: EntityId(id_from(&format!("side {index} of a box"))), segment };
+    Region { edge: Loop { curves: sides.enumerate().map(side).collect() }, cutouts: Vec::new() }
 }

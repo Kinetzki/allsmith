@@ -171,7 +171,7 @@ fn t_shell_46_a_board_by_itself_comes_in_bodies_and_only_new_ones_are_sent() {
 }
 
 #[test]
-fn t_shell_47_a_board_says_why_it_has_no_body_and_which_components_are_boxes() {
+fn t_shell_47_a_board_says_why_it_has_no_body_and_which_components_have_no_shape() {
     let rig = Rig::new();
     let apply =
         |commands: Vec<Command>| rig.window.call("change_apply", json!({ "commands": commands, "label": null }));
@@ -185,7 +185,14 @@ fn t_shell_47_a_board_says_why_it_has_no_body_and_which_components_are_boxes() {
     let boxed = |reference: &str| {
         let component = json!({ "item": format!("component:{}", sample.id_of(reference)), "reference": reference });
         let reason = "its footprint has no 3D shape";
-        json!({ "instance": null, "component": component, "reason": reason, "is_loading": false, "is_height_known": true })
+        json!({
+            "instance": null,
+            "component": component,
+            "reason": reason,
+            "is_loading": false,
+            "is_height_known": true,
+            "usual_height": null,
+        })
     };
     assert_eq!(header()["without_body"], Value::Null);
     assert_eq!(boxes(&model), json!([boxed("R1"), boxed("R2")]));

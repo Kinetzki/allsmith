@@ -139,7 +139,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 |---|---|---|---|---|---|---|
 | T-SOLID-01 | a board with an outline, cut-outs and holes | built | a plate with the expected volume; holes for pins and mounting, none for vias | 500 holes; slot; curved outline | integration | R26, A139 |
 | T-SOLID-02 | components with 3D shapes | built | they stand where KiCad's own STEP export puts them | front; back; turned; shape with offset and scale | contract | R26, D36 |
-| T-SOLID-03 | a component without a 3D shape | built | a box over its body with the footprint's height; without a height 1 mm, and "height unknown" | body drawn; only a courtyard; only pads | unit | D47, A137 |
+| T-SOLID-03 | a component without a 3D shape | built | a simple body with the outline that is drawn for it and the footprint's height; without a height the usual one of its kind or 1 mm, and "height unknown" ([D134](part-shapes.md)) | body drawn; only a courtyard; only pads | unit | D47, A137 |
 | T-SOLID-04 | a 3D shape that is missing or cannot be read | built | a box with the reason; all others appear; it is not tried again before the project is reopened | missing; damaged; worker crashes; over 30 s | integration | A137, Q1 |
 | T-SOLID-05 | a board with 60 different shapes | its project is opened and edited at once | boxes first, then one shape after another; edits go before shapes | | integration | Q8 |
 | T-SOLID-06 | a board in an assembly | one component is moved | only this body moves, nothing else is built again | | unit | Q6 |
@@ -427,7 +427,7 @@ Contract tests compare with KiCad 10's own programs, which have to be installed,
 ## ViewportUI
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-VIEW-04 | a board in an assembly | a component is clicked | its reference and value are shown; boxes that stand in look different from shapes | | unit | R26, D47 |
+| T-VIEW-04 | a board in an assembly | a component is clicked | its reference and value are shown; of a simple body it is said that it is made up ([D134](part-shapes.md)) | | unit | R26, D47 |
 
 ## Structure
 | ID | Given | When | Then | Probes | Level | Covers |

@@ -22,17 +22,17 @@ Companion to [part-shapes.md](part-shapes.md). One row per rule. The numbers lea
 ## StandIn
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-BODY-01 | a footprint with a drawn body | its body is asked for | a block with that outline, its area right to 1 %, pins in the holes and feet on the pads, all in the colours of its kind | lines and arcs; a notch; lines in any order and direction; several closed outlines: the largest; no closed one: the courtyard; none: the pads; a chip: a dot in the corner of pad 1 or A1, also on the back | unit | R84, A571, A574 |
+| T-BODY-01 | a footprint with a drawn body | its body is asked for | a block with that outline, its area right to 1 %, pins in the holes and feet on the pads, all in the colours of its kind | lines and arcs; a notch; lines in any order and direction; sides that end on each other; leads longer than the body: not part of it; several closed outlines: the largest; several equal ones in a row: around all; no closed one: the courtyard; none: the pads; a chip: a dot in the corner of pad 1 or A1, also on the back; one corner cut off at 45°: whole, with the dot in it; the same without a dot, two such corners, another angle: as drawn | unit | R84, A571, A574, A621, A622, A625, A626, A628 |
 | T-BODY-02 | the same footprint with a height | its body is asked for | it is as high as that, and not called usual | 0.1 mm: a body; 0.09 mm: nothing; 0: nothing, as before | unit | R84, A572, A573 |
-| T-BODY-03 | footprints of kinds that have no body | their body is asked for | nothing | a test point; an antenna; a logo; a net tie | unit | A573 |
-| T-BODY-04 | footprints without a height | their body is asked for | the usual height of the kind, and it says so | a library and direction from the table; a direction that is not in it: that of its group; a part of one's own: 1 mm | unit | A572 |
-| T-BODY-05 | outlines that make no sense | their body is asked for | the rectangle around them, or nothing, within 0.1 s and without a panic | one that crosses itself; 100,000 lines; no area; a gap of 0.02 mm: closed; one of 1 mm: not closed | unit | Q43, A571 |
-| T-BODY-06 | the 7,337 footprints of the shipped library whose shape KiCad does not have | their bodies are asked for | at least 95 % of those that need one get a body with the drawn outline, all together within 10 s | needs the shipped library | integration | R84, Q42, F128 |
+| T-BODY-03 | footprints of kinds that have no body | their body is asked for | nothing | a test point; an antenna; a logo; a net tie; a fiducial; any of them that names a 3D shape: a body | unit | A573, A623 |
+| T-BODY-04 | footprints without a height | their body is asked for | the usual height of the kind, and it says so | a library and direction from the table; a direction that is not in it: that of its group; a part of one's own: 1 mm, and it says that nothing is known | unit | A572, A624 |
+| T-BODY-05 | outlines that make no sense | their body is asked for | the rectangle around them, or nothing, within 0.1 s and without a panic | one that crosses itself; 100,000 lines; no area; a gap of 0.02 mm: closed; one of 1 mm: not closed | unit | Q43, A571, A621 |
+| T-BODY-06 | the 7,337 footprints of the shipped library whose shape KiCad does not have | their bodies are asked for | at least 95 % of those that need one get a body with the drawn outline, all together within 10 s | needs the shipped library; the test counts all footprints that name a 3D shape, of which 97.5 % is as much | integration | R84, Q42, F128 |
 
 ## BoardSolid
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-SOLID-11 | a board with a component without a shape | its bodies are asked for | a simple body, with the reason and whether its height is known; the kernel is asked for one block, and pins and feet are only in the picture | on the back; a shape that is still loading; one that cannot be read; a component without a place: none; the interference check lists it as it lists a box | unit | R84, D134, A571 |
+| T-SOLID-11 | a board with a component without a shape | its bodies are asked for | a simple body, with the reason and whether its height is known; the kernel is asked for one block, and pins and feet are only in the picture | on the back; a shape that is still loading; one that cannot be read; a component without a place: none; the interference check lists it as it lists a box | unit | R84, D134, A571, A627 |
 
 ## KicadFormat
 | ID | Given | When | Then | Probes | Level | Covers |

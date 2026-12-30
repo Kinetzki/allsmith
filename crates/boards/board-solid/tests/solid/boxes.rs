@@ -1,8 +1,8 @@
-//! T-SOLID-03: boxes that stand in for components without a 3D shape.
+//! T-SOLID-03: which components without a 3D shape have a body, where it stands, and what the kernel builds of it.
 
 use std::sync::Arc;
 
-use allsmith_board_solid::{Reason, StandIn};
+use allsmith_board_solid::{Height, HeightOrigin, Reason, StandIn};
 use allsmith_electronics_model::{
     Angle, Footprint, Layer, LayerDrawing, Length, Point, Presence, Shape, Side,
     testing::{chip, header},
@@ -30,7 +30,7 @@ fn rectangle(from: [i64; 2], to: [i64; 2]) -> Shape {
 type Corners = [[i64; 2]; 2];
 
 #[test]
-fn t_solid_03_a_box_covers_what_is_known_of_the_component() {
+fn t_solid_03_a_block_covers_what_is_known_of_the_component() {
     let body = Layer::Body(Side::Front);
     let courtyard = Layer::Courtyard(Side::Front);
     let around = || drawn(courtyard, rectangle([-2_000, -1_500], [2_000, 1_500]));
@@ -45,7 +45,8 @@ fn t_solid_03_a_box_covers_what_is_known_of_the_component() {
             [[10_500, 19_000], [13_500, 21_000]],
             Some(450),
         ),
-        ("round body", with(vec![drawn(body, circle), around()]), [[9_000, 18_000], [13_000, 22_000]], Some(450)),
+        // It is drawn with straight pieces, up to 5 µm inside of the circle.
+        ("round body", with(vec![drawn(body, circle), around()]), [[9_000, 18_005], [13_000, 21_995]], Some(450)),
         (
             "only a line for a body",
             with(vec![drawn(body, level), around()]),
@@ -73,17 +74,17 @@ fn t_solid_03_a_box_covers_what_is_known_of_the_component() {
     for (name, footprint, [low, high], height) in cases {
         let board = Bench::with([placed(footprint, 10.0, 20.0)]).solid();
         let component = &board.components[0];
-        let top = FRONT + height.unwrap_or(1_000);
-        assert_eq!(extent(component.bodies()), [[low[0], low[1], FRONT], [high[0], high[1], top]], "{name}");
-        let stand_in = StandIn { reason: Reason::NoShape, is_height_known: height.is_some() };
+        let origin = if height.is_some() { HeightOrigin::Entered } else { HeightOrigin::Unknown };
+        let height = height.unwrap_or(1_000);
+        let expected = [[low[0], low[1], FRONT], [high[0], high[1], FRONT + height]];
+        assert_eq!(extent(component.boxes()), expected, "{name}");
+        let stand_in = StandIn { reason: Reason::NoShape, height: Height { length: Length::from_um(height), origin } };
         assert_eq!(component.stand_in, Some(stand_in), "{name}");
-        // Sheets show the same box.
-        assert_eq!(extent(component.boxes()), extent(component.bodies()), "{name}");
     }
 }
 
 #[test]
-fn t_solid_03_a_box_turns_with_its_component_and_hangs_under_the_board_on_the_back() {
+fn t_solid_03_a_block_turns_with_its_component_and_hangs_under_the_board_on_the_back() {
     // 4 by 2 mm, to the right of the footprint's origin and above it.
     let footprint = with(vec![drawn(Layer::Body(Side::Front), rectangle([0, 0], [4_000, 2_000]))]);
     let cases = [
@@ -99,13 +100,13 @@ fn t_solid_03_a_box_turns_with_its_component_and_hangs_under_the_board_on_the_ba
         let board = Bench::with([PlacedFootprint { side, angle, ..placed(footprint.clone(), 10.0, 20.0) }]).solid();
         let (bottom, top) = if side == Side::Front { (FRONT, FRONT + 450) } else { (-450, 0) };
         let expected = [[low[0], low[1], bottom], [high[0], high[1], top]];
-        assert_eq!(extent(board.components[0].bodies()), expected, "{side:?}, {degrees}°");
+        assert_eq!(extent(board.components[0].boxes()), expected, "{side:?}, {degrees}°");
     }
 }
 
 /// The holes of a screw, a logo and a mark for the assembly machine are footprints, too.
 #[test]
-fn t_solid_03_only_components_get_a_box() {
+fn t_solid_03_only_components_have_a_body() {
     let (height, flat) = (Some(Length::from_um(2_000)), Some(Length::ZERO));
     let listed = |in_bill, in_placement| Presence { in_bill, in_placement, ..Presence::default() };
     let cases = [
@@ -124,17 +125,17 @@ fn t_solid_03_only_components_get_a_box() {
         let beside = PlacedFootprint { is_placed: false, ..component };
         assert_eq!(Bench::with([empty, beside]).solid().components.len(), 0, "{name}");
     }
-    // Whoever gives a footprint a 3D shape wants to see it.
+    // Whoever gives a footprint a 3D shape wants to see it, but until then nothing stands there.
     let shaped = Footprint { models: vec![model("Screw.step")], height: flat, ..header("Pins") };
     let shaped = PlacedFootprint { presence: listed(false, false), ..placed(shaped, 10.0, 10.0) };
     let board = Bench::with([shaped]).solid();
-    let loading = StandIn { reason: Reason::Loading, is_height_known: false };
-    assert_eq!(board.components[0].stand_in, Some(loading));
-    assert_eq!(extent(board.components[0].bodies()).map(|[_, _, z]| z), [FRONT, FRONT + 1_000]);
+    let height = Height { length: Length::ZERO, origin: HeightOrigin::Entered };
+    assert_eq!(board.components[0].stand_in, Some(StandIn { reason: Reason::Loading, height }));
+    assert_eq!((board.components[0].bodies().len(), board.components[0].boxes().len()), (0, 0));
 }
 
 #[test]
-fn boxes_of_one_size_are_one_solid() {
+fn components_that_look_the_same_are_one_solid() {
     let turned = PlacedFootprint { angle: Angle::from_degrees(90), ..placed(chip("Chip"), 20.0, 10.0) };
     let taller = Footprint { height: Some(Length::from_um(500)), ..chip("Chip") };
     let bench = Bench::with([placed(chip("Chip"), 10.0, 10.0), turned, placed(taller, 30.0, 10.0)]);
@@ -144,7 +145,7 @@ fn boxes_of_one_size_are_one_solid() {
 }
 
 #[test]
-fn the_kernel_builds_the_box_that_is_shown() {
+fn the_kernel_builds_the_block_that_is_shown() {
     let bench = Bench::with([placed(chip("Chip"), 10.0, 10.0)]);
     let board = bench.solid();
     let state = board.components[0].bodies()[0].solid.state;

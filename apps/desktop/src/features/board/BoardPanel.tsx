@@ -12,7 +12,7 @@ import { detailsOf } from "./model/details";
 import { itemOf } from "./model/items";
 import { useOpenBoard } from "./useOpenBoard";
 
-/** What is selected on the board, or in 3D the list of what stands as a box. */
+/** What is selected on the board, or in 3D the list of what has a simple body. */
 export function BoardPanel({ project, board }: { project: Project; board: Board }) {
   const open = useOpenBoard(project, board);
   const panel = useFocusWhenOpened();

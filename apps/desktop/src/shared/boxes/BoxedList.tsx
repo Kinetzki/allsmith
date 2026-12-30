@@ -6,8 +6,9 @@ import type { BoxedComponent, Project, ShownModel } from "../contract";
 import { sentence } from "../ipc/failure";
 import { clickItem, useItemSelection } from "../state/itemSelection";
 import { isSameComponent, selectComponent, useSelection } from "../state/selection";
-import { groupBoxes, type NamedBox } from "./boxGroups";
+import { groupBoxes, type NamedBox, type SameFootprint } from "./boxGroups";
 import { HeightField } from "./HeightField";
+import { madeUpHeight } from "./heights";
 
 interface BoxedListProps {
   project: Project;
@@ -16,24 +17,32 @@ interface BoxedListProps {
   boxes: BoxedComponent[];
 }
 
-/** Components that boxes stand in for, by the reason and the footprint. A click selects one. */
+/** Components with a simple body, by the reason and the footprint. A click selects one. */
 export function BoxedList({ project, model, boxes }: BoxedListProps) {
   const groups = useMemo(() => groupBoxes(project, model, boxes), [project, model, boxes]);
   return groups.map(({ reason, amount, kinds }) => (
     <Reason key={reason} text={sentence(reason)} amount={amount}>
-      {kinds.map(({ footprint, boxes: same }) => (
-        <div key={footprint?.id ?? ""} className="bx-kind" role="group" aria-label={footprint?.name ?? "Without a footprint"}>
-          <References boxes={same} />
-          {footprint && (
-            <>
-              <p className="bx-remark">{footprint.name}</p>
-              <HeightField project={project} footprint={footprint} />
-            </>
-          )}
-        </div>
+      {kinds.map((kind) => (
+        <Kind key={kind.footprint?.id ?? ""} project={project} kind={kind} />
       ))}
     </Reason>
   ));
+}
+
+function Kind({ project, kind: { footprint, boxes } }: { project: Project; kind: SameFootprint }) {
+  const madeUp = boxes[0] && madeUpHeight(boxes[0].height, project.units);
+  return (
+    <div className="bx-kind" role="group" aria-label={footprint?.name ?? "Without a footprint"}>
+      <References boxes={boxes} />
+      {footprint && (
+        <>
+          <p className="bx-remark">{footprint.name}</p>
+          {madeUp && <p className="bx-remark">{madeUp}</p>}
+          <HeightField project={project} footprint={footprint} />
+        </>
+      )}
+    </div>
+  );
 }
 
 function Reason({ text, amount, children }: { text: string; amount: number; children: ReactNode }) {

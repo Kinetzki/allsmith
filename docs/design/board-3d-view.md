@@ -401,7 +401,7 @@ The owner confirmed A501 to A530 on 2026-12-28, and A536 to A538 on 2026-12-29.
 | A524 | After a change, tracks are right at once, and copper areas follow when they are worked out, as in 2D. Pictures for agents wait for them | A wait after each change |
 | A525 | Joints, the interference check, drawings, STEP and STL work with the plate as before. None of them shows paint | Changes to all of these |
 | A526 | A board is shown without paint when more than 2 million pairs of outlines could cross on a side, or when it needs more than a million triangles. The largest real one has 0.8 million pairs and 122,000 triangles. The log says so | One number |
-| A527 | Boxes stay blue-grey, or orange when the height is not known (A230). They also hide the pad of a solder point that has a height | Another rule for flat boxes |
+| A527 | Boxes stay blue-grey, or orange when the height is not known (A230). They also hide the pad of a solder point that has a height. Since B94 they are [simple bodies](part-shapes.md) in the colours of parts (D134) | Another rule for flat boxes |
 | A528 | A picture of a board for an agent waits up to 45 s for 3D shapes, as with assemblies (A228), and for copper areas | Pictures with boxes |
 | A529 | An agent that shows a board without saying how gets 2D, as today, also when the user has it open in 3D. In 3D it can select components, but not turn to a place | It stays in 3D |
 | A530 | 1 s until a board of D39's size is seen in 3D, and 1 s until a change is seen there | Paint that follows later |

@@ -10,7 +10,7 @@ import { changeAs, settle } from "../../../../test/support/open";
 import type { Project } from "../../../shared/contract";
 import { selectComponent, selection } from "../../../shared/state/selection";
 
-const remark = () => screen.queryByText(/^A box stands in for it/)?.textContent;
+const remark = () => screen.queryByText(/^allsmith has made up a simple body/)?.textContent;
 
 async function pick(item: string, prepare?: (project: Project) => void) {
   const fake = await open((project) => {
@@ -33,21 +33,21 @@ describe("T-VIEW-04 the details of a component on a board", () => {
     ]);
   });
 
-  it("T-VIEW-04 tell a box from a shape: only a box has a reason and a height", async () => {
+  it("T-VIEW-04 tell a simple body from a shape: only that has a reason and a height", async () => {
     await pick(ON_BOARD.r1);
     expect(remark()).toBeUndefined();
     expect(screen.queryByLabelText("Height")).toBeNull();
     act(() => selectComponent({ instance: PLACE, item: ON_BOARD.j1 }));
-    expect(remark()).toBe("A box stands in for it. Its footprint has no 3D shape.");
+    expect(remark()).toBe("allsmith has made up a simple body for it. Its footprint has no 3D shape.");
     expect(screen.getByLabelText<HTMLInputElement>("Height").value).toBe("8.5");
   });
 
-  it("T-VIEW-04 no longer speak of a box once the 3D shape is there", async () => {
+  it("T-VIEW-04 no longer speak of a simple body once the 3D shape is there", async () => {
     const fake = await pick(ON_BOARD.r1);
     fake.loading.add(ITEMS.resistorFootprint);
     await act(() => fake.emit({ type: "shapes_loaded", boards: [ITEMS.board] }));
     await settle();
-    expect(remark()).toBe("A box stands in for it. Its 3D shape is still loading.");
+    expect(remark()).toBe("allsmith has made up a simple body for it. Its 3D shape is still loading.");
     await act(() => fake.loadShapes());
     await settle();
     expect(remark()).toBeUndefined();

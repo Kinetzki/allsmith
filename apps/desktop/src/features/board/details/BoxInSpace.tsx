@@ -12,7 +12,7 @@ interface BoxInSpaceProps {
   footprint: FootprintId | null;
 }
 
-/** Why a box stands in for something on the board, as long as it is seen in 3D. */
+/** Why something on the board has a simple body, as long as it is seen in 3D. */
 export const BoxInSpace = (props: BoxInSpaceProps) => useIsInSpace(props.open.board.id) && <Box {...props} />;
 
 function Box({ open: { project, board }, item, footprint }: BoxInSpaceProps) {

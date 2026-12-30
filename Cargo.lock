@@ -178,6 +178,7 @@ dependencies = [
  "allsmith-mesh-data",
  "allsmith-shape-refs",
  "allsmith-sketch-outline",
+ "allsmith-stand-in",
  "glam",
  "i_triangle",
  "kernel-worker",
@@ -939,6 +940,17 @@ dependencies = [
  "allsmith-electronics-state",
  "i_triangle",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "allsmith-stand-in"
+version = "0.3.0"
+dependencies = [
+ "allsmith-doc-model",
+ "allsmith-electronics-model",
+ "allsmith-part-library",
+ "allsmith-sketch-outline",
+ "uuid",
 ]
 
 [[package]]

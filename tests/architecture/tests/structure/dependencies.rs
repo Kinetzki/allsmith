@@ -41,6 +41,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("track-tool", &["board-checker", "copper-geometry", "electronics-model", "electronics-state"]),
     ("board-sync", &["copper-geometry", "electronics-model", "electronics-state"]),
     ("placer", &["electronics-model", "electronics-state"]),
+    ("stand-in", &["doc-model", "electronics-model", "sketch-outline"]),
     ("fabrication-writer", &["csv-table", "electronics-model", "electronics-state"]),
     (
         "board-solid",
@@ -53,6 +54,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "mesh-data",
             "shape-refs",
             "sketch-outline",
+            "stand-in",
         ],
     ),
     ("kicad-format", &["electronics-model", "electronics-state", "model-maker", "model-reader"]),

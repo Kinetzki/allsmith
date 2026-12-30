@@ -213,7 +213,7 @@ describe("T-BOARDUI-13 what needs a place in the flat picture", () => {
   });
 });
 
-describe("T-BOARDUI-14 boxes on a board in 3D", () => {
+describe("T-BOARDUI-14 components without a 3D shape on a board in 3D", () => {
   const withModels = ({ footprints }: Project) => {
     for (const footprint of footprints) {
       footprint.models = [{ file: "shape.step", copy: null, offset: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }];
@@ -224,32 +224,32 @@ describe("T-BOARDUI-14 boxes on a board in 3D", () => {
     const { lit } = await openInSpace();
     expect(line()).toBe("2 components have no 3D shape.");
     press("Show the list");
-    const list = within(region("Shown as boxes")!);
+    const list = within(region("Simple bodies")!);
     fireEvent.click(list.getByRole("button", { name: "R1" }));
     await settle();
     expect([selected(), lit()]).toEqual([[R1], [bodyOf(R1)]]);
     expect(list.getByRole("button", { name: "R1" }).getAttribute("aria-current")).toBe("true");
-    press("Close shown as boxes");
+    press("Close simple bodies");
     expect(region("Selection")).not.toBeNull();
     press("Show the list");
     await backToFlat();
-    expect([line(), region("Shown as boxes"), region("Selection")]).toEqual([undefined, null, expect.anything()]);
+    expect([line(), region("Simple bodies"), region("Selection")]).toEqual([undefined, null, expect.anything()]);
   });
 
-  it("T-BOARDUI-14 says about a box why it is there, and takes its height for all with this footprint", async () => {
+  it("T-BOARDUI-14 says why a body is made up, and takes its height for all with this footprint", async () => {
     const { fake, click } = await openInSpace();
     await click(bodyOf(R1));
     const details = () => region("Selection")!;
-    expect(details().textContent).toContain("A box stands in for it. Its footprint has no 3D shape.");
+    expect(details().textContent).toContain("allsmith has made up a simple body for it. Its footprint has no 3D shape.");
     expect(noteAt("Height")).toBe("For both with this footprint.");
     await enter("Height", "0.5");
     expect(fake.applied.map(({ commands }) => commands)).toEqual([
       [{ type: "edit_footprint", footprint: ITEMS.resistorFootprint, edits: [{ type: "set_height", height: 0.5 }] }],
     ]);
     await click(bodyOf(HOLE));
-    expect(details().textContent).toContain("A box stands in for it.");
+    expect(details().textContent).toContain("allsmith has made up a simple body for it.");
     await backToFlat();
-    expect(details().textContent).not.toContain("A box stands in for it.");
+    expect(details().textContent).not.toContain("allsmith has made up a simple body for it.");
     expect(screen.queryByLabelText("Height")).toBeNull();
   });
 
@@ -279,7 +279,7 @@ describe("T-BOARDUI-14 boxes on a board in 3D", () => {
     await act(() => fake.loadShapes());
     await settle();
     expect([line(), screen.queryByLabelText("Height")]).toEqual([undefined, null]);
-    expect(region("Selection")?.textContent).not.toContain("A box stands in");
+    expect(region("Selection")?.textContent).not.toContain("made up");
   });
 
   it("T-BOARDUI-14 asks for nothing as long as the board is seen flat", async () => {
@@ -287,6 +287,42 @@ describe("T-BOARDUI-14 boxes on a board in 3D", () => {
     const { fake } = await openBoard();
     await choose("R1 10k");
     expect(fake.count("query_boxed_components")).toBe(0);
+  });
+});
+
+describe("T-BOARDUI-26 how high a simple body is", () => {
+  const LINE = "Its height is about 6\u00a0mm, usual for this kind.";
+  const details = () => region("Selection")!.textContent;
+  const field = () => screen.getByLabelText<HTMLInputElement>("Height");
+  const openAsPlugs = () =>
+    openInSpace(({ footprints }: Project) => {
+      for (const footprint of footprints) footprint.source = `Connector_JST:${footprint.name}`;
+    });
+
+  it("T-BOARDUI-26 says the usual height of the kind, until somebody enters the real one", async () => {
+    const { click } = await openAsPlugs();
+    await click(bodyOf(R1));
+    expect(details()).toContain(`allsmith has made up a simple body for it. Its footprint has no 3D shape. ${LINE}`);
+    expect([field().value, field().placeholder]).toEqual(["", "Not known"]);
+    await enter("Height", "8.5");
+    await settle();
+    expect(details()).toContain("allsmith has made up a simple body for it. Its footprint has no 3D shape.");
+    expect(details()).not.toMatch(/about|usual/);
+    expect(field().value).toBe("8.5");
+  });
+
+  it("T-BOARDUI-26 says it in the list as well, for each footprint", async () => {
+    await openAsPlugs();
+    press("Show the list");
+    const lines = [...region("Simple bodies")!.querySelectorAll("p")].map(({ textContent }) => textContent);
+    expect(lines.filter((text) => text === LINE)).toHaveLength(2);
+  });
+
+  it("T-BOARDUI-26 calls no height usual when nothing is known about the kind", async () => {
+    const { click } = await openInSpace();
+    await click(bodyOf(R1));
+    expect(details()).toContain("allsmith does not know how high this kind usually is.");
+    expect(details()).not.toContain("about");
   });
 });
 

@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use allsmith_board_solid::{Loading, Reason, StandIn};
+use allsmith_board_solid::{Height, HeightOrigin, Loading, Reason, StandIn};
 use allsmith_doc_model::Transform;
 use allsmith_electronics_model::{Angle, BoardId, Footprint, Ratio, testing::chip};
 use allsmith_electronics_state::PlacedFootprint;
@@ -23,8 +23,12 @@ fn shaped(files: &[&str], x: f64, y: f64) -> PlacedFootprint {
 }
 
 fn unusable(file: &str, reason: &str) -> Option<StandIn> {
-    let reason = Reason::Unusable { file: file.into(), reason: reason.into() };
-    Some(StandIn { reason, is_height_known: true })
+    Some(made_up(Reason::Unusable { file: file.into(), reason: reason.into() }))
+}
+
+/// Of a chip whose height somebody has entered.
+fn made_up(reason: Reason) -> StandIn {
+    StandIn { reason, height: Height { length: length(0.45), origin: HeightOrigin::Entered } }
 }
 
 /// Of a chip at 10, 10 mm.
@@ -59,7 +63,7 @@ fn t_solid_04_a_shape_that_cannot_be_used_is_a_box_with_the_reason() {
         assert_eq!(bench.worker.made(), made);
         let board = bench.solid();
         for ((file, reason), component) in bad.iter().zip(&board.components[1..]) {
-            assert_eq!(extent(component.bodies()), BOX, "{file}");
+            assert_eq!(extent(component.boxes()), BOX, "{file}");
             let Some(StandIn { reason: Reason::Unusable { file: named, reason: given }, .. }) = &component.stand_in
             else {
                 panic!("{file}: {:?}", component.stand_in)
@@ -90,7 +94,7 @@ fn t_solid_04_a_component_with_one_missing_shape_of_several_is_a_box() {
     assert_eq!(bench.load_all(), 2);
     let board = bench.solid();
     assert_eq!(board.components[0].stand_in, unusable("Lens.step", "its file is missing"));
-    assert_eq!(extent(board.components[0].bodies()), BOX);
+    assert_eq!(extent(board.components[0].boxes()), BOX);
     assert_eq!((board.components[1].stand_in.clone(), extent(board.components[1].bodies())), (None, BLOCK));
 }
 
@@ -99,7 +103,7 @@ fn components_are_boxes_until_all_their_shapes_are_loaded() {
     let bench = Bench::with([shaped(&["A.step", "B.step"], 10.0, 10.0), shaped(&["A.step"], 10.0, 10.0)]);
     bench.files.add("A.step", bench.block([2.0, 1.0, 0.5]));
     bench.files.add("B.step", bench.block([1.0, 3.0, 0.25]));
-    let loading = Some(StandIn { reason: Reason::Loading, is_height_known: true });
+    let loading = Some(made_up(Reason::Loading));
     let stand_ins = || -> Vec<_> { bench.solid().components.iter().map(|solid| solid.stand_in.clone()).collect() };
     bench.want();
     assert_eq!(stand_ins(), [loading.clone(), loading.clone()]);
@@ -186,8 +190,7 @@ fn shapes_wait_until_a_worker_can_be_started() {
     bench.worker.fail(Some(KernelError::Unavailable { reason: "no such file".into() }));
     for _ in 0..2 {
         assert_eq!(bench.shapes.load_next(), Loading::Postponed { reason: "no such file".into() });
-        let stand_in = StandIn { reason: Reason::Loading, is_height_known: true };
-        assert_eq!(bench.solid().components[0].stand_in, Some(stand_in));
+        assert_eq!(bench.solid().components[0].stand_in, Some(made_up(Reason::Loading)));
     }
     bench.worker.fail(None);
     assert_eq!(bench.shapes.load_next(), Loading::Changed { boards: vec![bench.board] });

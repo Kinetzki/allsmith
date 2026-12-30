@@ -1,6 +1,6 @@
 //! What stands in an assembly, body by body, as the geometry worker needs it.
 
-use allsmith_board_solid::{BoardSolid, Body, ComponentSolid, Reason, StandIn};
+use allsmith_board_solid::{BoardSolid, Body, ComponentSolid, HeightOrigin, Reason, StandIn};
 use allsmith_doc_model::{AssemblyId, InstanceId, Transform};
 use allsmith_kernel_proto::PlacedState;
 use glam::{DQuat, DVec3};
@@ -44,7 +44,7 @@ impl Model {
         Ok(all)
     }
 
-    /// The components of its boards that a box stands in for.
+    /// The components of its boards that a simple body stands in for.
     pub fn boxed_components(&self, assembly: AssemblyId) -> Result<Vec<BoxedComponent>, SessionError> {
         let boards = self.boards_in(assembly)?;
         Ok(boards.flat_map(|(instance, board)| boxes_on(board, Some(instance))).collect())
@@ -62,7 +62,7 @@ impl Model {
         }))
     }
 
-    /// Whether a box stands in for some of its components only because their 3D shapes are not loaded yet.
+    /// Whether a simple body stands in for some of its components only because their 3D shapes are not loaded yet.
     pub fn is_waiting_for_shapes(&self, assembly: AssemblyId) -> bool {
         let Some(assembly) = self.project.assembly(assembly) else { return false };
         self.placed(assembly).any(|placed| match placed.shown {
@@ -81,7 +81,7 @@ impl AssemblyBodies {
         for component in &board.components {
             if let Some(stand_in) = &component.stand_in {
                 let boxed = || boxed_component(Some(instance), component, stand_in);
-                if !stand_in.is_height_known {
+                if !stand_in.is_height_known() {
                     self.unknown_heights.push(boxed());
                     continue;
                 }
@@ -99,13 +99,13 @@ impl AssemblyBodies {
     }
 }
 
-/// Whether a box stands in for some of its components only because their 3D shapes are not loaded yet.
+/// Whether a simple body stands in for some of its components only because their 3D shapes are not loaded yet.
 pub(crate) fn is_loading(board: &BoardSolid) -> bool {
     let mut stand_ins = board.components.iter().filter_map(|component| component.stand_in.as_ref());
     stand_ins.any(|stand_in| stand_in.reason == Reason::Loading)
 }
 
-/// The components that a box stands in for.
+/// The components that a simple body stands in for.
 pub(crate) fn boxes_on(board: &BoardSolid, instance: Option<InstanceId>) -> impl Iterator<Item = BoxedComponent> {
     let components = board.components.iter();
     components.filter_map(move |component| Some(boxed_component(instance, component, component.stand_in.as_ref()?)))
@@ -122,7 +122,8 @@ fn boxed_component(instance: Option<InstanceId>, component: &ComponentSolid, sta
         component: name_of(component),
         reason,
         is_loading: stand_in.reason == Reason::Loading,
-        is_height_known: stand_in.is_height_known,
+        is_height_known: stand_in.is_height_known(),
+        usual_height: (stand_in.height.origin == HeightOrigin::Usual).then_some(stand_in.height.length),
     }
 }
 

@@ -19,7 +19,7 @@ async function check() {
 
 describe("T-PANEL-06 entering a height", () => {
   const PLACES: [string, () => Promise<unknown>][] = [
-    ["the list of boxes", async () => press("Show the list")],
+    ["the list of simple bodies", async () => press("Show the list")],
     ["the details of a component", async () => act(() => selectComponent(L1))],
     ["the result of a check", check],
   ];

@@ -1,4 +1,4 @@
-//! What stands in an assembly for a board: its plate, and each component as a 3D shape or as a box.
+//! What stands in an assembly for a board: its plate, and each component as a 3D shape or as a simple body.
 
 use std::{sync::Arc, thread, time::Duration};
 
@@ -7,8 +7,8 @@ use allsmith_doc_model::{
     ViewDirection, ViewId, ViewKind,
 };
 use allsmith_electronics_model::{
-    Angle, Board, BoardEdit, BoardId, BoardOutline, ComponentModel, Footprint, FootprintEdit, Length, Point, Ratio,
-    Shape, testing::Sample,
+    Angle, Board, BoardEdit, BoardId, BoardOutline, ComponentModel, Footprint, FootprintEdit, Length, LibraryRef,
+    Point, Ratio, Shape, testing::Sample,
 };
 use allsmith_session::{
     Actor, BoxedComponent, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, InterferenceReport,
@@ -174,6 +174,25 @@ fn t_session_28_a_hit_names_the_component_and_nothing_is_compared_with_its_own_b
 }
 
 #[test]
+fn t_solid_11_a_component_with_the_usual_height_of_its_kind_is_listed_and_not_compared() {
+    let (mut sample, board) = sample(None, None);
+    let pins = sample.footprints.iter_mut().find(|footprint| footprint.name == "Pins_1x02").unwrap();
+    let name = "PinHeader_1x02_P2.54mm_Vertical";
+    Arc::make_mut(pins).source = Some(LibraryRef::new("Connector_PinHeader_2.54mm", name));
+    let bench = Bench::apart((sample, board));
+    bench.put_together();
+    let report = bench.compare();
+    assert_eq!(named(&report.unknown_heights), owned(&[("J1", "its footprint has no 3D shape")]));
+    let pins = &report.unknown_heights[0];
+    assert_eq!((pins.is_height_known, pins.usual_height), (false, Some(Length::from_um(9_300))));
+    assert_eq!(bench.hits().len(), 2, "the pins would stick into the lid, but nobody knows how high they are");
+    bench.set_height("Pins_1x02", 8_500);
+    assert_eq!((bench.hits().len(), bench.compare().unknown_heights), (3, Vec::new()));
+    let boxes = bench.rig.session.view().boxed_components(bench.assembly).unwrap();
+    assert!(boxes.iter().all(|boxed| boxed.is_height_known && boxed.usual_height.is_none()), "{boxes:?}");
+}
+
+#[test]
 fn a_height_holds_for_every_component_with_the_footprint_and_is_one_step() {
     let bench = Bench::new();
     let before = bench.rig.session.snapshot().project.clone();
@@ -216,8 +235,8 @@ fn t_session_33_a_question_waits_for_the_shapes_that_are_loading() {
         assert_eq!(bodies, ["Lid", "Lamp board", "Lamp board/R1", "Lamp board/R2"]);
         assert_eq!((exported.boxes.len(), named(&exported.unknown_heights)[0].0.as_str()), (0, "J1"));
         let scene = picture.join().unwrap();
-        let is_shape = |index: usize| !scene[index].shape.colors().is_empty();
-        assert_eq!([2, 3, 4].map(is_shape), [true, true, false], "the resistors are no boxes");
+        let [first, second, pins] = [2, 3, 4].map(|index: usize| scene[index].shape.colors()[0].color);
+        assert!(first == second && first != pins, "only the pins have a body that was made up");
     });
 }
 

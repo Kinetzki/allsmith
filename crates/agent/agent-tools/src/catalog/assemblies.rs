@@ -42,9 +42,9 @@ instances. `a_component` and `b_component` name what lies on a board, such as U3
 itself or a part is meant. Things that only touch are not listed, and neither is what lies on one board among itself.
 
 `unknown_heights` lists components that were not compared, because they have no 3D shape and nobody has said how high \
-they are. Enter it with edit_board, set_height, and check again. `boxes` lists those whose 3D shape \
-cannot be used or is still loading, so that a box of that height was compared in its place. `without_body` lists \
-boards without a usable outline.";
+they are. Enter it with edit_board, set_height, and check again. `boxes` lists those whose 3D shape cannot be used or \
+is still loading, so that a simple body of that height was compared in its place. `without_body` lists boards without \
+a usable outline.";
 
 const GET_BOM: &str = "\
 Returns the bill of materials of an assembly: every part and board used, with its quantity. A board is one row, \

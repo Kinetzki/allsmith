@@ -17,7 +17,8 @@ Returns a PNG picture of a part, an assembly or a board in 3D as it is now. Use 
 top, bottom. For a detail use `camera` instead: `eye` is where you look from, `target` what you look at, in model \
 coordinates. A part without bodies gives an empty picture.
 
-A board is shown with its components, and a plain box stands in for one without a 3D shape. It lies as in 2D, with its \
+A board is shown with its components. One without a 3D shape has a simple body, made up from its footprint: do not \
+take its form for the real one, and its height only if somebody has entered it. The board lies as in 2D, with its \
 underside at z = 0, so `from: \"bottom\"` shows its back. For its layers use render_sheet.
 
 `exploded` pulls an assembly apart in the picture, from 0 (put together) to 1 (fully apart). The parts leave in the \

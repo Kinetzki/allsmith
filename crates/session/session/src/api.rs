@@ -280,7 +280,7 @@ pub struct ComponentName {
     pub reference: String,
 }
 
-/// A component on a board that a box stands in for.
+/// A component on a board that a simple body stands in for.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct BoxedComponent {
@@ -288,9 +288,12 @@ pub struct BoxedComponent {
     pub instance: Option<InstanceId>,
     pub component: ComponentName,
     pub reason: String,
-    /// Whether the box is there only until the 3D shape has been read.
+    /// Whether the body is there only until the 3D shape has been read.
     pub is_loading: bool,
+    /// Whether somebody has entered how high the component is.
     pub is_height_known: bool,
+    /// The body is as high as most parts of this kind, if that is all that is known (A572).
+    pub usual_height: Option<Length>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema, TS)]

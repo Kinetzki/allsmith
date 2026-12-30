@@ -53,7 +53,7 @@ function informModel({ type, id }: ModelRef, { path, boxes, unknown_heights }: E
 }
 
 function missingShapes(boxes: number, missing: number): string {
-  const areBoxes = `${countsInWords([[boxes, "component"]])} ${boxes === 1 ? "is a box" : "are boxes"}`;
+  const areBoxes = `${countsInWords([[boxes, "component"]])} ${boxes === 1 ? "is a simple body" : "are simple bodies"}`;
   const areMissing = `of unknown height ${missing === 1 ? "is" : "are"} missing in the file.`;
   if (missing === 0) return `${areBoxes}.`;
   if (boxes === 0) return `${countsInWords([[missing, "component"]])} ${areMissing}`;

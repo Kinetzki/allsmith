@@ -7,7 +7,7 @@ import { countsInWords } from "../units/count";
 import { BoxedList } from "./BoxedList";
 import { useBoxes } from "./useBoxes";
 
-const TITLE = "Shown as boxes";
+const TITLE = "Simple bodies";
 
 interface BoxesLineProps {
   model: ShownModel;
@@ -40,7 +40,7 @@ export function BoxesLine({ model, onOpen }: BoxesLineProps) {
   );
 }
 
-const NOT_REFRESHED = "The list of boxes could not be refreshed.";
+const NOT_REFRESHED = "The list of simple bodies could not be refreshed.";
 
 const withoutShape = (amount: number) =>
   amount > 0 && `${countsInWords([[amount, "component"]])} ${amount === 1 ? "has" : "have"} no 3D shape.`;
@@ -54,7 +54,7 @@ export function BoxesPanel({ project, model }: { project: Project; model: ShownM
   return (
     <Section title={TITLE} actions={<IconButton icon="close" label={`Close ${TITLE.toLowerCase()}`} onClick={endTask} />}>
       {failure && <ErrorNote>{NOT_REFRESHED} {failure.message}</ErrorNote>}
-      {components.length === 0 && !failure && <p className="ui-empty">No component is shown as a box.</p>}
+      {components.length === 0 && !failure && <p className="ui-empty">All components are shown with their 3D shapes.</p>}
       <BoxedList project={project} model={model} boxes={components} />
     </Section>
   );

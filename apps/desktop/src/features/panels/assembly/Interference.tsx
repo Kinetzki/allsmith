@@ -57,9 +57,7 @@ function Report({ project, assembly, report }: InAssembly & { report: Interferen
           </tbody>
         </table>
       )}
-      {boxes.length > 0 && (
-        <p className="ui-empty">{amountOf(boxes.length)} compared as boxes, because their 3D shapes are not loaded.</p>
-      )}
+      {boxes.length > 0 && <p className="ui-empty">{`${amountOf(boxes.length)} compared as ${standIns(boxes.length)}`}</p>}
       {unknown_heights.length > 0 && (
         <section aria-label="Not compared">
           <p className="ui-empty">
@@ -74,6 +72,11 @@ function Report({ project, assembly, report }: InAssembly & { report: Interferen
     </>
   );
 }
+
+const standIns = (components: number) =>
+  components === 1
+    ? "a simple body, because its 3D shape is not loaded."
+    : "simple bodies, because their 3D shapes are not loaded.";
 
 const amountOf = (components: number) =>
   `${countsInWords([[components, "component"]])} ${components === 1 ? "was" : "were"}`;

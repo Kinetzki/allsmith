@@ -10,6 +10,7 @@ mod loading;
 mod look;
 mod plate;
 mod samples;
+mod simple_bodies;
 mod sketches;
 mod support;
 mod worker;

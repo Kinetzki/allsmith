@@ -1,8 +1,8 @@
 # allsmith: more 3D shapes for the parts on boards (design)
 
-**Status:** Agreed on 2026-12-30. Built so far: B91 · **Last updated:** 2026-12-30 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
+**Status:** Agreed on 2026-12-30. Built so far: B91, B94 · **Last updated:** 2026-12-30 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
 
-Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131, A561, S151, P16, B91), so every ID means one thing in all documents. What the earlier designs say still holds unless this document changes it.
+Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131, A561, S151, P16, B91), so every ID means one thing in all documents. Defaults that came up while B94 was built begin at A621. What the earlier designs say still holds unless this document changes it.
 
 ## Decision brief
 
@@ -23,7 +23,7 @@ Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131
 | Simple bodies | up to 96 %, but simple | nothing |
 | Single files from makers and part services | any part that is sold with a 3D file | a person, mostly a login, a few minutes for each |
 
-**Open now:** nothing. The owner accepted the decisions D131 to D138 and the defaults A561 to A586 on 2026-12-30.
+**Open now:** nothing. The owner accepted the decisions D131 to D138 and the defaults A561 to A586 on 2026-12-30, and on the same day A621 to A628, which came up while B94 was built.
 
 **Decisions that shaped the design most:**
 - D131: allsmith still fetches nothing by itself. It opens the right page in the browser and reads what was downloaded.
@@ -170,14 +170,14 @@ S15 to S69 exist since releases 1 and 2. The table says what they carry in addit
 |---|---|---|---|---|---|
 | S151 | Session → ShapePlacer | call | places(footprint, shape) | none, it always proposes at least one | T-SEAM-97 |
 | S152 | Session → PartArchive | call | open(bytes) | IMPORT_FAILED with the reason, nothing changes | T-SEAM-98 |
-| S153 | BoardSolid → StandIn | call | body(footprint) | none, without a body the component is a box or nothing | T-SOLID-11 |
+| S153 | BoardSolid → StandIn | call | body(footprint) | none, where it makes up nothing, nothing stands on the board | T-SOLID-11 |
 | S154 | AppShell → browser | call to Windows | open(address) | message with the address to copy | T-SHELL-51 |
 | S15 | AgentTools → Session | call | add_shape, use_similar, missing_shapes | structured tool error | T-E2E-56 |
 | S21 | AppShell → Session | call | the same as user actor | typed error to UI | T-SHELL-52 |
 | S43 | Session → PartLibrary | call | shapes_for(footprint), similar(footprint) | a simple body | T-SEAM-99 |
 | S44 | PartLibrary → KicadFormat | call | older part files, names of shapes | item skipped and listed | T-LIB-29 |
 | S45 | Session → KicadFormat | call | shapes of a project, both ways | shape listed, the rest arrives | T-SEAM-100 |
-| S51 | Session → BoardSolid | call | simple bodies, a shape read before it is used | box with the reason | T-SEAM-97 |
+| S51 | Session → BoardSolid | call | simple bodies, a shape read before it is used | simple body with the reason | T-SEAM-97 |
 | S63 | AppShell → PartLibrary | call | own library with shapes | error shown in the window | T-LIB-28 |
 | S67 | BoardUI → AppShell | Tauri IPC | components without a shape, similar ones | error shown inline | T-BOARDUI-25 |
 | S69 | LibraryUI → AppShell | Tauri IPC | add, place and remove a shape, open a page | error shown inline | T-E2E-55 |
@@ -192,10 +192,12 @@ crates/
     src/fit.rs            how well pins, feet and outline fit
   boards/stand-in/                          new
     src/lib.rs            body(footprint)
-    src/outline.rs        walks around the drawing of the body
-    src/legs.rs           pins in holes, feet on pads
+    src/outline.rs        which outline is that of the body
+    src/outline/lines.rs  puts single lines together to closed outlines
+    src/legs.rs           pins in holes, feet on pads, the dot at the first pin
     src/kinds.rs          usual height and colour of each kind of part
-  boards/board-solid/src/component.rs, solid.rs
+  boards/board-solid/src/component.rs, shapes.rs, solid.rs, prism/look.rs
+  boards/board-solid/src/simple.rs          new: a simple body as a solid, with and without its pins and feet
   library/part-archive/                     new
     src/lib.rs            open(bytes), with the limits
     src/services.rs       how each service packs its files
@@ -216,7 +218,7 @@ apps/desktop/
   src/features/board/details/BoxInSpace.tsx
 ```
 
-`tests/architecture` gets `shape-placer` with `electronics-model` and `mesh-data`, `stand-in` with `electronics-model` and `sketch-outline`, and `part-archive` with nothing. `board-solid` may use `stand-in`, and `session` the other two.
+`tests/architecture` gets `shape-placer` with `electronics-model` and `mesh-data`, `stand-in` with `doc-model`, `electronics-model` and `sketch-outline`, and `part-archive` with nothing. `board-solid` may use `stand-in`, and `session` the other two.
 
 **Wired together in:** Session, which calls each of them directly. The window's part for shapes lies in `shared`, because the library and the board use it, and features do not know each other.
 
@@ -232,7 +234,7 @@ apps/desktop/
 - **3D shape:** what a footprint shows in space. "Model" stands for simulation only.
 - **Shape from a file:** one that a user or agent has added.
 - **Similar shape:** KiCad's shape of another footprint.
-- **Simple body:** made up by allsmith.
+- **Simple body:** made up by allsmith. The earlier designs and the code of the window call it a box. For drawings, checks and files it is a block with the drawn outline.
 - **Place:** offset, turn and scale of a shape on its footprint, counted as KiCad does.
 
 ### ElectronicsModel (modified) · Pure
@@ -255,13 +257,13 @@ apps/desktop/
 
 ### StandIn (new) · Pure
 - **Interface:** `body(footprint)` → a block, its pins and feet, their colours, its height and whether that is the usual one of its kind; or nothing.
-- **Rules:** the outline is the one drawn for the body, else the courtyard, else the pads (A137, A571). The height is the entered one, else the usual one (A572). A flat body gets a dot in the corner next to pad 1 or A1 (A574). Kinds that have no body get none (A573).
+- **Rules:** the outline is the one drawn for the body, without its leads (A621), else the courtyard, else the pads (A137, A571). The height is the entered one, else the usual one, else 1 mm (A572, A624). A flat body gets a dot in the corner next to pad 1 or A1 (A574, A626), or in the corner that its drawing cuts off as a mark, which is whole again then (A628). Kinds that have no body get none (A573, A623).
 - **Limits:** an outline with more than 2,000 lines, or one that crosses itself, becomes the rectangle around it.
 - Pure: no I/O.
 
 ### BoardSolid (modified) · Full
 - A component that is a box today gets what StandIn makes up. For the kernel it is one extruded block. Pins and feet belong only to its picture (A571).
-- Why it has no shape, and whether its height is known, is told as before.
+- Why it has no shape, and whether its height is known, is told as before. New is the usual height, if that was taken (A572).
 - **New:** `read(shape)` → its picture before it is on a footprint, for ShapePlacer. It is kept for the component that uses it right after.
 - **Data, invariants, failure behavior, concurrency, security, observability:** as before.
 - Depends on: StandIn
@@ -390,7 +392,7 @@ Each follows the recommendation, and the owner accepted all of them on 2026-12-3
 
 ## 8. Assumptions
 
-The owner accepted A561 to A586 on 2026-12-30.
+The owner accepted all of them on 2026-12-30, A621 to A628 after B94 was built.
 
 | ID | Default | If it is wrong |
 |---|---|---|
@@ -420,6 +422,14 @@ The owner accepted A561 to A586 on 2026-12-30.
 | A584 | Shapes of own parts lie in `Own.3dshapes` and are named with their whole path, as simulation models are (A328) | KiCad does not find them |
 | A585 | A KiCad project brings the shapes that lie in its folder, that are embedded, and that KiCad's package manager has put into the user's documents: 200 MB for one, 500 MB in all. Others are listed as before | Two numbers |
 | A586 | 1 s until a chosen shape is seen, plus about 1 s for each MB of its file (F23). 0.2 s until similar ones are offered, their heights may follow | The goals of Q41 |
+| A621 | The outline of a body is the largest closed one in its drawing, if it goes around at least half of all that is drawn. A smaller one, down to a tenth, counts if only leads are drawn beside it, which are narrower than half of the body. Sides may end on each other, and ends within 0.06 mm of each other meet | Numbers in one file |
+| A622 | Where several equal things are drawn side by side, such as the wires of a cable, one block goes around all of them | A block for each |
+| A623 | Marks for assembly machines (fiducials) get no body either. A footprint of such a kind gets one if it names a 3D shape, as real antennas do, or if somebody enters a height of 0.1 mm or more | One list |
+| A624 | Usual heights are rounded to two digits, and a single shape of a kind is enough for one. Libraries that begin with the same word are a group, and its other directions come before 1 mm. If nothing is known about a kind, allsmith says that instead | A table in one file |
+| A625 | Pins are square and reach from 0.3 mm above the surface of the board to 3 mm below it. Holes narrower than 0.6 mm that share their number with another pad are vias and get none. Feet lie on pads with a number, as high as a quarter of the body and at most 0.2 mm | Numbers in one file |
+| A626 | A dot needs three different pads and a body at most half as high as it is wide | Dots on more parts |
+| A627 | A usual height is only for looking. The interference check still lists such a component instead of passing it, and STEP and STL files leave it out, as before (D47). Agents are told that the height is unknown but not which one is usual, because they could enter it as the real one | Usual heights count as known |
+| A628 | KiCad marks the first pin in its drawings by cutting off a corner of the body at 45°, as with 1,214 of the 2,077 flat gaps that have a dot. If no other side is slanted, the dot stands in this corner, and the corner is whole again. A body without a dot keeps the cut, because it has no other mark | Chips with a cut corner |
 
 ## 9. Build plan
 
@@ -446,6 +456,8 @@ The owner accepted A561 to A586 on 2026-12-30.
 | B99 | KiCad projects bring their own shapes | KicadFormat (embedded files), Session (open) | B97 | T-KICAD-35, T-SESSION-100 |
 
 **B91 is built** (2026-12-30). A copy in the project is no reason to leave a shape out any more, because until B92 every shape in a project is KiCad's own. On the drone's three boards KiCad 10 now finds all 154 shapes that it has, and nothing else in the files has changed. Left for B95: names that end in `.wrl`, as boards of KiCad 8 have them, are written as they came. KiCad 10 shows these shapes, but leaves them out of its STEP files.
+
+**B94 is built** (2026-12-30). Of the 7,337 gaps, 6,999 have a body with the outline that is drawn for them (95.4 %), and of all footprints that name a shape 97.7 %. Most of the others are 270 rows of soldered wires, which get one block, and coils of which only the corners are drawn. Making up a body takes 0.15 ms on average. What looks least like the real part: such wires, flat coils of a kind that usually stands, and kinds of which KiCad has no shape at all, such as rotary encoders, which stay 1 mm high until somebody enters their height.
 
 **B94 touches none of the files of B92 and B93,** so another session can build it at the same time. Between B92 and B95, saving for KiCad lists shapes from files as left out. The writer learns that with B92, because KiCad's folder does not have them.
 

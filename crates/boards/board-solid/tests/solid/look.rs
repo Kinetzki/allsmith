@@ -80,24 +80,26 @@ fn joins(line: &[DVec3], edge: &EdgeInfo) -> bool {
 /// Each side of a triangle is also one of the triangle beside it, which runs along it the other way.
 #[test]
 fn what_is_shown_has_no_gaps() {
-    for_each_plate(|plate, mesh, _| {
-        let place = |index: u32| [0, 1, 2].map(|axis| mesh.positions[index as usize * 3 + axis].to_bits());
-        let mut open: HashMap<[[u32; 3]; 2], i32> = HashMap::new();
-        for [a, b, c] in mesh.indices.as_chunks::<3>().0.iter().map(|triangle| triangle.map(place)) {
-            for [from, to] in [[a, b], [b, c], [c, a]] {
-                *open.entry([from, to]).or_default() += 1;
-                *open.entry([to, from]).or_default() -= 1;
-            }
-        }
-        assert!(open.values().all(|count| *count == 0), "{plate}");
-    });
+    for_each_plate(|plate, mesh, _| assert!(is_closed(mesh), "{plate}"));
 }
 
-fn triangles(mesh: &Mesh, face: IndexRange) -> impl Iterator<Item = [u32; 3]> {
+pub fn is_closed(mesh: &Mesh) -> bool {
+    let place = |index: u32| [0, 1, 2].map(|axis| mesh.positions[index as usize * 3 + axis].to_bits());
+    let mut open: HashMap<[[u32; 3]; 2], i32> = HashMap::new();
+    for [a, b, c] in mesh.indices.as_chunks::<3>().0.iter().map(|triangle| triangle.map(place)) {
+        for [from, to] in [[a, b], [b, c], [c, a]] {
+            *open.entry([from, to]).or_default() += 1;
+            *open.entry([to, from]).or_default() -= 1;
+        }
+    }
+    open.values().all(|count| *count == 0)
+}
+
+pub fn triangles(mesh: &Mesh, face: IndexRange) -> impl Iterator<Item = [u32; 3]> {
     mesh.indices[face.start as usize..][..face.count as usize].as_chunks().0.iter().copied()
 }
 
-fn vertex(values: &[f32], index: u32) -> DVec3 {
+pub fn vertex(values: &[f32], index: u32) -> DVec3 {
     let start = index as usize * 3;
     DVec3::new(values[start].into(), values[start + 1].into(), values[start + 2].into())
 }

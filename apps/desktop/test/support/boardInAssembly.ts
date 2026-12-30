@@ -21,13 +21,14 @@ export const ON_BOARD = {
 const NO_SHAPE = "its footprint has no 3D shape";
 export const LOADING = "its 3D shape is still loading";
 
-/** A component on the board of the sample as the app names it when a box stands in for it. */
+/** A component on the board of the sample as the app names it when it has a simple body. */
 export const boxed = (item: string, reference: string, is_height_known: boolean, reason = NO_SHAPE) => ({
   instance: PLACE,
   component: { item, reference },
   reason,
   is_loading: reason === LOADING,
   is_height_known,
+  usual_height: null,
 });
 
 export const onlyBoard = (): Instance => ({
