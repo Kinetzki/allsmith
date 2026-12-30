@@ -37,6 +37,11 @@ export function snap(at: Vec2, figure: Figure, perPixel: number): Anchor {
     if (within(middle, REACH.midpoint)) return { at: middle, snap: { type: "midpoint", line: shape.id } };
   }
 
+  return snapToCurve(at, figure, perPixel);
+}
+
+/** The same for what works on a curve wherever it is clicked, also at its end. */
+export function snapToCurve(at: Vec2, figure: Figure, perPixel: number): Anchor {
   const curve = curveAt(at, figure, perPixel);
   return curve ? { at: closestOnShape(at, curve), snap: { type: "curve", id: curve.id } } : { at, snap: null };
 }

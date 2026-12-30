@@ -14,6 +14,7 @@ import { Button, DeleteButton, ErrorNote, Section } from "../../shared/ui";
 import { commit, editor, openInput, resetEditor, type SketchRef, toggleSelected, useEditor } from "./editor";
 import { followed, RULE_LABELS, ruleValue } from "./model/constraints";
 import { TOOL_HINTS } from "./model/drafting";
+import { WISH_HINTS } from "./model/wishes";
 import { usePlaneFormula } from "./usePlaneFormula";
 import type { OpenSketch } from "./useSketch";
 import { useSketchCommands } from "./useSketchCommands";
@@ -83,7 +84,7 @@ function Hint() {
   const tool = useEditor((state) => state.tool);
   const clicks = useEditor((state) => state.draft.anchors.length);
   if (tool === "select") return <p>Select geometry to constrain it, or drag it. Double-click a dimension to edit it.</p>;
-  return <p>{TOOL_HINTS[tool][clicks]}</p>;
+  return <p>{{ ...TOOL_HINTS, ...WISH_HINTS }[tool][clicks]}</p>;
 }
 
 function ConstraintList({ open, units, isLocked }: { open: OpenSketch; units: DisplayUnits; isLocked: boolean }) {

@@ -147,6 +147,32 @@ fn t_seam_25_a_sketch_drag_previews_without_a_trace_and_commits_once() {
 }
 
 #[test]
+fn t_seam_25_a_sketch_tool_previews_without_a_trace_and_is_one_undo_step() {
+    let rig = Rig::new();
+    let (part, sketch) = (rig.sample.part, rig.sample.sketch);
+    let before = rig.snapshot();
+    let round = |radius: f64| json!({ "type": "round_corner", "point": corner(&rig, [0.0, 0.0]), "radius": radius });
+    let args = |tool: Value| json!({ "part": part, "sketch": sketch, "points": [], "tool": tool });
+    let preview = rig.window.call("tool_preview_in_sketch", args(round(3.0)));
+    assert_eq!(preview["replaced"].as_array().unwrap().len(), 2, "both sides of the corner get shorter");
+    let refusal = rig.window.refusal("tool_preview_in_sketch", args(round(3000.0)));
+    assert!(refusal["details"]["at_most"].as_f64().unwrap() > 3.0, "{refusal}");
+    assert_eq!(rig.snapshot(), before, "a preview changes nothing");
+
+    let used = rig.window.call("tool_use_in_sketch", args(round(3.0)));
+    assert_eq!(used["outcome"]["revision"].as_u64(), before["revision"].as_u64().map(|revision| revision + 1));
+    assert_eq!(rig.snapshot()["undo"], json!({ "label": "Round corner", "actor": "user" }));
+    let center = json!({ "id": allsmith_doc_model::EntityId::new(), "construction": false, "geometry": { "type": "point", "at": [9.0, 9.0] } });
+    let slot = json!({ "type": "slot", "from": center["id"], "to": [15.0, 9.0], "width": 4.0 });
+    let with_point =
+        json!({ "points": [{ "type": "add_entity", "entity": center }], "part": part, "sketch": sketch, "tool": slot });
+    assert_eq!(rig.window.call("tool_use_in_sketch", with_point)["made"][0], center);
+    rig.window.call("change_undo", json!({}));
+    rig.window.call("change_undo", json!({}));
+    assert_eq!(rig.snapshot()["project"], before["project"]);
+}
+
+#[test]
 fn t_seam_25_a_dragged_corner_takes_along_what_a_dimension_ties_to_it() {
     let rig = Rig::new();
     let (part, sketch) = (rig.sample.part, rig.sample.sketch);

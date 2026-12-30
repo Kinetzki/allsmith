@@ -25,6 +25,7 @@ import type {
   ExportFormat,
   ExportItem,
   ExportTarget,
+  FeatureId,
   FolderKind,
   FootprintId,
   GivenModel,
@@ -63,6 +64,10 @@ import type {
   ShownTopology,
   SimulatedPart,
   SimulationReport,
+  SketchEdit,
+  Sketched,
+  SketchPreview,
+  SketchTool,
   SimulationResults,
   Snapshot,
   SnapshotUpdate,
@@ -132,6 +137,14 @@ export const backend = {
     takeBackAccepted: (item: CheckedItem, rule: string, items: string[]) =>
       call<ChangeOutcome>("change_take_back_accepted", { item, rule, items }),
     cancelTransaction: () => call<null>("change_cancel_transaction"),
+  },
+  tools: {
+    /** Draws or changes something in a sketch. `points` come first and in the same step, for the tool to go around. */
+    useInSketch: (part: PartId, sketch: FeatureId, points: SketchEdit[], tool: SketchTool) =>
+      call<Sketched>("tool_use_in_sketch", { part, sketch, points, tool }),
+    /** What the tool would do, without doing it. */
+    previewInSketch: (part: PartId, sketch: FeatureId, tool: SketchTool) =>
+      call<SketchPreview>("tool_preview_in_sketch", { part, sketch, tool }),
   },
   query: {
     /** The app sends only what is new since the snapshot that the window has. */

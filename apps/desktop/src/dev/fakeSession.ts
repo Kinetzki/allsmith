@@ -22,6 +22,9 @@ import type {
   Project,
   ProjectInfo,
   SessionEvent,
+  SketchEdit,
+  Sketched,
+  SketchTool,
   Snapshot,
   Warning,
 } from "../shared/contract";
@@ -38,6 +41,7 @@ import { partStateOf } from "./partState";
 import { countProblems, isError, listProblems } from "./problems";
 import { refusal } from "./refusal";
 import { refuseReserved } from "./reserving";
+import { drawnWith, sketchIn, TOOL_LABELS } from "./sketchTools";
 
 interface Version {
   project: Project;
@@ -107,6 +111,25 @@ export class FakeSession {
         ? this.change(actor, [{ type: "edit_board", board: id, edits }], "Suggest placement")
         : this.unchanged();
     return { outcome, placed: edits.length, without_room };
+  }
+
+  /** The same for a tool of a sketch, after the points that it goes around. */
+  drawWith(actor: Actor, part: string, sketch: string, points: SketchEdit[], tool: SketchTool): Sketched {
+    const before = sketchIn(this.project, part, sketch);
+    const outcome = this.changeWith(actor, TOOL_LABELS[tool.type], (project) => {
+      applyCommand(project, { type: "edit_sketch", part, sketch, edits: structuredClone(points) });
+      Object.assign(sketchIn(project, part, sketch), drawnWith(sketchIn(project, part, sketch), tool));
+      return [{ type: "part", id: part }];
+    });
+    const after = sketchIn(this.project, part, sketch);
+    const lacking = <T extends { id: string }>(items: T[], others: T[]) =>
+      items.filter(({ id }) => !others.some((other) => other.id === id));
+    return {
+      outcome,
+      made: lacking(after.entities, before.entities),
+      rules: lacking(after.constraints, before.constraints),
+      dropped: lacking(before.constraints, after.constraints),
+    };
   }
 
   private unchanged(): ChangeOutcome {

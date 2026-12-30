@@ -8,11 +8,13 @@ interface EntityShapesProps {
   view: SketchView;
   selected: string[];
   conflicting: ReadonlySet<string>;
+  /** What would go, or get another form. */
+  going: ReadonlySet<string>;
   hovered: string | undefined;
 }
 
 /** Blue while it can still move, dark once fully constrained. */
-export function EntityShapes({ figure, view, selected, conflicting, hovered }: EntityShapesProps) {
+export function EntityShapes({ figure, view, selected, conflicting, going, hovered }: EntityShapesProps) {
   const classFor = (shape: SketchShape) =>
     [
       "sk-entity",
@@ -21,6 +23,7 @@ export function EntityShapes({ figure, view, selected, conflicting, hovered }: E
       hovered === shape.id && "sk-hovered",
       selected.includes(shape.id) && "sk-selected",
       conflicting.has(shape.id) && "sk-conflict",
+      going.has(shape.id) && "sk-going",
     ]
       .filter(Boolean)
       .join(" ");
@@ -39,7 +42,7 @@ export function EntityShapes({ figure, view, selected, conflicting, hovered }: E
   );
 }
 
-function outlineOf(shape: SketchShape): Vec2[] {
+export function outlineOf(shape: SketchShape): Vec2[] {
   if (shape.type === "point") return [];
   return shape.type === "line" ? [shape.from, shape.to] : round(shape.middle, shape.radius, shape.startAngle, shape.sweep);
 }

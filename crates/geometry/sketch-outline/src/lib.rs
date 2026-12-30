@@ -14,12 +14,13 @@ mod inside;
 mod meeting;
 mod outline;
 mod path;
-mod points;
+pub mod points;
 mod regions;
 mod segment;
 #[cfg(test)]
 mod tests;
 
+pub use chains::{Chain, connect};
 pub use curves::{Curve, check, free_points, line};
 pub use error::SketchError;
 pub use outline::{outline, profile};

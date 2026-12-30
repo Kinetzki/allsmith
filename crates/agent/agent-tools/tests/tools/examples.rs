@@ -14,10 +14,11 @@ use crate::{
 
 /// Examples that show only a part of a call: the tool, what stands before them in its text, and
 /// the call around them.
-const FRAGMENTS: [(&str, &str, &str); 7] = [
+const FRAGMENTS: [(&str, &str, &str); 8] = [
     ("add_sketch", "\n{", "@"),
     ("add_feature", "\n{", "{base_revision, part, kind: @}"),
     ("edit_sketch", "add_sketch: {", "{base_revision, part, sketch, edits: [@]}"),
+    ("use_sketch_tool", "\n{", "@"),
     ("edit_assembly", "\nedits: [", "{base_revision, assembly, edits: @}"),
     ("edit_drawing", "\nedits: [", "{base_revision, drawing, edits: @}"),
     ("edit_circuit", "\nedits: [", "{base_revision, circuit, edits: @}"),
@@ -25,7 +26,7 @@ const FRAGMENTS: [(&str, &str, &str); 7] = [
 ];
 
 /// What the examples leave open, and the name from `scene` that takes its place.
-const PLACEHOLDERS: [(&str, &str); 21] = [
+const PLACEHOLDERS: [(&str, &str); 23] = [
     ("base_revision: 12", "base_revision"),
     ("[\"U1\", \"C1\", \"C2\"]", "[\"R1\", \"R2\"]"),
     ("job: \"<uuid>\", nets", "job: simulation, nets"),
@@ -40,6 +41,8 @@ const PLACEHOLDERS: [(&str, &str); 21] = [
     ("part: \"<uuid>\"", "part"),
     ("sketch: \"<uuid>\"", "sketch"),
     ("constraint: \"<uuid>\"", "constraint"),
+    ("point: \"<uuid>\"", "point: corner"),
+    ("curves: [\"<uuid>\", \"<uuid>\"]", "curves: sides"),
     ("circuit: \"<uuid>\", test_setup", "circuit: divider, test_setup"),
     ("net: \"OUT\"", "net: \"MID\""),
     ("circuit: \"<uuid>\"", "circuit"),
@@ -93,6 +96,8 @@ fn scene() -> (Bench, Value) {
         "part": part,
         "sketch": drawn["sketch"],
         "constraint": drawn["ids"]["pad.width"],
+        "corner": drawn["ids"]["pad.top_right"],
+        "sides": (["pad.bottom", "pad.right"].map(|side| &drawn["ids"][side])),
         "edge": bench.shapes(&part, json!({ "kind": "edge", "direction": [1, 0, 0] }))[0]["reference"],
         "face": bench.face(&part, [0, 0, 1]),
         "assembly": assembly,
@@ -150,7 +155,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 59, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 62, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

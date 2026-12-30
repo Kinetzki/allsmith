@@ -24,6 +24,7 @@ pub mod script;
 pub mod shapes;
 pub mod simulation;
 pub mod simulation_models;
+pub mod sketch_tools;
 pub mod sketches;
 pub mod topology;
 pub mod window;

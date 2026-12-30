@@ -224,6 +224,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-board-tools"
+version = "0.3.0"
+dependencies = [
+ "allsmith-board-checker",
+ "allsmith-copper-geometry",
+ "allsmith-electronics-model",
+ "allsmith-electronics-state",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ts-rs",
+]
+
+[[package]]
 name = "allsmith-circuit-checker"
 version = "0.3.0"
 dependencies = [
@@ -827,6 +842,7 @@ dependencies = [
  "allsmith-assembly-solver",
  "allsmith-board-solid",
  "allsmith-board-surface",
+ "allsmith-board-tools",
  "allsmith-circuit-drafter",
  "allsmith-doc-model",
  "allsmith-drawing-engine",
@@ -848,6 +864,7 @@ dependencies = [
  "allsmith-session",
  "allsmith-shape-placer",
  "allsmith-sheet-model",
+ "allsmith-sketch-tools",
  "allsmith-track-tool",
  "glam",
  "schemars 1.2.3",
@@ -950,6 +967,19 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "allsmith-sketch-tools"
+version = "0.3.0"
+dependencies = [
+ "allsmith-doc-model",
+ "allsmith-sketch-outline",
+ "allsmith-sketch-solver",
+ "schemars 1.2.3",
+ "serde",
+ "thiserror 2.0.21",
+ "ts-rs",
 ]
 
 [[package]]

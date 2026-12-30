@@ -155,6 +155,10 @@ pub enum ConstraintRule {
 
 impl ConstraintRule {
     /// The number of a distance, radius or angle.
+    pub fn number(&self) -> Option<f64> {
+        self.clone().number_mut().copied()
+    }
+
     pub(crate) fn number_mut(&mut self) -> Option<&mut f64> {
         match self {
             Self::Distance { value, .. }
@@ -204,6 +208,12 @@ pub enum SketchEdit {
     SetCircleRadius {
         circle: EntityId,
         radius: f64,
+    },
+    /// Gives a line, arc or circle other points or another radius, but no other type. It keeps its id, and with it its
+    /// constraints and what is built on it.
+    Reshape {
+        entity: EntityId,
+        geometry: SketchGeometry,
     },
     SetConstruction {
         entity: EntityId,

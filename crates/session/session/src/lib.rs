@@ -4,6 +4,7 @@ mod admission;
 mod api;
 mod arranging;
 mod assemblies;
+mod board_tools;
 mod boards_in_space;
 mod bodies;
 mod drafting;
@@ -34,6 +35,7 @@ mod settler;
 mod shape_files;
 mod shape_loader;
 mod simulation_models;
+mod sketching;
 mod solids;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -42,15 +44,18 @@ mod view_cache;
 mod workshop;
 mod writer;
 
+pub use allsmith_board_tools::{AlignTo, Along, BoardFigures, BoardTool, Remark};
 pub use allsmith_circuit_drafter::{
     CircuitStep, ComponentChange, ItemName, NewComponent, NewLabel, NewSupply, NewText, PinName,
 };
 pub use allsmith_fabrication_writer::{JlcpcbKind, JlcpcbPart};
 pub use allsmith_flat_view::BoardView;
 pub use allsmith_part_library::{LibraryError, PartSource};
+pub use allsmith_sketch_tools::{SketchPlace, SketchTool};
 pub use allsmith_track_tool::{Bend, TrackRequest};
 pub use api::*;
 pub use arranging::Arranged;
+pub use board_tools::BoardWork;
 pub use electronic_parts::{ElectronicParts, new_own_parts};
 pub use error::{ErrorCode, SessionError};
 pub use error_mapping::while_opening;
@@ -60,11 +65,12 @@ pub use kicad_parts::{ImportedParts, is_part_file};
 pub use moving::{movable, moved};
 pub use own_shapes::{PlacedShape, ShapeRequest, ShapeTurn};
 pub use problems::{CheckedItem, Problem, ProblemCounts, Problems};
-pub use project_view::{Lifted, LooseLine, ProjectView, TrackEnd, TrackPreview};
+pub use project_view::{LARGEST_GAP, Lifted, LooseLine, Measured, MeasuredThing, ProjectView, TrackEnd, TrackPreview};
 pub use reservation::{Laid, Reservation};
 pub use session::{Session, SessionDeps};
 pub use simulation_models::{
     GivenModel, LeftOutStatement, ModelInFile, ModelRequest, ModelSource, ModelsInFile, NamedPin, RefusedModel,
     StatedPins, UnmatchedPins,
 };
+pub use sketching::{SketchPreview, Sketched};
 pub use transaction::Transaction;

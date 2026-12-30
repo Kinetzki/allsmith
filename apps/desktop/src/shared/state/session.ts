@@ -8,6 +8,7 @@ import type {
   CircuitStep,
   Command,
   ComponentId,
+  FeatureId,
   FootprintId,
   LeftOut,
   ModelSource,
@@ -17,6 +18,8 @@ import type {
   ProjectInfo,
   RecoveryAnswer,
   SessionEvent,
+  SketchEdit,
+  SketchTool,
   Snapshot,
 } from "../contract";
 import { backend, type StatedPins } from "../ipc/backend";
@@ -253,6 +256,9 @@ export const moveOnBoard = (board: BoardId, items: string[], motion: Motion, lab
 /** Finds places for components, or for all that have none. */
 export const arrange = (board: BoardId, components: ComponentId[] | null) =>
   userChange(() => inTurn(() => backend.change.arrange(board, components)));
+/** Uses a tool in a sketch, after `points` for it to go around. */
+export const drawWithTool = (part: PartId, sketch: FeatureId, points: SketchEdit[], tool: SketchTool) =>
+  userChange(() => inTurn(() => backend.tools.useInSketch(part, sketch, points, tool)));
 /** Without `pins` their names have to say which of them belong together. */
 export const giveSimulationModel = (
   circuit: CircuitId,

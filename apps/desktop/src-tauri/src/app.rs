@@ -8,6 +8,7 @@ use crate::{
     agent_access, changes, dialogs, drawings, events, exchange, flat_scenes, library, meshes, project, queries,
     routing, settings, simulation, snapshots,
     state::Desktop,
+    tools,
     window::{self, StandIn},
 };
 
@@ -88,6 +89,8 @@ pub fn build<R: Runtime>(
             simulation::simulation_start,
             simulation::simulation_stop,
             snapshots::query_snapshot,
+            tools::tool_preview_in_sketch,
+            tools::tool_use_in_sketch,
             window::window_close,
             window::window_is_asking,
         ])

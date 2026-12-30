@@ -13,11 +13,15 @@ import { layoutDimension } from "./model/dimensions";
 import { outline } from "./model/drafting";
 import type { Figure } from "./model/figure";
 import { type SketchView, sketchView } from "./model/view";
+import { isWishTool, optionsIn, takesCurves, wishAt } from "./model/wishes";
 import { ConstraintMarks } from "./overlay/ConstraintMarks";
 import { DimensionInput } from "./overlay/DimensionInput";
 import { DimensionMarks } from "./overlay/DimensionMarks";
 import { EntityShapes, path } from "./overlay/EntityShapes";
+import { ProposedShapes } from "./overlay/ProposedShapes";
 import { usePointer } from "./overlay/usePointer";
+import { useProposal } from "./overlay/useProposal";
+import { WishOptions } from "./overlay/WishOptions";
 import { type OpenSketch, useSketch } from "./useSketch";
 
 interface SketchOverlayProps {
@@ -36,19 +40,26 @@ export function SketchOverlay({ target, plane, camera }: SketchOverlayProps) {
 function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; camera: Camera }) {
   const { figure, sketch } = open;
   const units = useProject()?.units ?? "millimeters";
-  const { tool: chosen, selected, conflicts, draft, input } = useEditor((state) => state);
+  const editing = useEditor((state) => state);
+  const { tool: chosen, selected, draft, input } = editing;
   const isPicking = useSelection((state) => state.request !== null);
   const tool = isPicking ? "select" : chosen;
   const isLocked = useRoutedBoard({ type: "sketch", part: open.part, feature: open.feature }) !== undefined;
-  const { pointer, hovered, handlers } = usePointer(open, view, isLocked);
+  const { pointer, hovered, handlers } = usePointer(open, view, units, isLocked);
+  const situation = { ...editing, figure, options: optionsIn(units, editing.options) };
+  const wish = isWishTool(tool) && pointer ? wishAt(tool, pointer, situation) : undefined;
+  const { preview, refusal } = useProposal(open, wish);
+  const conflicts = [...editing.conflicts, ...(preview?.dropped ?? [])];
   const centre = useMemo(() => middleOf(figure, view), [figure, view]);
   const conflicting = useMemo(() => {
-    const rules = sketch.constraints.filter(({ id }) => conflicts.includes(id));
+    const rules = sketch.constraints.filter(({ id }) => editing.conflicts.includes(id));
     return new Set(rules.flatMap(({ rule }) => ruleEntities(rule)));
-  }, [sketch, conflicts]);
+  }, [sketch, editing.conflicts]);
+  const going = useMemo(() => new Set<string>(preview?.replaced), [preview]);
 
   const inputAt = input && inView(layoutDimension(input.rule, figure, view.toScreen, centre)?.label ?? centre, camera);
-  const snapped = tool !== "select" && pointer?.snap ? view.toScreen(pointer.at) : undefined;
+  const showsSnap = tool !== "select" && !(isWishTool(tool) && takesCurves(tool));
+  const snapped = showsSnap && pointer?.snap ? view.toScreen(pointer.at) : undefined;
   return (
     <div className="sk-overlay">
       <svg
@@ -61,14 +72,18 @@ function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; c
       >
         <rect className="sk-ground" width={camera.width} height={camera.height} />
         <Origin view={view} />
-        <EntityShapes {...{ figure, view, selected, conflicting, hovered }} />
+        <EntityShapes {...{ figure, view, selected, conflicting, going, hovered }} />
         <g pointerEvents={isPicking || tool !== "select" ? "none" : undefined}>
           <ConstraintMarks {...{ sketch, figure, view, selected, conflicts }} />
           <DimensionMarks {...{ sketch, figure, view, centre, units, selected, conflicts, isLocked }} />
         </g>
-        {tool !== "select" && pointer && <path className="sk-draft" d={path(outline(tool, draft, pointer), view)} />}
+        {preview && <ProposedShapes {...{ open, view, preview }} />}
+        {tool !== "select" && !isWishTool(tool) && pointer && (
+          <path className="sk-draft" d={path(outline(tool, draft, pointer), view)} />
+        )}
         {snapped && <circle className="sk-snap" cx={snapped[0]} cy={snapped[1]} r={6} />}
       </svg>
+      {isWishTool(tool) && <WishOptions key={tool} {...{ tool, units, refusal }} />}
       {input && inputAt && (
         <DimensionInput key={JSON.stringify(input.rule)} target={open} input={input} at={inputAt} units={units} />
       )}

@@ -1,6 +1,6 @@
 //! Sketch edits. Each one is checked against the result of those before it.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, mem::discriminant};
 
 use crate::{
     DocError, EntityId, Feature, FeatureId, FeatureKind, PartId, Project, Sketch, SketchConstraint, SketchEdit,
@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// The sketch step as it will be after `edits`. The project is not changed.
-pub(crate) fn edited_sketch(
+pub fn edited_sketch(
     project: &Project,
     part: PartId,
     id: FeatureId,
@@ -68,6 +68,16 @@ fn apply_edit(scope: Scope<'_>, results: &Results<'_>, step: &mut Feature, edit:
                 return Err(invalid("circle", "must be a circle"));
             };
             *radius = *new;
+        }
+        SketchEdit::Reshape { entity, geometry } => {
+            let mut changed = find(&sketch.entities, *entity)?.clone();
+            let is_point = matches!(changed.geometry, SketchGeometry::Point { .. });
+            values::ensure(!is_point, "entity", "must be a line, arc or circle")?;
+            let is_same_type = discriminant(&changed.geometry) == discriminant(geometry);
+            values::ensure(is_same_type, "geometry", "must have the same type as before")?;
+            changed.geometry = geometry.clone();
+            check::entity(sketch, &changed)?;
+            *find_mut(&mut sketch.entities, *entity)? = changed;
         }
         SketchEdit::SetConstruction { entity, construction } => {
             find_mut(&mut sketch.entities, *entity)?.construction = *construction;

@@ -23,6 +23,8 @@ import type {
   Settings,
   SessionError,
   ShownModel,
+  SketchEdit,
+  SketchTool,
   TrackRequest,
   Warning,
 } from "../shared/contract";
@@ -45,6 +47,7 @@ import { renderSheet } from "./renderSheet";
 import { FakeRouter } from "./routing";
 import { FakeSimulator } from "./simulating";
 import { FakeModels, type WantedModel } from "./simulationModels";
+import { drawnWith, previewOf, sketchIn } from "./sketchTools";
 import { completeUpdate } from "./snapshotUpdate";
 import { trackTo } from "./tracking";
 
@@ -54,7 +57,7 @@ type MeantProblem = { item: CheckedItem; rule: string; items: string[] };
 
 const FOLDER = "C:\\Projects\\Bracket";
 /** These go to the session, which exists only while a project is open. */
-const FOR_THE_SESSION = /^(change|drawing|exchange|flat_scene|library(?!_own)|query|routing|scene|simulation)_|^project_(recover|reload|save)$/;
+const FOR_THE_SESSION = /^(change|drawing|exchange|flat_scene|library(?!_own)|query|routing|scene|simulation|tool)_|^project_(recover|reload|save)$/;
 
 /**
  * Answers the window's calls without the real app, for tests and for the browser. It refuses what the app
@@ -286,6 +289,16 @@ export class FakeBackend extends FakeSession {
         const project = structuredClone(this.project);
         for (const each of args.commands as Command[]) applyCommand(project, structuredClone(each));
         return this.stateOf(find(project.parts, args.part as string));
+      }
+      case "tool_preview_in_sketch": {
+        const { part, sketch, tool } = args as { part: string; sketch: string; tool: SketchTool };
+        const before = sketchIn(this.project, part, sketch);
+        return previewOf(before, drawnWith(before, tool));
+      }
+      case "tool_use_in_sketch": {
+        this.refuseBeforeRecovery();
+        const { part, sketch, points, tool } = args as { part: string; sketch: string; points: SketchEdit[]; tool: SketchTool };
+        return this.drawWith("user", part, sketch, points, tool);
       }
       case "change_undo":
         return this.travel("Undo");

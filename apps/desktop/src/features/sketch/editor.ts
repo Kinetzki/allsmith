@@ -1,20 +1,21 @@
-import type { ConstraintRule, FeatureId, PartId, PartState, SketchEdit } from "../../shared/contract";
+import type { ConstraintRule, FeatureId, PartId, PartState, SketchConstraint, SketchEdit } from "../../shared/contract";
 import { type Failure, toFailure } from "../../shared/ipc/failure";
 import { useStoreOfActive } from "../../shared/state/pane";
-import { apply, session } from "../../shared/state/session";
+import { apply, drawWithTool, session } from "../../shared/state/session";
 import { createStore } from "../../shared/state/store";
 import { workspace } from "../../shared/state/workspace";
 import { conflictingConstraints } from "./model/conflicts";
 import { type Draft, NO_DRAFT } from "./model/drafting";
 import type { DrawingTool } from "./model/drawing";
 import type { PointShape } from "./model/figure";
+import type { ToolOptions, Wish, WishTool } from "./model/wishes";
 
 export interface SketchRef {
   part: PartId;
   feature: FeatureId;
 }
 
-export type SketchTool = "select" | DrawingTool;
+export type SketchTool = "select" | DrawingTool | WishTool;
 
 /** A dimension whose number is being typed. `constraint` is missing while it is new. */
 export interface DimensionInput {
@@ -32,6 +33,10 @@ interface EditorState {
   /** Entities and constraints. */
   selected: string[];
   draft: Draft;
+  /** What the user has told the tools besides places. */
+  options: Partial<ToolOptions>;
+  /** Constraints that had to go for the last use of a tool. */
+  dropped: SketchConstraint[];
   /** Drawn points that the session has not answered yet. The next shape can already share them. */
   sent: PointShape[];
   /** The solver's answer while something is dragged. */
@@ -49,6 +54,8 @@ const INITIAL: EditorState = {
   construction: false,
   selected: [],
   draft: NO_DRAFT,
+  options: {},
+  dropped: [],
   sent: [],
   preview: null,
   input: null,
@@ -60,7 +67,7 @@ const INITIAL: EditorState = {
 export const editor = createStore<EditorState>(INITIAL);
 export const useEditor = <S>(select: (state: EditorState) => S): S => useStoreOfActive(editor, INITIAL, select);
 
-export const chooseTool = (tool: SketchTool) => editor.set({ tool, draft: NO_DRAFT, input: null });
+export const chooseTool = (tool: SketchTool) => editor.set({ tool, draft: NO_DRAFT, input: null, dropped: [] });
 export const openInput = (input: DimensionInput) => editor.set({ input, tool: "select", draft: NO_DRAFT });
 
 export function toggleSelected(id: string, extend: boolean): void {
@@ -78,22 +85,34 @@ export function resetEditor(): void {
 }
 
 /** Resolves to whether the session accepted the change. A refusal is shown in the panel. */
-export function commit(target: SketchRef, edits: SketchEdit[], label: string): Promise<boolean> {
-  const answer = send(target, edits, label);
+export const commit = (target: SketchRef, edits: SketchEdit[], label: string): Promise<boolean> =>
+  send(target, async () => {
+    await apply([{ type: "edit_sketch", part: target.part, sketch: target.feature, edits }], label);
+    return true;
+  }).then((isAccepted) => isAccepted === true);
+
+/** Lets the app carry out a wish. What had to go for it is then named beside the tool. */
+export async function carryOut(target: SketchRef, points: SketchEdit[], wish: Wish): Promise<void> {
+  const done = await send(target, () => drawWithTool(target.part, target.feature, points, wish));
+  if (done && isOpen(target.feature)) editor.set({ dropped: done.dropped });
+}
+
+function send<T>(target: SketchRef, change: () => Promise<T>): Promise<T | undefined> {
+  const answer = answered(target, change);
   lastCommit = answer;
   return answer;
 }
 
-async function send({ part, feature }: SketchRef, edits: SketchEdit[], label: string): Promise<boolean> {
+async function answered<T>(target: SketchRef, change: () => Promise<T>): Promise<T | undefined> {
   const { failure: known } = editor.get();
   try {
-    await apply([{ type: "edit_sketch", part, sketch: feature, edits }], label);
+    const answer = await change();
     // A change sent before this one may have been refused meanwhile, which the user still has to see.
     if (editor.get().failure === known) editor.set({ failure: null, conflicts: [] });
-    return true;
+    return answer;
   } catch (cause) {
-    showFailure({ part, feature }, toFailure(cause));
-    return false;
+    showFailure(target, toFailure(cause));
+    return undefined;
   }
 }
 

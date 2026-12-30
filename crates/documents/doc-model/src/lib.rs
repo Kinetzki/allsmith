@@ -26,7 +26,7 @@ mod validate;
 
 pub use allsmith_doc_checks::DocError;
 pub use allsmith_ids::*;
-pub use apply::apply;
+pub use apply::{apply, edited_sketch};
 pub use assembly::*;
 pub use command::*;
 pub use dependencies::creates_bodies;

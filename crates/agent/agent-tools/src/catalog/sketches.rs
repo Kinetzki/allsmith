@@ -149,7 +149,7 @@ fn edit_sketch(workspace: &mut dyn Workspace, arguments: EditSketch, labels: Lab
 }
 
 /// Entities that can still move, by label where this call gave them one.
-fn under_constrained(snapshot: &Snapshot, part: PartId, sketch: FeatureId, labels: &Labels) -> Value {
+pub(super) fn under_constrained(snapshot: &Snapshot, part: PartId, sketch: FeatureId, labels: &Labels) -> Value {
     let status = snapshot.parts.get(&part).and_then(|state| state.features.get(&sketch));
     let free: Vec<EntityId> = status
         .and_then(|status| serde_json::to_value(status).ok())

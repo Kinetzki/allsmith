@@ -24,4 +24,5 @@ pub mod settings;
 pub mod simulation;
 pub mod snapshots;
 pub mod state;
+pub mod tools;
 pub mod window;

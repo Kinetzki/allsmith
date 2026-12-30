@@ -6,17 +6,21 @@ use std::{
     time::Instant,
 };
 
+use allsmith_board_tools::{BoardTool, work_out};
 use allsmith_circuit_drafter::CircuitStep;
-use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId};
+use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId, FeatureId, PartId};
+use allsmith_sketch_tools::SketchTool;
 
 use crate::{
-    Actor, Arranged, ChangeOutcome, ErrorCode, Session, SessionError, Snapshot,
+    Actor, Arranged, BoardWork, ChangeOutcome, ErrorCode, Session, SessionError, Sketched, Snapshot,
     arranging::{Suggested, suggested},
+    board_tools,
     drafting::{Drafted, drafted},
     model::Model,
     problems::check_may_decide,
     published::{Position, Published, snapshot},
     shape_files::NewCopies,
+    sketching::{command, find, sketched},
     writer::outcome,
 };
 
@@ -102,6 +106,27 @@ impl<'a> Transaction<'a> {
         self.check_may_go_on()?;
         let Suggested { commands, placed, without_room } = suggested(self.model(), board, components)?;
         Ok(Arranged { outcome: self.apply_any(commands)?, placed, without_room })
+    }
+
+    /// Like `Session::use_board_tool`, as part of this transaction.
+    pub fn use_board_tool(&mut self, board: BoardId, tool: &BoardTool) -> Result<BoardWork, SessionError> {
+        self.check_may_go_on()?;
+        let work = work_out(self.model().board(board)?, tool)?;
+        let outcome = self.apply_any(board_tools::commands(board, &work))?;
+        Ok(BoardWork::new(outcome, work))
+    }
+
+    /// Like `Session::use_sketch_tool`, as part of this transaction.
+    pub fn use_sketch_tool(
+        &mut self,
+        part: PartId,
+        sketch: FeatureId,
+        tool: &SketchTool,
+    ) -> Result<Sketched, SessionError> {
+        self.check_may_go_on()?;
+        let before = find(self.model(), part, sketch)?.clone();
+        let outcome = self.apply(vec![command(self.model(), part, sketch, &[], tool)?])?;
+        Ok(sketched(outcome, &before, find(self.model(), part, sketch)?))
     }
 
     fn apply_any(&mut self, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {

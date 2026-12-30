@@ -29,6 +29,7 @@ mod shapes;
 mod simulation;
 mod simulation_models;
 mod simulation_runs;
+mod sketch_tools;
 mod support;
 mod test_setups;
 mod transactions;

@@ -40,7 +40,7 @@ function IdleSketch({ step: { id, kind }, state, camera }: Omit<IdleSketchesProp
   if (!figure || !view) return null;
   return (
     <g data-sketch={id}>
-      <EntityShapes figure={figure} view={view} selected={[]} conflicting={NOTHING} hovered={undefined} />
+      <EntityShapes figure={figure} view={view} selected={[]} conflicting={NOTHING} going={NOTHING} hovered={undefined} />
     </g>
   );
 }

@@ -2,11 +2,11 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId};
+use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId, FeatureId, PartId};
 use allsmith_electronics_state::BoardState;
 use allsmith_session::{
     Actor, ArrangeRequest, Arranged, ChangeOutcome, ChangeRequest, CircuitStep, DraftRequest, ProjectView, Session,
-    SessionError, Transaction,
+    SessionError, SketchTool, SketchToolRequest, Sketched, Transaction,
 };
 
 pub trait Workspace {
@@ -25,6 +25,13 @@ pub trait Workspace {
         board: BoardId,
         components: Option<BTreeSet<ComponentId>>,
     ) -> Result<Arranged, SessionError>;
+    fn use_sketch_tool(
+        &mut self,
+        base_revision: u64,
+        part: PartId,
+        sketch: FeatureId,
+        tool: SketchTool,
+    ) -> Result<Sketched, SessionError>;
     fn apply(&mut self, base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError>;
 }
 
@@ -62,6 +69,24 @@ impl Workspace for Live<'_> {
         self.0.arrange(ArrangeRequest { actor: Actor::Agent, base_revision, board, components })
     }
 
+    fn use_sketch_tool(
+        &mut self,
+        base_revision: u64,
+        part: PartId,
+        sketch: FeatureId,
+        tool: SketchTool,
+    ) -> Result<Sketched, SessionError> {
+        let base_revision = Some(base_revision);
+        self.0.use_sketch_tool(SketchToolRequest {
+            actor: Actor::Agent,
+            base_revision,
+            part,
+            sketch,
+            points: vec![],
+            tool,
+        })
+    }
+
     fn apply(&mut self, base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {
         self.0.apply(ChangeRequest { actor: Actor::Agent, base_revision: Some(base_revision), commands, label: None })
     }
@@ -89,6 +114,16 @@ impl Workspace for Transaction<'_> {
         components: Option<BTreeSet<ComponentId>>,
     ) -> Result<Arranged, SessionError> {
         Transaction::arrange(self, board, components.as_ref())
+    }
+
+    fn use_sketch_tool(
+        &mut self,
+        _base_revision: u64,
+        part: PartId,
+        sketch: FeatureId,
+        tool: SketchTool,
+    ) -> Result<Sketched, SessionError> {
+        Transaction::use_sketch_tool(self, part, sketch, &tool)
     }
 
     fn apply(&mut self, _base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {

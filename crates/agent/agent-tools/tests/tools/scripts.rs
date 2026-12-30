@@ -161,7 +161,8 @@ fn t_script_06_scripts_get_no_scripts_files_pictures_or_history() {
             "project_info",
             "rename_item",
             "search_library",
-            "set_units"
+            "set_units",
+            "use_sketch_tool"
         ])
     );
     let error = bench.refused("run_script", json!({ "code": "design.run_script({ code: 'return 1' })" }));

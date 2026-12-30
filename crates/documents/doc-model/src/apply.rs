@@ -7,7 +7,7 @@ mod views;
 
 pub(crate) use electronics::{edited_board, edited_circuit, edited_footprint, edited_symbol};
 pub(crate) use numbers::{follow, with_edited_numbers, work_out};
-pub(crate) use sketch::edited_sketch;
+pub use sketch::edited_sketch;
 pub(crate) use views::with_edited_view;
 
 use std::{collections::BTreeSet, sync::Arc};

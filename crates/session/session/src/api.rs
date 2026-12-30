@@ -6,16 +6,19 @@ use std::{
     sync::Arc,
 };
 
+use allsmith_board_tools::BoardTool;
 use allsmith_circuit_drafter::CircuitStep;
 use allsmith_doc_model::{
     AssemblyId, BoardId, BodyId, CircuitId, Command, ComponentId, DrawingId, EntityId, FeatureId, FootprintId,
-    InstanceId, JointId, Member, ModelRef, PageId, PartId, Point2, Project, SimulationModelId, SymbolId, Transform,
+    InstanceId, JointId, Member, ModelRef, PageId, PartId, Point2, Point3, Project, SimulationModelId, SketchEdit,
+    SymbolId, Transform,
 };
 use allsmith_electronics_model::{Length, LibraryRef, Motion, Turn};
 use allsmith_flat_view::BoardView;
 use allsmith_kernel_proto::SketchPlane;
 use allsmith_kicad_format::LeftOut;
 use allsmith_rebuilder::{FeatureFailure, FeatureStatus};
+use allsmith_sketch_tools::SketchTool;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -87,6 +90,29 @@ pub struct ArrangeRequest {
     pub board: BoardId,
     /// Those without a place when none are chosen. Locked ones stay where they are in any case.
     pub components: Option<BTreeSet<ComponentId>>,
+}
+
+/// Does something on a board with a tool (D146).
+#[derive(Debug, Clone)]
+pub struct BoardToolRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub board: BoardId,
+    pub tool: BoardTool,
+}
+
+/// Draws or changes something in a sketch with a tool (D146).
+#[derive(Debug, Clone)]
+pub struct SketchToolRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub part: PartId,
+    pub sketch: FeatureId,
+    /// Come first and in the same step, such as points for the tool to go around.
+    pub points: Vec<SketchEdit>,
+    pub tool: SketchTool,
 }
 
 /// How a part of the library is to be shown. It is placed at (0, 0).
@@ -251,6 +277,8 @@ pub struct AssemblyState {
 #[ts(export)]
 pub struct InterferenceReport {
     pub overlaps: Vec<Interference>,
+    /// What comes closer to each other than was asked for without touching, closest first.
+    pub too_close: Vec<TooClose>,
     /// Components of boards that were not compared, because nobody has entered how high they are (D47).
     pub unknown_heights: Vec<BoxedComponent>,
     /// Components that were compared as boxes as high as somebody entered, because their 3D shapes are not loaded.
@@ -269,6 +297,20 @@ pub struct Interference {
     pub b_component: Option<ComponentName>,
     /// Cubic millimetres.
     pub volume: f64,
+}
+
+/// Two things of an assembly with little space between them.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct TooClose {
+    pub a: InstanceId,
+    pub a_component: Option<ComponentName>,
+    pub b: InstanceId,
+    pub b_component: Option<ComponentName>,
+    /// Millimetres.
+    pub distance: f64,
+    /// Where they are closest, in the assembly: first on `a`, then on `b`.
+    pub points: [Point3; 2],
 }
 
 /// Something that lies on a board.

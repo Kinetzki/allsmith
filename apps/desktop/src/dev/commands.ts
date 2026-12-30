@@ -166,6 +166,9 @@ function editSketch(sketch: Sketch, edit: SketchEdit): void {
       if (geometry.type === "circle") geometry.radius = edit.radius;
       return;
     }
+    case "reshape":
+      find(sketch.entities, edit.entity).geometry = edit.geometry;
+      return;
     case "set_construction":
       find(sketch.entities, edit.entity).construction = edit.construction;
       return;

@@ -34,6 +34,7 @@ allsmith-board-sync = { path = "crates/boards/board-sync" }
 allsmith-board-checker = { path = "crates/boards/board-checker" }
 allsmith-board-solid = { path = "crates/boards/board-solid" }
 allsmith-board-surface = { path = "crates/rendering/board-surface" }
+allsmith-board-tools = { path = "crates/boards/board-tools" }
 allsmith-copper-filler = { path = "crates/boards/copper-filler" }
 allsmith-copper-geometry = { path = "crates/boards/copper-geometry" }
 allsmith-placer = { path = "crates/boards/placer" }
@@ -59,6 +60,7 @@ allsmith-part-maker = { path = "crates/library/part-maker" }
 allsmith-flat-view = { path = "crates/rendering/flat-view" }
 allsmith-sketch-outline = { path = "crates/geometry/sketch-outline" }
 allsmith-sketch-solver = { path = "crates/modeling/sketch-solver" }
+allsmith-sketch-tools = { path = "crates/modeling/sketch-tools" }
 allsmith-assembly-exploder = { path = "crates/modeling/assembly-exploder" }
 allsmith-assembly-solver = { path = "crates/modeling/assembly-solver" }
 allsmith-rebuilder = { path = "crates/modeling/rebuilder" }

@@ -14,7 +14,7 @@ export interface Drawn {
 const LEVEL_TOLERANCE = (3 * Math.PI) / 180;
 
 /** Collects the edits of one drawn shape. All of them become a single change. */
-class Pen {
+export class Pen {
   readonly edits: SketchEdit[] = [];
 
   constructor(private readonly construction: boolean) {}

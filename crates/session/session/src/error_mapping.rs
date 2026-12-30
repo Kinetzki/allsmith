@@ -13,6 +13,7 @@ use allsmith_kicad_format::{KicadError, ProjectError, SaveError};
 use allsmith_part_library::LibraryError;
 use allsmith_project_store::StoreError;
 use allsmith_rebuilder::{FailureCode, FeatureFailure, RebuildError};
+use allsmith_sketch_tools::ToolError;
 use serde_json::{Map, Value, json};
 
 use crate::{ErrorCode, Problem, SessionError, problems::first_of};
@@ -36,6 +37,32 @@ impl From<DocError> for SessionError {
             }
         };
         Self::new(code, error.to_string()).with_details(details)
+    }
+}
+
+impl From<allsmith_board_tools::ToolError> for SessionError {
+    fn from(error: allsmith_board_tools::ToolError) -> Self {
+        use allsmith_board_tools::ToolError;
+        let (code, details) = match &error {
+            ToolError::NotThere { name } => (ErrorCode::NotFound, json!({ "what": "component", "id": name })),
+            ToolError::Several { .. } | ToolError::TooFew { .. } => {
+                (ErrorCode::InvalidArgs, json!({ "field": "components" }))
+            }
+            ToolError::Invalid { field, .. } => (ErrorCode::InvalidArgs, json!({ "field": field })),
+        };
+        Self::new(code, error.to_string()).with_details(details)
+    }
+}
+
+impl From<ToolError> for SessionError {
+    fn from(error: ToolError) -> Self {
+        let details = match &error {
+            ToolError::Invalid { field, .. } => json!({ "field": field }),
+            ToolError::TooLarge { at_most } => json!({ "at_most": at_most }),
+            ToolError::Crosses { at } => json!({ "at": at }),
+            ToolError::NotACorner | ToolError::NothingToTrim | ToolError::NotOneChain => Value::Null,
+        };
+        Self::new(ErrorCode::InvalidArgs, error.to_string()).with_details(details)
     }
 }
 

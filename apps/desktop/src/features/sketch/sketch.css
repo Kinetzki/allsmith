@@ -78,6 +78,35 @@ circle.sk-construction {
   stroke-width: 2.75;
 }
 
+.sk-entity.sk-going {
+  stroke: var(--sketch-conflict);
+}
+
+.sk-proposed {
+  fill: none;
+  stroke: var(--sketch-free);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+circle.sk-proposed {
+  fill: var(--sketch-halo);
+  stroke-width: 1.5;
+}
+
+.sk-helping {
+  stroke: var(--sketch-construction);
+  stroke-dasharray: 7 4;
+}
+
+.sk-options {
+  display: grid;
+  gap: var(--gap-2);
+  width: 200px;
+  padding: var(--gap-2) var(--gap-3);
+}
+
 .sk-dimension {
   color: var(--canvas-muted);
   outline: none;
@@ -216,11 +245,17 @@ circle.sk-construction {
   border-color: var(--danger);
 }
 
+.sk-tools {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+}
+
 .sk-constraints {
   display: grid;
   grid-template-columns: repeat(5, auto);
 }
 
+.sk-tools .ui-icon-button,
 .sk-constraints .ui-icon-button {
   width: 22px;
   height: 21px;

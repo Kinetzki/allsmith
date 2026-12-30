@@ -38,6 +38,7 @@ fn the_catalog_is_complete() {
         ("edit_numbers", false),
         ("add_sketch", false),
         ("edit_sketch", false),
+        ("use_sketch_tool", false),
         ("add_feature", false),
         ("edit_feature", false),
         ("delete_feature", false),

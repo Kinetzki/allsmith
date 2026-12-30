@@ -5,6 +5,7 @@ import { Button, IconButton, ToolButton, useShortcuts } from "../../shared/ui";
 import { chooseTool, editor, type SketchRef, type SketchTool, useEditor } from "./editor";
 import { CONSTRAINT_TOOLS } from "./model/constraints";
 import { NO_DRAFT } from "./model/drafting";
+import { WISH_TOOLS, type WishTool } from "./model/wishes";
 import { useSketchCommands } from "./useSketchCommands";
 
 const TOOLS: { tool: SketchTool & IconName; label: string; key: string }[] = [
@@ -21,7 +22,8 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
   const construction = useEditor((state) => state.construction);
   const commands = useSketchCommands(target);
 
-  const { isLocked } = commands;
+  const { isLocked, shapes } = commands;
+  const canUse = (tool: WishTool) => !isLocked && (tool !== "mirror" || shapes.length > 0);
 
   useEffect(() => {
     if (isLocked) editor.set({ tool: "select", draft: NO_DRAFT, input: null, isMoving: false });
@@ -29,6 +31,9 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
   useShortcuts({
     ...(!isLocked && {
       ...Object.fromEntries(TOOLS.map(({ tool, key }) => [key.toLowerCase(), () => chooseTool(tool)])),
+      ...Object.fromEntries(
+        WISH_TOOLS.map(({ tool, key }) => [key.toLowerCase(), () => canUse(tool) && chooseTool(tool)]),
+      ),
       d: commands.addDimension,
       x: commands.toggleConstruction,
       Delete: commands.remove,
@@ -57,6 +62,19 @@ export function SketchToolbar({ target }: { target: SketchRef }) {
         disabled={isLocked}
         onClick={() => void commands.toggleConstruction()}
       />
+      <div className="sk-tools" role="group" aria-label="More tools">
+        {WISH_TOOLS.map(({ tool, label, icon, key }) => (
+          <IconButton
+            key={tool}
+            icon={icon}
+            label={tool === "mirror" && !canUse(tool) ? `${label}: select what to copy first` : label}
+            shortcut={key}
+            active={active === tool}
+            disabled={!canUse(tool)}
+            onClick={() => chooseTool(tool)}
+          />
+        ))}
+      </div>
       <span className="ui-toolbar-divider" />
       <ToolButton
         icon="dimension"

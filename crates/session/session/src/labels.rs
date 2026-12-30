@@ -1,7 +1,9 @@
 //! What a change is called in the undo history and the log. Labels never contain names from the
 //! model, because the log must not either.
 
+use allsmith_board_tools::BoardTool;
 use allsmith_doc_model::Command;
+use allsmith_sketch_tools::SketchTool;
 
 pub(crate) const ADD_SIMULATION_MODEL: &str = "Add simulation model";
 pub(crate) const ARRANGE: &str = "Suggest placement";
@@ -13,6 +15,27 @@ pub(crate) fn label(commands: &[Command]) -> String {
         [] => "Change".to_owned(),
         [only] => describe(only),
         [first, rest @ ..] => format!("{} and {} more", describe(first), rest.len()),
+    }
+}
+
+pub(crate) fn board_tool(tool: &BoardTool) -> &'static str {
+    match tool {
+        BoardTool::Align { .. } => "Align components",
+        BoardTool::Spread { .. } => "Spread components",
+        BoardTool::Grid { .. } => "Set in grid",
+        BoardTool::Circle { .. } => "Set on circle",
+    }
+}
+
+pub(crate) fn sketch_tool(tool: &SketchTool) -> &'static str {
+    match tool {
+        SketchTool::Slot { .. } => "Draw slot",
+        SketchTool::Polygon { .. } => "Draw polygon",
+        SketchTool::RoundCorner { .. } => "Round corner",
+        SketchTool::BevelCorner { .. } => "Bevel corner",
+        SketchTool::Trim { .. } => "Trim curve",
+        SketchTool::Offset { .. } => "Offset curves",
+        SketchTool::Mirror { .. } => "Mirror in sketch",
     }
 }
 

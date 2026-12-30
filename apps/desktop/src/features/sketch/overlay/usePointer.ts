@@ -1,17 +1,19 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 
-import type { SketchEdit } from "../../../shared/contract";
-import type { Vec2 } from "../../../shared/geometry/vector";
+import type { DisplayUnits, SketchEdit } from "../../../shared/contract";
+import { distance2, type Vec2 } from "../../../shared/geometry/vector";
 import { backend } from "../../../shared/ipc/backend";
 import { toFailure } from "../../../shared/ipc/failure";
 import { selection } from "../../../shared/state/selection";
 import { useSession } from "../../../shared/state/session";
-import { commit, draw, editor, showFailure, type SketchRef, toggleSelected } from "../editor";
-import { click, turn, withoutLost } from "../model/drafting";
+import { carryOut, commit, draw, editor, showFailure, type SketchRef, toggleSelected } from "../editor";
+import { click, NO_DRAFT, turn, withoutLost } from "../model/drafting";
+import { Pen } from "../model/drawing";
 import type { Figure, SketchShape } from "../model/figure";
 import { moveShape } from "../model/moving";
-import { type Anchor, shapeAt, snap } from "../model/snapping";
+import { type Anchor, shapeAt, snap, snapToCurve } from "../model/snapping";
 import type { SketchView } from "../model/view";
+import { isWishTool, optionsIn, takesCurves, wishAt, type WishTool } from "../model/wishes";
 import type { OpenSketch } from "../useSketch";
 
 const DRAG_START = 3;
@@ -35,9 +37,12 @@ interface Drag {
 }
 
 /** Drawing, selecting and dragging with the left button. Other buttons move the camera. */
-export function usePointer(open: OpenSketch, view: SketchView, isLocked: boolean) {
+export function usePointer(open: OpenSketch, view: SketchView, units: DisplayUnits, isLocked: boolean) {
   const [pointer, setPointer] = useState<Anchor | null>(null);
   const drag = useRef<Drag>(undefined);
+  /** Where a tool was used last, until the pointer leaves. A second click there would do the same thing twice. */
+  const usedAt = useRef<Vec2>(undefined);
+  const isUsedUp = (screen: Vec2) => usedAt.current !== undefined && distance2(usedAt.current, screen) < DRAG_START;
   const previewer = useRef(new Previewer());
   const { figure } = open;
   const isWaiting = useSession((state) => state.pending > 0);
@@ -64,6 +69,8 @@ export function usePointer(open: OpenSketch, view: SketchView, isLocked: boolean
   };
 
   const snapAt = (at: Vec2): Anchor => {
+    const { tool } = editor.get();
+    if (isWishTool(tool) && takesCurves(tool)) return snapToCurve(at, figure, view.perPixel);
     const sent = editor.get().sent.filter(({ id }) => !figure.byId.has(id));
     return snap(at, { ...figure, shapes: [...sent, ...figure.shapes] }, view.perPixel);
   };
@@ -76,6 +83,22 @@ export function usePointer(open: OpenSketch, view: SketchView, isLocked: boolean
     });
   };
 
+  const useTool = (tool: WishTool, { screen, at }: { screen: Vec2; at: Vec2 }) => {
+    if (isUsedUp(screen)) return;
+    const state = editor.get();
+    const clicked = snapAt(at);
+    const pen = new Pen(false);
+    const situation = { ...state, figure, options: optionsIn(units, state.options) };
+    const wish = wishAt(tool, clicked, situation, (anchor) => (anchor.snap ? pen.point(anchor) : anchor.at));
+    const isFirstOfTwo = tool === "slot" && state.draft.anchors.length === 0;
+    const draft = isFirstOfTwo ? { anchors: [clicked], turned: 0 } : wish ? NO_DRAFT : state.draft;
+    editor.set({ draft, dropped: [], failure: null, conflicts: [] });
+    if (!wish) return;
+    usedAt.current = screen;
+    setPointer(null);
+    void carryOut(open, pen.edits, wish);
+  };
+
   const onPointerDown = (event: PointerEvent<Element>) => {
     // A form is asking for a face of the model behind the sketch.
     if (selection.get().request) return;
@@ -83,6 +106,7 @@ export function usePointer(open: OpenSketch, view: SketchView, isLocked: boolean
     if (!place) return;
     event.stopPropagation();
     const { tool, draft, construction } = editor.get();
+    if (isWishTool(tool)) return useTool(tool, place);
     if (tool !== "select") {
       const { drawn, draft: next } = click(tool, draft, snapAt(place.at), construction);
       editor.set({ draft: next, failure: null, conflicts: [] });
@@ -115,6 +139,8 @@ export function usePointer(open: OpenSketch, view: SketchView, isLocked: boolean
       previewer.current.show(open, active.edits);
       return;
     }
+    if (isUsedUp(place.screen)) return;
+    usedAt.current = undefined;
     const next = snapAt(place.at);
     if (pointer) editor.set(({ draft }) => ({ draft: turn(draft, pointer.at, next.at) }));
     setPointer(next);

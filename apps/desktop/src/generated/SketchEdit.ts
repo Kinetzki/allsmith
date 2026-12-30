@@ -4,6 +4,7 @@ import type { EntityId } from "./EntityId";
 import type { PlaneRef } from "./PlaneRef";
 import type { SketchConstraint } from "./SketchConstraint";
 import type { SketchEntity } from "./SketchEntity";
+import type { SketchGeometry } from "./SketchGeometry";
 
 /**
  * One change inside an `edit_sketch` command.
@@ -13,4 +14,4 @@ export type SketchEdit = { "type": "set_plane", plane: PlaneRef,
  * Formulas for numbers of the plane, by their place in the step: {"sketch.plane.offset": "2 * wall"}. When left
  * out, one stays as long as its number is the same.
  */
-formulas?: { [key in string]: string }, } | { "type": "add_entity", entity: SketchEntity, } | { "type": "remove_entity", entity: EntityId, } | { "type": "move_point", point: EntityId, to: [number, number], } | { "type": "set_circle_radius", circle: EntityId, radius: number, } | { "type": "set_construction", entity: EntityId, construction: boolean, } | { "type": "add_constraint", constraint: SketchConstraint, } | { "type": "remove_constraint", constraint: ConstraintId, } | { "type": "set_constraint_value", constraint: ConstraintId, value: number, } | { "type": "set_constraint_formula", constraint: ConstraintId, formula: string, };
+formulas?: { [key in string]: string }, } | { "type": "add_entity", entity: SketchEntity, } | { "type": "remove_entity", entity: EntityId, } | { "type": "move_point", point: EntityId, to: [number, number], } | { "type": "set_circle_radius", circle: EntityId, radius: number, } | { "type": "reshape", entity: EntityId, geometry: SketchGeometry, } | { "type": "set_construction", entity: EntityId, construction: boolean, } | { "type": "add_constraint", constraint: SketchConstraint, } | { "type": "remove_constraint", constraint: ConstraintId, } | { "type": "set_constraint_value", constraint: ConstraintId, value: number, } | { "type": "set_constraint_formula", constraint: ConstraintId, formula: string, };
