@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { FeatureStatus, Sketch, SketchPlane } from "../../shared/contract";
+import type { Feature, FeatureStatus, Sketch, SketchPlane } from "../../shared/contract";
 import { type Focus, planePoint, type PlaneFrame } from "../../shared/geometry/camera";
 import { frameOf } from "../../shared/geometry/planes";
 import { session, useSession } from "../../shared/state/session";
@@ -10,6 +10,7 @@ import { buildFigure, type Figure } from "./model/figure";
 export interface OpenSketch extends SketchRef {
   name: string;
   sketch: Sketch;
+  formulas: Feature["formulas"];
   status: FeatureStatus | undefined;
   figure: Figure;
 }
@@ -26,7 +27,8 @@ export function useSketch({ part, feature }: SketchRef): OpenSketch | undefined 
     const { sketch } = step.kind;
     // A preview says where things are. What can still move stays what the session reported.
     const figure = buildFigure(sketch, preview && solved ? { ...preview, features: solved.features } : solved, feature);
-    return { part, feature, name: step.name, sketch, status: solved?.features[feature], figure };
+    const { name, formulas } = step;
+    return { part, feature, name, sketch, formulas, status: solved?.features[feature], figure };
   }, [step, solved, preview, part, feature]);
 }
 

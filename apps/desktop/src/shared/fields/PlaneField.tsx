@@ -1,4 +1,5 @@
 import type { DisplayUnits, PlaneRef } from "../contract";
+import type { FormulaSlot } from "../formula/following";
 import { DATUM_PLANES } from "../geometry/planes";
 import type { PickedShape } from "../state/selection";
 import { LengthInput, Select } from "../ui";
@@ -10,6 +11,8 @@ interface PlaneFieldProps {
   value: PlaneRef | undefined;
   onChange(value: PlaneRef | undefined): void;
   units: DisplayUnits;
+  /** For the offset. */
+  formula?: FormulaSlot;
   isLost?: IsLost | undefined;
   error?: string;
 }
@@ -20,7 +23,7 @@ export const refuseCurved = (shape: PickedShape): string | undefined =>
   "surface" in shape.info && shape.info.surface === "plane" ? undefined : "Pick a flat face.";
 
 /** One of the origin planes with an offset, or a flat face. `undefined` while incomplete. */
-export function PlaneField({ label, value, onChange, units, isLost, error }: PlaneFieldProps) {
+export function PlaneField({ label, value, onChange, units, formula, isLost, error }: PlaneFieldProps) {
   const type = value?.type ?? "face";
   return (
     <>
@@ -44,7 +47,7 @@ export function PlaneField({ label, value, onChange, units, isLost, error }: Pla
           error={error}
         />
       ) : (
-        <OffsetInput key={type} plane={type} value={value} onChange={onChange} units={units} error={error} />
+        <OffsetInput key={type} plane={type} {...{ value, onChange, units, formula, error }} />
       )}
     </>
   );
@@ -55,6 +58,7 @@ function OffsetInput({
   value,
   onChange,
   units,
+  formula,
   error,
 }: Omit<PlaneFieldProps, "label" | "isLost"> & { plane: "xy" | "xz" | "yz" }) {
   const offset = value && value.type !== "face" ? value.offset : undefined;
@@ -62,6 +66,7 @@ function OffsetInput({
     <LengthInput
       label="Offset"
       units={units}
+      formula={formula}
       value={Number.isNaN(offset) ? undefined : offset}
       onChange={(next) => onChange({ type: plane, offset: next ?? Number.NaN })}
       error={error}

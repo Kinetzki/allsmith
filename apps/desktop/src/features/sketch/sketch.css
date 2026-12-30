@@ -192,18 +192,28 @@ circle.sk-construction {
   border-color: var(--danger);
 }
 
-.sk-input p {
+.sk-formula input {
+  width: 140px;
+  text-align: left;
+}
+
+.sk-input p,
+.sk-input output {
   position: absolute;
   top: 30px;
   left: 50%;
   width: max-content;
   max-width: 200px;
   padding: 4px 8px;
-  border: 1px solid var(--danger);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface-raised);
   color: var(--text);
   transform: translateX(-50%);
+}
+
+.sk-input p {
+  border-color: var(--danger);
 }
 
 .sk-constraints {

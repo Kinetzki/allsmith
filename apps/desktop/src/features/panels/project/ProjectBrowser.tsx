@@ -13,6 +13,7 @@ import { ItemList } from "./ItemList";
 import { type Creation, KINDS } from "./kinds";
 import { whyNoNewBoard } from "./newBoard";
 import { NewBoardDialog } from "./NewBoardDialog";
+import { Numbers } from "./Numbers";
 import { PartCopies } from "./PartCopies";
 
 const problemMark = (item: ProjectItem, name: string) =>
@@ -57,6 +58,7 @@ export function ProjectBrowser() {
       >
         <ItemList type={mode} {...{ project, change }} mark={problemMark} />
       </Section>
+      {mode === "part" && <Numbers numbers={project.numbers} />}
       {mode === "circuit" && <PartCopies type="symbol" {...{ project, change }} />}
       {mode === "circuit" && <PartCopies type="simulation_model" {...{ project, change }} />}
       {mode === "board" && <PartCopies type="footprint" {...{ project, change }} />}

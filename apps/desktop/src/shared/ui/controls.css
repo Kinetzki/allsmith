@@ -181,12 +181,61 @@
   padding-right: 26px !important;
 }
 
-.ui-quantity span {
+.ui-quantity > span {
   position: absolute;
   top: 4px;
   right: 7px;
   color: var(--text-faint);
   pointer-events: none;
+}
+
+.ui-worked-out {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-worked-out input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 6px !important;
+}
+
+.ui-worked-out output {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ui-names {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 2px);
+  left: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+  list-style: none;
+}
+
+.ui-names li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-3);
+  padding: 4px 8px;
+  border-radius: var(--radius);
+}
+
+.ui-names li > :last-child {
+  color: var(--text-faint);
+}
+
+.ui-names li:hover,
+.ui-names [aria-selected="true"] {
+  background: var(--surface-active);
 }
 
 .ui-slider {

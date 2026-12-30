@@ -10,6 +10,7 @@ export {
   LengthInput,
   type Option,
   PercentInput,
+  RangeInput,
   Select,
   Slider,
   TextInput,
@@ -38,5 +39,6 @@ export { RenameInput } from "./RenameInput";
 export { SkippedFiles } from "./SkippedFiles";
 export { Tabs } from "./Tabs";
 export { useAction } from "./useAction";
+export { useOfferedNames } from "./useOfferedNames";
 export { isTyping, type Shortcuts, useShortcuts } from "./useShortcuts";
 export { useTimeSince } from "./useTimeSince";

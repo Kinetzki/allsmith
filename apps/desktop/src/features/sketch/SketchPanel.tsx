@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { DisplayUnits, FeatureStatus, PlaneRef } from "../../shared/contract";
 import { isCompletePlane, PlaneField } from "../../shared/fields/PlaneField";
 import { useLostShapes } from "../../shared/fields/useLostShapes";
+import { withFormulas } from "../../shared/formula/following";
 import type { PlaneFrame } from "../../shared/geometry/camera";
 import { Icon } from "../../shared/icons/Icon";
 import { fieldReason, sentence } from "../../shared/ipc/failure";
@@ -11,8 +12,9 @@ import { formatAngle } from "../../shared/units/angle";
 import { formatLengthWithUnit } from "../../shared/units/length";
 import { Button, DeleteButton, ErrorNote, Section } from "../../shared/ui";
 import { commit, editor, openInput, resetEditor, type SketchRef, toggleSelected, useEditor } from "./editor";
-import { RULE_LABELS, ruleValue } from "./model/constraints";
+import { followed, RULE_LABELS, ruleValue } from "./model/constraints";
 import { TOOL_HINTS } from "./model/drafting";
+import { usePlaneFormula } from "./usePlaneFormula";
 import type { OpenSketch } from "./useSketch";
 import { useSketchCommands } from "./useSketchCommands";
 
@@ -93,7 +95,7 @@ function ConstraintList({ open, units, isLocked }: { open: OpenSketch; units: Di
     <Section title={`Constraints (${constraints.length})`}>
       {constraints.length === 0 && <p className="ui-empty">None yet.</p>}
       <ul className="sk-list">
-        {constraints.map(({ id, rule }) => {
+        {constraints.map(({ id, rule, formula }) => {
           const { label, icon } = RULE_LABELS[rule.type];
           const value = ruleValue(rule);
           const amount = value && (value.isAngle ? `${formatAngle(value.amount)}°` : formatLengthWithUnit(value.amount, units));
@@ -115,9 +117,10 @@ function ConstraintList({ open, units, isLocked }: { open: OpenSketch; units: Di
                   className="sk-value"
                   disabled={isLocked}
                   aria-label={`Edit ${label} ${amount}`}
-                  onClick={() => openInput({ rule, constraint: id })}
+                  title={formula && `= ${formula}`}
+                  onClick={() => openInput({ rule, constraint: id, formula })}
                 >
-                  {amount}
+                  {followed(amount, formula)}
                 </button>
               )}
               <DeleteButton
@@ -146,19 +149,26 @@ function PlaneChange({ open, units, onDone }: PlaneChangeProps) {
   const [chosen, setChosen] = useState<{ plane: PlaneRef | undefined }>();
   const isWaiting = useSession((state) => state.pending > 0);
   const isLost = useLostShapes(open.part, open.status);
-  const draft = chosen ? chosen.plane : open.sketch.plane;
+  const { plane: draft, formulas, slot } = usePlaneFormula(chosen ? chosen.plane : open.sketch.plane, open.formulas);
   return (
     <form
       className="sk-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!isCompletePlane(draft)) return;
-        void commit(open, [{ type: "set_plane", plane: draft }], "Move sketch to another plane").then((done) => {
+        const edit = { type: "set_plane", plane: draft, ...withFormulas(formulas, open.formulas) } as const;
+        void commit(open, [edit], "Move sketch to another plane").then((done) => {
           if (done) onDone();
         });
       }}
     >
-      <PlaneField label="Plane" value={draft} onChange={(next) => setChosen({ plane: next })} {...{ units, isLost }} />
+      <PlaneField
+        label="Plane"
+        value={draft}
+        onChange={(next) => setChosen({ plane: next })}
+        formula={slot}
+        {...{ units, isLost }}
+      />
       <div className="sk-actions">
         <Button type="submit" variant="primary" disabled={isWaiting || !isCompletePlane(draft)}>
           Move sketch

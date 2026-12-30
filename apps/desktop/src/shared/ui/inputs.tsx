@@ -1,10 +1,13 @@
-import { memo, type ReactNode, useId, useState } from "react";
+import { memo, type ReactNode, useId, useRef, useState } from "react";
 
 import type { DisplayUnits } from "../contract";
+import type { FormulaSlot } from "../formula/following";
+import { countIn, formulaIn, startOf, workOut } from "../formula/workOut";
 import { formatAngle, parseAngle } from "../units/angle";
 import { formatLength, type Parsed, parseLength, trimmed, unitSymbol, withinReach } from "../units/length";
 import { formatQuantity, parseQuantity } from "../units/quantity";
 import { Field } from "./Field";
+import { useOfferedNames } from "./useOfferedNames";
 
 interface InputProps<T> {
   label: string;
@@ -20,54 +23,110 @@ export interface QuantityInputProps extends InputProps<number | undefined> {
   onEmpty?(): void;
   /** In place of a value, as long as there is none. */
   placeholder?: string | undefined;
+  /** Lets the user type a formula. Its result takes the place of `value`, and `onChange` hears of plain numbers only. */
+  formula?: FormulaSlot | undefined;
 }
 
 interface QuantityProps extends QuantityInputProps {
   format(value: number): string;
   parse(text: string): Parsed;
+  /** Whether what a formula gives can stand here. */
+  check?(result: number): Parsed;
   suffix: string;
+}
+
+interface Typed {
+  text: string;
+  value: number | undefined;
+  formula: string | undefined;
 }
 
 /** Keeps what was typed. Reports `undefined` while that is not a valid quantity. */
 function QuantityInput(props: QuantityProps) {
-  const { label, value, onChange, onEmpty, error, hint, autoFocus, placeholder, format, parse, suffix } = props;
-  const [draft, setDraft] = useState<{ text: string; value: number | undefined }>();
+  const { label, value, onChange, onEmpty, error, hint, autoFocus, placeholder, format, parse, suffix, formula } = props;
+  const { check = withinReach } = props;
+  const [typed, setTyped] = useState<Typed>();
   const [touched, setTouched] = useState(false);
-  const isCurrent = draft !== undefined && draft.value === value;
-  const text = isCurrent ? draft.text : value === undefined ? "" : format(value);
-  const parsed = parse(text);
-  const ownError = touched && !parsed.ok ? parsed.reason : undefined;
+  /** What the field had when the user began to type. */
+  const before = useRef<Omit<Typed, "text">>(undefined);
+
+  const isCurrent = typed && typed.formula === formula?.text && (typed.formula !== undefined || typed.value === value);
+  const kept = formula?.text === undefined ? (value === undefined ? "" : format(value)) : `= ${formula.text}`;
+  const text = isCurrent ? typed.text : kept;
+  const result = formula?.text === undefined ? undefined : workOut(formula.text, formula.numbers);
+  const parsed: Parsed = !result ? parse(text) : result.ok ? check(result.value) : result;
+
+  const change = (next: string) => {
+    before.current ??= { value, formula: formula?.text };
+    const nextFormula = formula && formulaIn(next);
+    const read = nextFormula === undefined ? parse(next) : undefined;
+    const amount = read?.ok ? read.value : undefined;
+    setTyped({ text: next, value: amount, formula: nextFormula });
+    setTouched(false);
+    if (nextFormula !== formula?.text) formula?.onChange(nextFormula);
+    if (nextFormula !== undefined) return;
+    if (onEmpty && next.trim() === "") onEmpty();
+    else onChange(amount);
+  };
+  const names = useOfferedNames(formula?.numbers ?? [], change);
+
+  const goBack = () => {
+    if (!before.current) return;
+    formula?.onChange(before.current.formula);
+    onChange(before.current.value);
+    before.current = undefined;
+    setTyped(undefined);
+  };
+
+  const isStillTyped = names.isOpen || (result?.ok === false && result.isUnfinished);
+  const isTold = touched || (result && (error !== undefined || !isStillTyped));
+  const ownError = isTold && !parsed.ok ? parsed.reason : undefined;
   return (
     <Field label={label} error={ownError ?? error} hint={hint}>
       {(ids) => (
-        <span className="ui-quantity">
+        <span className={result ? "ui-quantity ui-worked-out" : "ui-quantity"}>
           <input
             {...ids}
+            {...(formula && names.props)}
             type="text"
-            inputMode="decimal"
+            inputMode={formula ? undefined : "decimal"}
             autoComplete="off"
             spellCheck={false}
             autoFocus={autoFocus}
             placeholder={placeholder}
             value={text}
             onFocus={(event) => event.currentTarget.select()}
-            onBlur={() => setTouched(text !== "")}
-            onChange={(event) => {
-              const next = event.currentTarget.value;
-              const result = parse(next);
-              const amount = result.ok ? result.value : undefined;
-              setDraft({ text: next, value: amount });
-              setTouched(false);
-              if (onEmpty && next.trim() === "") onEmpty();
-              else onChange(amount);
+            onBlur={() => {
+              setTouched(text !== "");
+              names.close();
+              before.current = undefined;
+            }}
+            onChange={({ currentTarget }) => {
+              change(currentTarget.value);
+              names.look(currentTarget, formula && startOf(currentTarget.value));
+            }}
+            onKeyDown={(event) => {
+              names.onKeyDown(event);
+              const isFormulaNew = formula && before.current?.formula !== formula.text;
+              if (event.key !== "Escape" || event.defaultPrevented || !before.current || !isFormulaNew) return;
+              event.preventDefault();
+              goBack();
             }}
           />
-          <span aria-hidden="true">{suffix}</span>
+          {result ? (
+            <output htmlFor={ids.id}>{parsed.ok && withSuffix(format(parsed.value), suffix)}</output>
+          ) : (
+            <span aria-hidden="true">{suffix}</span>
+          )}
+          {names.list}
         </span>
       )}
     </Field>
   );
 }
+
+/** With a space at which no line breaks, except before the sign for degrees. */
+const withSuffix = (amount: string, suffix: string) => `${amount}${suffix === "°" ? "" : "\u00a0"}${suffix}`.trim();
 
 /** Reads and shows the display unit, reports millimetres. */
 export function LengthInput({ units, ...rest }: QuantityInputProps & { units: DisplayUnits }) {
@@ -104,8 +163,14 @@ function parseCount(text: string): Parsed {
   return /^\d+$/.test(text.trim()) ? withinReach(Number(text)) : { ok: false, reason: "Enter a whole number." };
 }
 
+function checkCount(result: number): Parsed {
+  const count = countIn(result);
+  const isCount = !Number.isNaN(count);
+  return isCount ? withinReach(count) : { ok: false, reason: `This gives ${trimmed(result, 4)}, which is no whole number.` };
+}
+
 export function CountInput(props: QuantityInputProps) {
-  return <QuantityInput {...props} suffix="" format={String} parse={parseCount} />;
+  return <QuantityInput {...props} suffix="" format={String} parse={parseCount} check={checkCount} />;
 }
 
 const PERCENT = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*%?$/;
@@ -120,9 +185,15 @@ export function PercentInput(props: QuantityInputProps) {
   return <QuantityInput {...props} suffix="%" format={(part) => trimmed(part * 100, 4)} parse={parsePercent} />;
 }
 
-/** A share of something, from nothing to all of it, in steps of 1 %. */
-export function Slider({ label, value, onChange, error, hint }: InputProps<number>) {
-  const percent = `${Math.round(value * 100)} %`;
+interface RangeInputProps extends InputProps<number> {
+  ends: readonly [number, number];
+  step: number;
+  /** The value as people read it. */
+  text: string;
+}
+
+/** A place between two ends. */
+export function RangeInput({ label, value, onChange, error, hint, ends: [min, max], step, text }: RangeInputProps) {
   return (
     <Field label={label} error={error} hint={hint}>
       {(ids) => (
@@ -130,16 +201,29 @@ export function Slider({ label, value, onChange, error, hint }: InputProps<numbe
           <input
             {...ids}
             type="range"
-            min={0}
-            max={100}
-            value={Math.round(value * 100)}
-            aria-valuetext={percent}
-            onChange={({ currentTarget }) => onChange(currentTarget.valueAsNumber / 100)}
+            {...{ min, max, step, value }}
+            aria-valuetext={text}
+            onChange={({ currentTarget }) => onChange(currentTarget.valueAsNumber)}
           />
-          <span>{percent}</span>
+          <span>{text}</span>
         </span>
       )}
     </Field>
+  );
+}
+
+/** A share of something, from nothing to all of it, in steps of 1 %. */
+export function Slider({ value, onChange, ...rest }: InputProps<number>) {
+  const percent = Math.round(value * 100);
+  return (
+    <RangeInput
+      {...rest}
+      value={percent}
+      ends={[0, 100]}
+      step={1}
+      text={`${percent} %`}
+      onChange={(next) => onChange(next / 100)}
+    />
   );
 }
 

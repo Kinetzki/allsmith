@@ -49,19 +49,49 @@ nav .ui-section-header h2 {
   white-space: nowrap;
 }
 
-.pn-actions {
+.pn-actions,
+.pn-eye {
   display: none;
 }
 
 .pn-line:hover .pn-actions,
-.pn-line:focus-within .pn-actions {
+.pn-line:focus-within .pn-actions,
+.pn-line:hover .pn-eye,
+.pn-line:focus-within .pn-eye,
+.pn-eye-closed {
   display: flex;
+}
+
+.pn-line:has(.pn-eye-closed) .pn-row {
+  color: var(--text-faint);
 }
 
 .pn-unused {
   flex: none;
   padding-right: 8px;
   color: var(--text-faint);
+}
+
+.pn-folding {
+  display: flex;
+}
+
+.pn-formula {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  padding-right: 8px;
+  color: var(--text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pn-result {
+  flex: none;
+  padding-right: 8px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .pn-note {

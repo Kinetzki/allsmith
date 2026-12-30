@@ -20,6 +20,8 @@ export type SketchTool = "select" | DrawingTool;
 export interface DimensionInput {
   rule: ConstraintRule;
   constraint?: string;
+  /** What its number follows. */
+  formula?: string | undefined;
   /** What was typed before another direction was chosen. */
   typed?: string;
 }

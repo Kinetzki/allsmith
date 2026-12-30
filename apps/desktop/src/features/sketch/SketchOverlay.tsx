@@ -77,7 +77,7 @@ function Overlay({ open, view, camera }: { open: OpenSketch; view: SketchView; c
 }
 
 /** Around the middle of a dimension's field, for the field and the message below it. */
-const FIELD_SPACE = { side: 104, above: 20, below: 90 };
+const FIELD_SPACE = { side: 124, above: 20, below: 90 };
 
 /** A field outside the view could not be seen, and focusing it there would scroll what is drawn over the model. */
 const inView = ([x, y]: Vec2, { width, height }: Camera): Vec2 => [

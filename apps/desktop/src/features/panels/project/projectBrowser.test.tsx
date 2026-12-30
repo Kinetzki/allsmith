@@ -67,7 +67,7 @@ const rowOf = (title: string, name: string) => within(group(title)).getByRole("b
 
 describe("T-PANEL-05 the kinds of things in a project", () => {
   it.each<[Title, Record<string, string[]>]>([
-    ["Parts", { Parts: ["Bracket plate", "Pin block"] }],
+    ["Parts", { Parts: ["Bracket plate", "Pin block"], Numbers: [] }],
     ["Assemblies", { Assemblies: ["Bracket with pin"] }],
     ["Drawings", { Drawings: ["Bracket plate"] }],
     ["Circuits", { Circuits: ["Blinker"], Symbols: [] }],
@@ -127,17 +127,17 @@ describe("T-PANEL-05 the kinds of things in a project", () => {
     expect(rowOf(title, name).getAttribute("aria-current")).toBe("true");
   });
 
-  it.each<[Title, string]>([
-    ["Parts", "New part"],
-    ["Assemblies", "New assembly"],
-    ["Drawings", "New drawing"],
-    ["Circuits", "New circuit"],
-    ["Boards", "New board: every circuit has one"],
-  ])("T-PANEL-05 offers in %s to add one more, and nothing else", async (mode, label) => {
+  it.each<[Title, string[]]>([
+    ["Parts", ["New part", "New number"]],
+    ["Assemblies", ["New assembly"]],
+    ["Drawings", ["New drawing"]],
+    ["Circuits", ["New circuit"]],
+    ["Boards", ["New board: every circuit has one"]],
+  ])("T-PANEL-05 offers in %s to add one more, and nothing else", async (mode, labels) => {
     await open();
     await turnTo(mode);
     const added = screen.getAllByRole("button", { name: /^New / }).map((button) => button.getAttribute("aria-label"));
-    expect(added).toEqual([label]);
+    expect(added).toEqual(labels);
   });
 
   it("T-PANEL-05 adds a circuit with one page in A4, and opens it", async () => {

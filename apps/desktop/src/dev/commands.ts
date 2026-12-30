@@ -1,6 +1,7 @@
 import type { ChangedItem, Command, Drawing, DrawingView, Feature, Project, SketchEdit, Sketch } from "../shared/contract";
 import { changeElectronics } from "./electronics";
 import { find, without } from "./lists";
+import { editNumbers, followNumbers } from "./numbers";
 import { drawnAt } from "./renderSheet";
 
 /** Applies a command the way the document model does, without its checks. Returns what was touched. */
@@ -12,6 +13,8 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
     case "set_units":
       project.units = command.units;
       return [{ type: "project" }];
+    case "edit_numbers":
+      return editNumbers(project, command.edits);
     case "add_part":
       project.parts.push({ id: command.id, name: command.name, features: [] });
       return [{ type: "part", id: command.id }];
@@ -32,9 +35,12 @@ export function applyCommand(project: Project, command: Command): ChangedItem[] 
     case "edit_feature":
     case "rename_feature":
     case "delete_feature":
-    case "edit_sketch":
-      changeSteps(find(project.parts, command.part), command);
+    case "edit_sketch": {
+      const part = find(project.parts, command.part);
+      changeSteps(part, command);
+      for (const step of part.features) followNumbers(step, project.numbers);
       return [{ type: "part", id: command.part }];
+    }
     case "add_assembly":
       project.assemblies.push({ id: command.id, name: command.name, instances: [], joints: [] });
       return [{ type: "assembly", id: command.id }];
@@ -117,13 +123,26 @@ function changeSteps(
     const count = part.features.filter(({ kind }) => kind.type === type).length;
     const position = after ? part.features.findIndex(({ id }) => id === after) + 1 : part.features.length;
     part.features.splice(position, 0, { ...feature, name: feature.name || `${label} ${count + 1}` });
-  } else if (command.type === "edit_feature") find(part.features, command.feature).kind = command.kind;
-  else if (command.type === "rename_feature") find(part.features, command.feature).name = command.name;
+  } else if (command.type === "edit_feature") {
+    const step = find(part.features, command.feature);
+    step.kind = command.kind;
+    setFormulas(step, command.formulas);
+  } else if (command.type === "rename_feature") find(part.features, command.feature).name = command.name;
   else if (command.type === "delete_feature") part.features = without(part.features, command.feature);
   else {
-    const { kind } = find(part.features, command.sketch);
-    if (kind.type === "sketch") for (const edit of command.edits) editSketch(kind.sketch, edit);
+    const step = find(part.features, command.sketch);
+    for (const edit of command.edits) {
+      if (edit.type === "set_plane") setFormulas(step, edit.formulas);
+      if (step.kind.type === "sketch") editSketch(step.kind.sketch, edit);
+    }
   }
+}
+
+/** Those that are not named stay as they are. */
+function setFormulas(step: Feature, formulas: Feature["formulas"]): void {
+  if (!formulas) return;
+  if (Object.keys(formulas).length > 0) step.formulas = formulas;
+  else delete step.formulas;
 }
 
 function editSketch(sketch: Sketch, edit: SketchEdit): void {
@@ -157,10 +176,15 @@ function editSketch(sketch: Sketch, edit: SketchEdit): void {
       sketch.constraints = without(sketch.constraints, edit.constraint);
       return;
     case "set_constraint_value": {
-      const { rule } = find(sketch.constraints, edit.constraint);
+      const constraint = find(sketch.constraints, edit.constraint);
+      const { rule } = constraint;
       if ("value" in rule) rule.value = edit.value;
       if ("degrees" in rule) rule.degrees = edit.value;
+      delete constraint.formula;
+      return;
     }
+    case "set_constraint_formula":
+      find(sketch.constraints, edit.constraint).formula = edit.formula;
   }
 }
 

@@ -166,6 +166,10 @@ export function ruleValue(rule: ConstraintRule): { amount: number; isAngle: bool
   return "value" in rule ? { amount: rule.value, isAngle: false } : undefined;
 }
 
+/** How the sketch shows a number, which has a sign in front while it follows a formula. */
+export const followed = (number: string, formula: string | undefined): string =>
+  formula === undefined ? number : `ƒ ${number}`;
+
 export const withValue = (rule: ConstraintRule, amount: number): ConstraintRule =>
   rule.type === "angle" ? { ...rule, degrees: amount } : "value" in rule ? { ...rule, value: amount } : rule;
 

@@ -3,7 +3,7 @@ import type { Vec2 } from "../../../shared/geometry/vector";
 import { formatAngle } from "../../../shared/units/angle";
 import { formatLength } from "../../../shared/units/length";
 import { openInput, toggleSelected } from "../editor";
-import { RULE_LABELS, ruleValue } from "../model/constraints";
+import { followed, RULE_LABELS, ruleValue } from "../model/constraints";
 import { layoutDimension } from "../model/dimensions";
 import type { Figure } from "../model/figure";
 import type { SketchView } from "../model/view";
@@ -23,7 +23,7 @@ interface DimensionMarksProps {
 /** Dimensions with their numbers. A click selects one, a double click or Enter edits it. */
 export function DimensionMarks(props: DimensionMarksProps) {
   const { sketch, figure, view, centre, units, selected, conflicts, isLocked } = props;
-  return sketch.constraints.map(({ id, rule }) => {
+  return sketch.constraints.map(({ id, rule, formula }) => {
     const value = ruleValue(rule);
     const layout = value && layoutDimension(rule, figure, view.toScreen, centre);
     if (!value || !layout) return null;
@@ -31,7 +31,7 @@ export function DimensionMarks(props: DimensionMarksProps) {
     const text = rule.type === "radius" ? `R${number}` : number;
     const state = conflicts.includes(id) ? "sk-conflict" : selected.includes(id) ? "sk-selected" : "";
     const edit = () => {
-      if (!isLocked) openInput({ rule, constraint: id });
+      if (!isLocked) openInput({ rule, constraint: id, formula });
     };
     return (
       <g
@@ -48,6 +48,7 @@ export function DimensionMarks(props: DimensionMarksProps) {
           if (event.key === "Enter") edit();
         }}
       >
+        {formula !== undefined && <title>{`= ${formula}`}</title>}
         {/* A line begins at the very point that it measures, and would keep it from being selected. */}
         <g pointerEvents="none">
           {layout.lines.map(([[x1, y1], [x2, y2]], index) => (
@@ -55,7 +56,7 @@ export function DimensionMarks(props: DimensionMarksProps) {
           ))}
         </g>
         <text x={layout.label[0]} y={layout.label[1]}>
-          {text}
+          {followed(text, formula)}
         </text>
       </g>
     );

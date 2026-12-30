@@ -13,6 +13,7 @@ import type {
 import { PlaneField } from "../../../shared/fields/PlaneField";
 import { ShapesField } from "../../../shared/fields/ShapesField";
 import type { IsLost } from "../../../shared/fields/useLostShapes";
+import type { FormulaSlot } from "../../../shared/formula/following";
 import { AngleInput, Checkbox, CountInput, LengthInput, Select, TextInput } from "../../../shared/ui";
 import { AxisField } from "./AxisField";
 import { BodiesField, BodyField } from "./BodyField";
@@ -31,6 +32,8 @@ interface FeatureFieldProps {
   /** Where the points of every sketch are. */
   points: PartState["sketch_points"] | undefined;
   units: DisplayUnits;
+  /** The formula for the number in this place of the step. */
+  formulaAt(place: string): FormulaSlot;
   isLost: IsLost | undefined;
   error?: string;
   /** What the session refused within the value, if it named that. */
@@ -41,7 +44,7 @@ interface FeatureFieldProps {
 
 /** Shows the control for one parameter. The casts mirror the value types in `definitions.ts`. */
 export function FeatureField(props: FeatureFieldProps) {
-  const { spec, value, onChange, earlier, bodies, points, units, isLost, error, failedPart, autoPick } = props;
+  const { spec, value, onChange, earlier, bodies, points, units, formulaAt, isLost, error, failedPart, autoPick } = props;
   const { label } = spec;
   const common = { label, onChange, error };
   switch (spec.type) {
@@ -64,11 +67,11 @@ export function FeatureField(props: FeatureFieldProps) {
         />
       );
     case "length":
-      return <LengthInput {...common} units={units} value={value as number | undefined} />;
+      return <LengthInput {...common} units={units} value={value as number | undefined} formula={formulaAt(spec.key)} />;
     case "angle":
-      return <AngleInput {...common} value={value as number | undefined} />;
+      return <AngleInput {...common} value={value as number | undefined} formula={formulaAt(spec.key)} />;
     case "count":
-      return <CountInput {...common} value={value as number | undefined} />;
+      return <CountInput {...common} value={value as number | undefined} formula={formulaAt(spec.key)} />;
     case "flag":
       return <Checkbox {...common} value={value as boolean} />;
     case "optional_text":
@@ -97,7 +100,14 @@ export function FeatureField(props: FeatureFieldProps) {
     case "axis":
       return <AxisField {...common} value={value as AxisRef | undefined} {...{ earlier, points, units, isLost }} />;
     case "plane":
-      return <PlaneField {...common} value={value as PlaneRef | undefined} {...{ units, isLost }} />;
+      return (
+        <PlaneField
+          {...common}
+          value={value as PlaneRef | undefined}
+          formula={formulaAt(`${spec.key}.offset`)}
+          {...{ units, isLost }}
+        />
+      );
     case "operation":
       return <OperationField {...common} value={value as BodyOperation} bodies={bodies} features={earlier} />;
     case "body":
@@ -113,8 +123,8 @@ export function FeatureField(props: FeatureFieldProps) {
     case "bodies":
       return <BodiesField {...common} value={value as BodyId[]} bodies={bodies} features={earlier} />;
     case "hole_depth":
-      return <HoleDepthField {...common} value={value as HoleDepth} {...{ units, failedPart }} />;
+      return <HoleDepthField {...common} value={value as HoleDepth} {...{ units, formulaAt, failedPart }} />;
     case "hole_style":
-      return <HoleStyleField {...common} value={value as HoleStyle} {...{ units, failedPart }} />;
+      return <HoleStyleField {...common} value={value as HoleStyle} {...{ units, formulaAt, failedPart }} />;
   }
 }

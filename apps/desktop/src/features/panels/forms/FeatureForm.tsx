@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import type { BodyId, Feature, FeatureId, Part, PartState } from "../../../shared/contract";
 import { useLostShapes } from "../../../shared/fields/useLostShapes";
+import { following, type Formulas, type FormulaSlot, withFormulas } from "../../../shared/formula/following";
+import { countIn } from "../../../shared/formula/workOut";
 import { failedPath, fieldReason } from "../../../shared/ipc/failure";
 import { FEATURE_LABELS } from "../../../shared/model/features";
 import { newId } from "../../../shared/model/ids";
@@ -25,14 +27,25 @@ interface FeatureFormProps {
 
 /** Enters the parameters of one step, new or existing. */
 export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
-  const units = useProject()?.units ?? "millimeters";
+  const project = useProject();
+  const units = project?.units ?? "millimeters";
+  const numbers = project?.numbers ?? [];
   const { fields, initial } = FORMS[type];
   const [context] = useState(() => contextOf(part, state, units));
   // Only what the user entered. The rest follows the step, which an agent or an undo can change meanwhile.
   const [touched, setTouched] = useState<Draft>({});
+  const [touchedFormulas, setTouchedFormulas] = useState<Formulas>({});
   const sketch = (touched.sketch as FeatureId | undefined) ?? context.sketch;
   const plane = sketch === undefined ? undefined : state?.sketch_planes[sketch];
-  const draft: Draft = { ...(feature ? draftOf(feature.kind) : initial({ ...context, sketch, plane })), ...touched };
+  const allFormulas = { ...feature?.formulas, ...touchedFormulas };
+  const { fields: draft, formulas } = following<Draft>(
+    { ...(feature ? draftOf(feature.kind) : initial({ ...context, sketch, plane })), ...touched },
+    allFormulas,
+    numbers,
+  );
+  for (const field of fields) {
+    if (field.type === "count" && field.key in formulas) draft[field.key] = countIn(draft[field.key] as number);
+  }
   // No body can be combined with itself.
   const others = (among: BodyId[]) => among.filter((body) => !draft.target || !isSameBody(body, draft.target as BodyId));
   if (type === "boolean") draft.tools = others(draft.tools as BodyId[]);
@@ -50,16 +63,26 @@ export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
   const isFailurePlaced = fields.some(({ key }) => key === failedKey);
   const firstShapes = fields.find((spec) => spec.type === "shapes")?.key;
 
+  const formulaAt = (place: string): FormulaSlot => ({
+    text: allFormulas[place],
+    numbers,
+    onChange: (text) => {
+      setTouchedFormulas((previous) => ({ ...previous, [place]: text }));
+      clear();
+    },
+  });
+
   const submit = () => {
     if (fields.some((spec) => gapIn(spec, draft[spec.key]))) return setShowGaps(true);
     const kind = toKind(type, draft);
     const { task } = workspace.get();
     void run(async () => {
+      const wanted = { kind, ...withFormulas(formulas, feature?.formulas) };
       if (feature) {
-        await apply([{ type: "edit_feature", part: part.id, feature: feature.id, kind }]);
+        await apply([{ type: "edit_feature", part: part.id, feature: feature.id, ...wanted }]);
       } else {
         const id = newId();
-        const command = { type: "add_feature", part: part.id, feature: { id, name: "", kind } } as const;
+        const command = { type: "add_feature", part: part.id, feature: { id, name: "", ...wanted } } as const;
         await apply([{ ...command, after: after === AT_END ? null : after }]);
         if (workspace.get().task === task) selectFeature(id);
       }
@@ -90,6 +113,7 @@ export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
             bodies={spec.type === "bodies" ? others(bodies) : bodies}
             points={state?.sketch_points}
             units={units}
+            formulaAt={formulaAt}
             isLost={isLost}
             autoPick={spec.key === firstShapes}
             error={

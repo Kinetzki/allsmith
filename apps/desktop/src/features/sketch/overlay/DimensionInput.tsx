@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { ConstraintRule, DisplayUnits } from "../../../shared/contract";
+import type { ConstraintRule, DisplayUnits, SketchEdit } from "../../../shared/contract";
+import { formulaIn, startOf, workOut } from "../../../shared/formula/workOut";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { fieldReason } from "../../../shared/ipc/failure";
 import { newId } from "../../../shared/model/ids";
+import { useProject } from "../../../shared/state/session";
+import { useOfferedNames } from "../../../shared/ui";
 import { formatAngle, parseAngle } from "../../../shared/units/angle";
-import { formatLength, parseLength } from "../../../shared/units/length";
+import { formatLength, formatLengthWithUnit, parseLength } from "../../../shared/units/length";
 import { commit, type DimensionInput as Input, editor, openInput } from "../editor";
 import { distancesLike, ruleValue, withValue } from "../model/constraints";
 import type { OpenSketch } from "../useSketch";
@@ -23,17 +26,27 @@ interface DimensionInputProps {
   units: DisplayUnits;
 }
 
-/** The number of a dimension, typed right where it stands. */
+/** The number of a dimension, or the formula that it follows, typed right where it stands. */
 export function DimensionInput({ target, input, at, units }: DimensionInputProps) {
+  const numbers = useProject()?.numbers ?? [];
   const value = ruleValue(input.rule);
   const sign = value && value.amount < 0 ? -1 : 1;
   const amount = Math.abs(value?.amount ?? 0);
-  const shown = value?.isAngle ? formatAngle(amount) : formatLength(amount, units);
+  const plain = value?.isAngle ? formatAngle(amount) : formatLength(amount, units);
+  const shown = input.formula === undefined ? plain : `= ${input.formula}`;
   const [text, setText] = useState(input.typed ?? shown);
+  const formula = formulaIn(text);
+  const result = formula === undefined ? undefined : workOut(formula, numbers);
   const [reason, setReason] = useState<string>();
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.select(), []);
+
+  const type = (next: string) => {
+    setText(next);
+    setReason(undefined);
+  };
+  const names = useOfferedNames(numbers, type);
 
   const choices = input.constraint ? [] : distancesLike(input.rule, target.figure);
 
@@ -42,22 +55,31 @@ export function DimensionInput({ target, input, at, units }: DimensionInputProps
     if (editor.get().input === input) editor.set({ input: null });
   };
 
+  /** What to ask for, or nothing when it is there already. */
+  const editFor = (typed: number): SketchEdit | undefined => {
+    const { constraint, rule } = input;
+    if (formula === undefined) {
+      // The shown text is rounded, so an untouched field must not replace the exact number.
+      const exact = sign * (text === shown ? amount : typed);
+      if (!constraint) return { type: "add_constraint", constraint: { id: newId(), rule: withValue(rule, exact) } };
+      const isThere = input.formula === undefined && exact === value?.amount;
+      return isThere ? undefined : { type: "set_constraint_value", constraint, value: exact };
+    }
+    if (formula === input.formula) return undefined;
+    // A distance can be measured backwards, which nobody sees in its number.
+    const isTurned = sign < 0 && input.formula === undefined;
+    const wanted = isTurned ? `-(${formula})` : formula;
+    if (constraint) return { type: "set_constraint_formula", constraint, formula: wanted };
+    return { type: "add_constraint", constraint: { id: newId(), rule: withValue(rule, sign * typed), formula: wanted } };
+  };
+
   const submit = async () => {
-    const parsed = value?.isAngle ? parseAngle(text) : parseLength(text, units);
+    const parsed = result ?? (value?.isAngle ? parseAngle(text) : parseLength(text, units));
     if (!parsed.ok) return setReason(parsed.reason);
-    // The shown text is rounded, so an untouched field must not replace the exact number.
-    const exact = sign * (text === shown ? amount : parsed.value);
-    if (input.constraint && exact === value?.amount) return close();
+    const edit = editFor(parsed.value);
+    if (!edit) return close();
     setBusy(true);
-    const done = await commit(
-      target,
-      [
-        input.constraint
-          ? { type: "set_constraint_value", constraint: input.constraint, value: exact }
-          : { type: "add_constraint", constraint: { id: newId(), rule: withValue(input.rule, exact) } },
-      ],
-      input.constraint ? "Change dimension" : "Add dimension",
-    );
+    const done = await commit(target, [edit], input.constraint ? "Change dimension" : "Add dimension");
     setBusy(false);
     const { failure } = editor.get();
     if (done) close();
@@ -66,7 +88,7 @@ export function DimensionInput({ target, input, at, units }: DimensionInputProps
 
   return (
     <form
-      className="sk-input"
+      className={result ? "sk-input sk-formula" : "sk-input"}
       style={{ left: at[0], top: at[1] }}
       onPointerDown={(event) => event.stopPropagation()}
       onSubmit={(event) => {
@@ -81,15 +103,20 @@ export function DimensionInput({ target, input, at, units }: DimensionInputProps
     >
       <input
         ref={field}
+        {...names.props}
         type="text"
+        autoComplete="off"
+        spellCheck={false}
         aria-label={value?.isAngle ? "Angle" : "Length"}
         aria-invalid={reason !== undefined}
         disabled={busy}
         value={text}
-        onChange={(event) => {
-          setText(event.currentTarget.value);
-          setReason(undefined);
+        onChange={({ currentTarget }) => {
+          type(currentTarget.value);
+          names.look(currentTarget, startOf(currentTarget.value));
         }}
+        onKeyDown={names.onKeyDown}
+        onBlur={names.close}
       />
       {choices.length > 1 && (
         <select
@@ -107,6 +134,10 @@ export function DimensionInput({ target, input, at, units }: DimensionInputProps
             </option>
           ))}
         </select>
+      )}
+      {names.list}
+      {result?.ok && !names.isOpen && !reason && (
+        <output>{value?.isAngle ? `${formatAngle(result.value)}°` : formatLengthWithUnit(result.value, units)}</output>
       )}
       {reason && <p role="alert">{reason}</p>}
     </form>

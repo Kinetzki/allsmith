@@ -1,4 +1,5 @@
 import type { DisplayUnits, HoleDepth, HoleStyle } from "../../../shared/contract";
+import type { FormulaSlot } from "../../../shared/formula/following";
 import { AngleInput, LengthInput, Select } from "../../../shared/ui";
 
 interface HoleFieldProps<T> {
@@ -6,6 +7,8 @@ interface HoleFieldProps<T> {
   value: T;
   onChange(value: T): void;
   units: DisplayUnits;
+  /** The formula for the number in this place of the step. */
+  formulaAt(place: string): FormulaSlot;
   error?: string;
   /** The number in `value` that the session refused. */
   failedPart?: string;
@@ -22,7 +25,7 @@ function placeError({ value, error, failedPart }: Pick<HoleFieldProps<HoleDepth 
   return { choice: isAtNumber ? undefined : error, at };
 }
 
-export function HoleDepthField({ label, value, onChange, units, ...rest }: HoleFieldProps<HoleDepth>) {
+export function HoleDepthField({ label, value, onChange, units, formulaAt, ...rest }: HoleFieldProps<HoleDepth>) {
   const error = placeError({ value, ...rest });
   return (
     <>
@@ -41,6 +44,7 @@ export function HoleDepthField({ label, value, onChange, units, ...rest }: HoleF
           label="Hole depth"
           units={units}
           value={number(value.depth)}
+          formula={formulaAt("depth.depth")}
           onChange={(depth) => onChange({ type: "blind", depth: depth ?? Number.NaN })}
           error={error.at("depth", "Enter a length.")}
         />
@@ -49,7 +53,7 @@ export function HoleDepthField({ label, value, onChange, units, ...rest }: HoleF
   );
 }
 
-export function HoleStyleField({ label, value, onChange, units, ...rest }: HoleFieldProps<HoleStyle>) {
+export function HoleStyleField({ label, value, onChange, units, formulaAt, ...rest }: HoleFieldProps<HoleStyle>) {
   const error = placeError({ value, ...rest });
   return (
     <>
@@ -73,6 +77,7 @@ export function HoleStyleField({ label, value, onChange, units, ...rest }: HoleF
           label="Head diameter"
           units={units}
           value={number(value.diameter)}
+          formula={formulaAt("style.diameter")}
           onChange={(diameter) => onChange({ ...value, diameter: diameter ?? Number.NaN })}
           error={error.at("diameter", "Enter a length.")}
         />
@@ -82,6 +87,7 @@ export function HoleStyleField({ label, value, onChange, units, ...rest }: HoleF
           label="Head depth"
           units={units}
           value={number(value.depth)}
+          formula={formulaAt("style.depth")}
           onChange={(depth) => onChange({ ...value, depth: depth ?? Number.NaN })}
           error={error.at("depth", "Enter a length.")}
         />
@@ -90,6 +96,7 @@ export function HoleStyleField({ label, value, onChange, units, ...rest }: HoleF
         <AngleInput
           label="Head angle"
           value={number(value.angle)}
+          formula={formulaAt("style.angle")}
           onChange={(angle) => onChange({ ...value, angle: angle ?? Number.NaN })}
           error={error.at("angle", "Enter an angle.")}
         />
