@@ -21,6 +21,17 @@ impl NetName {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// By the last part of its name, because the part before it is the page.
+    pub fn is_ground(&self) -> bool {
+        is_ground(self.0.rsplit('/').next().unwrap_or_default())
+    }
+}
+
+/// Whether a net or pin of this name is ground, as KiCad tells it (`ERC_TESTER::TestGroundPins`).
+pub fn is_ground(name: &str) -> bool {
+    let name = name.to_ascii_uppercase();
+    name.contains("GND") || name == "EARTH" || name.starts_with("EARTH_") || name == "VSS" || name == "VSSA"
 }
 
 impl From<&str> for NetName {

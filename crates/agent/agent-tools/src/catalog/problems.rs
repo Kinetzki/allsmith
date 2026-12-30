@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use allsmith_electronics_state::{BoardRule, CircuitRule};
-use allsmith_session::{CheckedItem, Problem, ProjectView};
+use allsmith_session::{CheckedItem, Problem, Problems, ProjectView};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -17,6 +17,9 @@ const GET_PROBLEMS: &str = "\
 Lists what is wrong with a schematic or a board, errors first. The reply counts `errors`, `warnings` and the problems \
 of each of the `rules`. Every one of the `problems` has its `rule`, a `text` that says what is wrong, the `items` that \
 it is about, and its place `at`. On a board it also has the `layer`, and the `sizes` that were measured and needed.
+
+On a board `not_judged` names what nobody has checked, such as currents when no net class has one. So an empty list of \
+problems does not mean that a board is safe.
 
 Errors keep the factory files back, warnings do not. Open connections and components without a place are errors, too. \
 Only the user can accept a problem, in the app. Such a problem has the user's `note` and counts as `accepted`.
@@ -44,12 +47,15 @@ fn get_problems(view: &ProjectView<'_>, arguments: GetProblems) -> Outcome {
     if let Some(rule) = &rule {
         check_rule(item, rule)?;
     }
-    let problems = view.settled_problems(item)?.problems;
+    let Problems { problems, not_judged, .. } = view.settled_problems(item)?;
     let wanted = problems.iter().filter(|problem| rule.as_ref().is_none_or(|rule| *rule == problem.rule));
     let shown = wanted.map(checks::shown).collect::<Outcome<Vec<_>>>()?;
     let mut reply = checks::counts(&problems);
     reply["revision"] = json!(view.revision());
     reply["rules"] = json!(rules(&problems));
+    if !not_judged.is_empty() {
+        reply["not_judged"] = json!(not_judged);
+    }
     pages::add(&mut reply, "problems", shown, start);
     Ok(reply)
 }

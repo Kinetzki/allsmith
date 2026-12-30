@@ -1,6 +1,6 @@
 import { putBoardOverPin } from "./boardOverPin";
 import { fillLibrary } from "./demoLibrary";
-import { withProblems } from "./demoProblems";
+import { NOT_JUDGED, withProblems } from "./demoProblems";
 import { MODEL_FILE, playSimulations, withSimulation } from "./demoSimulation";
 import { readSample } from "./drawnSample";
 import { FakeBackend } from "./fakeBackend";
@@ -31,6 +31,7 @@ export function installDemo(): void {
   const demo = new FakeBackend(project, !wanted.has("start")).install();
   demo.flatScenes = sample.scenes;
   demo.problems = problems;
+  demo.notJudged = new Map(project.boards.map(({ id }) => [id, NOT_JUDGED]));
   demo.settlingTime = SETTLING_TIME;
   demo.router.roundTime = ROUND_TIME;
   playSimulations(demo.simulator, project.circuits);

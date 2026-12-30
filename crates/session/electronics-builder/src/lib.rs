@@ -21,6 +21,7 @@ pub use outline::SolveSketch;
 pub use refusal::Refusal;
 pub use version::BoardVersion;
 
+pub use allsmith_board_checker::not_judged;
 use allsmith_board_sync::{follow, follow_with_copper};
 use allsmith_doc_model::{BoardId, CircuitId, DocError, Project};
 use allsmith_electronics_model::{Board, apply::edited_board};

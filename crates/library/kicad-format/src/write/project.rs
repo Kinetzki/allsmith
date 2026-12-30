@@ -31,7 +31,10 @@ pub(super) fn write(
     };
 
     let settings = format!("{project}.kicad_pro");
-    let changes = names::note_changes(&names, circuit, &footprints, &settings);
+    let mut changes = names::note_changes(&names, circuit, &footprints, &settings);
+    if let Some(state) = board {
+        settings::note_rules(&mut changes, &state.board.rules, &settings);
+    }
     let schematic = circuit.map(|state| schematic::write(state, &names));
     let (sheets, files, links) =
         schematic.map(|schematic| (schematic.sheets, schematic.files, schematic.links)).unwrap_or_default();

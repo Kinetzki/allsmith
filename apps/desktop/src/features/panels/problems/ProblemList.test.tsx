@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { BOARD, CIRCUIT, ITEMS } from "../../../../test/support/electronics";
@@ -111,6 +111,42 @@ describe("T-PANEL-07 the list of problems", () => {
     press("Accepted (1)");
     expect(document.querySelector("img")).toBeNull();
     expect(screen.getAllByText(HOSTILE, { exact: false })).toHaveLength(7);
+  });
+});
+
+describe("T-BOARDUI-45 the check of currents", () => {
+  const NARROW = problem({
+    severity: "warning",
+    rule: "track_too_narrow_for_current",
+    title: "Track too narrow for its current",
+    items: ["track:1"],
+    layer: "F.Cu",
+    text: "the track of LED is 0.2 mm wide, but for 3 A it needs at least 1.026 mm to get no more than 20 K warmer by IPC-2152 and IPC-2221",
+    sizes: { measured: 0.2, needed: 1.026 },
+  });
+  const LEFT_OUT = ["currents, because no net class has one", "narrow places in the copper areas of GND"];
+
+  it("T-BOARDUI-45 warns with the width that is there and the one that is needed", async () => {
+    await openList(BOARD, [NARROW]);
+    const [amount, rule, row] = outline();
+    expect([amount, rule]).toEqual(["Warnings (1)", "Track too narrow for its current 1"]);
+    expect(row).toMatch(/^The track of LED is 0\.2 mm wide, but for 3 A it needs at least 1\.026 mm .* \| F\.Cu$/);
+  });
+
+  it("T-BOARDUI-45 says what it left out, also when nothing is wrong", async () => {
+    const { fake } = await openList(BOARD, []);
+    expect(outline()).toEqual([]);
+    fake.notJudged.set(ITEMS.board, LEFT_OUT);
+    await changeAs(fake, "agent", [RENAME_BOARD]);
+    expect(screen.getByText(NOTHING_WRONG)).toBeDefined();
+    expect(outline()).toEqual(["Not checked (2)"]);
+    const said = () => within(screen.getByRole("region", { name: "Not checked" })).queryAllByRole("listitem");
+    expect(said()).toEqual([]);
+    press("Not checked (2)");
+    expect(said().map(({ textContent }) => textContent)).toEqual([
+      "Currents, because no net class has one.",
+      "Narrow places in the copper areas of GND.",
+    ]);
   });
 });
 

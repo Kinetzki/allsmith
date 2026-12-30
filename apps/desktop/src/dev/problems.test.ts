@@ -31,7 +31,7 @@ const listed = async () => (await query.problems(BOARD)).problems.map(({ rule, n
 describe("the stand-in for the app with problems", () => {
   it("lists what was prepared, errors first, and counts it for every circuit and board", async () => {
     open();
-    expect(await query.problems(BOARD)).toEqual({ is_settled: true, problems: [TOUCHING, OPEN, HOLES] });
+    expect(await query.problems(BOARD)).toEqual({ is_settled: true, problems: [TOUCHING, OPEN, HOLES], not_judged: [] });
     await accept("Fine.");
     await settle();
     expect(await query.problemCounts()).toEqual([

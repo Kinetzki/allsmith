@@ -1,10 +1,8 @@
 import type {
   Board,
-  NetClass,
   Point,
   Problem,
   Project,
-  Rules,
   Track,
   TrackEnd,
   TrackPreview,
@@ -15,6 +13,7 @@ import { isSamePlace, snapped } from "../shared/flat/grid";
 import { distance2 } from "../shared/geometry/vector";
 import { newId } from "../shared/model/ids";
 import { find } from "./lists";
+import { classOf } from "./nets";
 import { padsOn } from "./pads";
 import { refusal } from "./refusal";
 import { layersOn } from "./standing";
@@ -76,9 +75,6 @@ export function trackTo(project: Project, id: string, request: TrackRequest): Tr
     problems: isForbidden(end.at) ? pieces.slice(0, 1).map((piece) => tooClose(piece, things, end.at, layer)) : [],
   };
 }
-
-const classOf = ({ classes, default: values }: Rules, net: string | null): NetClass =>
-  classes.find(({ nets }) => net !== null && nets.includes(net))?.class ?? values;
 
 const isForbidden = ([x, y]: Point): boolean => {
   const { min, max } = FORBIDDEN;

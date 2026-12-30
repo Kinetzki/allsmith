@@ -3,6 +3,7 @@ mod captions;
 mod circuit_edits;
 mod copper_thickness;
 mod corrections;
+mod currents;
 mod curves;
 mod edits;
 mod files;

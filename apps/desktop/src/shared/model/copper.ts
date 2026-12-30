@@ -16,6 +16,9 @@ const SOLD = new Map([
 /** What a board has that says nothing about it (D123). */
 export const USUAL_COPPER: CopperThickness = { outer: 0.035, inner: 0.0175 };
 
+/** How much warmer copper may get when the rules of a board say nothing about it, in kelvin (A792). */
+export const USUAL_WARMING = 10;
+
 export const copperOf = ({ copper_thickness }: Pick<Board, "copper_thickness">): CopperThickness =>
   copper_thickness ?? USUAL_COPPER;
 

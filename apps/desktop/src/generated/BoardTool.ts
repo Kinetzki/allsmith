@@ -75,4 +75,12 @@ nets: Array<NetName>, } | { "type": "widen",
 /**
  * The first one gets the room that several could take.
  */
-nets: Array<NetName>, width: Length, };
+nets: Array<NetName>, 
+/**
+ * When left out, each track gets as wide as the current of its net class asks for.
+ */
+width: Length | null, } | { "type": "place_names", 
+/**
+ * All of them when empty. Hidden names stay hidden.
+ */
+components: Array<string>, };

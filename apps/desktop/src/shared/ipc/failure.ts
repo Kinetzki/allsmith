@@ -22,7 +22,7 @@ export function toFailure(cause: unknown): Failure {
 
 /** The session writes messages without capital and full stop. File names at the start stay as they are. */
 export function sentence(text: string): string {
-  const started = /^[a-z]+\s/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  const started = /^[a-z]+,?\s/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   return /[.!?…]$/.test(started) ? started : `${started}.`;
 }
 

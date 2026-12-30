@@ -3,6 +3,7 @@ import { type KeyboardEvent, type ReactNode, useId, useMemo, useRef, useState } 
 import type { CheckedItem } from "../../../shared/contract";
 import { Icon } from "../../../shared/icons/Icon";
 import type { IconName } from "../../../shared/icons/paths";
+import { sentence } from "../../../shared/ipc/failure";
 import { useProblems } from "../../../shared/state/useProblems";
 import { Button, ErrorNote, Section, Settling } from "../../../shared/ui";
 import { type ProblemGuide, ProblemRow } from "./ProblemRow";
@@ -18,11 +19,11 @@ interface ProblemListProps extends ProblemGuide {
   isShown: boolean;
 }
 
-/** What is wrong with a circuit or board, the worst first, and what the user decided to live with. */
+/** What is wrong with a circuit or board, the worst first, what the user decided to live with, and what nobody checked. */
 export function ProblemList({ item, isShown, ...guide }: ProblemListProps) {
   const { found, wasChecked, failure } = useProblems(item, isShown);
   const { errors, warnings, accepted } = useMemo(() => sortProblems(found?.problems ?? []), [found]);
-  const [isAcceptedShown, setAcceptedShown] = useState(false);
+  const unchecked = found?.not_judged ?? [];
   const list = useRef<HTMLDivElement>(null);
   const keptFocus = useKeptFocus(list);
 
@@ -46,28 +47,45 @@ export function ProblemList({ item, isShown, ...guide }: ProblemListProps) {
       )}
       {errors.length > 0 && <Section title={`Errors (${amountOf(errors)})`}>{show("error", errors)}</Section>}
       {warnings.length > 0 && <Section title={`Warnings (${amountOf(warnings)})`}>{show("warning", warnings)}</Section>}
-      {accepted.length > 0 && (
-        <section className="ui-section" aria-label="Accepted">
-          <h2>
-            <button
-              type="button"
-              className="pn-fold"
-              aria-expanded={isAcceptedShown}
-              onClick={() => setAcceptedShown(!isAcceptedShown)}
-            >
-              <Icon name={isAcceptedShown ? "chevron_down" : "chevron_right"} />
-              Accepted ({amountOf(accepted)})
-            </button>
-          </h2>
-          {isAcceptedShown && show("check", accepted)}
-        </section>
-      )}
+      <Fold name="Accepted" amount={amountOf(accepted)}>
+        {show("check", accepted)}
+      </Fold>
+      <Fold name="Not checked" amount={unchecked.length}>
+        <ul className="pn-unchecked">
+          {unchecked.map((what) => (
+            <li key={what}>{sentence(what)}</li>
+          ))}
+        </ul>
+      </Fold>
       {found && !found.is_settled && <Settling />}
     </div>
   );
 }
 
 const amountOf = (rules: BrokenRule[]) => rules.reduce((amount, { problems }) => amount + problems.length, 0);
+
+interface FoldProps {
+  name: string;
+  amount: number;
+  children: ReactNode;
+}
+
+/** What need not be in sight all the time. It is closed at first, and not there at all while it is empty. */
+function Fold({ name, amount, children }: FoldProps) {
+  const [isOpen, setOpen] = useState(false);
+  if (amount === 0) return null;
+  return (
+    <section className="ui-section" aria-label={name}>
+      <h2>
+        <button type="button" className="pn-fold" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+          <Icon name={isOpen ? "chevron_down" : "chevron_right"} />
+          {name} ({amount})
+        </button>
+      </h2>
+      {isOpen && children}
+    </section>
+  );
+}
 
 interface RuleProps {
   icon: IconName;

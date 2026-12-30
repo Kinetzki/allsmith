@@ -2,10 +2,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Length, NetName, Ratio};
+use crate::{Length, NetName, Quantity, Ratio};
 
 /// What copper and holes must keep to. Starts with KiCad's values (A130).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export)]
 pub struct Rules {
@@ -14,6 +14,19 @@ pub struct Rules {
     pub default: NetClass,
     #[serde(default)]
     pub classes: Vec<NamedClass>,
+    /// How much warmer copper may get from the currents of the classes, in kelvin (A792). The usual ones stay out of the
+    /// file, so that boards from before do not change.
+    #[serde(default = "ten", skip_serializing_if = "is_ten")]
+    #[ts(optional, as = "Option<u8>")]
+    pub warmer_by: u8,
+}
+
+const fn ten() -> u8 {
+    10
+}
+
+fn is_ten(kelvin: &u8) -> bool {
+    *kelvin == ten()
 }
 
 /// What no net class can go below.
@@ -48,6 +61,15 @@ pub struct NetClass {
     pub track_width: Length,
     pub via_diameter: Length,
     pub via_hole: Length,
+    /// In ampere, steady or as RMS, that each of the nets carries (A791). Without one, nobody compares widths with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub current: Option<Quantity>,
+    /// Whether cuts in the ground next to the tracks are looked for on boards with two layers, too, as for USB and
+    /// clocks. On others they are looked for anyway (A916).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub needs_ground: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
@@ -73,6 +95,12 @@ pub struct Openings {
     pub paste_ratio: Ratio,
     /// Whether solder mask covers vias, on the front and on the back.
     pub covers_vias: [bool; 2],
+}
+
+impl Default for Rules {
+    fn default() -> Self {
+        Self { minimum: Minimums::default(), default: NetClass::default(), classes: Vec::new(), warmer_by: ten() }
+    }
 }
 
 impl Default for Openings {
@@ -109,6 +137,8 @@ impl Default for NetClass {
             track_width: Length::from_um(200),
             via_diameter: Length::from_um(600),
             via_hole: Length::from_um(300),
+            current: None,
+            needs_ground: false,
         }
     }
 }

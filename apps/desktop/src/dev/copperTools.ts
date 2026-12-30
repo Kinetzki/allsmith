@@ -4,7 +4,7 @@ import { isWithin } from "../shared/flat/ring";
 import { distance2, middle2 } from "../shared/geometry/vector";
 import { newId } from "../shared/model/ids";
 import { countsInWords } from "../shared/units/count";
-import { rounded } from "./nets";
+import { classOf, rounded } from "./nets";
 import { netOnBoard, padsOn } from "./pads";
 import { refusal } from "./refusal";
 import { footprintOf, layersOn, onBoard } from "./standing";
@@ -20,6 +20,8 @@ const SIZE = { diameter: 0.6, hole: 0.3 };
 const HEAT_SIZE = { diameter: 0.5, hole: 0.3 };
 /** Between a track and the edge of a via beside it. */
 const BESIDE = 0.2;
+/** In mm of width for each ampere. The app looks it up in tables. */
+const FOR_AMPERE = 0.5;
 
 /** What a tool for copper does with a board. The stand-in knows no rules, so vias land on whatever is there. */
 export function copperWork(project: Project, board: Board, tool: CopperTool): Worked {
@@ -111,13 +113,15 @@ function cleanedUp(board: Board, { nets }: Tool<"clean_up">): Worked {
 function widened(board: Board, { nets, width }: Tool<"widen">): Worked {
   const own = board.tracks.filter(({ net }) => net && nets.includes(net));
   if (own.length === 0) throw invalid("nets", "must have tracks");
-  const wider = own.filter((track) => track.width < width).map((track) => ({ ...track, width }));
-  if (wider.length === 0) return { ...NOTHING, summary: [`All of the tracks are ${width} mm wide or wider already`] };
+  const wanted = ({ net }: Track) => width ?? (classOf(board.rules, net).current ?? 0) * FOR_AMPERE;
+  const wider = own.filter((track) => track.width < wanted(track)).map((track) => ({ ...track, width: wanted(track) }));
+  const [enough, orMore] = width === null ? ["wide enough for the current", ""] : [`${width} mm wide`, " or wider"];
+  if (wider.length === 0) return { ...NOTHING, summary: [`All of the tracks are ${enough}${orMore} already`] };
   return {
     ...NOTHING,
     edits: [{ type: "lay", tracks: wider, vias: [] }],
     done: wider.map(({ id }) => `track:${id}`),
-    summary: [`${countsInWords([[wider.length, "track"]])} ${wider.length === 1 ? "is" : "are"} ${width} mm wide now`],
+    summary: [`${countsInWords([[wider.length, "track"]])} ${wider.length === 1 ? "is" : "are"} ${enough} now`],
   };
 }
 

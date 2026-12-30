@@ -3,13 +3,13 @@
 use std::collections::BTreeSet;
 
 use allsmith_electronics_model::{
-    BoardEdit, CopperThickness, Length, Minimums, NamedClass, NetClass, NetName, Openings, Ratio, Rules,
+    BoardEdit, CopperThickness, Length, Minimums, NamedClass, NetClass, NetName, Openings, Quantity, Ratio, Rules,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::desk::Desk;
-use crate::{errors, tool::Outcome};
+use crate::{arguments::or_null, errors, tool::Outcome};
 
 /// What you leave out stays as it is, here and in all other edits that set something.
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -41,7 +41,7 @@ impl SetLayers {
     }
 }
 
-/// What no net class can go below.
+/// What holds for all nets. No net class can go below the sizes.
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(inline)]
@@ -57,6 +57,8 @@ pub struct SetMinimums {
     hole_to_hole: Option<Length>,
     /// How many spokes at least join a pad to a copper area, where they meet with spokes.
     spokes: Option<u8>,
+    /// By how many kelvin copper may get warmer from the currents of the classes, from 10 to 100. 10 unless you set it.
+    warmer_by: Option<u8>,
 }
 
 impl SetMinimums {
@@ -74,6 +76,7 @@ impl SetMinimums {
             hole_to_hole: self.hole_to_hole.unwrap_or(before.hole_to_hole),
             spokes: self.spokes.unwrap_or(before.spokes),
         };
+        rules.warmer_by = self.warmer_by.unwrap_or(rules.warmer_by);
         BoardEdit::SetRules { rules }
     }
 }
@@ -90,6 +93,13 @@ pub struct SetClass {
     track_width: Option<Length>,
     via_diameter: Option<Length>,
     via_hole: Option<Length>,
+    /// In ampere, steady or RMS, that each of the nets carries. get_problems then names tracks and vias that are too
+    /// narrow for it, and use_board_tool can widen them. Null takes it away.
+    #[serde(default, deserialize_with = "or_null")]
+    current: Option<Option<Quantity>>,
+    /// True for fast signals, such as USB and clocks. On a board with two layers get_problems then names the tracks that
+    /// cross a cut in the ground on the other side. With more layers it does so for all nets.
+    needs_ground: Option<bool>,
     /// All nets of the class. They leave the one they were in before.
     nets: Option<Vec<NetName>>,
 }
@@ -125,6 +135,8 @@ impl SetClass {
             track_width: self.track_width.unwrap_or(class.track_width),
             via_diameter: self.via_diameter.unwrap_or(class.via_diameter),
             via_hole: self.via_hole.unwrap_or(class.via_hole),
+            current: self.current.unwrap_or(class.current),
+            needs_ground: self.needs_ground.unwrap_or(class.needs_ground),
         }
     }
 }

@@ -87,6 +87,15 @@
   background: var(--surface-hover);
 }
 
+.pn-unchecked {
+  display: grid;
+  gap: 4px;
+  padding: 2px var(--gap-3) var(--gap-2) 32px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .pn-rule {
   padding: 0 4px var(--gap-2);
 }

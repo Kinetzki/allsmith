@@ -40,7 +40,8 @@ pub(crate) struct TopSheet {
 impl Settings {
     /// KiCad's patterns for names become the nets that they match, one class for each (A181).
     pub fn rules<'n>(&self, nets: impl Iterator<Item = &'n NetName>) -> Rules {
-        Rules { minimum: self.minimums, default: self.classes.usual(), classes: self.classes.for_nets(nets) }
+        let (default, classes) = (self.classes.usual(), self.classes.for_nets(nets));
+        Rules { minimum: self.minimums, default, classes, ..Rules::default() }
     }
 }
 

@@ -105,7 +105,12 @@ fn overview(state: &BoardState) -> Value {
 /// Without the nets of each class. There can be thousands, and the list of nets names the class of each.
 fn rules(rules: &Rules) -> Value {
     let classes = rules.classes.iter().map(|named| json!({ "name": named.name, "class": named.class }));
-    json!({ "minimum": rules.minimum, "default": rules.default, "classes": classes.collect::<Vec<_>>() })
+    json!({
+        "minimum": rules.minimum,
+        "default": rules.default,
+        "classes": classes.collect::<Vec<_>>(),
+        "warmer_by": rules.warmer_by,
+    })
 }
 
 fn corner(points: &[Point], choose: fn(i64, i64) -> i64) -> Option<Point> {

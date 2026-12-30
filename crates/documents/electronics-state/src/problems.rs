@@ -144,6 +144,12 @@ rules! {
         NotPlaced "not_placed" "Component without a place",
         OutsideBoard "outside_board" "Component sticks out",
         AreaNotFilled "area_not_filled" "Copper area stays empty",
+        /// For the current of its net class (D157).
+        TrackCurrent "track_too_narrow_for_current" "Track too narrow for its current",
+        /// The same for all vias that work together.
+        ViaCurrent "vias_too_few_for_current" "Too few vias for their current",
+        /// Of the next copper layer (A796).
+        GroundCut "track_crosses_ground_cut" "Track over a cut in the ground",
         /// It names something that the project lacks (A168).
         BrokenLink "broken_link" "Missing in the project",
     }

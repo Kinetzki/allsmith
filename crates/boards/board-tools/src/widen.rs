@@ -1,4 +1,7 @@
-//! Makes tracks wider, as far as the rules of the board allow (A790).
+//! Makes tracks wider, as far as the rules of the board allow (A790), to one width or for the current of their net
+//! (A920).
+
+mod asked;
 
 use std::{
     collections::{BTreeMap, HashSet},
@@ -7,7 +10,7 @@ use std::{
 };
 
 use allsmith_electronics_model::{BoardEdit, Length, NetName, Track, limits::MAX_RULE};
-use allsmith_electronics_state::{BoardItem, BoardState};
+use allsmith_electronics_state::BoardItem;
 
 use crate::{
     Outcome, Remark, ToolError,
@@ -17,16 +20,18 @@ use crate::{
     vias::check_nets,
     words::{counted, fitting},
 };
+use asked::{Asked, tracks_of};
 
 const STEP: i64 = 50_000;
 /// Halving the steps of one track takes six to eleven of them. After so many more than one track is taken at a time.
 const CAREFUL_TRIES: usize = 24;
 
-/// The first net gets the room that several could take.
-pub fn widen(board: Settled, nets: &[NetName], width: Length) -> Result<Outcome, ToolError> {
+/// The first net gets the room that several could take. Without a width each track gets the one that the current of its
+/// net asks for.
+pub fn widen(board: Settled, nets: &[NetName], width: Option<Length>) -> Result<Outcome, ToolError> {
     let Settled { state, copper, .. } = board;
     let least = state.board.rules.minimum.track_width;
-    if width < least || width > MAX_RULE {
+    if width.is_some_and(|width| width < least || width > MAX_RULE) {
         return Err(ToolError::invalid("width", format!("has to be {} to {} mm", least.mm(), MAX_RULE.mm())));
     }
     check_nets(state, copper, nets)?;
@@ -35,10 +40,11 @@ pub fn widen(board: Settled, nets: &[NetName], width: Length) -> Result<Outcome,
     }
     let mut draft = Draft::new(state, copper);
     let mut searches = Vec::new();
+    let mut asked = Asked::new(board, width);
     let mut known = HashSet::new();
     for net in nets.iter().filter(|net| known.insert(*net)) {
-        let narrower = tracks_of(state, net).filter(|track| track.width < width);
-        let mut of_net: Vec<_> = narrower.map(|track| Search::new(track, width, least)).collect();
+        let targets = asked.targets(net).into_iter();
+        let mut of_net: Vec<_> = targets.map(|(track, target)| Search::new(track, target, least)).collect();
         while Search::go_on(&mut of_net, &draft) {}
         draft.change(&HashSet::new(), &Search::wider(&of_net), &[]);
         searches.extend(of_net);
@@ -54,11 +60,12 @@ pub fn widen(board: Settled, nets: &[NetName], width: Length) -> Result<Outcome,
     let left_out = narrow.into_iter().map(|((width, limit), items)| {
         Remark::on(&items, counted(items.len(), "track"), limit.says(items.len(), width))
     });
-    let left_out: Vec<_> = left_out.collect();
-    let summary = sentences(&wider, width, left_out.is_empty());
+    let left_out: Vec<_> = left_out.chain(asked.beyond_tables()).collect();
+    let are_all = left_out.is_empty() && asked.not_judged.is_empty();
+    let summary = sentences(&searches, width, are_all);
     let done = wider.iter().map(|track| BoardItem::Track(track.id)).collect();
     let edits = if wider.is_empty() { Vec::new() } else { vec![BoardEdit::Lay { tracks: wider, vias: Vec::new() }] };
-    Ok(Outcome { edits, done, summary, left_out, ..Outcome::default() })
+    Ok(Outcome { edits, done, summary, left_out, not_judged: asked.not_judged, ..Outcome::default() })
 }
 
 /// Makes some of them narrower again, each by as little as possible, until nothing is cut off from an area.
@@ -110,24 +117,31 @@ fn go_on_alone<'a>(
     Ok(())
 }
 
-fn tracks_of<'a>(state: &'a BoardState, net: &'a NetName) -> impl Iterator<Item = &'a Track> {
-    state.board.tracks.iter().map(AsRef::as_ref).filter(|track: &&Track| track.net.as_ref() == Some(net))
-}
-
-fn sentences(wider: &[Track], width: Length, are_all: bool) -> Vec<String> {
-    let there = wider.iter().filter(|track| track.width == width).count();
-    let (between, width) = (wider.len() - there, width.mm());
+/// `are_all` if nothing speaks against any track.
+fn sentences(searches: &[Search], width: Option<Length>, are_all: bool) -> Vec<String> {
+    let have_grown = searches.iter().filter(|search| search.has_grown());
+    let (there, between): (Vec<_>, Vec<_>) = have_grown.partition(|search| search.width() == search.target);
+    let for_current = || "wide enough for the current".to_owned();
     let mut sentences = Vec::new();
-    if there > 0 {
-        sentences.push(format!("{} {} {width} mm wide now", counted(there, "track"), fitting(there, "is", "are")));
+    if !there.is_empty() {
+        let wide = width.map_or_else(for_current, |width| format!("{} mm wide", width.mm()));
+        let count = there.len();
+        sentences.push(format!("{} {} {wide} now", counted(count, "track"), fitting(count, "is", "are")));
     }
-    if between > 0 {
-        let is = fitting(between, "is", "are");
-        sentences.push(format!("{} {is} wider than before, but less than {width} mm", counted(between, "track")));
+    if !between.is_empty() {
+        let less =
+            width.map_or_else(|| format!("not {}", for_current()), |width| format!("less than {} mm", width.mm()));
+        let count = between.len();
+        let is = fitting(count, "is", "are");
+        sentences.push(format!("{} {is} wider than before, but {less}", counted(count, "track")));
     }
-    if wider.is_empty() {
-        let are_wide = format!("All of the tracks are {width} mm wide or wider already");
-        sentences.push(if are_all { are_wide } else { "No track can be wider than it is".into() });
+    if there.is_empty() && between.is_empty() {
+        let wide = width.map_or_else(for_current, |width| format!("{} mm wide or wider", width.mm()));
+        sentences.push(match width {
+            _ if are_all => format!("All of the tracks are {wide} already"),
+            Some(_) => "No track can be wider than it is".into(),
+            None => "No track is wider than before".into(),
+        });
     }
     sentences
 }
@@ -196,8 +210,11 @@ impl<'a> Search<'a> {
 
     /// Those that are wider than before, as wide as they are by now.
     fn wider(searches: &[Self]) -> Vec<Arc<Track>> {
-        let have_grown = searches.iter().filter(|search| search.width() > search.track.width);
-        have_grown.map(Self::track).collect()
+        searches.iter().filter(|search| search.has_grown()).map(Self::track).collect()
+    }
+
+    fn has_grown(&self) -> bool {
+        self.width() > self.track.width
     }
 
     fn item(&self) -> BoardItem {

@@ -9,6 +9,7 @@ mod fence;
 mod figures;
 mod geometry;
 mod in_the_way;
+mod names;
 mod part;
 mod settled;
 mod standing;
@@ -107,14 +108,29 @@ pub enum BoardTool {
     Widen {
         /// The first one gets the room that several could take.
         nets: Vec<NetName>,
-        width: Length,
+        /// When left out, each track gets as wide as the current of its net class asks for.
+        width: Option<Length>,
+    },
+    /// Moves the names of components on the print, which are their references and values, to places beside them where
+    /// they can be read: off pads, holes and other print, and not below another component. No letter stays below 1 mm.
+    PlaceNames {
+        /// All of them when empty. Hidden names stay hidden.
+        #[serde(default)]
+        components: Vec<String>,
     },
 }
 
 impl BoardTool {
     /// Whether it goes by the filled areas, which take longer to work out than the rest of a board.
     pub fn needs_areas(&self) -> bool {
-        !matches!(self, Self::Align { .. } | Self::Spread { .. } | Self::Grid { .. } | Self::Circle { .. })
+        !matches!(
+            self,
+            Self::Align { .. }
+                | Self::Spread { .. }
+                | Self::Grid { .. }
+                | Self::Circle { .. }
+                | Self::PlaceNames { .. }
+        )
     }
 }
 
@@ -200,5 +216,6 @@ pub fn work_out(
         BoardTool::HeatVias { pad, spacing } => under_pad::heat_vias(board, pad, *spacing),
         BoardTool::CleanUp { nets } => clean_up::clean_up(state, copper, nets),
         BoardTool::Widen { nets, width } => widen::widen(board, nets, *width),
+        BoardTool::PlaceNames { components } => names::place_names(state, components, is_wanted),
     }
 }

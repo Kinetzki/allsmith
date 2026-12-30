@@ -2,10 +2,11 @@
 
 use allsmith_doc_model::{Color, Command, Material, Part, PartId};
 use schemars::JsonSchema;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
+    arguments::or_null,
     changes, errors,
     tool::{Outcome, Tool},
     workspace::Workspace,
@@ -47,11 +48,6 @@ struct SetLook {
 enum MadeOf {
     Listed(String),
     Own(Material),
-}
-
-/// Tells a field that is null from one that is left out, which stays `None`.
-fn or_null<'de, D: Deserializer<'de>, T: Deserialize<'de>>(deserializer: D) -> Result<Option<Option<T>>, D::Error> {
-    Option::deserialize(deserializer).map(Some)
 }
 
 pub fn tools() -> Vec<Tool> {

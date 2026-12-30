@@ -7,6 +7,19 @@ use crate::ground::Ground;
 
 /// Of a text on the board. It is there to find it, not to read it.
 const MOST_CHARS: usize = 30;
+/// Of nets or layers in one sentence.
+const MOST_NAMED: usize = 5;
+
+/// Such as `+5V, GND and VCC`, or with `net` for more of them `+5V, A, B, C, GND and 3 other nets`.
+pub fn listed(names: &[impl ToString], one: &str) -> String {
+    let named: Vec<_> = names.iter().take(MOST_NAMED).map(ToString::to_string).collect();
+    match (names.len() - named.len(), named.split_last()) {
+        (0, Some((last, others))) if !others.is_empty() => format!("{} and {last}", others.join(", ")),
+        (0, _) => named.join(", "),
+        (1, _) => format!("{} and one other {one}", named.join(", ")),
+        (more, _) => format!("{} and {more} other {one}s", named.join(", ")),
+    }
+}
 
 impl Ground<'_> {
     /// Such as `the track of GND`, `pad 1 of R5 (VCC)` or `R5`.

@@ -151,6 +151,7 @@ fn completed<'c>(classes: impl IntoIterator<Item = &'c ClassEntry>, usual: NetCl
         track_width: first(|class| class.track_width, usual.track_width),
         via_diameter: first(|class| class.via_diameter, usual.via_diameter),
         via_hole: first(|class| class.via_drill, usual.via_hole),
+        ..usual
     }
 }
 

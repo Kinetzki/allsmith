@@ -9,9 +9,10 @@ use super::{
 };
 use crate::{
     Area, AreaKind, Board, BoardDrawing, BoardOutline, BoardText, CopperLayer, CopperThickness, Layer, Length,
-    LooseFootprint, NamedClass, NetClass, NetName, Openings, Placement, Rules, Shape, TextPlace, Track, Via,
+    LooseFootprint, NamedClass, NetClass, NetName, Openings, Placement, Quantity, Rules, Shape, TextPlace, Track, Via,
     limits::{
-        MAX_AREAS, MAX_CLASSES, MAX_COMPONENTS, MAX_COPPER_THICKNESS, MAX_MARKS, MAX_SPOKES, MAX_TRACKS, MAX_VIAS,
+        MAX_AREAS, MAX_CLASSES, MAX_COMPONENTS, MAX_COPPER_THICKNESS, MAX_CURRENT, MAX_MARKS, MAX_SPOKES, MAX_TRACKS,
+        MAX_VIAS, WARMING,
     },
 };
 
@@ -120,6 +121,7 @@ pub(crate) fn rules(rules: &Rules) -> Check {
     ];
     all.iter().try_for_each(|(field, value)| rule(field, *value)).within("minimum")?;
     ensure(minimum.spokes <= MAX_SPOKES, "minimum.spokes", "must be at most 99")?;
+    ensure(WARMING.contains(&rules.warmer_by), "warmer_by", "must be from 10 to 100 K")?;
     net_class(&rules.default).within("default")?;
     at_most("net classes", rules.classes.len(), MAX_CLASSES)?;
     let mut names = BTreeSet::new();
@@ -148,7 +150,9 @@ pub fn net_class(class: &NetClass) -> Check {
     rule_size("track_width", class.track_width)?;
     rule_size("via_diameter", class.via_diameter)?;
     length("via_hole", class.via_hole)?;
-    ensure(class.via_hole < class.via_diameter, "via_hole", "must be smaller than the via")
+    ensure(class.via_hole < class.via_diameter, "via_hole", "must be smaller than the via")?;
+    let is_possible = |current: Quantity| current > Quantity::ZERO && current.get() <= MAX_CURRENT;
+    ensure(class.current.is_none_or(is_possible), "current", "must be above 0 and at most 100 A")
 }
 
 fn optional_net(name: Option<&NetName>) -> Check {

@@ -20,8 +20,15 @@ const SCRIPT: &str = include_str!("checks.py");
 /// In millimetres. Less is not a mistake (A126), and KiCad writes four decimals.
 const TOLERANCE: f64 = 0.0011;
 /// KiCad has nothing like these.
-const OURS_ALONE: [BoardRule; 4] =
-    [BoardRule::NotPlaced, BoardRule::OutsideBoard, BoardRule::AreaNotFilled, BoardRule::BrokenLink];
+const OURS_ALONE: [BoardRule; 7] = [
+    BoardRule::NotPlaced,
+    BoardRule::OutsideBoard,
+    BoardRule::AreaNotFilled,
+    BoardRule::TrackCurrent,
+    BoardRule::ViaCurrent,
+    BoardRule::GroundCut,
+    BoardRule::BrokenLink,
+];
 /// Here all holes of a component under another one are one problem, so they are compared by component.
 const OF_HOLES: [BoardRule; 2] = [BoardRule::PthInsideCourtyard, BoardRule::NpthInsideCourtyard];
 

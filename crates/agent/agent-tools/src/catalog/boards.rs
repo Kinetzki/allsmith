@@ -41,7 +41,7 @@ between. Begin and end in the middle of a pad, get_board lists them. `add_via` j
 - `add_area` fills an outline or the whole board, for ground and supplies. It makes way for everything else by itself.
 - `add_footprint` is for holes and the like, components come from the schematic. `set_height` says how high a \
 component is that has no 3D shape.
-- `set_class` sets clearance, width and via size for some nets, `set_minimums` what holds for all.
+- `set_class` sets clearance, width, via size and current for some nets, `set_minimums` what holds for all.
 - `move` takes several things along as if they were one: turned, then flipped, then moved `by`. Only what you name goes \
 along, also tracks and vias.
 - `delete` and the edits that begin with `change_` take the `item` names of get_board. What a change leaves out stays.
@@ -78,15 +78,16 @@ to middle, `at` is the middle of the first one.
 - stitch joins the copper areas of a net on several layers with rows of vias. line_with_vias sets vias of a net such \
 as GND on both sides of tracks of others, heat_vias under a pad.
 - clean_up removes doubled tracks, loose ends and vias that join nothing. widen makes tracks wider as far as there is \
-room.
+room. Without a `width` each gets as wide as the current of its net class asks for.
+- place_names moves the printed names of components, or of all, to places where they can be read.
 
 Components are named by reference, tracks and areas by `item`. Edges and gaps are those of courtyards. Without sizes a \
 grid or circle is as small as they fit with 0.5 mm between them. Locked components stay, and others line up with them. \
 Tracks do not follow, so arrange before you lay them. No new via or wider track breaks a rule.
 
 `done` names what was moved, changed or added, `summary` counts it. `left_out` tells what was not done and why, \
-`to_check` what to look at, such as components that overlap now, which is not prevented, and `not_judged` those \
-without a courtyard. How large the board is and what is on it, get_board tells under `figures`.
+`to_check` what to look at, such as components that overlap now, which is not prevented, and `not_judged` components \
+without a courtyard and nets without a current.
 
 Examples:
 use_board_tool {base_revision, board: \"<uuid>\", tool: {type: \"align\", components: [\"R1\", \"R2\"], to: \

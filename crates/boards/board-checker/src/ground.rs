@@ -1,7 +1,7 @@
 use std::{cell::OnceCell, collections::HashMap};
 
 use allsmith_copper_geometry::{Copper, CopperShape, Hole, RegionMap, distance};
-use allsmith_electronics_model::{Minimums, Pad, PadKind};
+use allsmith_electronics_model::{Minimums, NetClass, NetName, Pad, PadKind, Rules};
 use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, PlacedFootprint};
 
 use crate::courtyard::{Courtyard, Malformed, courtyards};
@@ -69,6 +69,13 @@ impl<'a> Ground<'a> {
     pub fn courtyards(&self) -> &[Result<Courtyard, Malformed>] {
         self.courtyards.get_or_init(|| courtyards(&self.state.footprints))
     }
+}
+
+/// Tells the class of a net, for whoever asks for many of them.
+pub fn classes_of<'r>(rules: &'r Rules) -> impl Fn(&NetName) -> &'r NetClass {
+    let named = rules.classes.iter().flat_map(|named| named.nets.iter().map(|net| (net, &named.class)));
+    let named: HashMap<&NetName, &NetClass> = named.collect();
+    move |net| named.get(net).copied().unwrap_or(&rules.default)
 }
 
 /// Whether the item can belong to a net. KiCad treats the graphics of footprints and all texts differently.

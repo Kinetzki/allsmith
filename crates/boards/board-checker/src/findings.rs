@@ -68,7 +68,10 @@ pub fn severity(rule: BoardRule) -> Severity {
         | BoardRule::TrackDangling
         | BoardRule::ViaDangling
         | BoardRule::IsolatedCopper
-        | BoardRule::AreaNotFilled => Severity::Warning,
+        | BoardRule::AreaNotFilled
+        | BoardRule::TrackCurrent
+        | BoardRule::ViaCurrent
+        | BoardRule::GroundCut => Severity::Warning,
         _ => Severity::Error,
     }
 }

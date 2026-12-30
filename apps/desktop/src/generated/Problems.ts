@@ -9,4 +9,9 @@ is_settled: boolean,
 /**
  * Errors come first.
  */
-problems: Array<Problem>, };
+problems: Array<Problem>, 
+/**
+ * What the check of a board leaves out, each in words without a full stop. An empty list of problems says nothing
+ * about it (A793).
+ */
+not_judged: Array<string>, };

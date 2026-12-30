@@ -10,7 +10,7 @@ use allsmith_electronics_state::BoardRule;
 use crate::bench::{Bench, Settled, sentences};
 
 fn widen(nets: &[&str], width: f64) -> BoardTool {
-    BoardTool::Widen { nets: nets.iter().map(|net| (*net).into()).collect(), width: long(width) }
+    BoardTool::Widen { nets: nets.iter().map(|net| (*net).into()).collect(), width: Some(long(width)) }
 }
 
 /// In the order in which they were drawn.

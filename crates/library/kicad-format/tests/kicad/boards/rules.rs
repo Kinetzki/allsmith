@@ -34,6 +34,7 @@ fn classes_name_the_nets_as_the_board_does() {
         track_width: length(0.25),
         via_diameter: length(0.7),
         via_hole: length(0.35),
+        ..NetClass::default()
     };
     assert_eq!(rules.default, usual);
     assert_eq!((rules.minimum.clearance, rules.minimum.copper_to_edge), (length(0.15), length(0.4)));

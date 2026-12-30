@@ -1,14 +1,14 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { AT_R1, HOLE, openBoard, R1, shownBoard, TRACK, VIA } from "../../../../test/support/boardPage";
+import { AT_R1, didOnBoard, HOLE, openBoard, R1, shownBoard, TRACK, VIA } from "../../../../test/support/boardPage";
 import { ITEMS, loose } from "../../../../test/support/electronics";
 import { doubleClick, fill, press, submit } from "../../../../test/support/form";
 import { lendRenderer } from "../../../../test/support/flat";
 import { openInSpace } from "../../../../test/support/inSpace";
 import { settle } from "../../../../test/support/open";
 import type { FakeBackend } from "../../../dev/fakeBackend";
-import type { BoardTool, BoardWork, Project, Remark } from "../../../shared/contract";
+import type { BoardTool, Project, Remark } from "../../../shared/contract";
 import { clearItems, itemSelection } from "../../../shared/state/itemSelection";
 import { session } from "../../../shared/state/session";
 import { copperOn, newArea } from "../model/areas";
@@ -190,8 +190,30 @@ describe("T-BOARDUI-44 tracks of a net", () => {
     const wish = { type: "widen", nets: ["LED"] };
     expect(asked(fake)).toEqual([{ ...wish, width: 1 }, { ...wish, width: 2 }]);
     expect([said(), lastStep(), shownBoard().tracks[0]?.width]).toEqual([["1 track is 2 mm wide now."], "Widen tracks", 2]);
-    fill("Width", "");
+    fill("Width", "wide");
     expect(button("Widen").disabled).toBe(true);
+  });
+
+  it("T-BOARDUI-45 get as wide as their current asks for, unless something else is typed", async () => {
+    const { fake } = await openBoard(({ boards: [board] }) => {
+      if (board) board.rules.classes = [{ name: "Power", class: { ...board.rules.default, current: 5 }, nets: ["LED"] }];
+    });
+    await selectNet("LED");
+    press("Widen tracks…");
+    const width = screen.getByLabelText<HTMLInputElement>("Width");
+    expect([width.value, width.placeholder]).toEqual(["", "For 5\u00a0A"]);
+    const about = () => form("Widen tracks").getByText(/^Tracks of LED/).textContent;
+    expect(about()).toContain("get as wide as 5\u00a0A ask for, or as wide as the rules allow.");
+    await send("Widen");
+    expect(said()).toEqual(["1 track is wide enough for the current now."]);
+    fill("Width", "3");
+    expect(about()).toContain("get this wide,");
+    await send("Widen");
+    fill("Width", "");
+    await send("Widen");
+    expect(said()).toEqual(["All of the tracks are wide enough for the current already."]);
+    const wish = { type: "widen", nets: ["LED"] };
+    expect(asked(fake)).toEqual([{ ...wish, width: null }, { ...wish, width: 3 }, { ...wish, width: null }]);
   });
 
   it("T-BOARDUI-44 are cleaned up at once, or those of the whole board from the router's panel", async () => {
@@ -230,15 +252,6 @@ describe("T-BOARDUI-44 tracks of a net", () => {
 
 describe("T-BOARDUI-44 each of these tools", () => {
   const about = (items: string[], what: string): Remark => ({ items, what, reason: "is still as wide as before" });
-  const answer = (work: Partial<BoardWork>): BoardWork => ({
-    outcome: { revision: session.get().snapshot?.revision ?? 0, changed: [], failures: [], skipped: [], warnings: [] },
-    done: [],
-    summary: [],
-    left_out: [],
-    to_check: [],
-    not_judged: [],
-    ...work,
-  });
 
   it.each<[string, string[], unknown[]]>([
     ["a track", [TRACK], [11.5, 12, 5, true]],
@@ -247,7 +260,7 @@ describe("T-BOARDUI-44 each of these tools", () => {
   ])("T-BOARDUI-44 leads to what it left out: %s", async (_, items, place) => {
     const { fake, renderer } = await openBoard();
     const [told, other] = [about(items, "1 track"), about([VIA], "1 via")];
-    fake.on("tool_use_on_board", () => answer({ summary: ["1 track is wider now", "2 are not"], left_out: [told, other] }));
+    fake.on("tool_use_on_board", () => didOnBoard({ summary: ["1 track is wider now", "2 are not"], left_out: [told, other] }));
     await selectNet("LED");
     await send("Clean up tracks");
     expect(said()).toEqual(["1 track is wider now.", "2 are not."]);

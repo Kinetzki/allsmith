@@ -5,11 +5,14 @@ import { find } from "./lists";
 type Refuse = (field: string, reason: string) => SessionError;
 
 /** The same reasons as in the app, as far as somebody can come across them in the setup of a board. */
-export function checkRules({ minimum, default: values, classes }: Rules, refuse: Refuse): void {
+export function checkRules({ minimum, default: values, classes, warmer_by }: Rules, refuse: Refuse): void {
   for (const [field, value] of Object.entries(minimum)) {
     if (field !== "spokes") checkRule(`rules.minimum.${field}`, value, refuse);
   }
   if (minimum.spokes > 99) throw refuse("rules.minimum.spokes", "must be at most 99");
+  if (warmer_by !== undefined && (warmer_by < 10 || warmer_by > 100)) {
+    throw refuse("rules.warmer_by", "must be from 10 to 100 K");
+  }
   checkClass("rules.default", values, refuse);
   const [names, nets] = [new Set<string>(), new Set<string>()];
   classes.forEach((named, index) => {
@@ -33,6 +36,8 @@ function checkClass(path: string, values: NetClass, refuse: Refuse): void {
   checkSize(`${path}.via_diameter`, values.via_diameter, 100, refuse);
   checkSize(`${path}.via_hole`, values.via_hole, 1000, refuse);
   if (values.via_hole >= values.via_diameter) throw refuse(`${path}.via_hole`, "must be smaller than the via");
+  const { current = 1 } = values;
+  if (current <= 0 || current > 100) throw refuse(`${path}.current`, "must be above 0 and at most 100 A");
 }
 
 const checkRule = (path: string, value: number, refuse: Refuse): void => checkZeroOrMore(path, value, 100, refuse);

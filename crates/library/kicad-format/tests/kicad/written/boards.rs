@@ -1,6 +1,6 @@
 //! T-KICAD-05: boards that are read again.
 
-use allsmith_electronics_model::{CopperLayer, Point, testing::track};
+use allsmith_electronics_model::{CopperLayer, NamedClass, NetClass, Point, Quantity, testing::track};
 use allsmith_electronics_state::BoardState;
 use allsmith_kicad_format::{SaveError, SavedProject, write_project};
 
@@ -8,7 +8,7 @@ use super::{
     alike::assert_alike,
     board_form,
     samples::{every_item, every_layer_used, own_rules, small, small_circuit, turned},
-    support::{file, name, read_again, settled, summary},
+    support::{file, losses, name, read_again, settled, summary},
 };
 use crate::boards::{kicad::Demos, ours};
 
@@ -39,6 +39,27 @@ fn t_kicad_05_a_board_reads_the_same_again() {
     assert_eq!(summary(&saved), expected);
     assert_comes_back("areas and rules", &own_rules());
     assert_comes_back("32 layers", &every_layer_used());
+}
+
+#[test]
+fn t_kicad_05_rules_that_kicad_lacks_are_listed() {
+    let sample = small_circuit();
+    let mut board = sample.board();
+    let current = |ampere: f64| Some(Quantity::try_from(ampere).unwrap());
+    let named = |name: &str, class| NamedClass { name: name.into(), class, nets: Vec::new() };
+    board.rules.default.current = current(0.5);
+    board.rules.classes = vec![
+        named("USB", NetClass { needs_ground: true, ..NetClass::default() }),
+        named("Motor", NetClass { current: current(12.0), ..NetClass::default() }),
+    ];
+    board.rules.warmer_by = 20;
+    let saved = write_project("x", None, Some(&settled(&sample, board)), &[]).unwrap();
+    let expected = [
+        ("currents of net classes", 2),
+        ("that net classes need unbroken ground", 1),
+        ("how much warmer copper may get", 1),
+    ];
+    assert_eq!(losses(&saved), expected);
 }
 
 #[test]

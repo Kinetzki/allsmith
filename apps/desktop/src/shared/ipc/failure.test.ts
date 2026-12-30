@@ -8,6 +8,7 @@ const refused = (message: string, field?: string) =>
 describe("failures", () => {
   it.each([
     ["there is nothing to undo", "There is nothing to undo."],
+    ["currents, because no net class has one", "Currents, because no net class has one."],
     ["project.json is damaged: line 3", "project.json is damaged: line 3."],
     ["The kernel took too long.", "The kernel took too long."],
   ])("turns %j into a sentence", (message, shown) => expect(refused(message).message).toBe(shown));

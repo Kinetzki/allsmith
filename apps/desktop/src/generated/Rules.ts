@@ -10,4 +10,9 @@ export type Rules = { minimum: Minimums,
 /**
  * For every net that no other class claims.
  */
-default: NetClass, classes: Array<NamedClass>, };
+default: NetClass, classes: Array<NamedClass>, 
+/**
+ * How much warmer copper may get from the currents of the classes, in kelvin (A792). The usual ones stay out of the
+ * file, so that boards from before do not change.
+ */
+warmer_by?: number, };

@@ -1,4 +1,4 @@
-use allsmith_electronics_model::PinKind;
+use allsmith_electronics_model::{PinKind, is_ground};
 use allsmith_electronics_state::CircuitRule;
 
 use crate::{
@@ -35,10 +35,4 @@ pub fn check(survey: &Survey, findings: &mut Findings) {
             });
         }
     }
-}
-
-/// As KiCad tells it (`ERC_TESTER::TestGroundPins`).
-fn is_ground(name: &str) -> bool {
-    let name = name.to_ascii_uppercase();
-    name.contains("GND") || name == "EARTH" || name.starts_with("EARTH_") || name == "VSS" || name == "VSSA"
 }

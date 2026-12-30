@@ -160,6 +160,34 @@ fn t_session_23_warnings_and_accepted_errors_block_nothing() {
 }
 
 #[test]
+fn t_drc_22_a_narrow_track_that_was_accepted_stays_accepted() {
+    let bench = Bench::new();
+    let item = CheckedItem::Board(bench.board);
+    let session = &bench.rig.session;
+    let carry = |current: f64| {
+        let mut rules = session.view().board(bench.board).unwrap().board.rules.clone();
+        rules.default.current = Some(current.try_into().unwrap());
+        bench.rig.user(vec![bench.on_board(BoardEdit::SetRules { rules })]).unwrap();
+    };
+    let narrow = || {
+        let problems = bench.problems(item);
+        let narrow = problems.into_iter().filter(|problem| problem.rule == "track_too_narrow_for_current");
+        narrow.map(|problem| (problem.items, problem.note)).collect::<Vec<_>>()
+    };
+    assert_eq!(narrow(), []);
+    carry(5.0);
+    let [(of_a, None), (of_b, None)] = &narrow()[..] else { panic!("one for each net: {:?}", narrow()) };
+    session.accept_problem(item, "track_too_narrow_for_current", of_b, "only for a moment".into()).unwrap();
+    let accepted = [(of_a.clone(), None), (of_b.clone(), Some("only for a moment".into()))];
+    assert_eq!(narrow(), accepted);
+    let more = track("B", CopperLayer::FRONT, &points([[20_825, 12_000], [30_000, 12_000]]));
+    bench.rig.user(vec![bench.on_board(lay(more, Vec::new()))]).unwrap();
+    carry(6.0);
+    assert_eq!(narrow(), accepted);
+    bench.export(false).unwrap();
+}
+
+#[test]
 fn t_session_24_an_agent_does_not_decide_what_is_acceptable() {
     let bench = Bench::new();
     let items = vec![format!("track:{}", bench.bottom[0])];

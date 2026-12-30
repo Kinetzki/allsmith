@@ -5,7 +5,7 @@ use allsmith_copper_geometry::{
     Copper,
     testing::{Scene, long, mm, pad, points, rectangle, round, size},
 };
-use allsmith_electronics_model::{Area, PadKind, PadShape, Point, Region, Side, Track, Via};
+use allsmith_electronics_model::{Area, PadKind, PadShape, Point, Quantity, Region, Side, Track, Via};
 use allsmith_electronics_state::{BoardItem, BoardProblem, BoardRule, BoardState, FilledArea, PlacedFootprint, Sizes};
 
 /// 100 x 100 mm.
@@ -63,6 +63,15 @@ pub fn rules(problems: &[BoardProblem]) -> Vec<BoardRule> {
 /// In millimetres.
 pub fn sizes(measured: f64, needed: f64) -> Sizes {
     Sizes { measured: long(measured), needed: long(needed) }
+}
+
+pub fn ampere(current: f64) -> Quantity {
+    Quantity::try_from(current).unwrap()
+}
+
+/// Every net carries this much.
+pub fn carrying(scene: &mut Scene, current: f64) {
+    scene.board.rules.default.current = Some(ampere(current));
 }
 
 pub fn last_track(scene: &mut Scene) -> &mut Track {

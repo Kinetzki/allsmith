@@ -2,6 +2,8 @@
 
 pub use allsmith_doc_checks::{MAX_NAME_CHARS, MAX_TEXT_CHARS};
 
+use std::ops::RangeInclusive;
+
 use crate::Length;
 
 pub const MAX_COMPONENTS: usize = 5_000;
@@ -33,6 +35,10 @@ pub const MAX_COPPER_THICKNESS: Length = Length::from_um(1_000);
 pub const MAX_RULE: Length = Length::from_um(100_000);
 /// That a rule can ask for, as in KiCad.
 pub const MAX_SPOKES: u8 = 99;
+/// Of a net class, in ampere (A791).
+pub const MAX_CURRENT: f64 = 100.0;
+/// How much warmer copper may get, in kelvin. The tables for it know nothing else (A792).
+pub const WARMING: RangeInclusive<u8> = 10..=100;
 /// On a circuit or board.
 pub const MAX_ACCEPTED: usize = 10_000;
 pub const MAX_TEST_SETUPS: usize = 200;

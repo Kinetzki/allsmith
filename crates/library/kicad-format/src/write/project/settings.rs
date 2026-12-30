@@ -5,7 +5,10 @@ use allsmith_electronics_state::BoardState;
 use serde_json::{Value, json};
 
 use super::patterns;
-use crate::write::{names::Names, schematic::Sheet};
+use crate::{
+    left_out::LeftOuts,
+    write::{names::Names, schematic::Sheet},
+};
 
 /// Those of KiCad 10, so that it does not take the file for an old one.
 const PROJECT_VERSION: u32 = 3;
@@ -40,6 +43,16 @@ pub(super) fn write(names: &Names, sheets: &[Sheet], board: Option<&BoardState>)
     }
     settings.sort_all_objects();
     format!("{settings:#}\n")
+}
+
+/// Lists the rules that have no place in it.
+pub(super) fn note_rules(left_out: &mut LeftOuts, rules: &Rules, file: &str) {
+    let Rules { minimum: _, default, classes, warmer_by } = rules;
+    let classes = || std::iter::once(default).chain(classes.iter().map(|named| &named.class));
+    let mut add = |what: &str, count: usize| (0..count).for_each(|_| left_out.add_unwritten(what, file));
+    add("currents of net classes", classes().filter(|class| class.current.is_some()).count());
+    add("that net classes need unbroken ground", classes().filter(|class| class.needs_ground).count());
+    add("how much warmer copper may get", usize::from(*warmer_by != Rules::default().warmer_by));
 }
 
 fn minimums(minimums: &Minimums) -> Value {

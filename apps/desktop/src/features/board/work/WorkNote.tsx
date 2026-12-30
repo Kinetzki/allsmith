@@ -10,7 +10,7 @@ import type { OpenBoard } from "../model/open";
 const LISTS = [
   ["left_out", "Left out"],
   ["to_check", "Check these"],
-  ["not_judged", "Not judged"],
+  ["not_judged", "Not checked"],
 ] as const;
 
 /** What the last tool did, until the user closes it. */

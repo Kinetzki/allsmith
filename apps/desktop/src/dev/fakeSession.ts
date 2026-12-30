@@ -19,6 +19,7 @@ import type {
   HistoryStep,
   InstanceId,
   LeftOutEdge,
+  MadePart,
   Motion,
   Part,
   PartId,
@@ -36,6 +37,7 @@ import type {
   Sketched,
   SketchTool,
   Snapshot,
+  StandardKind,
   TakenEdges,
   Warning,
 } from "../shared/contract";
@@ -55,6 +57,7 @@ import { countProblems, isError, listProblems } from "./problems";
 import { refusal } from "./refusal";
 import { refuseReserved } from "./reserving";
 import { drawnWith, sketchIn, TOOL_LABELS } from "./sketchTools";
+import { standardPart } from "./standardParts";
 import { takeOver } from "./takingEdges";
 
 interface Version {
@@ -74,6 +77,8 @@ export class FakeSession {
   readonly statuses = new Map<string, FeatureStatus>();
   /** What is wrong with a circuit or board, by its id. The stand-in checks nothing on its own. */
   problems = new Map<string, Problem[]>();
+  /** What nobody has checked of a board, by its id and in the words of the app. */
+  notJudged = new Map<string, string[]>();
   /** How many milliseconds the areas and the check of a board need after a change, or `null` to wait for `settle`. */
   settlingTime: number | null = 0;
   /** Footprints whose 3D shapes are still being read, until `loadShapes`. */
@@ -188,6 +193,18 @@ export class FakeSession {
     return { outcome, ...found };
   }
 
+  /** The same for a standard part. Here it is known again by its name alone. */
+  addStandardPart(actor: Actor, kind: StandardKind, size: string, length: number | null): MadePart {
+    const wanted = standardPart(kind, size, length);
+    const same = this.project.parts.find(({ name }) => name === wanted.name);
+    if (same) return { outcome: this.unchanged(), part: same.id, is_new: false };
+    const outcome = this.changeWith(actor, "Add standard part", (project) => {
+      project.parts.push(wanted);
+      return [{ type: "part", id: wanted.id }];
+    });
+    return { outcome, part: wanted.id, is_new: true };
+  }
+
   private unchanged(): ChangeOutcome {
     return { revision: this.revision, changed: [], failures: [], skipped: [], warnings: this.warnings() };
   }
@@ -241,7 +258,8 @@ export class FakeSession {
   }
 
   protected problemsOf(item: CheckedItem): Problems {
-    return { is_settled: !this.unsettled.has(item.id), problems: listProblems(this.project, this.problems, item) };
+    const problems = listProblems(this.project, this.problems, item);
+    return { is_settled: !this.unsettled.has(item.id), problems, not_judged: this.notJudged.get(item.id) ?? [] };
   }
 
   protected problemCounts(): ProblemCounts[] {

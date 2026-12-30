@@ -6,6 +6,7 @@ import { ClassFields } from "./ClassFields";
 interface NamedClassFieldsProps {
   named: NamedClass;
   units: DisplayUnits;
+  copperLayers: number;
   /** Nets that are in no class yet. */
   free: string[];
   /** Resolves to the reason when it is refused. */
@@ -15,7 +16,7 @@ interface NamedClassFieldsProps {
 }
 
 /** A class with a name, its values and its nets. */
-export function NamedClassFields({ named, units, free, send, onTakeOut, onDelete }: NamedClassFieldsProps) {
+export function NamedClassFields({ named, free, send, onTakeOut, onDelete, ...board }: NamedClassFieldsProps) {
   const { name, class: values, nets } = named;
   return (
     <fieldset>
@@ -26,7 +27,7 @@ export function NamedClassFields({ named, units, free, send, onTakeOut, onDelete
         maxLength={LONGEST_NAME}
         send={(next) => send({ ...named, name: next }, "Rename class")}
       />
-      <ClassFields values={values} units={units} send={(next) => send({ ...named, class: next })} />
+      <ClassFields {...board} values={values} send={(next) => send({ ...named, class: next })} />
       {nets.length > 0 && (
         <ul className="bd-nets" aria-label={`Nets of ${name}`}>
           {nets.map((net) => (

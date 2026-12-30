@@ -114,6 +114,81 @@ fn t_tools_08_accepted_problems_are_told_apart() {
     assert_eq!(count["count"], 1, "the accepted one does not count");
 }
 
+/// A track of MID between R1 and R2, and nothing else.
+fn joined(bench: &Bench) -> Value {
+    let TwoResistors { board, .. } = two_resistors(bench);
+    let track = json!({ "type": "add_track", "net": "MID", "layer": "F.Cu", "points": [[10.825, 15], [19.175, 15]] });
+    bench.change("edit_board", json!({ "board": board, "edits": [place("R1", 10), place("R2", 20), track] }));
+    board
+}
+
+#[test]
+fn t_tools_119_a_track_is_compared_with_the_current_of_its_class() {
+    let bench = Bench::new();
+    let board = joined(&bench);
+    let on_board = item("board", &board);
+    let edit = |edits: Value| bench.change("edit_board", json!({ "board": board, "edits": edits }));
+    let changed = edit(json!([
+        { "type": "set_class", "name": "Power", "nets": ["MID"], "current": 3 },
+        { "type": "set_minimums", "warmer_by": 20 },
+    ]));
+    let told = bench.call("get_board", json!({ "board": board })).unwrap()["rules"].take();
+    assert_eq!((&told["warmer_by"], &told["classes"][0]["class"]["current"]), (&json!(20), &json!(3.0)));
+    let new = &checks(&changed, &on_board)["new"]["first"];
+    assert_eq!(rules(new), ["track_too_narrow_for_current"]);
+    let found =
+        bench.call("get_problems", json!({ "item": on_board, "rule": "track_too_narrow_for_current" })).unwrap();
+    assert_eq!((&found["total"], &found["errors"]), (&json!(1), &json!(0)), "it is a warning: {found}");
+    let problem = &found["problems"][0];
+    assert_eq!(problem["sizes"], json!({ "measured": 0.2, "needed": 1.026 }));
+    let text = "the track of MID is 0.2 mm wide, but for 3 A it needs at least 1.026 mm to get no more than 20 K warmer \
+                by IPC-2152 and IPC-2221";
+    assert_eq!(problem["text"], text);
+
+    let widen = json!({ "board": board, "tool": { "type": "widen", "nets": ["MID"] } });
+    let widened = bench.change("use_board_tool", widen);
+    assert_eq!(widened["summary"], json!(["1 track is wide enough for the current now"]), "{widened}");
+    assert_eq!(rules(&problems(&bench, &on_board)["problems"]), [""; 0]);
+
+    edit(json!([{ "type": "set_class", "name": "Power", "current": 5 }]));
+    assert_eq!(rules(&problems(&bench, &on_board)["problems"]), ["track_too_narrow_for_current"]);
+    edit(json!([{ "type": "set_class", "name": "Power", "current": null }]));
+    assert_eq!(rules(&problems(&bench, &on_board)["problems"]), [""; 0]);
+}
+
+#[test]
+fn t_tools_119_what_nobody_checked_is_named() {
+    let bench = Bench::new();
+    let board = joined(&bench);
+    let not_judged = || problems(&bench, &item("board", &board))["not_judged"].take();
+    let edit = |edits: Value| bench.change("edit_board", json!({ "board": board, "edits": edits }));
+    let cuts = "cuts in the ground, because on a board with two layers a net class has to ask for it";
+    assert_eq!(not_judged(), json!(["currents, because no net class has one", cuts]));
+    edit(json!([{ "type": "set_class", "name": "Default", "current": 0.5, "needs_ground": true }]));
+    let without = "cuts in the ground for tracks on F.Cu, because the layers next to them have none";
+    assert_eq!(not_judged(), json!([without]));
+    let ground = json!([{ "type": "connect", "net": "GND", "pins": ["R1.1", "R2.2"] }]);
+    let circuit = bench.snapshot().project.circuits[0].id;
+    bench.change("edit_circuit", json!({ "circuit": circuit, "edits": ground }));
+    edit(json!([{ "type": "add_area", "net": "GND", "layers": ["B.Cu"] }]));
+    assert_eq!(not_judged(), json!(["narrow places in the copper areas of GND"]));
+
+    let of_circuit = problems(&bench, &item("circuit", &json!(circuit)));
+    assert!(of_circuit.get("not_judged").is_none(), "{of_circuit}");
+}
+
+#[test]
+fn t_tools_119_values_out_of_range_are_refused() {
+    let bench = Bench::new();
+    let board = joined(&bench);
+    let refused = |edit: Value| bench.refused("edit_board", json!({ "board": board, "edits": [edit] }));
+    let much = refused(json!({ "type": "set_class", "name": "Power", "nets": ["MID"], "current": 101 }));
+    assert_eq!(much.code, "INVALID_ARGS");
+    assert!(much.message.contains("current") && much.message.contains("at most 100 A"), "{}", much.message);
+    let cold = refused(json!({ "type": "set_minimums", "warmer_by": 9 }));
+    assert!(cold.message.contains("warmer_by") && cold.message.contains("from 10 to 100 K"), "{}", cold.message);
+}
+
 #[test]
 fn t_tools_09_a_misspelt_rule_is_not_an_empty_list() {
     let bench = Bench::new();

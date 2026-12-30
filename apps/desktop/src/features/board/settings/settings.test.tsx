@@ -246,8 +246,11 @@ describe("T-BOARDUI-04: the rules of a board", () => {
     ["Smallest values", "Distance", "-1", "Must be from 0 to 100 mm."],
     ["Smallest values", "Spokes of a pad", "100", "Must be at most 99."],
     ["Smallest values", "Spokes of a pad", "1.5", "Enter a whole number."],
+    ["Currents", "Warmer by (K)", "9", "Must be from 10 to 100 K."],
     ["Default", "Track width", "0", "Must be above 0 and at most 100 mm."],
     ["Default", "Via hole", "0.6", "Must be smaller than the via."],
+    ["Default", "Current", "0", "Must be above 0 and at most 100 A."],
+    ["Power", "Current", "2,5", "Use a dot for decimals."],
     ["Power", "Via diameter", "0.4", "Must be larger than the hole."],
     ["Power", "Name", "Signal", "Is already the name of a class."],
     ["Power", "Name", "Default", "Is the class of all nets that are in no other one."],
@@ -317,6 +320,56 @@ describe("T-BOARDUI-04: the rules of a board", () => {
     await openSetup("Rules", withClasses);
     const input = within(screen.getByRole("group", { name: "Signal" })).getByLabelText<HTMLInputElement>("Add a net");
     expect([...(input.list?.options ?? [])].map(({ value }) => value)).toEqual(["LED"]);
+  });
+});
+
+describe("T-BOARDUI-45 the currents of a board", () => {
+  const UNBROKEN = "Needs unbroken ground, like USB or clocks";
+
+  it.each([
+    ["5", 5],
+    ["500 mA", 0.5],
+  ])("T-BOARDUI-45 belong to a class: %s", async (text, current) => {
+    const { fake } = await openSetup("Rules", withClasses);
+    expect(await enterIn("Power", "Current", text)).toBeNull();
+    const { rules } = shownBoard();
+    expect(rules.classes).toEqual([{ ...power, class: { ...power.class, current } }, signal]);
+    expect(sentBoardEdits(fake)).toEqual([[{ type: "set_rules", rules }]]);
+  });
+
+  it("T-BOARDUI-45 go when the field is emptied, as if there had never been one", async () => {
+    await openSetup("Rules", withClasses);
+    await enterIn("Power", "Current", "5");
+    await enterIn("Power", "Current", "");
+    expect(shownBoard().rules.classes).toStrictEqual([power, signal]);
+  });
+
+  it("T-BOARDUI-45 may make copper warmer than usual", async () => {
+    const { fake } = await openSetup("Rules");
+    const { rules } = shownBoard();
+    expect(screen.getByLabelText<HTMLInputElement>("Warmer by (K)").value).toBe("10");
+    await enterIn("Currents", "Warmer by (K)", "20");
+    expect(sentBoardEdits(fake)).toEqual([[{ type: "set_rules", rules: { ...rules, warmer_by: 20 } }]]);
+  });
+
+  it("T-BOARDUI-45 stand beside the wish for unbroken ground, which only two layers need", async () => {
+    await openSetup("Rules", withClasses);
+    fireEvent.click(within(screen.getByRole("group", { name: "Signal" })).getByLabelText(UNBROKEN));
+    await settle();
+    await settle();
+    const { rules } = shownBoard();
+    expect([rules.default, ...rules.classes.map((named) => named.class)].map((values) => values.needs_ground)).toEqual([
+      undefined,
+      undefined,
+      true,
+    ]);
+    fireEvent.click(screen.getByRole("tab", { name: "Layers" }));
+    fill("Copper layers", "4");
+    await settle();
+    await settle();
+    fireEvent.click(screen.getByRole("tab", { name: "Rules" }));
+    expect(screen.getAllByLabelText("Current")).toHaveLength(3);
+    expect(screen.queryByLabelText(UNBROKEN)).toBeNull();
   });
 });
 

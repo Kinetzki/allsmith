@@ -1,9 +1,11 @@
 import type {
   Circuit,
   CircuitSymbol,
+  NetClass,
   Page,
   Point,
   Project,
+  Rules,
   SceneRequest,
   Supply,
   Wire,
@@ -36,6 +38,9 @@ export function placed({ at, turn, mirrored }: Stand, [x, y]: Point): Point {
 }
 
 export const rounded = (mm: number): number => Number(mm.toFixed(6));
+
+export const classOf = ({ classes, default: values }: Rules, net: string | null): NetClass =>
+  classes.find(({ nets }) => net !== null && nets.includes(net))?.class ?? values;
 
 /** Where the pin of a supply symbol ends. */
 export const pinOf = (project: Project, supply: Supply): Point =>

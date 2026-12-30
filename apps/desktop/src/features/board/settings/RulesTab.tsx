@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Minimums, NamedClass, Rules } from "../../../shared/contract";
+import { USUAL_WARMING } from "../../../shared/model/copper";
 import { freeName } from "../../../shared/model/freeName";
 import { Button, CountProperty, ErrorNote, LengthProperty } from "../../../shared/ui";
 import { correct } from "../corrections";
@@ -32,6 +33,7 @@ export function RulesTab({ project, board }: OpenBoard) {
   const change = async (next: NamedClass[], label: string) => setRefusal(await setClasses(next, label));
   const claimed = new Set(classes.flatMap(({ nets }) => nets));
   const free = netsOf(project, board).filter((net) => !claimed.has(net));
+  const ofBoard = { units: project.units, copperLayers: board.copper_layers };
 
   return (
     <div className="bd-settings">
@@ -53,16 +55,30 @@ export function RulesTab({ project, board }: OpenBoard) {
         />
       </fieldset>
       <fieldset>
+        <legend>Currents</legend>
+        <p>
+          How much warmer copper may get from the current of its class, by IPC-2152 and IPC-2221. Nets without a current are
+          not checked.
+        </p>
+        <div className="bd-columns">
+          <CountProperty
+            label="Warmer by (K)"
+            value={rules.warmer_by ?? USUAL_WARMING}
+            send={(warmer_by) => set({ warmer_by })}
+          />
+        </div>
+      </fieldset>
+      <fieldset>
         <legend>{DEFAULT_CLASS}</legend>
         <p>For all nets that are in no other class.</p>
-        <ClassFields values={rules.default} units={project.units} send={(next) => set({ default: next })} />
+        <ClassFields {...ofBoard} values={rules.default} send={(next) => set({ default: next })} />
       </fieldset>
       {classes.map((named, index) => (
         <NamedClassFields
           // What was typed belongs to one class, and these change their places when one is taken away.
           key={`${index} of ${classes.length}`}
+          {...ofBoard}
           named={named}
-          units={project.units}
           free={free}
           send={(next, label) => setClasses(classes.with(index, next), label)}
           onTakeOut={(net) => {

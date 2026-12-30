@@ -3,6 +3,12 @@ import type { Documents } from "./drawnSample";
 
 type Content = Pick<Problem, "rule" | "title" | "text" | "at" | "items"> & Partial<Problem>;
 
+/** What the app says of a board with two layers whose net classes ask for nothing. */
+export const NOT_JUDGED = [
+  "currents, because no net class has one",
+  "cuts in the ground, because on a board with two layers a net class has to ask for it",
+];
+
 /** Lets something be wrong with the sample, to look at it in a browser. What has a note is accepted already. */
 export function withProblems(documents: Documents): { documents: Documents; problems: Map<string, Problem[]> } {
   const { circuits, boards } = documents;

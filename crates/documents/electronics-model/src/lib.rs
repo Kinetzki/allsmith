@@ -48,7 +48,7 @@ pub use geometry::*;
 pub use layers::{CopperLayer, Layer, LayerSet, NotALayer, Side};
 pub use lookup::Catalog;
 pub use motion::Motion;
-pub use names::{LibraryRef, NetName, NotALibraryRef, reading_order};
+pub use names::{LibraryRef, NetName, NotALibraryRef, is_ground, reading_order};
 pub use openings::Opening;
 pub use pad::*;
 pub use quantity::{NotFinite, Passive, Quantity};

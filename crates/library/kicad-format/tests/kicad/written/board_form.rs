@@ -64,7 +64,8 @@ fn placed_footprint(placed: &PlacedFootprint) -> Value {
     })
 }
 
-/// A net belongs to the first class that lists it. KiCad's classes are read for the nets of the board.
+/// A net belongs to the first class that lists it. KiCad's classes are read for the nets of the board. It knows no
+/// currents and does not ask how warm copper may get.
 fn rules(state: &BoardState) -> Value {
     let board = &state.board;
     let on_pads = state.footprints.iter().flat_map(|placed| placed.nets.iter().flatten());
@@ -74,7 +75,7 @@ fn rules(state: &BoardState) -> Value {
     let on_copper = board.drawings.iter().filter(|item| item.drawing.layer.copper().is_some());
     let on_drawings = on_copper.filter_map(|drawing| drawing.net.as_ref());
     let nets: BTreeSet<&NetName> = on_pads.chain(on_tracks).chain(on_vias).chain(on_areas).chain(on_drawings).collect();
-    let Rules { minimum, default, classes } = &board.rules;
+    let Rules { minimum, default, classes, warmer_by: _ } = &board.rules;
     let class = |named: &NamedClass| {
         let first = |net: &NetName| classes.iter().find(|class| class.nets.contains(net)).map(|class| &class.name);
         let own: Vec<_> = nets.iter().filter(|net| first(net) == Some(&named.name)).collect();

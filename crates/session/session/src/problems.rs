@@ -1,7 +1,7 @@
 //! Problems that the checks of circuits and boards find, and what the user decides about them.
 
 use allsmith_doc_model::{BoardId, CircuitId, Command, PageId};
-use allsmith_electronics_builder::{accepted_in_circuit, accepted_on_board};
+use allsmith_electronics_builder::{accepted_in_circuit, accepted_on_board, not_judged};
 use allsmith_electronics_model::{BoardEdit, CircuitEdit, Layer, Point};
 use allsmith_electronics_state::{BoardProblem, BoardState, CircuitProblem, CircuitState, Severity, Sizes};
 use schemars::JsonSchema;
@@ -52,6 +52,9 @@ pub struct Problems {
     pub is_settled: bool,
     /// Errors come first.
     pub problems: Vec<Problem>,
+    /// What the check of a board leaves out, each in words without a full stop. An empty list of problems says nothing
+    /// about it (A793).
+    pub not_judged: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -113,13 +116,15 @@ impl From<&BoardProblem> for Problem {
 
 impl From<&CircuitState> for Problems {
     fn from(state: &CircuitState) -> Self {
-        Self { is_settled: true, problems: state.problems.iter().map(Problem::from).collect() }
+        let problems = state.problems.iter().map(Problem::from).collect();
+        Self { is_settled: true, problems, not_judged: Vec::new() }
     }
 }
 
 impl From<&BoardState> for Problems {
     fn from(state: &BoardState) -> Self {
-        Self { is_settled: state.is_settled, problems: state.problems.iter().map(Problem::from).collect() }
+        let problems = state.problems.iter().map(Problem::from).collect();
+        Self { is_settled: state.is_settled, problems, not_judged: not_judged(&state.board) }
     }
 }
 

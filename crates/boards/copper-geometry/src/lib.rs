@@ -23,3 +23,4 @@ pub use distance::distance;
 pub use groups::{Group, Piece};
 pub use holes::Hole;
 pub use region_map::RegionMap;
+pub use union::Union;

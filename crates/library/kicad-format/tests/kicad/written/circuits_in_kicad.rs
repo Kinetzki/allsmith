@@ -111,8 +111,15 @@ fn checked(command: &[&str], file: &Path) -> Value {
 const COUNTED_OTHERWISE: [CircuitRule; 3] =
     [CircuitRule::PinWithoutPad, CircuitRule::LabelDangling, CircuitRule::EndpointOffGrid];
 /// KiCad has nothing like these.
-const OURS_ALONE: [BoardRule; 4] =
-    [BoardRule::NotPlaced, BoardRule::OutsideBoard, BoardRule::AreaNotFilled, BoardRule::BrokenLink];
+const OURS_ALONE: [BoardRule; 7] = [
+    BoardRule::NotPlaced,
+    BoardRule::OutsideBoard,
+    BoardRule::AreaNotFilled,
+    BoardRule::TrackCurrent,
+    BoardRule::ViaCurrent,
+    BoardRule::GroundCut,
+    BoardRule::BrokenLink,
+];
 /// Neither program counts on for ever. This is where the first of them stops.
 const MOST: usize = 199;
 const SHOWN: usize = 10;

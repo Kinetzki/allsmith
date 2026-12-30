@@ -14,7 +14,13 @@ fn t_dsn_01_every_net_has_the_width_the_distance_and_the_vias_of_its_class() {
         scene.pad_of(net, surface_pad(round(0.5)), [0.0, y], Side::Front);
     }
     scene.class(0.4, &["GND", "VCC"]);
-    let wide = NetClass { clearance: long(0.4), track_width: long(0.5), via_diameter: long(0.9), via_hole: long(0.4) };
+    let wide = NetClass {
+        clearance: long(0.4),
+        track_width: long(0.5),
+        via_diameter: long(0.9),
+        via_hole: long(0.4),
+        ..NetClass::default()
+    };
     scene.board.rules.classes[0].class = wide;
     let file = file(&scene, &["GND", NET, "VCC"]);
     let [gnd, sda, vcc] = ["N1", "N2", "N3"].map(|net| file.class_of(net));
@@ -37,8 +43,13 @@ fn t_dsn_01_every_net_has_the_width_the_distance_and_the_vias_of_its_class() {
 fn t_dsn_01_the_boards_minimums_raise_what_a_class_asks_for() {
     let mut scene = board(2);
     scene.pad(surface_pad(round(0.5)), [0.0, 0.0], Side::Front);
-    scene.board.rules.default =
-        NetClass { clearance: long(0.05), track_width: long(0.05), via_diameter: long(0.3), via_hole: long(0.2) };
+    scene.board.rules.default = NetClass {
+        clearance: long(0.05),
+        track_width: long(0.05),
+        via_diameter: long(0.3),
+        via_hole: long(0.2),
+        ..NetClass::default()
+    };
     let minimum = &mut scene.board.rules.minimum;
     (minimum.clearance, minimum.track_width) = (long(0.15), long(0.12));
     (minimum.hole, minimum.ring, minimum.via_diameter) = (long(0.3), long(0.13), long(0.5));
