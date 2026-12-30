@@ -60,6 +60,8 @@ const WORK: Partial<Record<Task["type"], string>> = {
   insert_part: "an instance in an assembly",
   insert_board: "an instance in an assembly",
   place_instance: "an instance in an assembly",
+  exchange_part: "an instance in an assembly",
+  repeat_instance: "an instance in an assembly",
   add_joint: "a joint",
   edit_joint: "a joint",
 };

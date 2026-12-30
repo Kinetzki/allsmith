@@ -14,7 +14,7 @@ pub(crate) use links::{Links, Scope};
 use values::{Check, Within, ensure, invalid, name, optional_name, transform, unused_id};
 
 use crate::{
-    Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Part, Project,
+    Assembly, Command, DocError, Drawing, ExportItem, Feature, FeatureId, FeatureKind, Member, Part, Project,
     apply::{
         copy_of, edited_board, edited_circuit, edited_feature, edited_footprint, edited_sketch, edited_symbol, moved,
         with_edited_numbers, with_edited_view, with_results,
@@ -95,6 +95,13 @@ pub fn validate(project: &Project, command: &Command) -> Result<(), DocError> {
         Command::PlaceInstance { assembly: id, instance, placement, grounded: _ } => {
             find(&assembly(*id)?.instances, *instance)?;
             transform("placement", placement)
+        }
+        Command::ExchangePart { assembly: id, instance, part: new } => {
+            let Member::Part(old) = find(&assembly(*id)?.instances, *instance)?.member else {
+                return Err(invalid("instance", "shows a board, and only a part can be exchanged"));
+            };
+            part(*new)?;
+            ensure(old != *new, "part", "is the one that is there already")
         }
         Command::AddJoint { assembly: id, joint } => {
             let assembly: &Assembly = assembly(*id)?;

@@ -58,7 +58,12 @@ fn relation(joint: &Joint, members: &BTreeMap<InstanceId, Member>, shape_of: Sha
     };
     let parent = frame(&joint.parent).map_err(|reason| format!("parent side: {reason}"))?;
     let child = frame(&joint.child).map_err(|reason| format!("child side: {reason}"))?;
-    Ok(parent * motion(joint, child) * child.inverse())
+    Ok(seen_from_parent(joint, parent, child))
+}
+
+/// The child's position for these frames of the two sides.
+pub(crate) fn seen_from_parent(joint: &Joint, parent: Pose, child: Pose) -> Pose {
+    parent * motion(joint, child) * child.inverse()
 }
 
 struct Walk {

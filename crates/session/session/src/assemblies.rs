@@ -46,7 +46,7 @@ pub(crate) fn solve_all(project: &Project, built: &Built) -> BTreeMap<AssemblyId
 }
 
 /// Opens each loop at its last joint, which is then reported as broken.
-fn state_of(project: &Project, assembly: &Assembly, built: &Built) -> AssemblyState {
+pub(crate) fn state_of(project: &Project, assembly: &Assembly, built: &Built) -> AssemblyState {
     let mut open = assembly.clone();
     let mut looping = BTreeMap::new();
     let SolvedAssembly { placements, mut broken_joints } = loop {

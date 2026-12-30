@@ -1,4 +1,5 @@
 import type {
+  AssemblyId,
   Axis,
   BoardId,
   BoardTool,
@@ -11,6 +12,7 @@ import type {
   ComponentId,
   FeatureId,
   FootprintId,
+  InstanceId,
   LeftOut,
   ModelSource,
   Motion,
@@ -18,6 +20,7 @@ import type {
   Problem,
   ProjectInfo,
   RecoveryAnswer,
+  Repetition,
   SessionEvent,
   ShapeRef,
   SketchEdit,
@@ -266,6 +269,12 @@ export const drawWithTool = (part: PartId, sketch: FeatureId, points: SketchEdit
 /** Lets a sketch follow edges of the body, or all edges of a face. */
 export const takeEdges = (part: PartId, sketch: FeatureId, shapes: ShapeRef[], construction: boolean) =>
   userChange(() => inTurn(() => backend.tools.takeEdges(part, sketch, shapes, construction)));
+/** Puts another part in the place of these instances. */
+export const exchangePart = (assembly: AssemblyId, instances: InstanceId[], part: PartId) =>
+  userChange(() => inTurn(() => backend.tools.exchangePart(assembly, instances, part)));
+/** Adds instances at more places like that of one. */
+export const repeatInstance = (assembly: AssemblyId, repetition: Repetition) =>
+  userChange(() => inTurn(() => backend.tools.repeatInstance(assembly, repetition)));
 /** Without `pins` their names have to say which of them belong together. */
 export const giveSimulationModel = (
   circuit: CircuitId,

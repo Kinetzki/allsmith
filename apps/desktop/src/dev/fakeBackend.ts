@@ -22,6 +22,7 @@ import type {
   ProjectInfo,
   Recorded,
   RecoveryAnswer,
+  Repetition,
   SceneRequest,
   Settings,
   SessionError,
@@ -314,6 +315,14 @@ export class FakeBackend extends FakeSession {
         };
         return this.takeEdges("user", part, sketch, shapes, construction);
       }
+      case "tool_exchange_part": {
+        this.refuseBeforeRecovery();
+        const { assembly, instances, part } = args as { assembly: string; instances: string[]; part: string };
+        return this.exchangePart("user", assembly, instances, part);
+      }
+      case "tool_repeat_instance":
+        this.refuseBeforeRecovery();
+        return this.repeatInstance("user", args.assembly as string, args.repetition as Repetition);
       case "tool_use_on_board":
         this.refuseBeforeRecovery();
         return this.workOn("user", args.board as string, args.tool as BoardTool);

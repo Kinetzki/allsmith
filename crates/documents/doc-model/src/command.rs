@@ -148,6 +148,13 @@ pub enum Command {
         placement: Transform,
         grounded: bool,
     },
+    /// Puts another part in the place of one. The joints of the instance keep the faces and edges that they had, and
+    /// break where the new part does not have those.
+    ExchangePart {
+        assembly: AssemblyId,
+        instance: InstanceId,
+        part: PartId,
+    },
     AddJoint {
         assembly: AssemblyId,
         joint: Joint,

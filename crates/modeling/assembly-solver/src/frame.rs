@@ -19,7 +19,11 @@ pub(crate) fn frame<'a>(
     topology: impl FnOnce() -> Result<&'a Topology, String>,
 ) -> Result<Pose, String> {
     let FrameRef::Shape { shape } = at else { return Ok(Pose::IDENTITY) };
-    match resolve_in(shape, topology()?).map_err(|error| error.to_string())? {
+    frame_of(resolve_in(shape, topology()?).map_err(|error| error.to_string())?)
+}
+
+pub(crate) fn frame_of(shape: ResolvedShape<'_>) -> Result<Pose, String> {
+    match shape {
         ResolvedShape::Face(face) => match face.surface {
             SurfaceKind::Plane | SurfaceKind::Cylinder | SurfaceKind::Cone | SurfaceKind::Torus => {
                 pose(face.origin, face.direction, face.x_direction)

@@ -2,7 +2,7 @@ import type { MeasuredPair, MeasuredThing, ModelRef, Project } from "../shared/c
 import { add, dot, subtract, type Vec3 } from "../shared/geometry/vector";
 import { memberOf } from "../shared/model/members";
 import { find } from "./lists";
-import { topologyOf } from "./members";
+import { shapeIn, shapesOf } from "./members";
 import { refusal } from "./refusal";
 
 interface Place {
@@ -43,9 +43,8 @@ function placeOf(
   loading: ReadonlySet<string>,
 ): Place {
   const standing = model.type === "assembly" ? find(find(project.assemblies, model.id).instances, instance ?? "") : null;
-  const bodies = topologyOf(project, standing ? memberOf(standing) : { part: model.id }, loading);
-  const shapes = bodies.flatMap(({ faces, edges }) => [...faces, ...edges]);
-  const info = shapes.find(({ reference }) => reference.kind === shape?.kind && reference.name === shape.name);
+  const shapes = shapesOf(project, standing ? memberOf(standing) : { part: model.id }, loading);
+  const info = shape && shapeIn(shapes, shape);
   if (!info) throw refusal("REF_LOST", "the face or edge no longer exists");
   return {
     origin: add(info.origin, standing?.placement.translation ?? [0, 0, 0]),

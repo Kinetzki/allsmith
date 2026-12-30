@@ -10,8 +10,14 @@ pub fn name_from(text: &str) -> Option<String> {
     Some(name.trim().to_owned()).filter(|name| !name.is_empty())
 }
 
+/// `Screw` for `Screw 3`. A name that does not end in a number is returned as it is.
+pub fn without_number(name: &str) -> &str {
+    let is_number = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    name.rsplit_once(' ').filter(|(_, number)| is_number(number)).map_or(name, |(label, _)| label)
+}
+
 /// `label` with the lowest number that no existing name uses, such as `Extrude 2`.
-pub(crate) fn next_name<'a>(label: &str, existing: impl Iterator<Item = &'a str>) -> String {
+pub fn next_name<'a>(label: &str, existing: impl Iterator<Item = &'a str>) -> String {
     first_unused(existing, |number| with_ending(label, &format!(" {number}")))
 }
 

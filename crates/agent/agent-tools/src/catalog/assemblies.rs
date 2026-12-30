@@ -1,5 +1,7 @@
-use allsmith_doc_model::{AssemblyId, Command, Instance, InstanceId, Joint, JointId, Transform};
-use allsmith_session::{BoxedComponent, ComponentName, InterferenceReport, ProjectView};
+use allsmith_doc_model::{AssemblyId, Command, Instance, InstanceId, Joint, JointId, PartId, Transform};
+use allsmith_session::{
+    BoxedComponent, ComponentName, Exchanged, InterferenceReport, ProjectView, Repeated, Repetition,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -7,6 +9,7 @@ use serde_json::{Value, json};
 use super::topology;
 use crate::{
     changes::{self, to_json},
+    errors,
     labels::{self, Labels},
     pages, schema,
     tool::{Outcome, Tool},
@@ -14,8 +17,7 @@ use crate::{
 };
 
 const EDIT_ASSEMBLY: &str = "\
-Changes an assembly by a list of `edits`, applied in order as one change. An instance is one placed copy of a part or \
-board, which can be used many times.
+Changes an assembly by `edits`, applied in order as one change. An instance is one placed copy of a part or board.
 
 add_instance takes a `part` or a `board`. `placement` is {translation: [x, y, z], rotation: [x, y, z, w]}: a unit \
 quaternion turns it, then it is moved. A quarter turn about Z is [0, 0, 0.7071068, 0.7071068], no turn is [0, 0, \
@@ -24,12 +26,17 @@ quaternion turns it, then it is moved. A quarter turn about Z is [0, 0, 0.707106
 add_joint places its `child` instance relative to its `parent` by lining up two frames. A frame is {type: \"origin\"} \
 (its own origin and axes) or {type: \"shape\", shape: <reference>} with a face or edge from get_topology of its part or \
 board: its Z axis is the face normal or the axis. With `flip` true two faces meet face to face, and faces that look in \
-opposite directions on their parts (a left and a right side, a top and a bottom) meet without turning the child. \
-Otherwise they look the same way. `motion` is rigid, or gives the current angle or distance along the parent's Z axis. \
-A joint overrides the child's own placement. A loop of joints is refused with JOINT_CYCLE.
+opposite directions on their parts (a top and a bottom) meet without turning the child. Otherwise they look the same \
+way. `motion` is rigid, or gives the current angle or distance along the parent's Z axis. A joint overrides the \
+child's own placement. A loop of joints is refused with JOINT_CYCLE.
 
-New instances and joints may get a short label as `id` that other edits in the same call can use. `ids` in the reply \
-holds their UUIDs. Check the result with check_interference and render_view.
+exchange_part puts another part in the place of `instances`. A joint goes over if exactly one face or edge of the new \
+part lies where the old one was. `lost` names the others and why; edit or delete them. repeat_instance puts more of \
+the same at every hole like the one it sits at, or at the `places` you name, each with its own joint. `taken` names \
+those that were there already. Either comes alone in `edits`.
+
+New instances and joints may get a label as `id` for other edits in the same call; `ids` holds their UUIDs. Check the \
+result with check_interference and render_view.
 
 Pin in a plate:
 edits: [{type: \"add_instance\", instance: {id: \"plate\", part: \"<uuid>\", grounded: true}}, {type: \"add_instance\", \
@@ -84,21 +91,13 @@ enum AssemblyEdit {
     DeleteJoint {
         joint: JointId,
     },
-}
-
-impl AssemblyEdit {
-    fn command(self, assembly: AssemblyId) -> Command {
-        match self {
-            Self::AddInstance { instance } => Command::AddInstance { assembly, instance },
-            Self::DeleteInstance { instance } => Command::DeleteInstance { assembly, instance },
-            Self::PlaceInstance { instance, placement, grounded } => {
-                Command::PlaceInstance { assembly, instance, placement, grounded }
-            }
-            Self::AddJoint { joint } => Command::AddJoint { assembly, joint },
-            Self::EditJoint { joint } => Command::EditJoint { assembly, joint },
-            Self::DeleteJoint { joint } => Command::DeleteJoint { assembly, joint },
-        }
-    }
+    /// Puts another part in the place of these instances. Alone in its call.
+    ExchangePart {
+        instances: Vec<InstanceId>,
+        part: PartId,
+    },
+    /// Adds instances at more places like that of this one. Alone in its call.
+    RepeatInstance(Repetition),
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -136,7 +135,34 @@ pub fn tools() -> Vec<Tool> {
 
 fn edit_assembly(workspace: &mut dyn Workspace, arguments: EditAssembly, labels: Labels) -> Outcome {
     let EditAssembly { base_revision, assembly, edits } = arguments;
-    let commands = edits.into_iter().map(|edit| edit.command(assembly)).collect();
+    let (is_alone, mut commands) = (edits.len() == 1, Vec::new());
+    for (index, edit) in edits.into_iter().enumerate() {
+        commands.push(match edit {
+            AssemblyEdit::AddInstance { instance } => Command::AddInstance { assembly, instance },
+            AssemblyEdit::DeleteInstance { instance } => Command::DeleteInstance { assembly, instance },
+            AssemblyEdit::PlaceInstance { instance, placement, grounded } => {
+                Command::PlaceInstance { assembly, instance, placement, grounded }
+            }
+            AssemblyEdit::AddJoint { joint } => Command::AddJoint { assembly, joint },
+            AssemblyEdit::EditJoint { joint } => Command::EditJoint { assembly, joint },
+            AssemblyEdit::DeleteJoint { joint } => Command::DeleteJoint { assembly, joint },
+            AssemblyEdit::ExchangePart { instances, part } if is_alone => {
+                let Exchanged { outcome, kept, lost } =
+                    workspace.exchange_part(base_revision, assembly, instances, part)?;
+                let more = vec![("kept", pages::first_of(&kept)?), ("lost", pages::first_if_any(&lost)?)];
+                return changes::describe(&workspace.view().snapshot(), &outcome, more);
+            }
+            AssemblyEdit::RepeatInstance(repetition) if is_alone => {
+                let Repeated { outcome, made, taken } =
+                    workspace.repeat_instance(base_revision, assembly, repetition)?;
+                let more = vec![("made", pages::first_of(&made)?), ("taken", pages::first_if_any(&taken)?)];
+                return changes::describe(&workspace.view().snapshot(), &outcome, more);
+            }
+            AssemblyEdit::ExchangePart { .. } | AssemblyEdit::RepeatInstance(_) => {
+                return Err(errors::invalid(format!("edits[{index}] has to be the only edit in its call")));
+            }
+        });
+    }
     changes::apply_edits(workspace, base_revision, commands, &labels)
 }
 

@@ -3,6 +3,7 @@ import { emit } from "@tauri-apps/api/event";
 import type {
   Actor,
   Arranged,
+  AssemblyId,
   BoardId,
   BoardTool,
   BoardWork,
@@ -12,18 +13,23 @@ import type {
   CircuitStep,
   Command,
   ComponentId,
+  Exchanged,
   ExportTarget,
   FeatureStatus,
   HistoryStep,
+  InstanceId,
   LeftOutEdge,
   Motion,
   Part,
+  PartId,
   PartState,
   Problem,
   ProblemCounts,
   Problems,
   Project,
   ProjectInfo,
+  Repeated,
+  Repetition,
   SessionEvent,
   ShapeRef,
   SketchEdit,
@@ -41,6 +47,7 @@ import { obstaclesIn } from "./assemblyBodies";
 import { BOARD_TOOL_LABELS, workedOut } from "./boardTools";
 import { applyCommand } from "./commands";
 import { draft } from "./drafting";
+import { brokenJointsIn, exchange, repeat } from "./instances";
 import { find } from "./lists";
 import { changesNothing, moveOnBoard } from "./moving";
 import { partStateOf } from "./partState";
@@ -161,6 +168,26 @@ export class FakeSession {
     return { outcome, made: lacking(sketchIn(this.project, part, sketch).entities, before.entities), left_out };
   }
 
+  /** The same for another part in the place of instances. */
+  exchangePart(actor: Actor, assembly: AssemblyId, instances: InstanceId[], part: PartId): Exchanged {
+    let fate: Pick<Exchanged, "kept" | "lost"> = { kept: [], lost: [] };
+    const outcome = this.changeWith(actor, "Exchange part", (project) => {
+      fate = exchange(project, find(project.assemblies, assembly), instances, part, this.loading);
+      return [{ type: "assembly", id: assembly }];
+    });
+    return { outcome, ...fate };
+  }
+
+  /** The same for more of one instance. */
+  repeatInstance(actor: Actor, assembly: AssemblyId, repetition: Repetition): Repeated {
+    let found: Pick<Repeated, "made" | "taken"> = { made: [], taken: [] };
+    const outcome = this.changeWith(actor, "Repeat instance", (project) => {
+      found = repeat(project, find(project.assemblies, assembly), repetition, this.loading);
+      return [{ type: "assembly", id: assembly }];
+    });
+    return { outcome, ...found };
+  }
+
   private unchanged(): ChangeOutcome {
     return { revision: this.revision, changed: [], failures: [], skipped: [], warnings: this.warnings() };
   }
@@ -188,7 +215,7 @@ export class FakeSession {
           assembly.id,
           {
             placements: Object.fromEntries(assembly.instances.map(({ id, placement }) => [id, placement])),
-            broken_joints: {},
+            broken_joints: brokenJointsIn(project, assembly, this.loading),
             missing_parts: assembly.instances
               .filter((instance) => !partAt(project, instance) && !boardAt(project, instance))
               .map(({ id }) => id),

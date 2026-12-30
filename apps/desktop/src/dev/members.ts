@@ -1,4 +1,4 @@
-import type { Assembly, BodyTopology, BomRow, Member, Project } from "../shared/contract";
+import type { Assembly, BodyTopology, BomRow, EdgeInfo, FaceInfo, Member, Project, ShapeRef } from "../shared/contract";
 import { memberId } from "../shared/model/members";
 import { bodiesOfBoard, obstacleOf } from "./boardBodies";
 import { find } from "./lists";
@@ -14,6 +14,15 @@ export function topologyOf(project: Project, of: Member, loading: ReadonlySet<st
   const plates = bodiesOfBoard(project, board, loading).filter(({ component }) => !component);
   return plates.map(({ solid }) => solid.topology);
 }
+
+export type ShapeInfo = FaceInfo | EdgeInfo;
+
+/** All faces and edges of a part or board. */
+export const shapesOf = (project: Project, of: Member, loading: ReadonlySet<string>): ShapeInfo[] =>
+  topologyOf(project, of, loading).flatMap(({ faces, edges }) => [...faces, ...edges]);
+
+export const shapeIn = (shapes: ShapeInfo[], { kind, name }: ShapeRef): ShapeInfo | undefined =>
+  shapes.find(({ reference }) => reference.kind === kind && reference.name === name);
 
 /** How often an assembly has each part and board. */
 export function billOf({ parts, boards }: Project, { instances }: Assembly): BomRow[] {

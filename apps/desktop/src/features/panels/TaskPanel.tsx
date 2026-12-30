@@ -1,13 +1,16 @@
 import { BoxesPanel } from "../../shared/boxes/Boxes";
 import { LostRefusal } from "../../shared/boxes/HeightField";
 import type { Assembly, AssemblyState, Part, PartState, Project } from "../../shared/contract";
+import { instanceIn } from "../../shared/model/members";
 import { useSelection } from "../../shared/state/selection";
 import { useTask } from "../../shared/state/workspace";
 import { BillOfMaterialsPanel } from "./assembly/Checks";
 import { ComponentInfo, type ShowOnBoard } from "./assembly/ComponentInfo";
+import { ExchangeForm } from "./assembly/ExchangeForm";
 import { InsertForm, PlacementForm } from "./assembly/InstanceForms";
 import { InterferencePanel } from "./assembly/Interference";
 import { JointForm } from "./assembly/JointForm";
+import { RepeatForm } from "./assembly/RepeatForm";
 import { WeightPanel } from "./assembly/WeightPanel";
 import { hasForm } from "./forms/definitions";
 import { FeatureEditor, FeatureForm } from "./forms/FeatureForm";
@@ -50,8 +53,16 @@ function AssemblyTask({ project, assembly, state, onShowOnBoard }: AssemblyTaskP
     case "insert_board":
       return <InsertForm key="board" {...common} type="board" />;
     case "place_instance": {
-      const instance = assembly.instances.find(({ id }) => id === task.instance);
+      const instance = instanceIn(assembly, task.instance);
       return instance ? <PlacementForm key={instance.id} {...common} state={state} instance={instance} /> : null;
+    }
+    case "exchange_part": {
+      const instance = instanceIn(assembly, task.instance);
+      return instance ? <ExchangeForm key={instance.id} {...common} state={state} instance={instance} /> : null;
+    }
+    case "repeat_instance": {
+      const instance = instanceIn(assembly, task.instance);
+      return instance ? <RepeatForm key={instance.id} {...common} instance={instance} /> : null;
     }
     case "add_joint":
       return <JointForm key="new" {...common} />;

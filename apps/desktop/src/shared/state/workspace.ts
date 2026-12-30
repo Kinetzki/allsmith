@@ -9,6 +9,7 @@ import {
   withPane,
   withShare,
 } from "../model/paneLayout";
+import { jointsToRepeat } from "../model/joints";
 import { itemsOf, type Mode, modeOf, MODES, type ProjectItem } from "../model/projectItems";
 import { clearItems } from "./itemSelection";
 import { useStoreOfActive } from "./pane";
@@ -28,6 +29,8 @@ export type Task =
   | { type: "insert_part" }
   | { type: "insert_board" }
   | { type: "place_instance"; instance: InstanceId }
+  | { type: "exchange_part"; instance: InstanceId }
+  | { type: "repeat_instance"; instance: InstanceId }
   | { type: "add_joint" }
   | { type: "edit_joint"; joint: JointId }
   | { type: "interference" }
@@ -185,14 +188,18 @@ function reconciled(pane: Pane, project: Project, previous: Project | undefined)
 }
 
 function isPossible(task: Task, { parts, assemblies }: Project, document: DocumentRef): boolean {
+  const assembly = assemblies.find(({ id }) => id === document.id);
   switch (task.type) {
     case "edit_feature":
     case "sketch":
       return parts.find(({ id }) => id === document.id)?.features.some(({ id }) => id === task.feature) ?? false;
     case "edit_joint":
-      return assemblies.find(({ id }) => id === document.id)?.joints.some(({ id }) => id === task.joint) ?? false;
+      return assembly?.joints.some(({ id }) => id === task.joint) ?? false;
     case "place_instance":
-      return assemblies.find(({ id }) => id === document.id)?.instances.some(({ id }) => id === task.instance) ?? false;
+    case "exchange_part":
+      return assembly?.instances.some(({ id }) => id === task.instance) ?? false;
+    case "repeat_instance":
+      return assembly !== undefined && jointsToRepeat(assembly, task.instance).length > 0;
     default:
       return true;
   }

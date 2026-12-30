@@ -1,10 +1,13 @@
 //! Turns assembly joints into positions.
 
 mod cycle;
+mod exchange;
 mod frame;
 mod motion;
+mod place;
 mod placing;
 mod pose;
+mod repeat;
 
 use std::collections::BTreeMap;
 
@@ -12,7 +15,9 @@ use allsmith_doc_model::{Assembly, InstanceId, JointId, Member, Transform};
 use allsmith_kernel_proto::Topology;
 use thiserror::Error;
 
+pub use exchange::{CarriedOver, carry_over, displaced};
 pub use frame::axis;
+pub use repeat::{Places, equal_places, sort_places};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SolvedAssembly {

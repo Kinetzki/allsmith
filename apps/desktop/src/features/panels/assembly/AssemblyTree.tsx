@@ -4,15 +4,17 @@ import type { Assembly, AssemblyState, Instance, Project } from "../../../shared
 import type { IconName } from "../../../shared/icons/paths";
 import { sentence } from "../../../shared/ipc/failure";
 import { whyNoBody } from "../../../shared/model/boxes";
+import { jointsToRepeat } from "../../../shared/model/joints";
 import { instanceName } from "../../../shared/model/lookup";
-import { AT_ORIGIN, hasBody } from "../../../shared/model/members";
+import { AT_ORIGIN, hasBody, memberId } from "../../../shared/model/members";
 import { bodiesOfInstance, useHiding } from "../../../shared/state/hiding";
 import { openDocument, startTask, useTask } from "../../../shared/state/workspace";
-import { Button, ErrorNote, IconButton, Section } from "../../../shared/ui";
+import { Button, ErrorNote, IconButton, type MenuEntry, Section } from "../../../shared/ui";
 import { Eye } from "../project/Eye";
 import { Row } from "../project/Row";
 import { useEdits } from "../project/useEdits";
 import { insertions } from "./insertions";
+import { jointName, MOTION_NAMES } from "./motions";
 
 interface AssemblyTreeProps {
   project: Project;
@@ -21,14 +23,6 @@ interface AssemblyTreeProps {
 }
 
 const MEMBERS = "Parts and boards in this assembly";
-
-const MOTION_NAMES = {
-  rigid: "Rigid",
-  revolute: "Revolute",
-  slider: "Slider",
-  cylindrical: "Cylindrical",
-  planar: "Planar",
-};
 
 function iconOf(instance: Instance): IconName {
   if ("board" in instance) return "board";
@@ -47,6 +41,25 @@ function noteOf(instance: Instance, isMissing: boolean, obstacle: string | undef
     );
   }
   return instance.grounded ? "Fixed in place" : undefined;
+}
+
+/** What is done with an instance less often. */
+function entriesFor({ parts }: Project, assembly: Assembly, instance: Instance): MenuEntry[] {
+  const { id } = instance;
+  const hasOtherParts = parts.some((part) => part.id !== memberId(instance));
+  const exchange: MenuEntry = {
+    type: "item",
+    label: "Exchange for another part…",
+    lack: hasOtherParts ? undefined : "needs another part",
+    run: () => startTask({ type: "exchange_part", instance: id }),
+  };
+  const repeat: MenuEntry = {
+    type: "item",
+    label: "Repeat at other places…",
+    lack: jointsToRepeat(assembly, id).length > 0 ? undefined : "needs a joint",
+    run: () => startTask({ type: "repeat_instance", instance: id }),
+  };
+  return "board" in instance ? [repeat] : [exchange, repeat];
 }
 
 export function AssemblyTree({ project, assembly, state }: AssemblyTreeProps) {
@@ -104,6 +117,7 @@ export function AssemblyTree({ project, assembly, state }: AssemblyTreeProps) {
                       }),
                   },
                 ]}
+                more={entriesFor(project, assembly, instance)}
                 mark={hasBody(id, state) && <Eye name={nameOf(id)} bodies={bodiesOfInstance(id)} hiding={hiding} />}
               />
             );
@@ -124,14 +138,14 @@ export function AssemblyTree({ project, assembly, state }: AssemblyTreeProps) {
         {assembly.joints.length === 0 && <p className="ui-empty">A joint lines up two parts.</p>}
         <ul className="pn-list" aria-label="Joints">
           {assembly.joints.map((joint) => {
-            const { id, name, motion, parent, child } = joint;
+            const { id, motion, parent, child } = joint;
             const broken = state?.broken_joints[id];
             const open = () => startTask({ type: "edit_joint", joint: id });
             return (
               <Row
                 key={id}
                 icon={broken ? "error" : "joint"}
-                name={name || MOTION_NAMES[motion.type]}
+                name={jointName(joint)}
                 tone={broken ? "failed" : undefined}
                 note={
                   broken

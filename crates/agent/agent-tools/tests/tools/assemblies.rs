@@ -1,6 +1,9 @@
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::support::{Bench, part_ref};
+use crate::{
+    electronics::{TwoResistors, two_resistors},
+    support::{Bench, part_ref},
+};
 
 #[test]
 fn t_tools_06_instances_interference_and_parts_list() {
@@ -62,7 +65,7 @@ fn t_tools_110_distances_are_told_with_four_decimals_and_both_points() {
     ]);
     let ids = bench.change("edit_assembly", json!({ "assembly": assembly, "edits": edits }))["ids"].clone();
     let [east, west] = [1, -1].map(|x| bench.face(&cube, [x, 0, 0]));
-    let of = |instance: &str, shape: &serde_json::Value| json!({ "instance": ids[instance], "shape": shape });
+    let of = |instance: &str, shape: &Value| json!({ "instance": ids[instance], "shape": shape });
     let in_assembly = json!({ "type": "assembly", "id": assembly });
     let points = json!([[10.0, 5.0, 5.0], [10.1235, 5.0, 5.0]]);
     let planes = |distance: f64| json!([{ "from": "plane", "to": "plane", "distance": distance }]);
@@ -171,4 +174,95 @@ fn t_tools_06_a_loop_of_joints_is_refused() {
     let edits = json!([instance("a"), instance("b"), joint("a", "b"), joint("b", "a")]);
     let error = bench.refused("edit_assembly", json!({ "assembly": assembly, "edits": edits }));
     assert_eq!(error.code, "JOINT_CYCLE");
+}
+
+#[test]
+fn t_tools_112_an_exchange_names_the_joints_that_went_over_and_those_that_did_not() {
+    let bench = Bench::new();
+    let base = bench.add_box("Base", [30.0, 20.0, 10.0]);
+    let lid = bench.add_box("Lid", [30.0, 20.0, 2.0]);
+    let knob = bench.add_box("Knob", [5.0, 5.0, 5.0]);
+    let thicker = bench.add_box("Thicker", [30.0, 20.0, 3.0]);
+    let assembly = bench.change("add_assembly", json!({ "name": "Tin" }))["assembly"].clone();
+    let put = |id: &str, part: &Value| json!({ "type": "add_instance", "instance": { "id": id, "part": part } });
+    let on_top = |below: (&str, &Value), above: (&str, &Value)| {
+        let frame = |(instance, part), direction| json!({ "instance": instance, "at": { "type": "shape", "shape": bench.face(part, direction) } });
+        let (parent, child) = (frame(below, [0, 0, 1]), frame(above, [0, 0, -1]));
+        json!({ "type": "add_joint", "joint": { "id": format!("under_{}", above.0), "parent": parent, "child": child, "flip": true, "motion": { "type": "rigid" } } })
+    };
+    let ids = bench.change(
+        "edit_assembly",
+        json!({ "assembly": assembly, "edits": [
+            put("base", &base.part), put("lid", &lid.part), put("knob", &knob.part),
+            on_top(("base", &base.part), ("lid", &lid.part)), on_top(("lid", &lid.part), ("knob", &knob.part)),
+        ] }),
+    )["ids"]
+        .clone();
+
+    let exchange = json!({ "type": "exchange_part", "instances": [ids["lid"]], "part": thicker.part });
+    let done = bench.change("edit_assembly", json!({ "assembly": assembly, "edits": [exchange] }));
+    assert_eq!(done["kept"], json!({ "total": 1, "first": [ids["under_lid"]] }));
+    let lost = json!({ "joint": ids["under_knob"], "reason": "the new part has no such face there" });
+    assert_eq!(done["lost"], json!({ "total": 1, "first": [lost] }));
+    assert_eq!(done["changed"], json!([{ "type": "assembly", "id": assembly }]));
+    assert_eq!(done["problems"][0]["joint"], ids["under_knob"], "{done}");
+    let read = bench.call("get_model", json!({ "item": { "type": "assembly", "id": assembly } })).unwrap();
+    assert_eq!((&read["instances"][1]["id"], &read["instances"][1]["part"]), (&ids["lid"], &thicker.part));
+
+    let back = json!({ "type": "exchange_part", "instances": [ids["lid"]], "part": lid.part });
+    let refused =
+        bench.refused("edit_assembly", json!({ "assembly": assembly, "edits": [put("more", &lid.part), back] }));
+    let expected = "edits[1] has to be the only edit in its call";
+    assert_eq!((&*refused.code, &*refused.message), ("INVALID_ARGS", expected));
+    let same = json!({ "type": "exchange_part", "instances": [ids["lid"]], "part": thicker.part });
+    let refused = bench.refused("edit_assembly", json!({ "assembly": assembly, "edits": [same] }));
+    assert_eq!(refused.code, "INVALID_ARGS", "{refused}");
+}
+
+#[test]
+fn t_tools_112_an_instance_is_repeated_at_every_hole_like_its_own() {
+    let bench = Bench::new();
+    let TwoResistors { board, .. } = two_resistors(&bench);
+    let hole = |center: [i32; 2], radius: f64| json!({ "type": "circle", "center": center, "radius": radius });
+    let shapes = json!([
+        { "type": "rectangle", "from": [0, 0], "to": [50, 30] },
+        hole([4, 4], 1.6), hole([46, 4], 1.6), hole([4, 26], 1.6), hole([46, 26], 2.0),
+    ]);
+    bench.change("edit_board", json!({ "board": board, "edits": [{ "type": "set_outline", "shapes": shapes }] }));
+    let screw = bench.add_box("Screw", [2.0, 2.0, 8.0]).part;
+    let assembly = bench.change("add_assembly", json!({ "name": "Lamp" }))["assembly"].clone();
+    let edit = |edits: Value| bench.change("edit_assembly", json!({ "assembly": assembly, "edits": edits }));
+    let rim = |near: [f64; 3]| {
+        let filters = json!({ "board": board, "kind": "edge", "near": near, "limit": 1 });
+        bench.call("get_topology", filters).unwrap()["shapes"][0]["reference"].clone()
+    };
+    let mut ids = edit(json!([
+        { "type": "add_instance", "instance": { "id": "board", "board": board, "grounded": true } },
+        { "type": "add_instance", "instance": { "id": "screw", "part": screw } },
+    ]))["ids"]
+        .clone();
+    let joint = json!({
+        "id": "seat",
+        "parent": { "instance": ids["board"], "at": { "type": "shape", "shape": rim([5.6, 4.0, 1.6]) } },
+        "child": { "instance": ids["screw"], "at": { "type": "origin" } },
+        "motion": { "type": "slider", "distance": 0 },
+    });
+    ids["seat"] = edit(json!([{ "type": "add_joint", "joint": joint }]))["ids"]["seat"].clone();
+
+    let repeat = json!([{ "type": "repeat_instance", "instance": ids["screw"] }]);
+    let done = edit(repeat.clone());
+    assert_eq!((&done["made"]["total"], &done["taken"], &done["problems"]), (&json!(2), &json!([]), &json!([])));
+    let shown = bench.call("get_model", json!({ "item": { "type": "assembly", "id": assembly } })).unwrap();
+    let place = |id: &Value| shown["placements"][id.as_str().unwrap()]["translation"].clone();
+    let mut places: Vec<_> = done["made"]["first"].as_array().unwrap().iter().map(place).collect();
+    places.sort_by_key(Value::to_string);
+    assert_eq!(places, [json!([4.0, 26.0, 1.6]), json!([46.0, 4.0, 1.6])], "the fourth hole is wider");
+    let refused = bench.refused("edit_assembly", json!({ "assembly": assembly, "edits": repeat }));
+    assert_eq!(refused.details["taken"].as_array().map(Vec::len), Some(2), "{refused}");
+
+    let at_the_wide_one = json!({ "type": "repeat_instance", "instance": ids["screw"], "joint": ids["seat"], "places": [rim([48.0, 26.0, 1.6])] });
+    assert_eq!(edit(json!([at_the_wide_one]))["made"]["total"], 1);
+    let misspelt = json!([{ "type": "repeat_instance", "instance": ids["screw"], "place": [] }]);
+    let refused = bench.refused("edit_assembly", json!({ "assembly": assembly, "edits": misspelt }));
+    assert!(refused.message.contains("unknown field `place`"), "{refused}");
 }

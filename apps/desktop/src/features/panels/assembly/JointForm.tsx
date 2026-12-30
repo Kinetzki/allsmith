@@ -8,6 +8,7 @@ import { type PickedShape, selection } from "../../../shared/state/selection";
 import { apply } from "../../../shared/state/session";
 import { endTask, finishTask, workspace } from "../../../shared/state/workspace";
 import { AngleInput, Button, Checkbox, ErrorNote, LengthInput, Section, Select, useAction } from "../../../shared/ui";
+import { refuseShapeless } from "./holding";
 import { MOTION_OPTIONS, MOTION_VALUES, type MotionNumbers, type MotionType, numbersOf, toMotion } from "./motions";
 
 const PICKED = "picked";
@@ -159,13 +160,6 @@ function FrameField({ label, project, assembly, frame, other, onChange, autoPick
 
 const toFrame = ({ instance, shape }: DimensionTarget): JointFrame | undefined =>
   instance ? { instance, at: { type: "shape", shape } } : undefined;
-
-/** Joints need something with a clear direction. */
-function refuseShapeless({ info }: PickedShape): string | undefined {
-  const isUsable =
-    "surface" in info ? info.surface === "plane" || info.surface === "cylinder" : info.curve !== "other";
-  return isUsable ? undefined : "Pick a flat or cylindrical face, or a straight or round edge.";
-}
 
 const entriesOf = ({ parent, child, flip, motion }: Joint): Entries => ({
   parent,

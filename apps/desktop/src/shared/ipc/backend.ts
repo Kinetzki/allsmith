@@ -23,6 +23,7 @@ import type {
   DataSheetKind,
   DrawingId,
   DrawingSheet,
+  Exchanged,
   Exported,
   ExportedAll,
   ExportFormat,
@@ -33,6 +34,7 @@ import type {
   FootprintId,
   GivenModel,
   ImportedParts,
+  InstanceId,
   InterferenceReport,
   JlcpcbKind,
   JobId,
@@ -60,6 +62,8 @@ import type {
   Query,
   Recorded,
   RecoveryAnswer,
+  Repeated,
+  Repetition,
   RoutingReport,
   SceneRequest,
   SearchPage,
@@ -155,6 +159,12 @@ export const backend = {
     /** Lets a sketch follow edges of the body, or all edges of a face. */
     takeEdges: (part: PartId, sketch: FeatureId, shapes: ShapeRef[], construction: boolean) =>
       call<TakenEdges>("tool_take_edges", { part, sketch, shapes, construction }),
+    /** Puts another part in the place of these instances. Joints go over where it has a face or edge like the old one. */
+    exchangePart: (assembly: AssemblyId, instances: InstanceId[], part: PartId) =>
+      call<Exchanged>("tool_exchange_part", { assembly, instances, part }),
+    /** Adds instances at more places like that of one, each with a joint like its own. */
+    repeatInstance: (assembly: AssemblyId, repetition: Repetition) =>
+      call<Repeated>("tool_repeat_instance", { assembly, repetition }),
     /** What the tool would do, without doing it. */
     previewInSketch: (part: PartId, sketch: FeatureId, tool: SketchTool) =>
       call<SketchPreview>("tool_preview_in_sketch", { part, sketch, tool }),

@@ -1,4 +1,5 @@
 //! Assemblies of one made-up part, and positions worked out without the solver.
+#![allow(dead_code)]
 
 use allsmith_doc_model::{
     Assembly, AssemblyId, BodyId, FeatureId, FrameRef, Instance, InstanceId, Joint, JointFrame, JointId, JointMotion,
@@ -104,6 +105,23 @@ fn face(name: &str, surface: SurfaceKind, origin: Point3, direction: Point3, x_d
 fn edge(name: &str, curve: CurveKind, origin: Point3, direction: Point3, x_direction: Point3) -> EdgeInfo {
     let reference = reference(ShapeKind::Edge, name);
     EdgeInfo { reference, curve, start: origin, end: origin, origin, direction, x_direction, length: 1.0, radius: None }
+}
+
+pub fn round_edge(name: &str, middle: Point3, axis: Point3, radius: f64) -> EdgeInfo {
+    let x_direction = if axis[2] == 0.0 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] };
+    let length = std::f64::consts::TAU * radius;
+    EdgeInfo { length, radius: Some(radius), ..edge(name, CurveKind::Circle, middle, axis, x_direction) }
+}
+
+pub fn flat_face(name: &str, middle: Point3, normal: Point3) -> FaceInfo {
+    let x_direction = if normal[2] == 0.0 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] };
+    face(name, SurfaceKind::Plane, middle, normal, x_direction)
+}
+
+pub fn topology(faces: Vec<FaceInfo>, edges: Vec<EdgeInfo>) -> Topology {
+    let mut topology = Fixture::new().topology;
+    (topology.bodies[0].faces, topology.bodies[0].edges) = (faces, edges);
+    topology
 }
 
 pub fn moved(translation: Point3) -> Transform {

@@ -1,7 +1,17 @@
-import type { JointMotion } from "../../../shared/contract";
+import type { Joint, JointMotion } from "../../../shared/contract";
 import type { Option } from "../../../shared/ui";
 
 export type MotionType = JointMotion["type"];
+
+export const MOTION_NAMES: Record<MotionType, string> = {
+  rigid: "Rigid",
+  revolute: "Revolute",
+  slider: "Slider",
+  cylindrical: "Cylindrical",
+  planar: "Planar",
+};
+
+export const jointName = ({ name, motion }: Joint): string => name || MOTION_NAMES[motion.type];
 
 export const MOTION_OPTIONS: Option<MotionType>[] = [
   { value: "rigid", label: "Rigid" },
