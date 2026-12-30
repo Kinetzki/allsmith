@@ -44,9 +44,9 @@ fn t_worker_03_impossible_geometry_is_refused_and_the_worker_goes_on() {
         FeatureKind::Fillet { edges: edges.clone(), radius: 0.0 },
         FeatureKind::Fillet { edges: edges.clone(), radius: f64::NAN },
         FeatureKind::Fillet { edges: vec![], radius: 1.0 },
-        FeatureKind::Chamfer { edges, distance: 40.0 },
-        FeatureKind::Shell { openings: openings.clone(), thickness: 6.0 },
-        FeatureKind::Shell { openings, thickness: 0.0 },
+        FeatureKind::Chamfer { edges, distance: 40.0, second: None },
+        FeatureKind::Shell { openings: openings.clone(), thickness: 6.0, outward: false },
+        FeatureKind::Shell { openings, thickness: 0.0, outward: false },
         extrude(sketch, 0.0, new),
         extrude(sketch, -1.0, new),
         extrude(sketch, f64::INFINITY, new),
@@ -88,7 +88,7 @@ fn t_worker_03_a_wall_as_thick_as_a_rounding_is_refused_with_a_way_out() {
     part.add(FeatureKind::Fillet { edges: vec![corner], radius: 2.5 });
     let openings = vec![part.face_facing([0.0, 0.0, 1.0])];
     let mut shell = |thickness: f64| {
-        let kind = FeatureKind::Shell { openings: openings.clone(), thickness };
+        let kind = FeatureKind::Shell { openings: openings.clone(), thickness, outward: false };
         part.try_add(kind)
     };
     let refused = shell(2.5);
@@ -122,7 +122,7 @@ fn t_worker_03_impossible_holes_are_refused() {
 fn t_worker_03_a_cut_that_leads_away_from_the_body_is_refused() {
     let (mut part, _) = block();
     let top = part.face_facing([0.0, 0.0, 1.0]);
-    let above = part.sketch(PlaneRef::Face { face: top }, |draw| {
+    let above = part.sketch(PlaneRef::on(top), |draw| {
         draw.circle([0.0, 0.0], 2.0);
     });
     let below = part.sketch(GROUND, |draw| {
@@ -151,7 +151,7 @@ fn t_worker_03_a_shell_of_separate_pieces_is_refused_with_the_reason() {
     });
     part.add(extrude(sketch, 10.0, BodyOperation::NewBody));
     let top = part.face(|face| near(face.origin, [5.0, 5.0, 10.0])).reference;
-    let text = reason(&mut part, FeatureKind::Shell { openings: vec![top], thickness: 1.0 });
+    let text = reason(&mut part, FeatureKind::Shell { openings: vec![top], thickness: 1.0, outward: false });
     assert!(text.contains("separate pieces") && text.contains("one connected body"), "{text}");
 }
 
@@ -286,7 +286,7 @@ fn building_the_same_state_again_answers_from_memory() {
 fn a_lost_reference_names_itself() {
     let (mut part, _) = block();
     let gone = ShapeRef { name: format!("{}/cap/end", FeatureId::new()), ..part.face_facing([0.0, 0.0, 1.0]) };
-    let shell = FeatureKind::Shell { openings: vec![gone.clone()], thickness: 1.0 };
+    let shell = FeatureKind::Shell { openings: vec![gone.clone()], thickness: 1.0, outward: false };
     assert_eq!(part.try_add(shell), Err(KernelError::RefLost { reference: gone }));
     add_block(&mut part, [0.0, 0.0], [1.0, 1.0], 1.0, CUT);
 }

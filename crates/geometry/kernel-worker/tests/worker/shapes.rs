@@ -9,7 +9,14 @@ pub const CUT: BodyOperation = BodyOperation::Cut { target: None };
 pub const INTERSECT: BodyOperation = BodyOperation::Intersect { target: None };
 
 pub fn extrude(sketch: FeatureId, distance: f64, operation: BodyOperation) -> FeatureKind {
-    FeatureKind::Extrude { sketch, distance, direction: ExtrudeDirection::Normal, operation }
+    FeatureKind::Extrude {
+        sketch,
+        distance,
+        direction: ExtrudeDirection::Normal,
+        until: None,
+        other_side: None,
+        operation,
+    }
 }
 
 /// Adds a block between two corners that stands on the ground plane.

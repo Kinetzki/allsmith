@@ -178,8 +178,8 @@ fn t_doc_42_a_result_that_a_step_cannot_have_is_refused_with_its_place() {
     assert_refused(add(solid(), &[("height", "2")]), "feature.kind.height", "only distance");
     assert_refused(add(row(), &[("source", "2")]), "feature.kind.source", "only spacing, count");
     assert_refused(add(row(), &[("spacing", "wide")]), "feature.kind.spacing", "no number called `wide`");
-    let mirrored = FeatureKind::Mirror { source: feature_id(2), plane: PlaneRef::Face { face: face(2) } };
-    assert_refused(add(mirrored, &[("plane.offset", "2")]), "feature.kind.plane.offset", "no number that can follow");
+    let sweep = FeatureKind::Sweep { profile: feature_id(1), path: feature_id(3), operation: BodyOperation::NewBody };
+    assert_refused(add(sweep, &[("distance", "2")]), "feature.kind.distance", "no number that can follow");
 
     let follow = |constraint, formula: &str| {
         let edits = vec![SketchEdit::SetConstraintFormula { constraint, formula: formula.into() }];
@@ -193,7 +193,61 @@ fn t_doc_42_a_result_that_a_step_cannot_have_is_refused_with_its_place() {
     };
     let edits = vec![SketchEdit::AddConstraint { constraint }];
     let refused = apply(&plate, &Command::EditSketch { part: PART, sketch: feature_id(1), edits });
-    assert_refused(refused, "edits[0].constraint.formula", "only a distance, a radius or an angle");
+    assert_refused(refused, "edits[0].constraint.formula", "only a distance, radius, diameter or angle");
+}
+
+/// The new sizes start with numbers that the formulas replace.
+#[test]
+fn t_doc_46_planes_ends_and_second_sizes_follow_numbers() {
+    let plate = plate();
+    let extrusion = |until, other_side| FeatureKind::Extrude {
+        sketch: feature_id(1),
+        distance: 1.0,
+        direction: ExtrudeDirection::Normal,
+        until,
+        other_side,
+        operation: BodyOperation::NewBody,
+    };
+    let up_to = extrusion(Some(ExtrudeEnd::Face { face: face(2), offset: 1.0 }), None);
+    let turned = |from| PlaneRef::Turned { from, around: AxisRef::X, angle: 1.0, offset: 1.0 };
+    let tilted = turned(BasePlane::Face { face: face(2) });
+    let second = Some(SecondSize { distance: 1.0, on: face(2) });
+    let cases = [
+        (up_to.clone(), formulas(&[("until.offset", "-wall")])),
+        (extrusion(None, Some(1.0)), formulas(&[("distance", "size"), ("other_side", "wall / 4")])),
+        (
+            FeatureKind::Chamfer { edges: vec![edge(2)], distance: 1.0, second },
+            formulas(&[("distance", "wall"), ("second.distance", "3 * wall")]),
+        ),
+        (
+            FeatureKind::Mirror { source: feature_id(2), plane: tilted.clone() },
+            formulas(&[("plane.angle", "size + 10"), ("plane.offset", "wall")]),
+        ),
+        (
+            FeatureKind::Sketch { sketch: Sketch { plane: tilted, constraints: Vec::new(), ..sketch() } },
+            formulas(&[("sketch.plane.angle", "-size"), ("sketch.plane.offset", "wall")]),
+        ),
+    ];
+    let expected = [vec![-2.0], vec![20.0, 0.5], vec![2.0, 6.0], vec![30.0, 2.0], vec![-20.0, 2.0]];
+    let numbers = |kind: &FeatureKind| match kind {
+        FeatureKind::Extrude { until: Some(ExtrudeEnd::Face { offset, .. }), .. } => vec![*offset],
+        FeatureKind::Extrude { distance, other_side, .. } => vec![*distance, other_side.unwrap()],
+        FeatureKind::Chamfer { distance, second, .. } => vec![*distance, second.as_ref().unwrap().distance],
+        FeatureKind::Mirror { plane: PlaneRef::Turned { angle, offset, .. }, .. }
+        | FeatureKind::Sketch { sketch: Sketch { plane: PlaneRef::Turned { angle, offset, .. }, .. } } => {
+            vec![*angle, *offset]
+        }
+        other => panic!("{other:?}"),
+    };
+    for ((kind, formulas), expected) in cases.into_iter().zip(expected) {
+        let feature = Feature { formulas, ..Feature::new(kind) };
+        let added = apply(&plate, &Command::AddFeature { part: PART, feature, after: None }).unwrap();
+        assert_eq!(numbers(&added.parts[0].features[5].kind), expected);
+    }
+
+    let feature = Feature { formulas: formulas(&[("distance", "size")]), ..Feature::new(up_to) };
+    let refused = apply(&plate, &Command::AddFeature { part: PART, feature, after: None });
+    assert_refused(refused, "feature.kind.distance", "only until.offset");
 }
 
 #[test]

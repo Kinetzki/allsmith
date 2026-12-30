@@ -96,7 +96,7 @@ fn a_hole_is_placed_from_the_middle_of_its_face() {
     let part = box_part("Base", [30.0, 20.0, 10.0]);
     user(&session, part.commands.clone()).unwrap();
     let at = SketchEntity::new(SketchGeometry::Point { at: [-6.0, -1.0] });
-    let plane = PlaneRef::Face { face: cap(part.extrude, "end") };
+    let plane = PlaneRef::on(cap(part.extrude, "end"));
     let sketch = Sketch { plane, entities: vec![at], constraints: vec![] };
     let (sketch, draw) = add(part.part, FeatureKind::Sketch { sketch });
     let hole = FeatureKind::Hole {
@@ -122,7 +122,7 @@ fn a_sketch_stays_where_it_was_drawn_when_later_steps_change_its_face() {
     let session = open(folder.path(), HostMode::App);
     let part = box_part("Base", [30.0, 20.0, 10.0]);
     user(&session, part.commands.clone()).unwrap();
-    let mut outline = rectangle(PlaneRef::Face { face: cap(part.extrude, "end") }, 30.0, 20.0);
+    let mut outline = rectangle(PlaneRef::on(cap(part.extrude, "end")), 30.0, 20.0);
     for entity in &mut outline.entities {
         if let SketchGeometry::Point { at } = &mut entity.geometry {
             *at = [at[0] - 15.0, at[1] - 10.0];
@@ -147,7 +147,14 @@ fn a_sketch_stays_where_it_was_drawn_when_later_steps_change_its_face() {
 
     session.undo(Actor::User, None).unwrap();
     let operation = BodyOperation::Join { target: None };
-    let block = FeatureKind::Extrude { sketch, distance: 5.0, direction: Default::default(), operation };
+    let block = FeatureKind::Extrude {
+        sketch,
+        distance: 5.0,
+        direction: Default::default(),
+        until: None,
+        other_side: None,
+        operation,
+    };
     user(&session, vec![add(part.part, block).1]).unwrap();
     assert_near(body(&session, part.part).volume, 9000.0);
     assert_eq!(plane(), drawn);

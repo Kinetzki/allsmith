@@ -7,19 +7,20 @@ import type {
   HoleDepth,
   HoleStyle,
   PartState,
-  PlaneRef,
   ShapeRef,
 } from "../../../shared/contract";
-import { PlaneField } from "../../../shared/fields/PlaneField";
+import { AxisField } from "../../../shared/fields/AxisField";
+import { type PlaneDraft, PlaneField } from "../../../shared/fields/PlaneField";
 import { ShapesField } from "../../../shared/fields/ShapesField";
 import type { IsLost } from "../../../shared/fields/useLostShapes";
 import type { FormulaSlot } from "../../../shared/formula/following";
 import { AngleInput, Checkbox, CountInput, LengthInput, Select, TextInput } from "../../../shared/ui";
-import { AxisField } from "./AxisField";
 import { BodiesField, BodyField } from "./BodyField";
 import type { FieldSpec } from "./definitions";
+import { type EndDraft, ExtrudeEndField, OtherSideField } from "./ExtrudeFields";
 import { HoleDepthField, HoleStyleField } from "./HoleFields";
 import { OperationField } from "./OperationField";
+import { type SecondDraft, SecondSizeField } from "./SecondSizeField";
 import { StepsField } from "./StepsField";
 
 interface FeatureFieldProps {
@@ -103,9 +104,9 @@ export function FeatureField(props: FeatureFieldProps) {
       return (
         <PlaneField
           {...common}
-          value={value as PlaneRef | undefined}
-          formula={formulaAt(`${spec.key}.offset`)}
-          {...{ units, isLost }}
+          value={value as PlaneDraft}
+          formulaAt={(number) => formulaAt(`${spec.key}.${number}`)}
+          {...{ earlier, points, units, isLost, failedPart }}
         />
       );
     case "operation":
@@ -126,5 +127,11 @@ export function FeatureField(props: FeatureFieldProps) {
       return <HoleDepthField {...common} value={value as HoleDepth} {...{ units, formulaAt, failedPart }} />;
     case "hole_style":
       return <HoleStyleField {...common} value={value as HoleStyle} {...{ units, formulaAt, failedPart }} />;
+    case "extrude_end":
+      return <ExtrudeEndField {...common} value={value as EndDraft} {...{ units, formulaAt, isLost, failedPart }} />;
+    case "other_side":
+      return <OtherSideField {...common} value={value as number | null} units={units} formula={formulaAt(spec.key)} />;
+    case "second_size":
+      return <SecondSizeField {...common} value={value as SecondDraft} {...{ units, formulaAt, isLost, failedPart }} />;
   }
 }

@@ -208,7 +208,9 @@ pub fn size(before: &Sketch, after: &Sketch, value: f64) -> ConstraintId {
 
 fn number(rule: &mut ConstraintRule) -> Option<&mut f64> {
     match rule {
-        ConstraintRule::Distance { value, .. } | ConstraintRule::Radius { value, .. } => Some(value),
+        ConstraintRule::Distance { value, .. }
+        | ConstraintRule::Radius { value, .. }
+        | ConstraintRule::Diameter { value, .. } => Some(value),
         _ => None,
     }
 }

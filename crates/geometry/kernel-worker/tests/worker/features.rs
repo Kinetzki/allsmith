@@ -46,7 +46,14 @@ fn t_worker_01_extrusion_goes_where_its_direction_says() {
         let sketch = part.sketch(GROUND, |draw| {
             draw.rectangle([0.0, 0.0], [2.0, 3.0]);
         });
-        part.add(FeatureKind::Extrude { sketch, distance: 8.0, direction, operation: NEW });
+        part.add(FeatureKind::Extrude {
+            sketch,
+            distance: 8.0,
+            direction,
+            until: None,
+            other_side: None,
+            operation: NEW,
+        });
         assert_part(&part, 1, 48.0);
         let body = &part.topology().bodies[0];
         assert!(near([body.bounds_min[2], body.bounds_max[2], 0.0], [low, high, 0.0]), "{direction:?}: {body:?}");
@@ -332,7 +339,7 @@ fn an_operation_can_name_an_older_body() {
 fn a_sketch_on_a_face_is_centred_on_it_and_builds_outwards() {
     let (mut part, _) = block();
     let face = part.face_facing([1.0, 0.0, 0.0]);
-    let sketch = part.sketch(PlaneRef::Face { face }, |draw| {
+    let sketch = part.sketch(PlaneRef::on(face), |draw| {
         draw.rectangle([-1.0, -2.0], [3.0, 2.0]);
     });
     part.add(extrude(sketch, 5.0, NEW));

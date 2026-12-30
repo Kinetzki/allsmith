@@ -1,21 +1,22 @@
 import { useState } from "react";
 
-import type { FeatureKind, PartId, PlaneRef } from "../../shared/contract";
-import { isCompletePlane, PlaneField, refuseCurved } from "../../shared/fields/PlaneField";
+import type { FeatureKind, PartId } from "../../shared/contract";
+import { refuseCurved } from "../../shared/fields/FaceField";
+import { isCompletePlane, type PlaneDraft, PlaneField, refusedPlane } from "../../shared/fields/PlaneField";
 import { withFormulas } from "../../shared/formula/following";
 import { newId } from "../../shared/model/ids";
 import { selectFeature, selection } from "../../shared/state/selection";
-import { apply, useProject } from "../../shared/state/session";
+import { apply } from "../../shared/state/session";
 import { endTask, startTask, workspace } from "../../shared/state/workspace";
 import { Button, ErrorNote, Section, useAction } from "../../shared/ui";
-import { usePlaneFormula } from "./usePlaneFormula";
+import { usePlaneEntry } from "./usePlaneEntry";
 
 /** Asks for the plane of a new sketch and opens it. */
 export function NewSketchPanel({ part }: { part: PartId }) {
-  const units = useProject()?.units ?? "millimeters";
-  const [chosen, choose] = useState<PlaneRef | undefined>(initialPlane);
-  const { plane, formulas, slot } = usePlaneFormula(chosen, undefined);
+  const [chosen, choose] = useState<PlaneDraft>(initialPlane);
+  const { plane, formulas, field } = usePlaneEntry({ part }, chosen, undefined);
   const { busy, failure, run } = useAction();
+  const refused = refusedPlane(failure);
 
   const create = () =>
     run(async () => {
@@ -39,8 +40,8 @@ export function NewSketchPanel({ part }: { part: PartId }) {
           void create();
         }}
       >
-        <PlaneField label="Plane" value={plane} onChange={choose} units={units} formula={slot} />
-        {failure && <ErrorNote>{failure.message}</ErrorNote>}
+        <PlaneField label="Plane" {...field} {...refused} onChange={choose} />
+        {failure && !refused.error && <ErrorNote>{failure.message}</ErrorNote>}
         <div className="sk-actions">
           <Button type="submit" variant="primary" disabled={busy || !isCompletePlane(plane)}>
             Start sketch
@@ -52,7 +53,8 @@ export function NewSketchPanel({ part }: { part: PartId }) {
   );
 }
 
-function initialPlane(): PlaneRef {
+function initialPlane(): PlaneDraft {
   const [shape] = selection.get().shapes;
-  return shape && !refuseCurved(shape) ? { type: "face", face: shape.info.reference } : { type: "xy", offset: 0 };
+  if (!shape || refuseCurved(shape)) return { type: "xy", offset: 0 };
+  return { type: "face", face: shape.info.reference, offset: 0 };
 }

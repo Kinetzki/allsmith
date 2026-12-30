@@ -1,7 +1,8 @@
 //! T-SKETCH-04: each constraint type alone, from a start that breaks it. The checks measure the
 //! geometry directly and share no code with the solver.
 
-use allsmith_doc_model::ConstraintRule as Rule;
+use allsmith_doc_model::{ConstraintRule as Rule, EntityId};
+use allsmith_sketch_solver::SolvedSketch;
 
 use crate::common::*;
 
@@ -248,6 +249,47 @@ fn t_sketch_04_radius() {
     near(gap(s.points[&two], s.points[&start]), 9.5, "arc start");
     near(gap(s.points[&two], s.points[&end]), 9.5, "arc end");
     assert_eq!(s.under_constrained, [one, two, start, end]);
+}
+
+/// A free circle and a free arc of about 5 mm radius.
+fn two_rounds() -> (Drawing, [EntityId; 2], impl Fn(&SolvedSketch) -> [f64; 2]) {
+    let mut d = Drawing::new();
+    let (one, two) = (d.point(0.0, 0.0), d.point(40.0, 0.0));
+    let circle = d.circle(one, 5.0);
+    let (start, end) = (d.point(44.0, 0.0), d.point(40.0, 5.0));
+    let arc = d.arc(two, start, end);
+    let radii = move |solved: &SolvedSketch| {
+        let from_center = [start, end].map(|point| gap(solved.points[&two], solved.points[&point]));
+        near(from_center[0], from_center[1], "both ends of the arc");
+        [solved.circle_radii[&circle], from_center[0]]
+    };
+    (d, [circle, arc], radii)
+}
+
+#[test]
+fn t_sketch_21_a_diameter_is_twice_the_radius() {
+    let (mut d, [circle, arc], radii) = two_rounds();
+    d.rule(Rule::Diameter { curve: circle, value: 14.5 });
+    d.rule(Rule::Diameter { curve: arc, value: 19.0 });
+    let found = radii(&d.solved());
+    near(found[0], 7.25, "circle");
+    near(found[1], 9.5, "arc");
+}
+
+#[test]
+fn t_sketch_21_a_diameter_and_another_radius_contradict_each_other() {
+    for at in [0, 1] {
+        for (value, fits) in [(12.0, true), (13.0, false)] {
+            let (mut d, rounds, radii) = two_rounds();
+            let curve = rounds[at];
+            let both = [d.rule(Rule::Radius { curve, value: 6.0 }), d.rule(Rule::Diameter { curve, value })];
+            if fits {
+                near(radii(&d.solved())[at], 6.0, "both say the same");
+            } else {
+                assert_eq!(d.conflict(), both);
+            }
+        }
+    }
 }
 
 #[test]

@@ -1,4 +1,4 @@
-import type { BodyTopology, EdgeInfo, FaceInfo, FeatureId, Part, SketchEntity } from "../shared/contract";
+import type { BodyTopology, EdgeInfo, FaceInfo, FeatureId, FeatureKind, Part, SketchEntity } from "../shared/contract";
 import type { Vec2, Vec3 } from "../shared/geometry/vector";
 import { switchedOff } from "./switchedOff";
 
@@ -37,15 +37,22 @@ export function solidsOf(part: Part): Solid[] {
       ? pointsOf(sketchOf(kind.sketch)).map((at, index) => ({ feature: id, index, at, radius: kind.diameter / 2 }))
       : [],
   );
-  let isFirst = true;
-  return steps.flatMap(({ id, kind }) => {
-    if (kind.type !== "extrude" || kind.operation.type !== "new_body") return [];
+  const built: Solid[] = [];
+  for (const { id, kind } of steps) {
+    if (kind.type !== "extrude" || kind.operation.type !== "new_body") continue;
     const corners = pointsOf(sketchOf(kind.sketch));
-    if (corners.length < 3) return [];
-    const drilled = isFirst ? holes : [];
-    isFirst = false;
-    return [plate(id, corners, kind.distance, drilled)];
-  });
+    const height = heightOf(kind, built);
+    if (corners.length >= 3 && height > 0) built.push(plate(id, corners, height, built.length === 0 ? holes : []));
+  }
+  return built;
+}
+
+/** Every plate stands on the XY plane, so one that ends at a face reaches up to that. */
+function heightOf({ distance, until }: Extract<FeatureKind, { type: "extrude" }>, built: Solid[]): number {
+  if (until?.type !== "face") return distance;
+  const faces = built.flatMap(({ topology }) => topology.faces);
+  const end = faces.find(({ reference }) => reference.name === until.face.name);
+  return (end?.origin[2] ?? 0) + (until.offset ?? 0);
 }
 
 const pointsOf = (entities: SketchEntity[]): Vec2[] =>

@@ -69,9 +69,14 @@ pub fn chamfer(body: &Shape, edges: &[u32], distance: f64) -> Result<Built, Occt
     built(bridge::chamfer(&body.0, edges, distance))
 }
 
-/// Hollows the body inward and removes the faces `openings`.
-pub fn shell(body: &Shape, openings: &[u32], thickness: f64) -> Result<Built, OcctError> {
-    built(bridge::shell(&body.0, openings, thickness))
+/// `second` is measured on the face `on`, which has to be at each of the edges, and `distance` on the other faces.
+pub fn uneven_chamfer(body: &Shape, edges: &[u32], distance: f64, on: u32, second: f64) -> Result<Built, OcctError> {
+    built(bridge::uneven_chamfer(&body.0, edges, distance, on, second))
+}
+
+/// Hollows the body and removes the faces `openings`. Walls that go `outward` lie around the body instead of in it.
+pub fn shell(body: &Shape, openings: &[u32], thickness: f64, outward: bool) -> Result<Built, OcctError> {
+    built(bridge::shell(&body.0, openings, thickness, outward))
 }
 
 /// `matrix` holds the first three rows of a rotation, translation or mirror image.

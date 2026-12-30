@@ -82,7 +82,7 @@ pub struct SketchConstraint {
     #[serde(default = "ConstraintId::new")]
     pub id: ConstraintId,
     pub rule: ConstraintRule,
-    /// What the number of a distance, radius or angle follows, such as `2 * wall`. The number in `rule` can then be any.
+    /// What the number of a distance, radius, diameter or angle follows, such as `2 * wall`. The number in `rule` can then be any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub formula: Option<String>,
@@ -155,6 +155,10 @@ pub enum ConstraintRule {
         curve: EntityId,
         value: f64,
     },
+    Diameter {
+        curve: EntityId,
+        value: f64,
+    },
     /// Counter-clockwise angle in degrees from line `a` to line `b`.
     Angle {
         a: EntityId,
@@ -178,7 +182,7 @@ pub enum ConstraintRule {
 }
 
 impl ConstraintRule {
-    /// The number of a distance, radius or angle.
+    /// The number of a distance, radius, diameter or angle.
     pub fn number(&self) -> Option<f64> {
         self.clone().number_mut().copied()
     }
@@ -189,6 +193,7 @@ impl ConstraintRule {
             | Self::HorizontalDistance { value, .. }
             | Self::VerticalDistance { value, .. }
             | Self::Radius { value, .. }
+            | Self::Diameter { value, .. }
             | Self::Angle { degrees: value, .. } => Some(value),
             Self::Coincident { .. }
             | Self::PointOn { .. }
@@ -253,12 +258,12 @@ pub enum SketchEdit {
     RemoveConstraint {
         constraint: ConstraintId,
     },
-    /// Changes the number of a distance, radius or angle constraint, and ends its formula.
+    /// Changes the number of a distance, radius, diameter or angle constraint, and ends its formula.
     SetConstraintValue {
         constraint: ConstraintId,
         value: f64,
     },
-    /// Lets the number of a distance, radius or angle constraint follow a formula.
+    /// Lets the number of a distance, radius, diameter or angle constraint follow a formula.
     SetConstraintFormula {
         constraint: ConstraintId,
         formula: String,

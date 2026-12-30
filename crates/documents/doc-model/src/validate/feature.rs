@@ -5,9 +5,12 @@ use std::collections::BTreeSet;
 use super::{
     links::Scope,
     sketch,
-    values::{Check, Within, ensure, invalid, length, optional_name, text, turn},
+    values::{Check, Within, coordinate, ensure, invalid, length, optional_name, text, turn},
 };
-use crate::{Feature, FeatureKind, HoleDepth, HoleStyle, ShapeKind, ShapeRef, limits::MAX_PATTERN_COUNT};
+use crate::{
+    BodyOperation, ExtrudeDirection, ExtrudeEnd, Feature, FeatureKind, HoleDepth, HoleStyle, ShapeKind, ShapeRef,
+    limits::{MAX_LENGTH_MM, MAX_PATTERN_COUNT},
+};
 
 pub(crate) fn feature(scope: Scope<'_>, feature: &Feature) -> Check {
     optional_name("name", &feature.name)?;
@@ -17,9 +20,26 @@ pub(crate) fn feature(scope: Scope<'_>, feature: &Feature) -> Check {
 pub(crate) fn kind(scope: Scope<'_>, kind: &FeatureKind) -> Check {
     match kind {
         FeatureKind::Sketch { sketch } => sketch::sketch(scope, sketch).within("sketch"),
-        FeatureKind::Extrude { sketch, distance, direction: _, operation } => {
+        FeatureKind::Extrude { sketch, distance, direction, until, other_side, operation } => {
             scope.sketch("sketch", *sketch)?;
-            length("distance", *distance)?;
+            match until {
+                None => length("distance", *distance)?,
+                Some(end) => {
+                    let is_usable = (0.0..=MAX_LENGTH_MM).contains(distance);
+                    ensure(
+                        is_usable,
+                        "distance",
+                        &format!("must be a number from 0 to {MAX_LENGTH_MM}, or be left out"),
+                    )?;
+                    extrude_end(scope, end, *direction, operation)?;
+                }
+            }
+            if let Some(distance) = other_side {
+                ensure(until.is_none(), "other_side", "a second side only goes with a distance on the first one")?;
+                let is_one_way = *direction != ExtrudeDirection::Symmetric;
+                ensure(is_one_way, "other_side", "both sides go equally far already, so choose one direction first")?;
+                length("other_side", *distance)?;
+            }
             scope.operation(operation)
         }
         FeatureKind::Revolve { sketch, axis, angle, operation } => {
@@ -44,11 +64,14 @@ pub(crate) fn kind(scope: Scope<'_>, kind: &FeatureKind) -> Check {
             shapes(scope, "edges", edges, ShapeKind::Edge)?;
             length("radius", *radius)
         }
-        FeatureKind::Chamfer { edges, distance } => {
+        FeatureKind::Chamfer { edges, distance, second } => {
             shapes(scope, "edges", edges, ShapeKind::Edge)?;
-            length("distance", *distance)
+            length("distance", *distance)?;
+            let Some(second) = second else { return Ok(()) };
+            length("second.distance", second.distance)?;
+            scope.shape("second.on", &second.on, ShapeKind::Face)
         }
-        FeatureKind::Shell { openings, thickness } => {
+        FeatureKind::Shell { openings, thickness, outward: _ } => {
             shapes(scope, "openings", openings, ShapeKind::Face)?;
             length("thickness", *thickness)
         }
@@ -88,6 +111,21 @@ pub(crate) fn kind(scope: Scope<'_>, kind: &FeatureKind) -> Check {
         FeatureKind::Imported { file, source_name } => {
             file_name("file", file)?;
             text("source_name", source_name)
+        }
+    }
+}
+
+fn extrude_end(scope: Scope<'_>, end: &ExtrudeEnd, direction: ExtrudeDirection, operation: &BodyOperation) -> Check {
+    match end {
+        ExtrudeEnd::ThroughAll => {
+            let meets_a_body = matches!(operation, BodyOperation::Cut { .. } | BodyOperation::Intersect { .. });
+            ensure(meets_a_body, "until", "going through all needs a body to cut or to share space with")
+        }
+        ExtrudeEnd::Face { face, offset } => {
+            let is_one_way = direction != ExtrudeDirection::Symmetric;
+            ensure(is_one_way, "direction", "a face can only be reached in one direction, not on both sides")?;
+            scope.shape("until.face", face, ShapeKind::Face)?;
+            coordinate("until.offset", *offset)
         }
     }
 }

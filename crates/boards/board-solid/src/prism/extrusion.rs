@@ -25,6 +25,8 @@ impl Extrusion {
             sketch,
             distance: prism.height,
             direction: ExtrudeDirection::Normal,
+            until: None,
+            other_side: None,
             operation: BodyOperation::NewBody,
         };
         let step = |id: FeatureId, kind: FeatureKind| Feature { id, ..Feature::new(kind) };

@@ -1,4 +1,5 @@
 use allsmith_doc_model::*;
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::common::*;
@@ -160,7 +161,10 @@ fn t_doc_04_combinations_that_make_no_sense_are_refused() {
         (loft(vec![feature_id(1), feature_id(3)]), "feature.kind.profiles[1]"),
         (add(FeatureKind::Fillet { edges: vec![], radius: 1.0 }), "feature.kind.edges"),
         (add(FeatureKind::Fillet { edges: vec![face(3)], radius: 1.0 }), "feature.kind.edges[0]"),
-        (add(FeatureKind::Shell { openings: vec![edge(3)], thickness: 1.0 }), "feature.kind.openings[0]"),
+        (
+            add(FeatureKind::Shell { openings: vec![edge(3)], thickness: 1.0, outward: false }),
+            "feature.kind.openings[0]",
+        ),
         (
             add(FeatureKind::Mirror { source: feature_id(11), plane: PlaneRef::Xy { offset: 0.0 } }),
             "feature.kind.source",
@@ -209,6 +213,138 @@ fn t_doc_04_sketch_constraints_need_fitting_entities() {
     }
 }
 
+fn on_plane(plane: PlaneRef) -> Command {
+    add(FeatureKind::Sketch { sketch: Sketch { plane, ..sketch() } })
+}
+
+fn turned(from: BasePlane, around: AxisRef, angle: f64) -> PlaneRef {
+    PlaneRef::Turned { from, around, angle, offset: 0.0 }
+}
+
+#[test]
+fn t_doc_46_planes_that_make_no_sense_are_refused() {
+    let around_x = |angle| turned(BasePlane::Xy {}, AxisRef::X, angle);
+    let middle = |first, second| PlaneRef::Middle { first, second, offset: 0.0 };
+    for (plane, field) in [
+        (around_x(361.0), "angle"),
+        (around_x(-360.1), "angle"),
+        (around_x(f64::NAN), "angle"),
+        (turned(BasePlane::Face { face: edge(3) }, AxisRef::X, 10.0), "from.face"),
+        (turned(BasePlane::Xz {}, AxisRef::Edge { edge: face(3) }, 10.0), "around.edge"),
+        (middle(face(3), face(3)), "second"),
+        (middle(edge(3), face(4)), "first"),
+        (middle(face(3), edge(4)), "second"),
+        (PlaneRef::Face { face: face(3), offset: f64::INFINITY }, "offset"),
+        (PlaneRef::Turned { from: BasePlane::Xy {}, around: AxisRef::X, angle: 1.0, offset: 2e6 }, "offset"),
+    ] {
+        assert_eq!(invalid_field(on_plane(plane.clone())), format!("feature.kind.sketch.plane.{field}"));
+        let mirror = add(FeatureKind::Mirror { source: feature_id(EXTRUDE), plane });
+        assert_eq!(invalid_field(mirror), format!("feature.kind.plane.{field}"));
+    }
+    for plane in [
+        around_x(360.0),
+        around_x(-360.0),
+        turned(BasePlane::Face { face: face(3) }, AxisRef::Edge { edge: edge(4) }, 0.0),
+        middle(face(3), face(4)),
+        PlaneRef::Face { face: face(3), offset: -5.0 },
+    ] {
+        validate(&full_project(), &on_plane(plane)).unwrap();
+    }
+}
+
+#[test]
+fn t_doc_46_ends_that_make_no_sense_are_refused() {
+    use ExtrudeDirection::{Normal, Reverse, Symmetric};
+    let ending = |distance, direction, until: Option<&ExtrudeEnd>, other_side, operation| {
+        let (sketch, until) = (feature_id(SKETCH), until.cloned());
+        add(FeatureKind::Extrude { sketch, distance, direction, until, other_side, operation })
+    };
+    let (through, at) = (ExtrudeEnd::ThroughAll, |face, offset| ExtrudeEnd::Face { face, offset });
+    let (new, join) = (BodyOperation::NewBody, BodyOperation::Join { target: None });
+    let (cut, share) = (BodyOperation::Cut { target: None }, BodyOperation::Intersect { target: None });
+    let top = at(face(3), 0.0);
+    for (command, field) in [
+        (ending(0.0, Normal, Some(&through), None, new), "until"),
+        (ending(0.0, Normal, Some(&through), None, join), "until"),
+        (ending(0.0, Symmetric, Some(&top), None, new), "direction"),
+        (ending(0.0, Normal, Some(&at(edge(3), 0.0)), None, new), "until.face"),
+        (ending(0.0, Normal, Some(&at(face(3), f64::NAN)), None, new), "until.offset"),
+        (ending(-1.0, Normal, Some(&top), None, new), "distance"),
+        (ending(0.0, Normal, None, None, new), "distance"),
+        (ending(0.0, Normal, Some(&top), Some(2.0), new), "other_side"),
+        (ending(0.0, Normal, Some(&through), Some(2.0), cut), "other_side"),
+        (ending(5.0, Symmetric, None, Some(2.0), new), "other_side"),
+        (ending(5.0, Normal, None, Some(0.0), new), "other_side"),
+    ] {
+        assert_eq!(invalid_field(command), format!("feature.kind.{field}"));
+    }
+    for command in [
+        ending(0.0, Symmetric, Some(&through), None, cut),
+        ending(0.0, Reverse, Some(&through), None, share),
+        ending(5.0, Reverse, Some(&at(face(3), -5.0)), None, new),
+        ending(5.0, Reverse, None, Some(2.0), join),
+    ] {
+        validate(&full_project(), &command).unwrap();
+    }
+}
+
+#[test]
+fn t_doc_46_second_sizes_and_diameters_that_make_no_sense_are_refused() {
+    let chamfer = |distance, on| {
+        let second = Some(SecondSize { distance, on });
+        add(FeatureKind::Chamfer { edges: vec![edge(3)], distance: 1.0, second })
+    };
+    assert_eq!(invalid_field(chamfer(0.0, face(3))), "feature.kind.second.distance");
+    assert_eq!(invalid_field(chamfer(1.0, edge(3))), "feature.kind.second.on");
+    validate(&full_project(), &chamfer(3.0, face(3))).unwrap();
+
+    let diameter = |curve, value| {
+        let constraint = SketchConstraint::new(ConstraintRule::Diameter { curve: entity_id(curve), value });
+        edit_sketch(SketchEdit::AddConstraint { constraint })
+    };
+    assert_eq!(invalid_field(diameter(LINE_A, 1.0)), "edits[0].constraint.rule.curve");
+    assert_eq!(invalid_field(diameter(24, 0.0)), "edits[0].constraint.rule.value");
+    for round in [23, 24] {
+        validate(&full_project(), &diameter(round, 5.0)).unwrap();
+    }
+}
+
+#[test]
+fn t_doc_46_planes_are_turned_once() {
+    let read = |from| {
+        let plane = json!({ "type": "turned", "from": from, "around": { "type": "x" }, "angle": 10 });
+        serde_json::from_value::<PlaneRef>(plane).map_err(|error| error.to_string())
+    };
+    assert_eq!(read(json!({ "type": "xy" })), Ok(turned(BasePlane::Xy {}, AxisRef::X, 10.0)));
+    let nested = read(json!({ "type": "turned", "from": { "type": "xy" }, "around": { "type": "y" }, "angle": 5 }));
+    assert_eq!(nested.unwrap_err(), "unknown variant `turned`, expected one of `xy`, `xz`, `yz`, `face`");
+    assert!(read(json!({ "type": "xy", "offset": 3 })).unwrap_err().contains("unknown field `offset`"));
+}
+
+#[test]
+fn t_doc_46_what_is_not_used_is_left_out_of_the_file() {
+    let step = |kind| serde_json::to_value::<FeatureKind>(kind).unwrap();
+    let (sketch, edge, face) = (feature_id(SKETCH), edge(3), face(3));
+    let chamfer = FeatureKind::Chamfer { edges: vec![edge.clone()], distance: 1.0, second: None };
+    let shell = FeatureKind::Shell { openings: vec![face.clone()], thickness: 1.0, outward: false };
+    let mirror = FeatureKind::Mirror { source: sketch, plane: PlaneRef::on(face.clone()) };
+    for (kind, expected) in [
+        (
+            extrude(2.0),
+            json!({
+                "type": "extrude", "sketch": sketch, "distance": 2.0, "direction": "symmetric",
+                "operation": { "type": "new_body" },
+            }),
+        ),
+        (chamfer, json!({ "type": "chamfer", "edges": [edge], "distance": 1.0 })),
+        (shell, json!({ "type": "shell", "openings": [face], "thickness": 1.0 })),
+        (mirror, json!({ "type": "mirror", "source": sketch, "plane": { "type": "face", "face": face } })),
+    ] {
+        assert_eq!(step(kind.clone()), expected);
+        assert_eq!(serde_json::from_value::<FeatureKind>(expected).unwrap(), kind);
+    }
+}
+
 #[test]
 fn t_doc_04_dimensions_say_which_instance_they_measure() {
     let dimension = |view, instance| Command::AddDimension {
@@ -231,7 +367,7 @@ fn t_doc_04_dimensions_say_which_instance_they_measure() {
 fn t_doc_05_missing_ids_are_not_found() {
     let gone = feature_id(0xdead);
     let missing_line = AxisRef::SketchLine { sketch: feature_id(SKETCH), line: entity_id(0xdead) };
-    let on_missing_face = Sketch { plane: PlaneRef::Face { face: face(0xdead) }, ..sketch() };
+    let on_missing_face = Sketch { plane: PlaneRef::on(face(0xdead)), ..sketch() };
     let cases = [
         (Command::DeleteFeature { part: PART, feature: gone }, "feature"),
         (Command::RenameFeature { part: PART, feature: gone, name: "x".into() }, "feature"),
@@ -242,6 +378,8 @@ fn t_doc_05_missing_ids_are_not_found() {
                 sketch: gone,
                 distance: 1.0,
                 direction: ExtrudeDirection::Normal,
+                until: None,
+                other_side: None,
                 operation: BodyOperation::NewBody,
             }),
             "feature",
@@ -257,7 +395,7 @@ fn t_doc_05_missing_ids_are_not_found() {
             "sketch entity",
         ),
         (add(FeatureKind::Sketch { sketch: on_missing_face }), "feature"),
-        (edit_sketch(SketchEdit::SetPlane { plane: PlaneRef::Face { face: face(0xdead) }, formulas: None }), "feature"),
+        (edit_sketch(SketchEdit::SetPlane { plane: PlaneRef::on(face(0xdead)), formulas: None }), "feature"),
         (edit_sketch(SketchEdit::MovePoint { point: entity_id(0xdead), to: [0.0, 0.0] }), "sketch entity"),
         (edit_sketch(SketchEdit::RemoveConstraint { constraint: ConstraintId::new() }), "constraint"),
         (
@@ -349,6 +487,18 @@ fn features_may_only_use_earlier_ones() {
     assert_eq!(invalid_field(early), "feature.kind.edges[0]");
     let late = Command::AddFeature { part: PART, feature: feature(50, "", fillet), after: Some(feature_id(4)) };
     validate(&full_project(), &late).unwrap();
+
+    let early = |kind| {
+        invalid_field(Command::AddFeature { part: PART, feature: feature(50, "", kind), after: Some(feature_id(3)) })
+    };
+    let FeatureKind::Extrude { sketch, distance, direction: _, operation, .. } = extrude(1.0) else { unreachable!() };
+    let until = Some(ExtrudeEnd::Face { face: face(4), offset: 0.0 });
+    let up_to =
+        FeatureKind::Extrude { sketch, distance, direction: Default::default(), until, other_side: None, operation };
+    assert_eq!(early(up_to), "feature.kind.until.face");
+    let second = Some(SecondSize { distance: 1.0, on: face(4) });
+    let chamfer = FeatureKind::Chamfer { edges: vec![edge(3)], distance: 1.0, second };
+    assert_eq!(early(chamfer), "feature.kind.second.on");
 }
 
 #[test]

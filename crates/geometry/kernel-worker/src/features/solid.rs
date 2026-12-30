@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use allsmith_doc_model::{AxisRef, EntityId, ExtrudeDirection, FeatureId};
+use allsmith_doc_model::{AxisRef, EntityId, FeatureId};
 use allsmith_occt_bridge::{Built, Frame, Origin, Profile, Relation, Shape};
 use allsmith_shape_refs::names::blend_name;
 use allsmith_sketch_outline::{Segment, SegmentKind, range};
@@ -19,17 +19,18 @@ use crate::{
 };
 
 /// Distances and slopes below this count as none when placing profiles.
-const FLAT: f64 = 1e-6;
+pub(super) const FLAT: f64 = 1e-6;
 
 /// The faces of a sketch, with the entity behind each edge of the shape.
-struct Outline {
-    shape: Shape,
-    segments: Vec<Segment>,
+pub(super) struct Outline {
+    pub shape: Shape,
+    pub segments: Vec<Segment>,
     entities: Vec<EntityId>,
 }
 
 impl Outline {
-    fn new(state: &PartState, sketch: FeatureId, shift: f64) -> Result<(Self, Frame)> {
+    /// `shift` moves it along the sketch's normal.
+    pub fn new(state: &PartState, sketch: FeatureId, shift: f64) -> Result<(Self, Frame)> {
         let placed = state.sketch(sketch)?;
         let regions = allsmith_sketch_outline::profile(&placed.sketch).map_err(Rejection::from)?;
         let origin = DVec3::from_array(placed.frame.origin) + DVec3::from_array(placed.frame.normal) * shift;
@@ -45,7 +46,7 @@ impl Outline {
     }
 
     /// The sketch entity behind the edge that a face comes from.
-    fn entity(&self, origin: &Origin) -> Option<EntityId> {
+    pub fn entity(&self, origin: &Origin) -> Option<EntityId> {
         self.entities.get(origin.source as usize).copied()
     }
 
@@ -59,7 +60,11 @@ impl Outline {
 }
 
 /// The ends are caps, and `side` names what comes from an edge of the profile.
-fn name_swept(built: Built, feature: FeatureId, side: impl Fn(&Origin) -> Option<String>) -> Result<NamedShape> {
+pub(super) fn name_swept(
+    built: Built,
+    feature: FeatureId,
+    side: impl Fn(&Origin) -> Option<String>,
+) -> Result<NamedShape> {
     let name = |origin: &Origin| match origin.relation {
         Relation::Start => Some(format!("{feature}/cap/start")),
         Relation::End => Some(format!("{feature}/cap/end")),
@@ -69,27 +74,8 @@ fn name_swept(built: Built, feature: FeatureId, side: impl Fn(&Origin) -> Option
     Ok(NamedShape::new(built, &feature.to_string(), name).map_err(Rejection::from)?)
 }
 
-fn side_name(feature: FeatureId, entity: EntityId) -> String {
+pub(super) fn side_name(feature: FeatureId, entity: EntityId) -> String {
     format!("{feature}/side/{entity}")
-}
-
-pub fn extrude(
-    state: &PartState,
-    feature: FeatureId,
-    sketch: FeatureId,
-    distance: f64,
-    direction: ExtrudeDirection,
-) -> Result<NamedShape> {
-    positive("the distance", distance)?;
-    let (shift, length) = match direction {
-        ExtrudeDirection::Normal => (0.0, distance),
-        ExtrudeDirection::Reverse => (0.0, -distance),
-        ExtrudeDirection::Symmetric => (-distance / 2.0, distance),
-    };
-    let (outline, frame) = Outline::new(state, sketch, shift)?;
-    let built = allsmith_occt_bridge::extrude(&outline.shape, frame.normal.map(|part| part * length))
-        .attempt("the profile could not be extruded")?;
-    name_swept(built, feature, |origin| Some(side_name(feature, outline.entity(origin)?)))
 }
 
 pub fn revolve(

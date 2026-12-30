@@ -78,7 +78,7 @@ fn a_feature_keeps_its_type_when_edited() {
         validate(&full_project(), &Command::EditFeature { part: PART, feature, kind, formulas: None })
     };
     edit(EXTRUDE, extrude(3.0)).unwrap();
-    let chamfer = FeatureKind::Chamfer { edges: vec![edge(EXTRUDE)], distance: 1.0 };
+    let chamfer = FeatureKind::Chamfer { edges: vec![edge(EXTRUDE)], distance: 1.0, second: None };
     assert!(matches!(edit(FILLET, chamfer), Err(DocError::InvalidArgs { field, .. }) if field == "kind.type"));
 }
 

@@ -100,7 +100,9 @@ Traced unify(const Shape& shape, rust::Slice<const std::uint32_t> kept_edges);
 
 Traced fillet(const Shape& body, rust::Slice<const std::uint32_t> edges, double radius);
 Traced chamfer(const Shape& body, rust::Slice<const std::uint32_t> edges, double distance);
-Traced shell(const Shape& body, rust::Slice<const std::uint32_t> openings, double thickness);
+Traced uneven_chamfer(const Shape& body, rust::Slice<const std::uint32_t> edges, double distance, std::uint32_t on,
+                      double second);
+Traced shell(const Shape& body, rust::Slice<const std::uint32_t> openings, double thickness, bool outward);
 
 Traced transformed(const Shape& shape, const std::array<double, 12>& matrix);
 std::shared_ptr<Shape> compound(rust::Slice<const Operand> parts);

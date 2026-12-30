@@ -245,7 +245,8 @@ pub(crate) mod bridge {
 
         fn fillet(body: &Shape, edges: &[u32], radius: f64) -> Result<Traced>;
         fn chamfer(body: &Shape, edges: &[u32], distance: f64) -> Result<Traced>;
-        fn shell(body: &Shape, openings: &[u32], thickness: f64) -> Result<Traced>;
+        fn uneven_chamfer(body: &Shape, edges: &[u32], distance: f64, on: u32, second: f64) -> Result<Traced>;
+        fn shell(body: &Shape, openings: &[u32], thickness: f64, outward: bool) -> Result<Traced>;
 
         fn transformed(shape: &Shape, matrix: &[f64; 12]) -> Result<Traced>;
         fn compound(parts: &[Operand]) -> Result<SharedPtr<Shape>>;

@@ -118,6 +118,7 @@ fn error_of(rule: &Rule, d: &Drawing, solved: &SolvedSketch) -> f64 {
         Rule::HorizontalDistance { a, b, value } => at(b)[0] - at(a)[0] - value,
         Rule::VerticalDistance { a, b, value } => at(b)[1] - at(a)[1] - value,
         Rule::Radius { curve, value } => round(curve).unwrap().1 - value,
+        Rule::Diameter { curve, value } => round(curve).unwrap().1 - value / 2.0,
         Rule::Angle { a, b, degrees } => off(line(a), line(b), *degrees),
         Rule::Midpoint { point, line: a } => {
             let [p, q] = line(a);

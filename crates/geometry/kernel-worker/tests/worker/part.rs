@@ -7,8 +7,8 @@ use allsmith_doc_model::{
     SketchGeometry, Transform,
 };
 use allsmith_kernel_proto::{
-    BodyMesh, EdgeInfo, FaceInfo, KernelError, KernelRequest, KernelResponse, PlacedState, StateId, SurfaceKind,
-    Tolerance, Topology,
+    BodyMesh, EdgeInfo, FaceInfo, KernelError, KernelRequest, KernelResponse, PlacedState, SketchPlane, StateId,
+    SurfaceKind, Tolerance, Topology,
 };
 use kernel_worker::Worker;
 use uuid::Uuid;
@@ -51,6 +51,8 @@ impl Default for Kernel {
 pub struct Part {
     pub kernel: Kernel,
     pub state: Option<StateId>,
+    /// Where the last sketch lies.
+    pub plane: Option<SketchPlane>,
     ids: u128,
 }
 
@@ -60,7 +62,7 @@ impl Part {
     }
 
     pub fn on(kernel: &Kernel) -> Self {
-        Self { kernel: kernel.clone(), state: None, ids: 0 }
+        Self { kernel: kernel.clone(), state: None, plane: None, ids: 0 }
     }
 
     fn id(&mut self) -> Uuid {
@@ -79,7 +81,10 @@ impl Part {
         let id = FeatureId(self.id());
         let feature = Box::new(Feature { id, ..Feature::new(kind) });
         let output = self.kernel.next_state();
-        self.kernel.call(KernelRequest::Build { input: self.state, output, feature, import })?;
+        let built = self.kernel.call(KernelRequest::Build { input: self.state, output, feature, import })?;
+        if let KernelResponse::Built { sketch_plane: Some(plane), .. } = built {
+            self.plane = Some(plane);
+        }
         self.state = Some(output);
         Ok(id)
     }

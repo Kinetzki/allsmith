@@ -69,6 +69,8 @@ pub fn resize(part: &BoxPart, height: f64) -> Command {
         sketch: part.sketch,
         distance: height,
         direction: Default::default(),
+        until: None,
+        other_side: None,
         operation: Default::default(),
     };
     Command::EditFeature { part: part.part, feature: part.extrude, kind, formulas: None }

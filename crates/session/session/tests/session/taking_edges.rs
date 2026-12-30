@@ -49,7 +49,7 @@ impl Bench {
     }
 
     fn on_top() -> Self {
-        Self::new(|part| PlaneRef::Face { face: cap(part.extrude, "end") })
+        Self::new(|part| PlaneRef::on(cap(part.extrude, "end")))
     }
 
     /// From above, in the coordinates of the box.

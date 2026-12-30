@@ -26,7 +26,7 @@ pub fn sketch(plane: PlaneRef, width: f64, height: f64) -> Feature {
 
 pub fn extrude(sketch: FeatureId, distance: f64, operation: BodyOperation) -> Feature {
     let direction = ExtrudeDirection::Normal;
-    Feature::new(FeatureKind::Extrude { sketch, distance, direction, operation })
+    Feature::new(FeatureKind::Extrude { sketch, distance, direction, until: None, other_side: None, operation })
 }
 
 /// A part holding one box, and the commands that make it.

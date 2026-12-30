@@ -1,17 +1,25 @@
-import type { AxisRef, DisplayUnits, Feature, PartState } from "../../../shared/contract";
-import { ShapesField } from "../../../shared/fields/ShapesField";
-import type { IsLost } from "../../../shared/fields/useLostShapes";
-import { distance2, type Vec2 } from "../../../shared/geometry/vector";
-import { type Option, Select } from "../../../shared/ui";
-import { formatLengthWithUnit } from "../../../shared/units/length";
+import type { AxisRef, DisplayUnits, Feature, PartState } from "../contract";
+import { distance2, type Vec2 } from "../geometry/vector";
+import { type Option, Select } from "../ui";
+import { formatLengthWithUnit } from "../units/length";
+import { ShapesField } from "./ShapesField";
+import type { IsLost } from "./useLostShapes";
 
-interface AxisFieldProps {
+/** Where the lines come from that can be an axis. */
+export interface AxisSources {
+  /** The steps before the one that needs the axis. */
+  earlier: Feature[];
+  /** Where the points of every sketch are. */
+  points: PartState["sketch_points"] | undefined;
+}
+
+interface AxisFieldProps extends AxisSources {
   label: string;
   value: AxisRef | undefined;
   onChange(value: AxisRef | undefined): void;
-  earlier: Feature[];
-  points: PartState["sketch_points"] | undefined;
   units: DisplayUnits;
+  /** Whether clicks in the 3D view go to the edge first. */
+  autoPick?: boolean;
   isLost: IsLost | undefined;
   error?: string;
 }
@@ -24,7 +32,8 @@ const FIXED = [
 ] as const;
 
 /** A model axis, a line of an earlier sketch or an edge. `undefined` while the edge is not picked. */
-export function AxisField({ label, value, onChange, earlier, points, units, isLost, error }: AxisFieldProps) {
+export function AxisField(props: AxisFieldProps) {
+  const { label, value, onChange, earlier, points, units, autoPick = true, isLost, error } = props;
   const chosen = value?.type === "sketch_line" ? `${value.sketch}/${value.line}` : (value?.type ?? "edge");
   return (
     <>
@@ -45,7 +54,7 @@ export function AxisField({ label, value, onChange, earlier, points, units, isLo
           label="Edge"
           accepts={["edge"]}
           single
-          autoPick
+          autoPick={autoPick}
           refuse={({ info }) => ("curve" in info && info.curve !== "other" ? undefined : "Pick a straight or round edge.")}
           isLost={isLost}
           prompt="Pick a straight or round edge"
@@ -58,7 +67,7 @@ export function AxisField({ label, value, onChange, earlier, points, units, isLo
   );
 }
 
-function sketchLines(features: Feature[], points: AxisFieldProps["points"], units: DisplayUnits): Option<string>[] {
+function sketchLines(features: Feature[], points: AxisSources["points"], units: DisplayUnits): Option<string>[] {
   return features.flatMap(({ id, name, kind }) => {
     if (kind.type !== "sketch") return [];
     const { entities } = kind.sketch;

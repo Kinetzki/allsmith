@@ -1,4 +1,4 @@
-import type { DisplayUnits, Sketch } from "../../../shared/contract";
+import type { ConstraintRule, DisplayUnits, Sketch } from "../../../shared/contract";
 import type { Vec2 } from "../../../shared/geometry/vector";
 import { formatAngle } from "../../../shared/units/angle";
 import { formatLength } from "../../../shared/units/length";
@@ -7,6 +7,8 @@ import { followed, RULE_LABELS, ruleValue } from "../model/constraints";
 import { layoutDimension } from "../model/dimensions";
 import type { Figure } from "../model/figure";
 import type { SketchView } from "../model/view";
+
+const SIGNS: Partial<Record<ConstraintRule["type"], string>> = { radius: "R", diameter: "⌀" };
 
 interface DimensionMarksProps {
   sketch: Sketch;
@@ -28,7 +30,7 @@ export function DimensionMarks(props: DimensionMarksProps) {
     const layout = value && layoutDimension(rule, figure, view.toScreen, centre);
     if (!value || !layout) return null;
     const number = value.isAngle ? `${formatAngle(value.amount)}°` : formatLength(Math.abs(value.amount), units);
-    const text = rule.type === "radius" ? `R${number}` : number;
+    const text = `${SIGNS[rule.type] ?? ""}${number}`;
     const state = conflicts.includes(id) ? "sk-conflict" : selected.includes(id) ? "sk-selected" : "";
     const edit = () => {
       if (!isLocked) openInput({ rule, constraint: id, formula });

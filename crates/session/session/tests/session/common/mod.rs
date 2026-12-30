@@ -57,7 +57,7 @@ impl Rig {
     /// A second box, drawn on top of the first one's end cap.
     pub fn stack(&self, part: &BoxPart) -> (FeatureId, FeatureId) {
         let face = cap(part.extrude, "end");
-        let on_top = sketch(PlaneRef::Face { face }, 5.0, 5.0);
+        let on_top = sketch(PlaneRef::on(face), 5.0, 5.0);
         let tower = extrude(on_top.id, 5.0, Default::default());
         let ids = (on_top.id, tower.id);
         self.user(vec![add(part.part, on_top), add(part.part, tower)]).unwrap();
@@ -107,6 +107,8 @@ pub fn resize(part: &BoxPart, height: f64) -> Command {
         sketch: part.sketch,
         distance: height,
         direction: Default::default(),
+        until: None,
+        other_side: None,
         operation: Default::default(),
     };
     Command::EditFeature { part: part.part, feature: part.extrude, kind, formulas: None }

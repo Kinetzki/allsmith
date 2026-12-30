@@ -75,22 +75,26 @@ fn t_sktool_03_two_pieces_of_a_line_stay_in_one_line() {
 
 #[test]
 fn t_sktool_03_a_circle_becomes_an_arc_with_its_rules() {
-    let mut drawing = Drawing::new();
-    let circle = drawing.circle([0.0, 0.0], 10.0);
-    let (line, _) = drawing.lines(&[[-20.0, 6.0], [20.0, 6.0]]);
-    let radius = drawing.rule(ConstraintRule::Radius { curve: circle, value: 10.0 });
-    let below = drawing.with(trim(circle, [0.0, 10.0]));
-    let above = drawing.with(trim(circle, [0.0, -10.0]));
-    assert_eq!((below.dropped, above.dropped), (vec![], vec![]));
-    for (trimmed, start, end) in [(&below.sketch, -8.0, 8.0), (&above.sketch, 8.0, -8.0)] {
-        assert!(geometry(trimmed, circle).is_none());
-        let arc = new_curves(&drawing.0, trimmed)[0];
-        let [from, to] = ends(trimmed, arc);
-        near(gap(from, [start, 6.0]), 0.0, "start");
-        near(gap(to, [end, 6.0]), 0.0, "end");
-        let larger = resized(trimmed, &[(radius, 12.0)]);
-        near(radius_of(&larger, arc), 12.0, "radius");
-        near(ends(&larger, line[0])[0][1], ends(&larger, arc)[0][1], "its ends stay on the line");
+    let radius = |curve| ConstraintRule::Radius { curve, value: 10.0 };
+    let diameter = |curve| ConstraintRule::Diameter { curve, value: 20.0 };
+    for (rule, larger) in [(&radius as &dyn Fn(EntityId) -> ConstraintRule, 12.0), (&diameter, 24.0)] {
+        let mut drawing = Drawing::new();
+        let circle = drawing.circle([0.0, 0.0], 10.0);
+        let (line, _) = drawing.lines(&[[-20.0, 6.0], [20.0, 6.0]]);
+        let size = drawing.rule(rule(circle));
+        let below = drawing.with(trim(circle, [0.0, 10.0]));
+        let above = drawing.with(trim(circle, [0.0, -10.0]));
+        assert_eq!((below.dropped, above.dropped), (vec![], vec![]));
+        for (trimmed, start, end) in [(&below.sketch, -8.0, 8.0), (&above.sketch, 8.0, -8.0)] {
+            assert!(geometry(trimmed, circle).is_none());
+            let arc = new_curves(&drawing.0, trimmed)[0];
+            let [from, to] = ends(trimmed, arc);
+            near(gap(from, [start, 6.0]), 0.0, "start");
+            near(gap(to, [end, 6.0]), 0.0, "end");
+            let larger = resized(trimmed, &[(size, larger)]);
+            near(radius_of(&larger, arc), 12.0, "radius");
+            near(ends(&larger, line[0])[0][1], ends(&larger, arc)[0][1], "its ends stay on the line");
+        }
     }
 }
 

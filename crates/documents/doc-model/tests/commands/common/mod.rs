@@ -102,6 +102,8 @@ pub fn extrude(distance: f64) -> FeatureKind {
         sketch: feature_id(SKETCH),
         distance,
         direction: ExtrudeDirection::Symmetric,
+        until: None,
+        other_side: None,
         operation: BodyOperation::NewBody,
     }
 }
@@ -137,8 +139,8 @@ pub fn every_feature() -> Vec<Feature> {
             },
         ),
         feature(FILLET, "Fillet", FeatureKind::Fillet { edges: vec![edge(3)], radius: 1.5 }),
-        feature(8, "Chamfer", FeatureKind::Chamfer { edges: vec![edge(4)], distance: 0.5 }),
-        feature(9, "Shell", FeatureKind::Shell { openings: vec![face(3)], thickness: 2.0 }),
+        feature(8, "Chamfer", FeatureKind::Chamfer { edges: vec![edge(4)], distance: 0.5, second: None }),
+        feature(9, "Shell", FeatureKind::Shell { openings: vec![face(3)], thickness: 2.0, outward: false }),
         feature(
             10,
             "Hole",
@@ -157,7 +159,7 @@ pub fn every_feature() -> Vec<Feature> {
             FeatureKind::LinearPattern { source: s(10), axis: AxisRef::Edge { edge: edge(3) }, spacing: 5.0, count: 4 },
         ),
         feature(12, "Ring", FeatureKind::CircularPattern { source: s(3), axis: AxisRef::Z, angle: 270.0, count: 1000 }),
-        feature(13, "Mirror", FeatureKind::Mirror { source: s(3), plane: PlaneRef::Face { face: face(3) } }),
+        feature(13, "Mirror", FeatureKind::Mirror { source: s(3), plane: PlaneRef::on(face(3)) }),
         feature(
             14,
             "Boolean",

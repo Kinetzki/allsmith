@@ -5,8 +5,9 @@ import { fill, holdBackChanges, pick, press, submit } from "../../../test/suppor
 import { readable } from "../../../test/support/ids";
 import { openSample } from "../../../test/support/open";
 import { IDS } from "../../dev/sample";
-import type { PlaneRef } from "../../shared/contract";
+import type { PlaneRef, ShapeRef } from "../../shared/contract";
 import { selection } from "../../shared/state/selection";
+import { session } from "../../shared/state/session";
 import { startTask, workspace } from "../../shared/state/workspace";
 import { NewSketchPanel } from "./NewSketchPanel";
 
@@ -43,7 +44,66 @@ describe("T-PANEL-02 a new sketch", () => {
     const face = await pick(IDS.bracket, "face", 1);
     show();
     await submit("Start sketch");
-    expect(readable(fake.applied.map(({ commands }) => commands))).toEqual([added({ type: "face", face })]);
+    expect(readable(fake.applied.map(({ commands }) => commands))).toEqual([added({ type: "face", face, offset: 0 })]);
+  });
+
+  const face = (name: string): ShapeRef => ({ kind: "face", name: `${IDS.plate}/${name}`, neighbors: [] });
+  const HALF = Math.SQRT1_2;
+  it.each<[string, () => Promise<unknown>, PlaneRef, object]>([
+    [
+      "midway between two faces",
+      async () => {
+        fill("Plane", "Midway between faces");
+        await pick(IDS.bracket, "face", 0);
+        await pick(IDS.bracket, "face", 1);
+        fill("Offset", "1");
+      },
+      { type: "middle", first: face("bottom"), second: face("top"), offset: 1 },
+      // The first face looks down, and so does what is midway.
+      { origin: [40, 25, 5], normal: [0, 0, -1] },
+    ],
+    [
+      "turned around an edge",
+      async () => {
+        fill("Plane", "Flat face");
+        await pick(IDS.bracket, "face", 1);
+        fill("Plane", "At an angle");
+        await pick(IDS.bracket, "edge", 1);
+      },
+      {
+        type: "turned",
+        from: { type: "face", face: face("top") },
+        around: { type: "edge", edge: { kind: "edge", name: `${IDS.plate}/top/0`, neighbors: [] } },
+        angle: 45,
+        offset: 0,
+      },
+      { origin: [40, 25 * HALF, 12 + 25 * HALF], x_direction: [1, 0, 0], normal: [0, -HALF, HALF] },
+    ],
+  ])("T-PANEL-64 starts %s", async (_, enter, plane, lies) => {
+    const fake = await openSample();
+    show();
+    expect(start().disabled).toBe(false);
+    await enter();
+    await submit("Start sketch");
+    expect(readable(fake.applied.map(({ commands }) => commands))).toEqual([added(plane)]);
+    const { task } = workspace.get();
+    const places = session.get().snapshot?.parts[IDS.bracket]?.sketch_planes;
+    expect(readable(places?.[task.type === "sketch" ? task.feature : ""])).toMatchObject(readable(lies));
+  });
+
+  it("T-PANEL-64 shows beside the angle why it is refused", async () => {
+    const fake = await openSample();
+    show();
+    fill("Plane", "At an angle");
+    fill("Around", "X axis");
+    fill("Angle", "361");
+    const field = "feature.kind.sketch.plane.angle";
+    const message = `invalid value for ${field}: must be between -360 and 360 degrees`;
+    fake.refuse("change_apply", { code: "INVALID_ARGS", message, details: { field } });
+    await submit("Start sketch");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe("Must be between -360 and 360 degrees.");
+    expect(alert.closest(".ui-field")?.firstElementChild?.textContent).toBe("Angle");
   });
 
   it("T-PANEL-02 no longer marks the picked face once the sketch is open", async () => {

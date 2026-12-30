@@ -54,7 +54,8 @@ fn switch(folder: &Path) -> PathBuf {
         (pins, PIN_LENGTH, ExtrudeDirection::Reverse, BodyOperation::Join { target: None }),
     ] {
         let id = FeatureId::new();
-        let extrude = FeatureKind::Extrude { sketch: id, distance, direction, operation };
+        let extrude =
+            FeatureKind::Extrude { sketch: id, distance, direction, until: None, other_side: None, operation };
         for (id, kind) in [(id, FeatureKind::Sketch { sketch }), (FeatureId::new(), extrude)] {
             let feature = Feature { id, ..Feature::new(kind) };
             commands.push(Command::AddFeature { part, feature, after: None });

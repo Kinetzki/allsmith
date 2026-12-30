@@ -12,7 +12,18 @@ import { apply, useProject } from "../../../shared/state/session";
 import { isSameBody } from "../../../shared/state/topology";
 import { endTask, finishTask, workspace } from "../../../shared/state/workspace";
 import { Button, ErrorNote, Section, Select, useAction } from "../../../shared/ui";
-import { type Draft, draftOf, type FormContext, type FormType, FORMS, gapIn, hasForm, REPEATABLE, toKind } from "./definitions";
+import {
+  type Draft,
+  draftOf,
+  fieldsOf,
+  type FormContext,
+  type FormType,
+  gapIn,
+  hasForm,
+  newDraft,
+  REPEATABLE,
+  toKind,
+} from "./definitions";
 import { FeatureField } from "./FeatureField";
 
 const AT_END = "end";
@@ -30,7 +41,6 @@ export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
   const project = useProject();
   const units = project?.units ?? "millimeters";
   const numbers = project?.numbers ?? [];
-  const { fields, initial } = FORMS[type];
   const [context] = useState(() => contextOf(part, state, units));
   // Only what the user entered. The rest follows the step, which an agent or an undo can change meanwhile.
   const [touched, setTouched] = useState<Draft>({});
@@ -39,10 +49,11 @@ export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
   const plane = sketch === undefined ? undefined : state?.sketch_planes[sketch];
   const allFormulas = { ...feature?.formulas, ...touchedFormulas };
   const { fields: draft, formulas } = following<Draft>(
-    { ...(feature ? draftOf(feature.kind) : initial({ ...context, sketch, plane })), ...touched },
+    { ...(feature ? draftOf(type, feature.kind) : newDraft(type, { ...context, sketch, plane })), ...touched },
     allFormulas,
     numbers,
   );
+  const fields = fieldsOf(type, draft);
   for (const field of fields) {
     if (field.type === "count" && field.key in formulas) draft[field.key] = countIn(draft[field.key] as number);
   }
@@ -75,9 +86,11 @@ export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
   const submit = () => {
     if (fields.some((spec) => gapIn(spec, draft[spec.key]))) return setShowGaps(true);
     const kind = toKind(type, draft);
+    const isSaid = ([place]: [string, string]) => place.split(".", 1).some((key) => key in kind);
+    const said = Object.fromEntries(Object.entries(formulas).filter(isSaid));
     const { task } = workspace.get();
     void run(async () => {
-      const wanted = { kind, ...withFormulas(formulas, feature?.formulas) };
+      const wanted = { kind, ...withFormulas(said, feature?.formulas) };
       if (feature) {
         await apply([{ type: "edit_feature", part: part.id, feature: feature.id, ...wanted }]);
       } else {

@@ -2,8 +2,8 @@
 
 use super::values::{Check, coordinate, ensure, invalid, shape_ref};
 use crate::{
-    AxisRef, BodyId, BodyOperation, DocError, Feature, FeatureId, FeatureKind, PlaneRef, ShapeKind, ShapeRef,
-    SketchGeometry, creates_bodies, lookup,
+    AxisRef, BasePlane, BodyId, BodyOperation, DocError, Feature, FeatureId, FeatureKind, PlaneRef, ShapeKind,
+    ShapeRef, SketchGeometry, creates_bodies, lookup,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,12 +66,29 @@ impl<'a> Scope<'a> {
     }
 
     pub fn plane(&self, field: &str, plane: &PlaneRef) -> Check {
-        match plane {
-            PlaneRef::Xy { offset } | PlaneRef::Xz { offset } | PlaneRef::Yz { offset } => {
-                coordinate(&format!("{field}.offset"), *offset)
+        let face = |name: &str, face| self.shape(&format!("{field}.{name}"), face, ShapeKind::Face);
+        let offset = match plane {
+            PlaneRef::Xy { offset } | PlaneRef::Xz { offset } | PlaneRef::Yz { offset } => offset,
+            PlaneRef::Face { face: on, offset } => {
+                face("face", on)?;
+                offset
             }
-            PlaneRef::Face { face } => self.shape(&format!("{field}.face"), face, ShapeKind::Face),
-        }
+            PlaneRef::Middle { first, second, offset } => {
+                face("first", first)?;
+                face("second", second)?;
+                ensure(first != second, &format!("{field}.second"), "must be another face than the first")?;
+                offset
+            }
+            PlaneRef::Turned { from, around, angle, offset } => {
+                if let BasePlane::Face { face: on } = from {
+                    face("from.face", on)?;
+                }
+                self.axis(&format!("{field}.around"), around)?;
+                ensure(angle.abs() <= 360.0, &format!("{field}.angle"), "must be between -360 and 360 degrees")?;
+                offset
+            }
+        };
+        coordinate(&format!("{field}.offset"), *offset)
     }
 
     pub fn axis(&self, field: &str, axis: &AxisRef) -> Check {

@@ -56,7 +56,7 @@ fn t_seam_12_a_feature_on_a_saved_face_moves_with_it() {
     let face = sized_block(10.0, 30.0).face_facing([0.0, 0.0, 1.0]);
     for height in [30.0, 50.0] {
         let mut part = sized_block(10.0, height);
-        let sketch = part.sketch(PlaneRef::Face { face: face.clone() }, |draw| {
+        let sketch = part.sketch(PlaneRef::on(face.clone()), |draw| {
             draw.rectangle([-1.0, -1.0], [1.0, 1.0]);
         });
         part.add(extrude(sketch, 3.0, JOIN));
@@ -106,7 +106,7 @@ fn t_ref_03_a_split_face_is_ambiguous() {
     for (from, to) in [(8.0, 12.0), (3.0, 5.0)] {
         let mut part = slotted(from, to, 11.0);
         assert_eq!(find(&part, &top), Err(RefError::Ambiguous));
-        let shell = FeatureKind::Shell { openings: vec![top.clone()], thickness: 1.0 };
+        let shell = FeatureKind::Shell { openings: vec![top.clone()], thickness: 1.0, outward: false };
         assert_eq!(part.try_add(shell), Err(KernelError::RefAmbiguous { reference: top.clone() }));
     }
 }
@@ -145,7 +145,7 @@ fn t_ref_04_an_unrelated_earlier_feature_changes_no_reference() {
             part.insert(|part| {
                 add_block(part, [0.0, 0.0], [3.0, 3.0], 5.0, CUT);
                 let side = part.face_facing([1.0, 0.0, 0.0]);
-                let sketch = part.sketch(PlaneRef::Face { face: side }, |draw| {
+                let sketch = part.sketch(PlaneRef::on(side), |draw| {
                     draw.circle([0.0, 0.0], 2.0);
                 });
                 part.add(extrude(sketch, 4.0, JOIN));
@@ -157,7 +157,14 @@ fn t_ref_04_an_unrelated_earlier_feature_changes_no_reference() {
             draw.rectangle([4.0, 8.0], [6.0, 12.0]);
         });
         let reverse = allsmith_doc_model::ExtrudeDirection::Reverse;
-        part.add(FeatureKind::Extrude { sketch, distance: 6.0, direction: reverse, operation: CUT });
+        part.add(FeatureKind::Extrude {
+            sketch,
+            distance: 6.0,
+            direction: reverse,
+            until: None,
+            other_side: None,
+            operation: CUT,
+        });
         part
     };
     let (saved, edited) = (build(false), build(true));
@@ -190,7 +197,7 @@ pub fn build_all_kinds(part: &mut Part) {
     let edges = vec![part.edge_at([0.0, 0.0, 10.0]), part.edge_at([60.0, 0.0, 10.0])];
     part.add(FeatureKind::Fillet { edges, radius: 3.0 });
     let edges = vec![part.edge_at([0.0, 40.0, 10.0])];
-    part.add(FeatureKind::Chamfer { edges, distance: 2.0 });
+    part.add(FeatureKind::Chamfer { edges, distance: 2.0, second: None });
 
     let ring = part.sketch(PlaneRef::Xz { offset: 0.0 }, |draw| {
         draw.rectangle([100.0, 0.0], [110.0, 5.0]);
@@ -204,7 +211,7 @@ pub fn build_all_kinds(part: &mut Part) {
     });
     part.add(FeatureKind::Loft { profiles: vec![square, smaller], ruled: true, operation: NEW });
     let openings = vec![part.face(|face| near(face.origin, [-25.0, -25.0, 10.0])).reference];
-    part.add(FeatureKind::Shell { openings, thickness: 1.0 });
+    part.add(FeatureKind::Shell { openings, thickness: 1.0, outward: false });
 }
 
 /// References with the middles of their shapes, sorted so that the order does not matter.

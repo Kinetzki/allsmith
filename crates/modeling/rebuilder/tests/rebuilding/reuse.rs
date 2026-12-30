@@ -89,7 +89,7 @@ fn a_part_without_solids_has_no_geometry() {
 fn a_sketch_keeps_its_place_when_later_steps_cover_its_face() {
     let rig = Rig::new();
     let [base, solid] = cube(0.0, [30.0, 20.0, 10.0]);
-    let on_top = sketch(PlaneRef::Face { face: top(solid.id) }, 5.0, 5.0);
+    let on_top = sketch(PlaneRef::on(top(solid.id)), 5.0, 5.0);
     let [covering, block] = cube(10.0, [30.0, 20.0, 4.0]);
     let id = on_top.id;
     let mut part = part([base, solid, on_top]);

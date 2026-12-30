@@ -17,7 +17,7 @@ const NAMES: [&str; 10] =
 fn ten_steps() -> Part {
     let [outline, block] = cube(0.0, [30.0, 20.0, 10.0]);
     let round = fillet(block.id, 2.0);
-    let on_top = sketch(PlaneRef::Face { face: top(block.id) }, 5.0, 5.0);
+    let on_top = sketch(PlaneRef::on(top(block.id)), 5.0, 5.0);
     let tower = extrude(on_top.id, 5.0, BodyOperation::Join { target: Some(body(&block)) });
     let [tool_outline, tool] = cube(8.0, [4.0, 4.0, 4.0]);
     let (target, tools) = (body(&block), vec![body(&tool)]);

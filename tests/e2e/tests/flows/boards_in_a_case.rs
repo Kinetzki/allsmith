@@ -358,7 +358,7 @@ fn hood(session: &Session, height: f64) -> BoxPart {
     let hood = box_part("Hood", [170.0, 130.0, height]);
     user(session, hood.commands.clone()).unwrap();
     let below = ShapeRef { kind: ShapeKind::Face, name: format!("{}/cap/start", hood.extrude), neighbors: vec![] };
-    let hollow = FeatureKind::Shell { openings: vec![below], thickness: 3.0 };
+    let hollow = FeatureKind::Shell { openings: vec![below], thickness: 3.0, outward: false };
     user(session, vec![add(hood.part, hollow).1]).unwrap();
     hood
 }

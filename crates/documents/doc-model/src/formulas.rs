@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, mem};
 
 use crate::{
-    DocError, Feature, FeatureKind, HoleDepth, HoleStyle, NamedNumber, PlaneRef, SketchConstraint,
+    DocError, ExtrudeEnd, Feature, FeatureKind, HoleDepth, HoleStyle, NamedNumber, PlaneRef, SketchConstraint,
     validate::values::{Within, invalid},
 };
 
@@ -78,8 +78,17 @@ fn slots(kind: &mut FeatureKind) -> Vec<(String, Slot<'_>)> {
     let slots = match kind {
         FeatureKind::Sketch { sketch } => return plane("sketch.plane", &mut sketch.plane),
         FeatureKind::Mirror { plane: across, .. } => return plane("plane", across),
-        FeatureKind::Extrude { distance, .. } | FeatureKind::Chamfer { distance, .. } => {
-            vec![("distance", Measure(distance))]
+        FeatureKind::Extrude { distance, until, other_side, .. } => {
+            let end = match until {
+                None => Some(("distance", Measure(distance))),
+                Some(ExtrudeEnd::ThroughAll) => None,
+                Some(ExtrudeEnd::Face { offset, .. }) => Some(("until.offset", Measure(offset))),
+            };
+            end.into_iter().chain(other_side.as_mut().map(|distance| ("other_side", Measure(distance)))).collect()
+        }
+        FeatureKind::Chamfer { distance, second, .. } => {
+            let second = second.as_mut().map(|second| ("second.distance", Measure(&mut second.distance)));
+            [("distance", Measure(distance))].into_iter().chain(second).collect()
         }
         FeatureKind::Revolve { angle, .. } => vec![("angle", Measure(angle))],
         FeatureKind::Fillet { radius, .. } => vec![("radius", Measure(radius))],
@@ -113,12 +122,16 @@ fn slots(kind: &mut FeatureKind) -> Vec<(String, Slot<'_>)> {
 }
 
 fn plane<'p>(place: &str, plane: &'p mut PlaneRef) -> Vec<(String, Slot<'p>)> {
-    match plane {
-        PlaneRef::Xy { offset } | PlaneRef::Xz { offset } | PlaneRef::Yz { offset } => {
-            vec![(format!("{place}.offset"), Slot::Measure(offset))]
-        }
-        PlaneRef::Face { .. } => Vec::new(),
-    }
+    let (offset, angle) = match plane {
+        PlaneRef::Xy { offset }
+        | PlaneRef::Xz { offset }
+        | PlaneRef::Yz { offset }
+        | PlaneRef::Face { offset, .. }
+        | PlaneRef::Middle { offset, .. } => (offset, None),
+        PlaneRef::Turned { offset, angle, .. } => (offset, Some(angle)),
+    };
+    let angle = angle.map(|angle| (format!("{place}.angle"), Slot::Measure(angle)));
+    angle.into_iter().chain([(format!("{place}.offset"), Slot::Measure(offset))]).collect()
 }
 
 /// Gives the numbers of a step what their formulas give. Tells whether one of them is another now. An error names the
@@ -151,7 +164,7 @@ pub(crate) fn follow(step: &mut Feature, results: &Results<'_>) -> Result<bool, 
 pub(crate) fn follow_rule(constraint: &mut SketchConstraint, results: &Results<'_>) -> Result<bool, DocError> {
     let Some(formula) = &constraint.formula else { return Ok(false) };
     let Some(number) = constraint.rule.number_mut() else {
-        return Err(invalid("formula", "only a distance, a radius or an angle can follow one"));
+        return Err(invalid("formula", "only a distance, radius, diameter or angle can follow one"));
     };
     let result = results.give(formula).map_err(|reason| invalid("formula", reason))?;
     Ok(replace(number, result))

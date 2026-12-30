@@ -18,6 +18,7 @@ export type { AssemblyState } from "../generated/AssemblyState";
 export type { AtRest } from "../generated/simulation/AtRest";
 export type { Axis } from "../generated/Axis";
 export type { AxisRef } from "../generated/AxisRef";
+export type { BasePlane } from "../generated/BasePlane";
 export type { Basis } from "../generated/simulation/Basis";
 export type { Bend } from "../generated/Bend";
 export type { Board } from "../generated/Board";

@@ -218,7 +218,7 @@ fn an_imported_part_can_be_worked_on() {
     let (part, _) = block();
     let mut back = import(&export(&part, vec![part.placed("Block", [0.0; 3])], ExchangeFormat::Step)).unwrap();
     let edges = vec![back.edge_at([10.0, 0.0, 15.0])];
-    back.add(FeatureKind::Chamfer { edges, distance: 2.0 });
+    back.add(FeatureKind::Chamfer { edges, distance: 2.0, second: None });
     assert_part(&back, 1, 6000.0 - 60.0);
 }
 

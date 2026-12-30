@@ -42,7 +42,7 @@ fn a_hole_can_be_rounded_and_the_rest_chamfered() {
         .map(|edge| edge.reference.clone())
         .collect();
     assert_eq!(edges.len(), 4);
-    part.add(FeatureKind::Chamfer { edges, distance: 1.0 });
+    part.add(FeatureKind::Chamfer { edges, distance: 1.0, second: None });
     // Four prisms of half a square millimetre that share a pyramid of a third at each corner.
     assert_part(&part, 1, 6000.0 - removed - 0.5 * 60.0 + 4.0 / 3.0);
 }
@@ -53,7 +53,7 @@ fn a_rounded_block_can_be_hollowed_through_two_openings() {
     let edges = vec![part.edge_at([10.0, 0.0, 15.0])];
     part.add(FeatureKind::Fillet { edges, radius: 3.0 });
     let openings = vec![part.face_facing([0.0, 0.0, 1.0]), part.face_facing([0.0, 0.0, -1.0])];
-    part.add(FeatureKind::Shell { openings, thickness: 1.0 });
+    part.add(FeatureKind::Shell { openings, thickness: 1.0, outward: false });
     let section = |x: f64, y: f64, radius: f64| x * y - (1.0 - PI / 4.0) * radius * radius;
     assert_part(&part, 1, 30.0 * (section(10.0, 20.0, 3.0) - section(8.0, 18.0, 2.0)));
 }
@@ -204,7 +204,7 @@ fn a_boss_on_a_boss_keeps_both_names() {
     let mut names = vec![first];
     for radius in [4.0, 2.0] {
         let top = part.face(|face| face.reference.name == format!("{}/cap/end", names[names.len() - 1])).reference;
-        let sketch = circle(&mut part, PlaneRef::Face { face: top }, [0.0, 0.0], radius);
+        let sketch = circle(&mut part, PlaneRef::on(top), [0.0, 0.0], radius);
         names.push(part.add(extrude(sketch, 5.0, JOIN)));
     }
     assert_part(&part, 1, 6000.0 + PI * 16.0 * 5.0 + PI * 4.0 * 5.0);

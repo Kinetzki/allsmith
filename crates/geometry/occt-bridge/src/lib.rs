@@ -21,7 +21,7 @@ pub use ffi::bridge::{
 pub use meshed::{Meshed, bounds, near_bodies, nearest, read_meshed, stored_mesh, write_meshed};
 pub use modeling::{
     Built, Profile, boolean, chamfer, compound, extrude, fillet, loft, path, profile, revolve, shell, sweep,
-    transformed, unify,
+    transformed, uneven_chamfer, unify,
 };
 pub use process::prepare_process;
 pub use shape::{PlacedShape, Shape};

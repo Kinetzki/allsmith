@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    AxisRef, BodyId, BodyOperation, ConstraintRule, EntityId, Feature, FeatureId, FeatureKind, PlaneRef, ShapeRef,
-    SketchGeometry,
+    AxisRef, BasePlane, BodyId, BodyOperation, ConstraintRule, EntityId, ExtrudeEnd, Feature, FeatureId, FeatureKind,
+    PlaneRef, ShapeRef, SketchGeometry,
 };
 
 impl ShapeRef {
@@ -120,8 +120,11 @@ impl FeatureKind {
                 found.extend(plane(&sketch.plane));
                 found.extend(sketch.followers().flat_map(|(_, edge)| edge.features()));
             }
-            Self::Extrude { sketch, operation, .. } => {
+            Self::Extrude { sketch, until, operation, .. } => {
                 found.push(*sketch);
+                if let Some(ExtrudeEnd::Face { face, .. }) = until {
+                    found.extend(face.features());
+                }
                 found.extend(body(operation.target()));
             }
             Self::Revolve { sketch, axis: around, operation, .. } => {
@@ -137,9 +140,13 @@ impl FeatureKind {
                 found.extend(profiles);
                 found.extend(body(operation.target()));
             }
-            Self::Fillet { edges: shapes, .. }
-            | Self::Chamfer { edges: shapes, .. }
-            | Self::Shell { openings: shapes, .. } => found.extend(shapes.iter().flat_map(ShapeRef::features)),
+            Self::Fillet { edges: shapes, .. } | Self::Shell { openings: shapes, .. } => {
+                found.extend(shapes.iter().flat_map(ShapeRef::features));
+            }
+            Self::Chamfer { edges, second, .. } => {
+                let on = second.iter().map(|second| &second.on);
+                found.extend(edges.iter().chain(on).flat_map(ShapeRef::features));
+            }
             Self::Hole { sketch, target, .. } => {
                 found.push(*sketch);
                 found.extend(body(*target));
@@ -164,8 +171,17 @@ impl FeatureKind {
 
 fn plane(plane: &PlaneRef) -> Vec<FeatureId> {
     match plane {
-        PlaneRef::Face { face } => face.features(),
         PlaneRef::Xy { .. } | PlaneRef::Xz { .. } | PlaneRef::Yz { .. } => Vec::new(),
+        PlaneRef::Face { face, .. } => face.features(),
+        PlaneRef::Middle { first, second, .. } => [first, second].into_iter().flat_map(ShapeRef::features).collect(),
+        PlaneRef::Turned { from, around, .. } => {
+            let mut found = match from {
+                BasePlane::Xy {} | BasePlane::Xz {} | BasePlane::Yz {} => Vec::new(),
+                BasePlane::Face { face } => face.features(),
+            };
+            found.extend(axis(around));
+            found
+        }
     }
 }
 
@@ -209,6 +225,7 @@ impl ConstraintRule {
             Self::Horizontal { line: a }
             | Self::Vertical { line: a }
             | Self::Radius { curve: a, .. }
+            | Self::Diameter { curve: a, .. }
             | Self::Fixed { point: a, .. } => vec![a],
             Self::Symmetric { a, b, line } => vec![a, b, line],
         }

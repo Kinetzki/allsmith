@@ -13,7 +13,7 @@ use crate::common::{Rig, cube, extrude, feature, fillet, heights, ids, is_ok, pa
 fn t_rebuild_02_an_edit_that_cannot_be_built_is_refused_with_the_reason() {
     let solid = cube(0.0, [30.0, 20.0, 10.0]);
     let id = solid[1].id;
-    let shell = feature(FeatureKind::Shell { openings: vec![top(id)], thickness: 5.0 });
+    let shell = feature(FeatureKind::Shell { openings: vec![top(id)], thickness: 5.0, outward: false });
     let mut open = sketch(PlaneRef::Xy { offset: 0.0 }, 5.0, 5.0);
     if let FeatureKind::Sketch { sketch } = &mut open.kind {
         let is_line = |geometry: &SketchGeometry| matches!(geometry, SketchGeometry::Line { .. });
@@ -50,7 +50,7 @@ fn t_rebuild_03_a_later_failure_blocks_only_what_depends_on_it() {
     let rig = Rig::new();
     let [base, solid] = cube(0.0, [30.0, 20.0, 10.0]);
     let round = fillet(solid.id, 2.0);
-    let on_top = sketch(PlaneRef::Face { face: top(solid.id) }, 5.0, 5.0);
+    let on_top = sketch(PlaneRef::on(top(solid.id)), 5.0, 5.0);
     let tower = extrude(on_top.id, 5.0, Default::default());
     let [far, block] = cube(100.0, [4.0, 4.0, 4.0]);
     let [solid_id, round_id, on_top_id, tower_id, block_id] =
@@ -221,7 +221,7 @@ fn t_rebuild_07_an_imported_base_is_loaded_from_the_stored_file() {
     let import =
         |file: &str| feature(FeatureKind::Imported { file: file.to_owned(), source_name: "Gear.step".to_owned() });
     let base = import("base.step");
-    let on_top = sketch(PlaneRef::Face { face: top(base.id) }, 5.0, 5.0);
+    let on_top = sketch(PlaneRef::on(top(base.id)), 5.0, 5.0);
     let tower = extrude(on_top.id, 5.0, Default::default());
     let built = rig.build(&part([base, on_top, tower]));
     assert!(built.failures.is_empty());

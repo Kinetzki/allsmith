@@ -1,11 +1,13 @@
 use allsmith_doc_model::{FeatureId, HoleDepth, HoleStyle, Point2};
-use allsmith_occt_bridge::{Frame, Loop, Origin, Region, Relation, Segment, SegmentKind, profile, revolve};
+use allsmith_occt_bridge::{Frame, Origin, Relation, profile, revolve};
 use glam::DVec3;
 
+use super::way_through;
 use crate::{
     error::{Attempt, Rejection, Result, positive, rejected},
     named::NamedShape,
     placement::on_plane,
+    sketch::polygon,
     state::PartState,
 };
 
@@ -29,19 +31,17 @@ pub fn cutters(
         return Err(rejected("the sketch has no free-standing point to drill at"));
     }
     let measures = body.shape.measure().map_err(Rejection::from)?;
-    let (low, high) = (DVec3::from_array(measures.bounds_min), DVec3::from_array(measures.bounds_max));
     let normal = DVec3::from_array(placed.frame.normal);
     points
         .into_iter()
         .map(|(id, at)| {
             let top = on_plane(&placed.frame, at);
-            // Long enough to leave the body in any direction, so patterns may turn the hole.
-            let through = 2.0 * (top.distance(low.midpoint(high)) + low.distance(high));
-            let steps = drill.steps(through)?;
+            let steps = drill.steps(way_through(&measures, top))?;
             // The outline is drawn as radius against depth, from the axis outwards.
             let x = DVec3::from_array(placed.frame.x_direction);
             let half = Frame { origin: top.to_array(), x_direction: x.to_array(), normal: x.cross(-normal).to_array() };
-            let outline = profile(&half, &[region(&steps)]).map_err(Rejection::from)?;
+            let corners: Vec<Point2> = steps.iter().map(|step| step.corner).collect();
+            let outline = profile(&half, &[polygon(&corners)]).map_err(Rejection::from)?;
             let built = revolve(&outline.shape, top.to_array(), (-normal).to_array(), 360.0)
                 .attempt("the hole could not be shaped")?;
             let name = |origin: &Origin| {
@@ -109,17 +109,4 @@ fn check_wider(outer: f64, hole: f64) -> Result<()> {
 
 fn check_deeper(hole: f64, head: f64) -> Result<()> {
     if head < hole { Ok(()) } else { Err(rejected("the hole's head is deeper than the hole")) }
-}
-
-fn region(steps: &[Step]) -> Region {
-    let corners = steps.iter().map(|step| step.corner);
-    let segments = corners.clone().zip(corners.cycle().skip(1)).map(|(start, end)| Segment {
-        kind: SegmentKind::Line,
-        start,
-        end,
-        center: [0.0; 2],
-        radius: 0.0,
-        clockwise: false,
-    });
-    Region { loops: vec![Loop { segments: segments.collect() }] }
 }

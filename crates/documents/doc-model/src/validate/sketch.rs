@@ -116,7 +116,7 @@ fn rule(sketch: &Sketch, rule: &ConstraintRule) -> Check {
             differ(a, b)?;
             coordinate("value", *value)
         }
-        ConstraintRule::Radius { curve, value } => {
+        ConstraintRule::Radius { curve, value } | ConstraintRule::Diameter { curve, value } => {
             ensure(shape_of(sketch, *curve)? == Shape::Round, "curve", "must be an arc or circle")?;
             length("value", *value)
         }

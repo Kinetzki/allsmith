@@ -80,6 +80,8 @@ mod tests {
             sketch: FeatureId::new(),
             distance: 10.0,
             direction: ExtrudeDirection::Symmetric,
+            until: None,
+            other_side: None,
             operation: BodyOperation::Cut { target: None },
         };
         let sketch = FeatureKind::Sketch {

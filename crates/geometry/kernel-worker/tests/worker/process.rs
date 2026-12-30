@@ -25,7 +25,14 @@ fn client(timeout: Duration) -> Kernel {
 }
 
 fn extrude(sketch: allsmith_doc_model::FeatureId, distance: f64, operation: BodyOperation) -> FeatureKind {
-    FeatureKind::Extrude { sketch, distance, direction: ExtrudeDirection::Normal, operation }
+    FeatureKind::Extrude {
+        sketch,
+        distance,
+        direction: ExtrudeDirection::Normal,
+        until: None,
+        other_side: None,
+        operation,
+    }
 }
 
 /// A block of 10 x 20 x 30 mm.
@@ -42,7 +49,7 @@ fn block(kernel: &Kernel) -> Part {
 fn t_seam_09_a_part_is_rebuilt_through_the_client() {
     let mut part = block(&client(PATIENCE));
     let face = part.face_facing([0.0, 0.0, 1.0]);
-    let sketch = part.sketch(PlaneRef::Face { face }, |draw| {
+    let sketch = part.sketch(PlaneRef::on(face), |draw| {
         draw.circle([0.0, 0.0], 2.0);
     });
     part.add(extrude(sketch, 5.0, BodyOperation::Join { target: None }));

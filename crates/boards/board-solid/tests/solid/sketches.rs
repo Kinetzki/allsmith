@@ -117,6 +117,8 @@ fn as_part(bench: &Bench, sketch: &Sketch, feature: FeatureId) -> BodyTopology {
         sketch: drawn.id,
         distance: THICKNESS.mm(),
         direction: ExtrudeDirection::Normal,
+        until: None,
+        other_side: None,
         operation: BodyOperation::NewBody,
     };
     let extruded = Feature { id: feature, ..Feature::new(kind) };

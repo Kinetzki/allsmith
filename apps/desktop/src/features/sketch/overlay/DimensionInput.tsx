@@ -10,13 +10,15 @@ import { useOfferedNames } from "../../../shared/ui";
 import { formatAngle, parseAngle } from "../../../shared/units/angle";
 import { formatLength, formatLengthWithUnit, parseLength } from "../../../shared/units/length";
 import { commit, type DimensionInput as Input, editor, openInput } from "../editor";
-import { distancesLike, ruleValue, withValue } from "../model/constraints";
+import { measuresLike, ruleValue, withValue } from "../model/constraints";
 import type { OpenSketch } from "../useSketch";
 
-const DIRECTIONS: Partial<Record<ConstraintRule["type"], string>> = {
+const MEASURES: Partial<Record<ConstraintRule["type"], string>> = {
   distance: "Aligned",
   horizontal_distance: "Horizontal",
   vertical_distance: "Vertical",
+  diameter: "Diameter",
+  radius: "Radius",
 };
 
 interface DimensionInputProps {
@@ -48,7 +50,9 @@ export function DimensionInput({ target, input, at, units }: DimensionInputProps
   };
   const names = useOfferedNames(numbers, type);
 
-  const choices = input.constraint ? [] : distancesLike(input.rule, target.figure);
+  const isRound = input.rule.type === "radius" || input.rule.type === "diameter";
+  const isChangeable = !input.constraint || (isRound && input.formula === undefined);
+  const choices = isChangeable ? measuresLike(input.rule, target.figure) : [];
 
   /** The answer can come when the user is already typing the next dimension. */
   const close = () => {
@@ -56,30 +60,37 @@ export function DimensionInput({ target, input, at, units }: DimensionInputProps
   };
 
   /** What to ask for, or nothing when it is there already. */
-  const editFor = (typed: number): SketchEdit | undefined => {
+  const editsFor = (typed: number): SketchEdit[] => {
     const { constraint, rule } = input;
+    const before = target.sketch.constraints.find(({ id }) => id === constraint);
+    // Between a diameter and a radius only a new constraint can change.
+    const isAnother = isRound && before !== undefined && before.rule.type !== rule.type;
+    const add = (rule: ConstraintRule, formula?: string): SketchEdit[] => [
+      ...(isAnother ? [{ type: "remove_constraint", constraint: before.id } as const] : []),
+      { type: "add_constraint", constraint: { id: newId(), rule, ...(formula !== undefined && { formula }) } },
+    ];
     if (formula === undefined) {
       // The shown text is rounded, so an untouched field must not replace the exact number.
       const exact = sign * (text === shown ? amount : typed);
-      if (!constraint) return { type: "add_constraint", constraint: { id: newId(), rule: withValue(rule, exact) } };
+      if (!constraint || isAnother) return add(withValue(rule, exact));
       const isThere = input.formula === undefined && exact === value?.amount;
-      return isThere ? undefined : { type: "set_constraint_value", constraint, value: exact };
+      return isThere ? [] : [{ type: "set_constraint_value", constraint, value: exact }];
     }
-    if (formula === input.formula) return undefined;
+    if (formula === input.formula) return [];
     // A distance can be measured backwards, which nobody sees in its number.
     const isTurned = sign < 0 && input.formula === undefined;
     const wanted = isTurned ? `-(${formula})` : formula;
-    if (constraint) return { type: "set_constraint_formula", constraint, formula: wanted };
-    return { type: "add_constraint", constraint: { id: newId(), rule: withValue(rule, sign * typed), formula: wanted } };
+    if (!constraint || isAnother) return add(withValue(rule, sign * typed), wanted);
+    return [{ type: "set_constraint_formula", constraint, formula: wanted }];
   };
 
   const submit = async () => {
     const parsed = result ?? (value?.isAngle ? parseAngle(text) : parseLength(text, units));
     if (!parsed.ok) return setReason(parsed.reason);
-    const edit = editFor(parsed.value);
-    if (!edit) return close();
+    const edits = editsFor(parsed.value);
+    if (edits.length === 0) return close();
     setBusy(true);
-    const done = await commit(target, [edit], input.constraint ? "Change dimension" : "Add dimension");
+    const done = await commit(target, edits, input.constraint ? "Change dimension" : "Add dimension");
     setBusy(false);
     const { failure } = editor.get();
     if (done) close();
@@ -125,12 +136,12 @@ export function DimensionInput({ target, input, at, units }: DimensionInputProps
           value={input.rule.type}
           onChange={(event) => {
             const chosen = choices.find(({ type }) => type === event.currentTarget.value);
-            if (chosen) openInput({ rule: chosen, typed: text === shown ? undefined : text });
+            if (chosen) openInput({ ...input, rule: chosen, typed: text === shown ? undefined : text });
           }}
         >
           {choices.map(({ type }) => (
             <option key={type} value={type}>
-              {DIRECTIONS[type]}
+              {MEASURES[type]}
             </option>
           ))}
         </select>

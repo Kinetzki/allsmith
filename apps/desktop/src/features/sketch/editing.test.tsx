@@ -222,8 +222,42 @@ describe("T-SKETCHUI-01 leaving a sketch", () => {
     fill("Plane", "Flat face");
     const face = await pick(IDS.bracket, "face", 1);
     await submit("Move sketch");
-    expect(sent(fake)).toEqual([[{ type: "set_plane", plane: { type: "face", face } }]]);
+    expect(sent(fake)).toEqual([[{ type: "set_plane", plane: { type: "face", face, offset: 0 } }]]);
     expect(screen.queryByRole("button", { name: "Move sketch" })).toBeNull();
+  });
+});
+
+describe("T-PANEL-64 another plane for a sketch", () => {
+  it("T-PANEL-64 only turns it around lines of earlier sketches", async () => {
+    const { fake } = await open(undefined, IDS.holeSketch);
+    press("Change plane");
+    fill("Plane", "At an angle");
+    const axes = [...screen.getByLabelText<HTMLSelectElement>("Around").options].map(({ text }) => text);
+    expect(axes).toEqual([
+      "X axis",
+      "Y axis",
+      "Z axis",
+      "An edge",
+      ...[1, 2, 3, 4].map((line) => `Sketch 1: line ${line}, ${line % 2 ? 80 : 50}\u00a0mm`),
+    ]);
+    fill("Around", "Y axis");
+    fill("Offset", "0");
+    await submit("Move sketch");
+    const plane = { type: "turned", from: { type: "xy" }, around: { type: "y" }, angle: 45, offset: 0 };
+    expect(fake.applied.at(-1)?.commands).toMatchObject([{ sketch: IDS.holeSketch, edits: [{ type: "set_plane", plane }] }]);
+  });
+
+  it("T-PANEL-64 says once why it is refused, beside the field", async () => {
+    const { fake } = await open();
+    press("Change plane");
+    fill("Offset", "20000");
+    const message = "invalid value for edits[0].plane.offset: must be nearer";
+    fake.refuse("change_apply", { code: "INVALID_ARGS", message, details: { field: "edits[0].plane.offset" } });
+    await submit("Move sketch");
+    expect(screen.getAllByRole("alert").map(({ textContent }) => textContent)).toEqual(["Must be nearer."]);
+    expect(screen.getByRole("alert").closest(".ui-field")?.firstElementChild?.textContent).toBe("Offset");
+    press("Cancel");
+    expect(screen.getByRole("alert").textContent).toBe("Must be nearer.");
   });
 });
 

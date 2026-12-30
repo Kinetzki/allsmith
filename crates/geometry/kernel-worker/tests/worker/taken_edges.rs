@@ -82,7 +82,7 @@ fn t_worker_27_the_edges_of_a_face_follow_each_other_in_the_coordinates_of_the_p
     assert_eq!(seen_from_above, [[0.0, 0.0], [0.0, 20.0], [10.0, 0.0], [10.0, 20.0]]);
     let seen_from_the_front = corners(&outline(&part, PlaneRef::Xz { offset: 5.0 }, front.clone()));
     assert_eq!(seen_from_the_front, [[0.0, 0.0], [0.0, 30.0], [10.0, 0.0], [10.0, 30.0]]);
-    let from_its_middle = corners(&outline(&part, PlaneRef::Face { face: top.clone() }, top));
+    let from_its_middle = corners(&outline(&part, PlaneRef::on(top.clone()), top));
     assert!(from_its_middle.iter().all(|[x, y]| x.abs().min(y.abs()) == 5.0 && x.abs().max(y.abs()) == 10.0));
 
     let ring = outline(&part, GROUND, front).remove(0);
@@ -115,7 +115,7 @@ fn t_worker_27_arcs_run_counter_clockwise_and_holes_are_rings_of_their_own() {
     part.add(hole(spots));
 
     for (plane, side, mirrored) in
-        [(GROUND, UP, false), (PlaneRef::Face { face: part.face_facing([0.0, 0.0, -1.0]) }, [0.0, 0.0, -1.0], true)]
+        [(GROUND, UP, false), (PlaneRef::on(part.face_facing([0.0, 0.0, -1.0])), [0.0, 0.0, -1.0], true)]
     {
         let rings = outline(&part, plane, part.face_facing(side));
         let mut sizes: Vec<_> = rings.iter().map(Vec::len).collect();
@@ -191,7 +191,7 @@ fn t_worker_27_an_edge_that_is_gone_or_there_twice_is_named_and_the_others_are_s
     let gone = ShapeRef { kind: ShapeKind::Face, ..lost };
     let refused = |plane, shape: &ShapeRef| try_outline(&part, plane, std::slice::from_ref(shape)).unwrap_err();
     assert_eq!(refused(GROUND, &gone), KernelError::RefLost { reference: gone.clone() });
-    assert_eq!(refused(PlaneRef::Face { face: gone.clone() }, &other), KernelError::RefLost { reference: gone });
+    assert_eq!(refused(PlaneRef::on(gone.clone()), &other), KernelError::RefLost { reference: gone });
 }
 
 /// Walking along the X axis the bridge turns a line around once it leans to the other side. What follows the edge must
@@ -220,11 +220,11 @@ fn t_worker_27_a_line_starts_at_the_same_end_when_the_part_leans_over() {
 fn t_worker_27_a_face_that_a_boss_stands_on_is_drawn_with_the_foot_of_the_boss() {
     let (mut part, _) = block();
     let top = part.face_facing(UP);
-    let round = part.sketch(PlaneRef::Face { face: top.clone() }, |draw| {
+    let round = part.sketch(PlaneRef::on(top.clone()), |draw| {
         draw.circle([1.0, 2.0], 2.5);
     });
     part.add(extrude(round, 5.0, JOIN));
-    let rings = outline(&part, PlaneRef::Face { face: top.clone() }, top);
+    let rings = outline(&part, PlaneRef::on(top.clone()), top);
     let foot = rings.iter().find(|ring| ring.len() == 1).map(|ring| ring[0].curve);
     assert_eq!(foot, Some(Ok(OutlineCurve::Circle { center: [1.0, 2.0], radius: 2.5 })), "{rings:?}");
 }

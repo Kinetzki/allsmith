@@ -177,7 +177,9 @@ impl Draft {
                 ConstraintRule::Tangent { a, b } | ConstraintRule::Equal { a, b } => {
                     [a, b].into_iter().for_each(hand_on)
                 }
-                ConstraintRule::PointOn { curve, .. } | ConstraintRule::Radius { curve, .. } => hand_on(curve),
+                ConstraintRule::PointOn { curve, .. }
+                | ConstraintRule::Radius { curve, .. }
+                | ConstraintRule::Diameter { curve, .. } => hand_on(curve),
                 _ => {}
             }
         }

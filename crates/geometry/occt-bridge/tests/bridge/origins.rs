@@ -134,7 +134,7 @@ fn each_side_of_a_ruled_loft_comes_from_the_two_profiles_beside_it() {
 fn a_shell_explains_inner_walls_and_rims() {
     let block = block(10.0, 20.0, 30.0).shape;
     let top = block.faces().unwrap().iter().position(|face| face.direction[2] > 0.5).unwrap() as u32;
-    let made = shell(&block, &[top], 1.0).unwrap();
+    let made = shell(&block, &[top], 1.0, false).unwrap();
     assert_volume(&made.shape, 6000.0 - 8.0 * 18.0 * 29.0);
     let faces = explained(&made);
     let inner = faces.values().flatten().filter(|origin| origin.0 == Relation::FromFace).count();

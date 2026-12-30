@@ -42,7 +42,7 @@ fn t_seam_112_a_lid_follows_the_rim_of_its_box() {
     user(&session, part.commands.clone()).unwrap();
     let rim = edge(&session, part.part, |edge| is_front_top(edge, 10.0));
     let top = ShapeRef { kind: ShapeKind::Face, name: format!("{}/cap/end", part.extrude), neighbors: vec![] };
-    let empty = Sketch { plane: PlaneRef::Face { face: top.clone() }, entities: vec![], constraints: vec![] };
+    let empty = Sketch { plane: PlaneRef::on(top.clone()), entities: vec![], constraints: vec![] };
     let (sketch, draw) = add(part.part, FeatureKind::Sketch { sketch: empty });
     user(&session, vec![draw]).unwrap();
     let request = TakeEdgesRequest {

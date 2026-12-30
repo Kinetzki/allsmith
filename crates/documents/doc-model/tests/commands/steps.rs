@@ -23,7 +23,14 @@ fn on(plane: PlaneRef) -> FeatureKind {
 
 fn pushed(sketch: u128, operation: BodyOperation) -> FeatureKind {
     let direction = ExtrudeDirection::Normal;
-    FeatureKind::Extrude { sketch: feature_id(sketch), distance: 5.0, direction, operation }
+    FeatureKind::Extrude {
+        sketch: feature_id(sketch),
+        distance: 5.0,
+        direction,
+        until: None,
+        other_side: None,
+        operation,
+    }
 }
 
 /// A block with a pocket and a rounded edge, and a tower that is joined to it and drilled.
@@ -41,7 +48,7 @@ fn ten_steps() -> Project {
     let steps = vec![
         feature(SKETCH, "Outline", on(PlaneRef::Xy { offset: 0.0 })),
         feature(2, "Block", pushed(SKETCH, BodyOperation::NewBody)),
-        feature(TOP, "Pocket outline", on(PlaneRef::Face { face: face(2) })),
+        feature(TOP, "Pocket outline", on(PlaneRef::on(face(2)))),
         feature(CUT, "Pocket", pushed(TOP, BodyOperation::Cut { target: None })),
         feature(ROUND, "Round", FeatureKind::Fillet { edges: vec![edge(2)], radius: 1.0 }),
         feature(TOWER_SKETCH, "Tower outline", on(PlaneRef::Xy { offset: 0.0 })),
@@ -100,6 +107,8 @@ fn t_doc_48_an_edit_leaves_a_step_switched_off() {
         sketch: feature_id(SKETCH),
         distance: 7.0,
         direction: ExtrudeDirection::Normal,
+        until: None,
+        other_side: None,
         operation: BodyOperation::NewBody,
     };
     let edited = apply(&off, &Command::EditFeature { part: PART, feature, kind, formulas: None }).unwrap();

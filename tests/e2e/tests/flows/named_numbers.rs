@@ -45,7 +45,7 @@ fn t_seam_111_a_box_and_its_lid_follow_the_thickness_of_the_walls() {
     user(&session, [case.commands.clone(), lid.commands.clone()].concat()).unwrap();
     let top = body(&session, case.part).faces.into_iter().find(|face| face.reference.name.ends_with("/cap/end"));
     let openings = vec![top.unwrap().reference];
-    let (_, hollow) = add(case.part, FeatureKind::Shell { openings, thickness: 1.0 });
+    let (_, hollow) = add(case.part, FeatureKind::Shell { openings, thickness: 1.0, outward: false });
     let commands = vec![following(hollow, "thickness", "wall"), following(resize(&lid, 1.0), "distance", "wall")];
     user(&session, commands).unwrap();
     let assert_walls = |wall: f64| {

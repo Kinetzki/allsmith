@@ -8,7 +8,7 @@ const BLIND: HoleDepth = HoleDepth::Blind { depth: 20.0 };
 
 fn drill(part: &mut Part, points: &[Point2], depth: HoleDepth, style: HoleStyle) -> FeatureId {
     let top = part.face_facing([0.0, 0.0, 1.0]);
-    let sketch = part.sketch(PlaneRef::Face { face: top }, |draw| {
+    let sketch = part.sketch(PlaneRef::on(top), |draw| {
         for at in points {
             draw.point(*at);
         }

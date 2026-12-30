@@ -26,13 +26,15 @@ export function layoutDimension(rule: ConstraintRule, figure: Figure, toScreen: 
       if (rule.type === "vertical_distance") return level(a, b, centre, 1);
       return aligned(a, b, centre);
     }
-    case "radius": {
+    case "radius":
+    case "diameter": {
       const curve = figure.byId.get(rule.curve);
       if (curve?.type !== "circle" && curve?.type !== "arc") return undefined;
       const angle = curve.type === "circle" ? Math.PI / 4 : curve.startAngle + curve.sweep / 2;
       const [cx, cy] = curve.middle;
-      const rim: Vec2 = [cx + curve.radius * Math.cos(angle), cy + curve.radius * Math.sin(angle)];
-      const [from, to] = [toScreen(curve.middle), toScreen(rim)];
+      const [dx, dy] = [curve.radius * Math.cos(angle), curve.radius * Math.sin(angle)];
+      const begin: Vec2 = rule.type === "radius" ? curve.middle : [cx - dx, cy - dy];
+      const [from, to] = [toScreen(begin), toScreen([cx + dx, cy + dy])];
       if (!from || !to) return undefined;
       return { lines: [[from, extend(from, to, OFFSET)]], label: extend(from, to, OFFSET + 12) };
     }

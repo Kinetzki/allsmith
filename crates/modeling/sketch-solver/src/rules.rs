@@ -87,6 +87,7 @@ fn resolve(rule: &ConstraintRule, drawn: &Drawn) -> Result<Rule, SketchError> {
         ConstraintRule::HorizontalDistance { a, b, value } => Rule::HorizontalDistance(point(a)?, point(b)?, value),
         ConstraintRule::VerticalDistance { a, b, value } => Rule::VerticalDistance(point(a)?, point(b)?, value),
         ConstraintRule::Radius { curve, value } => Rule::Radius(round(curve)?, value),
+        ConstraintRule::Diameter { curve, value } => Rule::Radius(round(curve)?, value / 2.0),
         ConstraintRule::Angle { a, b, degrees } => Rule::Angle(line(a)?, line(b)?, degrees),
         ConstraintRule::Midpoint { point: middle, line: a } => Rule::Midpoint(point(middle)?, line(a)?),
         ConstraintRule::Symmetric { a, b, line: axis } => Rule::Symmetric(point(a)?, point(b)?, line(axis)?),

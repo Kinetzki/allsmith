@@ -36,6 +36,7 @@ pub struct BodyId {
     pub index: u32,
 }
 
+/// `offset` moves a plane along its normal.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 #[ts(export)]
@@ -52,9 +53,54 @@ pub enum PlaneRef {
         #[serde(default)]
         offset: f64,
     },
+    /// On a flat face. The normal points out of the body.
     Face {
         face: ShapeRef,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        #[ts(optional, as = "Option<f64>")]
+        offset: f64,
     },
+    /// Midway between two parallel flat faces, with the normal of the first.
+    Middle {
+        first: ShapeRef,
+        second: ShapeRef,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        #[ts(optional, as = "Option<f64>")]
+        offset: f64,
+    },
+    /// Another plane, turned around an axis. It is moved to the axis first, unless the axis crosses it.
+    Turned {
+        from: BasePlane,
+        around: AxisRef,
+        /// Degrees from -360 to 360, counter-clockwise when the axis points at you.
+        angle: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        #[ts(optional, as = "Option<f64>")]
+        offset: f64,
+    },
+}
+
+impl PlaneRef {
+    /// The plane of a flat face.
+    pub fn on(face: ShapeRef) -> Self {
+        Self::Face { face, offset: 0.0 }
+    }
+}
+
+/// What a turned plane starts from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum BasePlane {
+    // With braces serde refuses an `offset` here, without them it drops it.
+    Xy {},
+    Xz {},
+    Yz {},
+    Face { face: ShapeRef },
+}
+
+pub(crate) fn is_zero(value: &f64) -> bool {
+    *value == 0.0
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]

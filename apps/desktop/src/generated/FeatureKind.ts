@@ -4,14 +4,28 @@ import type { BodyId } from "./BodyId";
 import type { BodyOperation } from "./BodyOperation";
 import type { BooleanOperation } from "./BooleanOperation";
 import type { ExtrudeDirection } from "./ExtrudeDirection";
+import type { ExtrudeEnd } from "./ExtrudeEnd";
 import type { FeatureId } from "./FeatureId";
 import type { HoleDepth } from "./HoleDepth";
 import type { HoleStyle } from "./HoleStyle";
 import type { PlaneRef } from "./PlaneRef";
+import type { SecondSize } from "./SecondSize";
 import type { ShapeRef } from "./ShapeRef";
 import type { Sketch } from "./Sketch";
 
-export type FeatureKind = { "type": "sketch", sketch: Sketch, } | { "type": "extrude", sketch: FeatureId, distance: number, direction: ExtrudeDirection, operation: BodyOperation, } | { "type": "revolve", sketch: FeatureId, axis: AxisRef, 
+export type FeatureKind = { "type": "sketch", sketch: Sketch, } | { "type": "extrude", sketch: FeatureId, 
+/**
+ * Not needed with `until`.
+ */
+distance: number, direction: ExtrudeDirection, 
+/**
+ * Where it ends instead of after `distance`.
+ */
+until?: ExtrudeEnd, 
+/**
+ * How far it also goes to the other side of the sketch. Only with `distance` and one direction.
+ */
+other_side?: number, operation: BodyOperation, } | { "type": "revolve", sketch: FeatureId, axis: AxisRef, 
 /**
  * Degrees, up to 360.
  */
@@ -19,7 +33,15 @@ angle: number, operation: BodyOperation, } | { "type": "sweep", profile: Feature
 /**
  * A sketch whose curves form one connected path.
  */
-path: FeatureId, operation: BodyOperation, } | { "type": "loft", profiles: Array<FeatureId>, ruled: boolean, operation: BodyOperation, } | { "type": "fillet", edges: Array<ShapeRef>, radius: number, } | { "type": "chamfer", edges: Array<ShapeRef>, distance: number, } | { "type": "shell", openings: Array<ShapeRef>, thickness: number, } | { "type": "hole", sketch: FeatureId, diameter: number, depth: HoleDepth, style: HoleStyle, 
+path: FeatureId, operation: BodyOperation, } | { "type": "loft", profiles: Array<FeatureId>, ruled: boolean, operation: BodyOperation, } | { "type": "fillet", edges: Array<ShapeRef>, radius: number, } | { "type": "chamfer", edges: Array<ShapeRef>, distance: number, 
+/**
+ * Makes it uneven. `distance` is then the size on the other faces.
+ */
+second?: SecondSize, } | { "type": "shell", openings: Array<ShapeRef>, thickness: number, 
+/**
+ * Puts the walls around the body, whose surface becomes the inside.
+ */
+outward?: boolean, } | { "type": "hole", sketch: FeatureId, diameter: number, depth: HoleDepth, style: HoleStyle, 
 /**
  * Thread callout such as `M6x1`. Annotation only; no thread geometry is modelled.
  */

@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{AxisRef, BodyId, FeatureId, Formulas, PlaneRef, ShapeRef, Sketch};
+use crate::{AxisRef, BodyId, FeatureId, Formulas, PlaneRef, ShapeRef, Sketch, reference::is_zero};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
@@ -76,6 +76,33 @@ pub enum ExtrudeDirection {
     Symmetric,
 }
 
+/// An end of an extrusion that follows the bodies.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum ExtrudeEnd {
+    /// Beyond the body that is cut or shares space with it.
+    ThroughAll,
+    /// At the plane of a flat face, which has to lie in front of the whole sketch.
+    Face {
+        face: ShapeRef,
+        /// How far it goes past the face. Below 0 it stops before the face.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        #[ts(optional, as = "Option<f64>")]
+        offset: f64,
+    },
+}
+
+/// The other size of an uneven chamfer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct SecondSize {
+    pub distance: f64,
+    /// The face on which it is measured. Every one of the edges has to be at it.
+    pub on: ShapeRef,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -119,9 +146,19 @@ pub enum FeatureKind {
     },
     Extrude {
         sketch: FeatureId,
+        /// Not needed with `until`.
+        #[serde(default)]
         distance: f64,
         #[serde(default)]
         direction: ExtrudeDirection,
+        /// Where it ends instead of after `distance`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        until: Option<ExtrudeEnd>,
+        /// How far it also goes to the other side of the sketch. Only with `distance` and one direction.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        other_side: Option<f64>,
         #[serde(default)]
         operation: BodyOperation,
     },
@@ -154,11 +191,19 @@ pub enum FeatureKind {
     Chamfer {
         edges: Vec<ShapeRef>,
         distance: f64,
+        /// Makes it uneven. `distance` is then the size on the other faces.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        second: Option<SecondSize>,
     },
-    /// Hollows the body inward and removes the `openings` faces.
+    /// Hollows the body and removes the `openings` faces.
     Shell {
         openings: Vec<ShapeRef>,
         thickness: f64,
+        /// Puts the walls around the body, whose surface becomes the inside.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(optional, as = "Option<bool>")]
+        outward: bool,
     },
     /// Drills against the sketch normal at every free-standing point of the sketch.
     Hole {

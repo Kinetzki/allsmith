@@ -99,7 +99,7 @@ export function dimensionFor(selected: SketchShape[]): ConstraintRule | undefine
     case "1p1l0r":
       return p1 && l1 && pointToLine(p1.id, p1.at, l1);
     case "0p0l1r":
-      return r1 && { type: "radius", curve: r1.id, value: r1.radius };
+      return r1 && sizeOf(r1, r1.type === "circle" ? "diameter" : "radius");
     case "0p2l0r":
       return l1 && l2 && betweenLines(l1, l2);
     default:
@@ -107,8 +107,18 @@ export function dimensionFor(selected: SketchShape[]): ConstraintRule | undefine
   }
 }
 
-/** The ways to measure between the two points of a distance: straight, or along one axis of the sketch. */
-export function distancesLike(rule: ConstraintRule, { byId }: Figure): ConstraintRule[] {
+const sizeOf = ({ id, radius }: RoundShape, type: "radius" | "diameter"): ConstraintRule => ({
+  type,
+  curve: id,
+  value: type === "radius" ? radius : 2 * radius,
+});
+
+/** The ways to measure the same: across a round curve or from its centre, and between two points straight or along one axis. */
+export function measuresLike(rule: ConstraintRule, { byId }: Figure): ConstraintRule[] {
+  if (rule.type === "radius" || rule.type === "diameter") {
+    const curve = byId.get(rule.curve);
+    return curve?.type === "circle" || curve?.type === "arc" ? [sizeOf(curve, "diameter"), sizeOf(curve, "radius")] : [];
+  }
   if (rule.type !== "distance" && rule.type !== "horizontal_distance" && rule.type !== "vertical_distance") return [];
   const [a, b] = [byId.get(rule.a), byId.get(rule.b)];
   if (a?.type !== "point" || b?.type !== "point") return [];
@@ -154,6 +164,7 @@ export const RULE_LABELS: Record<ConstraintRule["type"], { label: string; icon: 
   horizontal_distance: { label: "Horizontal distance", icon: "dimension" },
   vertical_distance: { label: "Vertical distance", icon: "dimension" },
   radius: { label: "Radius", icon: "circle" },
+  diameter: { label: "Diameter", icon: "diameter" },
   angle: { label: "Angle", icon: "angle" },
   midpoint: { label: "Midpoint", icon: "midpoint" },
   symmetric: { label: "Symmetric", icon: "symmetric" },

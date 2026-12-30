@@ -2,6 +2,7 @@
 
 mod combine;
 mod dress;
+mod extrude;
 mod hole;
 mod import;
 mod pattern;
@@ -10,6 +11,8 @@ mod solid;
 use std::rc::Rc;
 
 use allsmith_doc_model::{BodyOperation, Feature, FeatureKind, Sketch};
+use allsmith_occt_bridge::Measures;
+use glam::DVec3;
 
 use crate::{
     datum,
@@ -23,8 +26,10 @@ pub fn build(input: &PartState, feature: &Feature, import: Option<&[u8]>) -> Res
     state.remark = None;
     match &feature.kind {
         FeatureKind::Sketch { sketch } => place_sketch(&mut state, feature, sketch)?,
-        FeatureKind::Extrude { sketch, distance, direction, operation } => {
-            let solid = solid::extrude(input, feature.id, *sketch, *distance, *direction)?;
+        FeatureKind::Extrude { sketch, distance, direction, until, other_side, operation } => {
+            let (distance, direction, other_side) = (*distance, *direction, *other_side);
+            let extent = extrude::Extent { distance, direction, until: until.as_ref(), other_side };
+            let solid = extrude::extrude(input, feature.id, *sketch, &extent, *operation)?;
             apply(&mut state, feature, vec![solid], *operation)?;
         }
         FeatureKind::Revolve { sketch, axis, angle, operation } => {
@@ -47,8 +52,12 @@ pub fn build(input: &PartState, feature: &Feature, import: Option<&[u8]>) -> Res
             apply(&mut state, feature, cutters, operation)?;
         }
         FeatureKind::Fillet { edges, radius } => dress::fillet(&mut state, feature.id, edges, *radius)?,
-        FeatureKind::Chamfer { edges, distance } => dress::chamfer(&mut state, feature.id, edges, *distance)?,
-        FeatureKind::Shell { openings, thickness } => dress::shell(&mut state, feature.id, openings, *thickness)?,
+        FeatureKind::Chamfer { edges, distance, second } => {
+            dress::chamfer(&mut state, feature.id, edges, *distance, second.as_ref())?;
+        }
+        FeatureKind::Shell { openings, thickness, outward } => {
+            dress::shell(&mut state, feature.id, openings, *thickness, *outward)?;
+        }
         FeatureKind::LinearPattern { source, axis, spacing, count } => {
             let placements = pattern::linear(datum::axis(input, axis)?, *spacing, *count)?;
             pattern::repeat(&mut state, feature.id, *source, &placements)?;
@@ -75,6 +84,12 @@ fn place_sketch(state: &mut PartState, feature: &Feature, sketch: &Sketch) -> Re
     allsmith_sketch_outline::check(sketch).map_err(Rejection::from)?;
     state.sketches.insert(feature.id, PlacedSketch { frame, sketch: Rc::new(sketch.clone()) });
     Ok(())
+}
+
+/// Long enough to leave the body from there in any direction, so patterns may turn what goes through it.
+fn way_through(body: &Measures, from: DVec3) -> f64 {
+    let (low, high) = (DVec3::from_array(body.bounds_min), DVec3::from_array(body.bounds_max));
+    2.0 * (from.distance(low.midpoint(high)) + low.distance(high))
 }
 
 /// Adds the solids to the part and keeps them, so patterns can repeat them.

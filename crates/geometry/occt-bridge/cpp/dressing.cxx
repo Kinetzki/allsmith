@@ -22,7 +22,7 @@ namespace {
 
 constexpr double kShellTolerance = 1e-4;
 
-// How the walls inside a shell meet.
+// How the new walls of a shell meet.
 struct Joining
 {
   GeomAbs_JoinType corners;
@@ -32,8 +32,8 @@ struct Joining
 // OCCT manages each rounded body with some of these only. The first keeps every corner sharp.
 constexpr Joining kJoinings[] = {{GeomAbs_Intersection, false}, {GeomAbs_Intersection, true}, {GeomAbs_Arc, true}};
 
-template <typename Algorithm>
-Traced dress(Algorithm& algorithm, const Shape& body, rust::Slice<const std::uint32_t> edges, double size)
+template <typename Algorithm, typename Add>
+Traced dress(Algorithm& algorithm, const Shape& body, rust::Slice<const std::uint32_t> edges, const Add& add)
 {
   if (edges.empty())
     throw std::invalid_argument("no edge is selected");
@@ -42,7 +42,7 @@ Traced dress(Algorithm& algorithm, const Shape& body, rust::Slice<const std::uin
     const TopoDS_Edge& edge = TopoDS::Edge(shape_at(body.edges(), index));
     // An edge may already be part of the smooth chain that an earlier one started.
     if (algorithm.Contour(edge) == 0)
-      algorithm.Add(size, edge);
+      add(edge);
     if (algorithm.Contour(edge) == 0)
       throw std::runtime_error("a selected edge has no corner to work on");
   }
@@ -59,32 +59,34 @@ Traced dress(Algorithm& algorithm, const Shape& body, rust::Slice<const std::uin
   return traced;
 }
 
-// OCCT accepts walls thicker than the body and leaves a cavity turned inside out. No inner
-// wall may come closer to an outer one than the thickness.
+// OCCT accepts walls thicker than the body and leaves a cavity turned inside out. No new side
+// of a wall may come closer to an old one than the thickness.
 bool walls_are_thick_enough(const Shape& body, const Traced& shelled, rust::Slice<const std::uint32_t> openings, double thickness)
 {
   const BRep_Builder builder;
-  TopoDS_Compound outer, inner;
-  builder.MakeCompound(outer);
-  builder.MakeCompound(inner);
+  TopoDS_Compound before, made;
+  builder.MakeCompound(before);
+  builder.MakeCompound(made);
   for (int i = 0; i < body.faces().Extent(); ++i)
     if (std::find(openings.begin(), openings.end(), static_cast<std::uint32_t>(i)) == openings.end())
-      builder.Add(outer, body.faces().FindKey(i + 1));
+      builder.Add(before, body.faces().FindKey(i + 1));
   for (const Origin& origin : shelled.origins)
     if (origin.relation == Relation::FromFace)
-      builder.Add(inner, shape_at(shelled.shape->faces(), origin.face));
-  const BRepExtrema_DistShapeShape distance(outer, inner);
+      builder.Add(made, shape_at(shelled.shape->faces(), origin.face));
+  const BRepExtrema_DistShapeShape distance(before, made);
   return distance.IsDone() && distance.Value() > thickness - 2 * kShellTolerance;
 }
 
-std::optional<Traced> try_shell(const Shape& body, rust::Slice<const std::uint32_t> openings, double thickness, const Joining& joining)
+std::optional<Traced> try_shell(const Shape& body, rust::Slice<const std::uint32_t> openings, double thickness, bool outward,
+                                const Joining& joining)
 {
   ShapeList removed;
   for (const std::uint32_t opening : openings)
     removed.Append(body.faces().FindKey(static_cast<int>(opening) + 1));
   BRepOffsetAPI_MakeThickSolid algorithm;
   algorithm.MakeThickSolidByJoin(
-      body.get(), removed, -thickness, kShellTolerance, BRepOffset_Skin, joining.intersects_all, false, joining.corners);
+      body.get(), removed, outward ? thickness : -thickness, kShellTolerance, BRepOffset_Skin, joining.intersects_all, false,
+      joining.corners);
   if (!algorithm.IsDone())
     return std::nullopt;
 
@@ -98,13 +100,14 @@ std::optional<Traced> try_shell(const Shape& body, rust::Slice<const std::uint32
   return traced;
 }
 
-// The inner side of such a face has no size, which no way of joining the walls copes with.
-bool bulges_out_with_radius(const TopoDS_Face& face, double radius)
+// The new side of such a wall has no size, which no way of joining the walls copes with.
+bool is_rounded_with_radius(const TopoDS_Face& face, double radius, bool outward)
 {
   constexpr double kSameRadius = 0.01;
   const BRepAdaptor_Surface surface(face);
   const auto matches = [&](double own, bool is_right_handed) {
-    return std::abs(own - radius) < kSameRadius && is_right_handed == (face.Orientation() == TopAbs_FORWARD);
+    const bool bulges_out = is_right_handed == (face.Orientation() == TopAbs_FORWARD);
+    return std::abs(own - radius) < kSameRadius && bulges_out != outward;
   };
   switch (surface.GetType())
   {
@@ -120,16 +123,24 @@ bool bulges_out_with_radius(const TopoDS_Face& face, double radius)
 Traced fillet(const Shape& body, rust::Slice<const std::uint32_t> edges, double radius)
 {
   BRepFilletAPI_MakeFillet algorithm(body.get());
-  return dress(algorithm, body, edges, radius);
+  return dress(algorithm, body, edges, [&](const TopoDS_Edge& edge) { algorithm.Add(radius, edge); });
 }
 
 Traced chamfer(const Shape& body, rust::Slice<const std::uint32_t> edges, double distance)
 {
   BRepFilletAPI_MakeChamfer algorithm(body.get());
-  return dress(algorithm, body, edges, distance);
+  return dress(algorithm, body, edges, [&](const TopoDS_Edge& edge) { algorithm.Add(distance, edge); });
 }
 
-Traced shell(const Shape& body, rust::Slice<const std::uint32_t> openings, double thickness)
+Traced uneven_chamfer(const Shape& body, rust::Slice<const std::uint32_t> edges, double distance, std::uint32_t on,
+                      double second)
+{
+  BRepFilletAPI_MakeChamfer algorithm(body.get());
+  const TopoDS_Face& face = TopoDS::Face(shape_at(body.faces(), on));
+  return dress(algorithm, body, edges, [&](const TopoDS_Edge& edge) { algorithm.Add(second, distance, edge, face); });
+}
+
+Traced shell(const Shape& body, rust::Slice<const std::uint32_t> openings, double thickness, bool outward)
 {
   if (openings.empty())
     throw std::invalid_argument("a shell needs at least one opening");
@@ -140,7 +151,7 @@ Traced shell(const Shape& body, rust::Slice<const std::uint32_t> openings, doubl
   for (const Joining& joining : kJoinings)
     try
     {
-      if (std::optional<Traced> traced = try_shell(body, openings, thickness, joining))
+      if (std::optional<Traced> traced = try_shell(body, openings, thickness, outward, joining))
         return std::move(*traced);
     }
     catch (const std::exception&)
@@ -148,9 +159,9 @@ Traced shell(const Shape& body, rust::Slice<const std::uint32_t> openings, doubl
       // The next way may still work, and OCCT's reasons mean nothing to a user.
     }
   for (const TopoDS_Shape& face : body.faces())
-    if (bulges_out_with_radius(TopoDS::Face(face), thickness))
+    if (is_rounded_with_radius(TopoDS::Face(face), thickness, outward))
       throw std::runtime_error("a rounding of the body has the same radius, so make either a little larger or smaller");
-  throw std::runtime_error("the walls do not fit inside the body");
+  throw std::runtime_error(outward ? "the walls do not fit around the body" : "the walls do not fit inside the body");
 }
 
 } // namespace allsmith

@@ -109,6 +109,8 @@ fn t_session_112_what_is_off_can_be_edited_and_is_flagged_if_it_cannot_come_back
         sketch: bench.on_top,
         distance: 9.0,
         direction: Default::default(),
+        until: None,
+        other_side: None,
         operation: Default::default(),
     };
     let edit = Command::EditFeature { part: bench.block.part, feature: bench.tower, kind, formulas: None };

@@ -11,19 +11,20 @@ use std::{
 
 use allsmith_doc_model::{AssemblyId, BoardId, Command, Instance, InstanceId, Member, Transform};
 use allsmith_electronics_model::{
-    Area, AreaFill, AreaId, AreaKind, BoardEdit, CopperLayer, Layer, Point,
+    Area, AreaFill, AreaId, AreaKind, BoardEdit, CopperLayer, Layer, Length, Point,
     testing::{Sample, track},
 };
 use allsmith_electronics_state::BoardState;
 use allsmith_session::{
-    Actor, ExportFormat, ExportRequest, ExportTarget, HostMode, SessionEvent, testing::samples::electronics,
+    Actor, BoardTool, BoardToolRequest, ExportFormat, ExportRequest, ExportTarget, HostMode, SessionEvent,
+    testing::samples::electronics,
 };
 
 use crate::common::Rig;
 
 const PATIENCE: Duration = Duration::from_secs(60);
 
-/// A complete board with two resistors. An area joins their first pins.
+/// A complete board with two resistors. An area on the front joins their first pins.
 struct Settling {
     rig: Rig,
     board: BoardId,
@@ -31,13 +32,17 @@ struct Settling {
 
 impl Settling {
     fn new() -> Self {
+        Self::with_area_on(&[CopperLayer::FRONT])
+    }
+
+    fn with_area_on(layers: &[CopperLayer]) -> Self {
         let names = ["R1", "R2"];
         let sample = Sample::new().with("R", &names).connect("GND", &names.map(|name| (name, "1")));
         let mut board = sample.board();
         board.areas.push(Arc::new(Area {
             id: AreaId::new(),
             name: String::new(),
-            layers: [Layer::Copper(CopperLayer::FRONT)].into_iter().collect(),
+            layers: layers.iter().copied().map(Layer::Copper).collect(),
             outline: [[0, 0], [50_000, 0], [50_000, 30_000], [0, 30_000]].map(|[x, y]| Point::um(x, y)).into(),
             cutouts: Vec::new(),
             kind: AreaKind::Copper { net: Some("GND".into()), priority: 0, fill: AreaFill::default() },
@@ -51,11 +56,14 @@ impl Settling {
 
     /// Lays a foreign track through the area and returns the revision.
     fn cut(&self, column: i64) -> u64 {
+        self.rig.user(vec![self.cutting(column)]).unwrap().revision
+    }
+
+    fn cutting(&self, column: i64) -> Command {
         let x = 12_000 + 100 * column;
         let across = track("SDA", CopperLayer::FRONT, &[Point::um(x, 1_000), Point::um(x, 29_000)]);
         let tracks = across.into_iter().map(Arc::unwrap_or_clone).collect();
-        let edits = vec![BoardEdit::Lay { tracks, vias: Vec::new() }];
-        self.rig.user(vec![Command::EditBoard { board: self.board, edits }]).unwrap().revision
+        Command::EditBoard { board: self.board, edits: vec![BoardEdit::Lay { tracks, vias: Vec::new() }] }
     }
 
     fn shown(&self) -> Arc<BoardState> {
@@ -139,6 +147,33 @@ fn t_session_25_an_agents_reply_and_an_export_wait_for_the_areas() {
         .export(ExportRequest { actor: Actor::Agent, target, format, path, overwrite: false, despite_problems: true })
         .unwrap();
     assert!(settling.shown().is_settled);
+}
+
+/// Of the places 2 mm apart some lie where the area is cut. By the areas from before, vias would be wanted there.
+#[test]
+fn t_session_124_a_tool_that_goes_by_the_areas_waits_for_them() {
+    let stitch = || BoardTool::Stitch { net: "GND".into(), area: None, spacing: Some(Length::from_um(2_000)) };
+    // 25 by 15 places without the four at the pads and the 15 along the cut.
+    let expected = ["356 vias of GND were added"];
+
+    let settling = Settling::with_area_on(&[CopperLayer::FRONT, CopperLayer::BACK]);
+    let _held = settling.hold();
+    settling.cut(10);
+    assert!(!settling.shown().is_settled);
+    let request = BoardToolRequest { actor: Actor::User, base_revision: None, board: settling.board, tool: stitch() };
+    let work = settling.rig.session.use_board_tool(request).unwrap();
+    assert_eq!((&work.summary[..], work.left_out.len()), (&expected.map(str::to_owned)[..], 0), "{:?}", work.left_out);
+    assert_eq!(settling.shown().board.vias.len(), work.done.len());
+    settling.rig.session.undo(Actor::User, None).unwrap();
+    settling.rig.session.undo(Actor::User, None).unwrap();
+
+    let base = Some(settling.rig.revision());
+    let in_script = settling.rig.session.transaction(Actor::Agent, base, "Cut and stitch", |script| {
+        script.apply(vec![settling.cutting(10)])?;
+        script.use_board_tool(settling.board, &stitch())
+    });
+    let (work, _) = in_script.unwrap();
+    assert_eq!((&work.summary[..], work.left_out.len()), (&expected.map(str::to_owned)[..], 0), "{:?}", work.left_out);
 }
 
 #[test]

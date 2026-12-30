@@ -79,6 +79,7 @@ export function ShapesField(props: ShapesFieldProps) {
   useEffect(() => () => stopPicks(id), [id]);
 
   const noun = accepts.length > 1 ? "face or edge" : accepts[0];
+  const wanted = single ? `${noun === "edge" ? "an" : "a"} ${noun}` : `one or more ${noun}s`;
   const problem = refusal ?? error;
   return (
     <div className="ui-field fd-shapes" role="group" aria-labelledby={`${id}-label`}>
@@ -93,7 +94,7 @@ export function ShapesField(props: ShapesFieldProps) {
           aria-describedby={problem ? `${id}-error` : undefined}
           onClick={() => (armed ? stopPicks(id) : arm())}
         >
-          {armed ? prompt : value.length === 0 ? `Pick ${single ? "a" : "one or more"} ${noun}${single ? "" : "s"}` : summary(value)}
+          {armed ? prompt : value.length === 0 ? `Pick ${wanted}` : summary(value)}
         </button>
         {value.length > 0 && (
           <ul className="fd-chosen">

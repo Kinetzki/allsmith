@@ -1,7 +1,10 @@
 import type { AxisRef, DisplayUnits, FeatureKind, ShapeKind, SketchPlane } from "../../../shared/contract";
+import { hasGap } from "../../../shared/fields/gaps";
+import { draftOfPlane } from "../../../shared/fields/PlaneField";
 import { dot } from "../../../shared/geometry/vector";
 import type { FeatureType } from "../../../shared/model/features";
 import type { Option } from "../../../shared/ui";
+import type { EndDraft } from "./ExtrudeFields";
 
 export type FieldSpec = { key: string; label: string } & (
   | { type: "step"; accepts: FeatureType[] }
@@ -13,6 +16,7 @@ export type FieldSpec = { key: string; label: string } & (
   | { type: "body"; isOptional: boolean }
   | { type: "bodies" }
   | { type: "hole_depth" | "hole_style" }
+  | { type: "extrude_end" | "other_side" | "second_size" }
 );
 
 /** The parameters while they are being entered. Unreadable numbers are `undefined` or NaN. */
@@ -30,8 +34,11 @@ export interface FormContext {
 }
 
 interface FormDefinition {
-  fields: FieldSpec[];
+  /** Where it depends on the others whether a field says anything, those that do. */
+  fields: FieldSpec[] | ((draft: Draft) => FieldSpec[]);
   initial(context: FormContext): Draft;
+  /** What a step can leave out, with what that means. */
+  unsaid?: Draft;
 }
 
 export type FormType = Exclude<FeatureType, "sketch" | "imported">;
@@ -43,6 +50,12 @@ const lengthOf = (units: DisplayUnits, mm: number, inches: number) => (units ===
 const joinIfPossible = ({ hasBodies }: FormContext) =>
   hasBodies ? { type: "join", target: null } : { type: "new_body" };
 const operation = { type: "operation", key: "operation", label: "Result" } as const;
+
+const ONE_WAY = [
+  { value: "normal", label: "Along the normal" },
+  { value: "reverse", label: "Against the normal" },
+];
+const BOTH_WAYS = [...ONE_WAY, { value: "symmetric", label: "Both sides" }];
 
 const FLAT = 1e-6;
 
@@ -56,21 +69,19 @@ function axisWithin(plane: SketchPlane | undefined): AxisRef | undefined {
 
 export const FORMS: Record<FormType, FormDefinition> = {
   extrude: {
-    fields: [
-      { type: "step", key: "sketch", label: "Sketch", accepts: SKETCH },
-      { type: "length", key: "distance", label: "Distance" },
-      {
-        type: "choice",
-        key: "direction",
-        label: "Direction",
-        options: [
-          { value: "normal", label: "Along the normal" },
-          { value: "reverse", label: "Against the normal" },
-          { value: "symmetric", label: "Both sides" },
-        ],
-      },
-      operation,
-    ],
+    fields: ({ until, direction }) => {
+      const end = until as EndDraft;
+      const options = end?.type === "face" ? ONE_WAY : BOTH_WAYS;
+      const fields: FieldSpec[] = [
+        { type: "step", key: "sketch", label: "Sketch", accepts: SKETCH },
+        { type: "extrude_end", key: "until", label: "Ends" },
+      ];
+      if (!end) fields.push({ type: "length", key: "distance", label: "Distance" });
+      fields.push({ type: "choice", key: "direction", label: "Direction", options });
+      if (!end && direction !== "symmetric") fields.push({ type: "other_side", key: "other_side", label: "Other side" });
+      return [...fields, operation];
+    },
+    unsaid: { distance: undefined, until: null, other_side: null },
     initial: (context) => ({
       sketch: context.sketch,
       distance: lengthOf(context.units, 10, 0.5),
@@ -119,15 +130,19 @@ export const FORMS: Record<FormType, FormDefinition> = {
     fields: [
       { type: "shapes", key: "edges", label: "Edges", accepts: "edge" },
       { type: "length", key: "distance", label: "Distance" },
+      { type: "second_size", key: "second", label: "Second distance" },
     ],
     initial: ({ units }) => ({ edges: [], distance: lengthOf(units, 1, 0.0625) }),
+    unsaid: { second: null },
   },
   shell: {
     fields: [
       { type: "shapes", key: "openings", label: "Open faces", accepts: "face" },
       { type: "length", key: "thickness", label: "Thickness" },
+      { type: "flag", key: "outward", label: "Walls outward" },
     ],
     initial: ({ units }) => ({ openings: [], thickness: lengthOf(units, 2, 0.125) }),
+    unsaid: { outward: false },
   },
   hole: {
     fields: [
@@ -193,13 +208,32 @@ export const FORMS: Record<FormType, FormDefinition> = {
 
 export const hasForm = (type: FeatureType): type is FormType => type in FORMS;
 
-export function draftOf(kind: FeatureKind): Draft {
+export function fieldsOf(type: FormType, draft: Draft): FieldSpec[] {
+  const { fields } = FORMS[type];
+  return typeof fields === "function" ? fields(draft) : fields;
+}
+
+export const newDraft = (type: FormType, context: FormContext): Draft => ({
+  ...FORMS[type].unsaid,
+  ...FORMS[type].initial(context),
+});
+
+/** With a place for what the step leaves out, so that a formula finds it too. */
+export function draftOf(type: FormType, kind: FeatureKind): Draft {
   const { type: _, ...parameters } = kind;
-  return parameters;
+  const draft: Draft = { ...FORMS[type].unsaid, ...parameters };
+  if (kind.type === "mirror") draft.plane = draftOfPlane(kind.plane);
+  if (kind.type === "extrude" && kind.until) {
+    // Such a step says 0, which is no distance to begin with.
+    draft.distance = kind.distance || undefined;
+    if (kind.until.type === "face") draft.until = { offset: 0, ...kind.until };
+  }
+  return draft;
 }
 
 /** What is still missing in a field, or nothing when it is complete. */
 export function gapIn(spec: FieldSpec, value: unknown): string | undefined {
+  if (spec.type === "choice" && !spec.options.some((option) => option.value === value)) return "Choose one of these.";
   if (spec.type === "steps" && Array.isArray(value) && value.length < 2) return "Choose at least two sketches.";
   if (Array.isArray(value) && value.length === 0) {
     return spec.type === "shapes" ? `Pick at least one ${spec.accepts}.` : "Choose at least one body.";
@@ -214,12 +248,11 @@ export function gapIn(spec: FieldSpec, value: unknown): string | undefined {
       return "Enter a whole number.";
     case "axis":
       return "Choose an axis.";
-    case "plane":
-      return "Choose a plane.";
     case "body":
       return "Choose a body.";
     case "hole_depth":
     case "hole_style":
+    case "other_side":
     case "length":
       return "Enter a length.";
     default:
@@ -227,10 +260,10 @@ export function gapIn(spec: FieldSpec, value: unknown): string | undefined {
   }
 }
 
-function hasGap(value: unknown): boolean {
-  if (value === undefined || Number.isNaN(value)) return true;
-  return typeof value === "object" && value !== null && Object.values(value).some(hasGap);
+/** Only for a draft without gaps. What a field has that is not shown says nothing, so it is left out. */
+export function toKind(type: FormType, draft: Draft): FeatureKind {
+  const { unsaid = {} } = FORMS[type];
+  const shown = fieldsOf(type, draft).map(({ key }) => key);
+  const isSaid = ([key, value]: [string, unknown]) => !(key in unsaid) || (shown.includes(key) && value !== unsaid[key]);
+  return { type, ...Object.fromEntries(Object.entries(draft).filter(isSaid)) } as FeatureKind;
 }
-
-/** Only for a draft without gaps. */
-export const toKind = (type: FormType, draft: Draft): FeatureKind => ({ type, ...draft }) as FeatureKind;
