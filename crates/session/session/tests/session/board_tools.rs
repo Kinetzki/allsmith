@@ -105,6 +105,8 @@ fn t_session_124_what_is_refused_changes_nothing() {
     assert_eq!(unknown, (ErrorCode::NotFound, "R9 is not on this board".to_owned(), details));
     let alone = refused(align(&["R1"], AlignTo::Left));
     assert_eq!((alone.0, alone.2), (ErrorCode::InvalidArgs, json!({ "field": "components" })));
+    let no_net = refused(BoardTool::CleanUp { nets: vec!["GND".into()] });
+    assert_eq!((no_net.0, no_net.2), (ErrorCode::NotFound, json!({ "what": "net", "id": "GND" })));
     let components = vec!["R1".into(), "R2".into()];
     let no_gap = refused(BoardTool::Spread { components, along: Along::X, gap: Some(Length::from_um(-1)) });
     assert_eq!((no_gap.0, no_gap.2), (ErrorCode::InvalidArgs, json!({ "field": "gap" })));

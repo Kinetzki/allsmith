@@ -2,12 +2,18 @@
 
 use std::sync::Arc;
 
+use allsmith_board_checker::check;
 use allsmith_board_tools::{BoardTool, Outcome, ToolError, work_out};
-use allsmith_copper_geometry::testing::{Scene, footprint, mm, placed, rectangle, round, surface_pad};
-use allsmith_electronics_model::{
-    Angle, BoardEdit, Bounds, ComponentId, Layer, LayerDrawing, Length, LooseFootprint, LooseId, Point, Shape, Side,
+use allsmith_copper_filler::{Ground, fill};
+use allsmith_copper_geometry::{
+    Copper,
+    testing::{Scene, footprint, mm, pad, placed, rectangle, round, surface_pad},
 };
-use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, PlacedFootprint};
+use allsmith_electronics_model::{
+    Angle, BoardEdit, Bounds, Catalog, ComponentId, Layer, LayerDrawing, Length, LooseFootprint, LooseId, Pad, PadKind,
+    Point, Shape, Side, Track, Via, apply::edited_board,
+};
+use allsmith_electronics_state::{BoardItem, BoardProblem, BoardRule, BoardState, FootprintOwner, PlacedFootprint};
 
 pub struct Bench {
     pub scene: Scene,
@@ -72,6 +78,18 @@ impl Bench {
         id
     }
 
+    /// Two more layers. On the first of them lies an area of VCC with this outline and a pin at each of these places.
+    pub fn power_plane(&mut self, outline: &[[f64; 2]], pins: [[f64; 2]; 2]) {
+        self.scene.board.copper_layers = 4;
+        self.scene.area_of("VCC", &["In1.Cu"], outline);
+        for at in pins {
+            self.scene.pad_of("VCC", pin(1.6), at, Side::Front);
+        }
+        for placed in &mut self.scene.footprints {
+            Arc::make_mut(placed).copper_layers = 4;
+        }
+    }
+
     pub fn state(&self) -> BoardState {
         BoardState {
             board: Arc::new(self.scene.board.clone()),
@@ -85,14 +103,19 @@ impl Bench {
         }
     }
 
+    /// With its areas filled.
+    pub fn settled(&self) -> Settled {
+        Settled::new(self.state())
+    }
+
     pub fn work_out(&self, tool: &BoardTool) -> Result<Outcome, ToolError> {
-        work_out(&self.state(), tool)
+        work_out(&self.state(), &self.scene.copper(), tool, &|| true)
     }
 
     /// The board once the tool was used, and what came of it.
     pub fn used(&self, tool: &BoardTool) -> (BoardState, Outcome) {
         let mut state = self.state();
-        let outcome = work_out(&state, tool).expect("the tool can be used");
+        let outcome = self.work_out(tool).expect("the tool can be used");
         for (owner, at, angle) in outcome.edits.iter().flat_map(places) {
             let mut standing = state.footprints.iter_mut().filter(|placed| placed.owner == owner);
             let placed = Arc::make_mut(standing.next().expect("only what is on the board is moved"));
@@ -100,6 +123,77 @@ impl Bench {
         }
         (state, outcome)
     }
+}
+
+/// A board as the session hands it to the tools, with its areas filled and its problems found.
+pub struct Settled {
+    pub state: BoardState,
+    pub copper: Copper,
+}
+
+impl Settled {
+    fn new(state: BoardState) -> Self {
+        let BoardState { board, outline, footprints, .. } = &state;
+        let copper = Copper::new(board, footprints);
+        let ground = Ground { board, outline, footprints, copper: &copper };
+        let areas = fill(&ground, &[], &|| true).expect("the result is wanted");
+        let copper = copper.with_areas(&areas);
+        let open_connections = copper.open_connections();
+        let mut state = BoardState { areas, open_connections, bare_vias: copper.bare_vias().clone(), ..state };
+        state.problems = check(&state, &copper);
+        Self { state, copper }
+    }
+
+    pub fn work_out(&self, tool: &BoardTool) -> Result<Outcome, ToolError> {
+        work_out(&self.state, &self.copper, tool, &|| true)
+    }
+
+    pub fn used(&self, tool: &BoardTool) -> (Self, Outcome) {
+        let outcome = self.work_out(tool).expect("the tool can be used");
+        (self.after(&outcome.edits), outcome)
+    }
+
+    pub fn after(&self, edits: &[BoardEdit]) -> Self {
+        let nothing = Catalog { symbols: &[], footprints: &[], simulation_models: &[] };
+        let board = edited_board(&self.state.board, None, nothing, edits).expect("the edits fit the board");
+        Self::new(BoardState { board: Arc::new(board), ..self.state.clone() })
+    }
+
+    pub fn problems(&self) -> &[BoardProblem] {
+        &self.state.problems
+    }
+
+    pub fn broken_rules(&self) -> Vec<BoardRule> {
+        self.problems().iter().map(|problem| problem.rule).collect()
+    }
+
+    pub fn tracks(&self) -> &[Arc<Track>] {
+        &self.state.board.tracks
+    }
+
+    pub fn vias(&self) -> &[Arc<Via>] {
+        &self.state.board.vias
+    }
+
+    /// In millimetres, by height from the top and then from the left.
+    pub fn via_places(&self) -> Vec<[f64; 2]> {
+        let mut places: Vec<_> = self.vias().iter().map(|via| via.at).collect();
+        places.sort_unstable_by_key(|at| (-at.y, at.x));
+        places.into_iter().map(<[f64; 2]>::from).collect()
+    }
+}
+
+/// The outline of two squares and a narrow way between them, from the bottom left to the top right of each.
+pub fn dumbbell(left: [[f64; 2]; 2], way: [f64; 2], right: [[f64; 2]; 2]) -> Vec<[f64; 2]> {
+    let ([[x1, y1], [x2, y2]], [low, high], [[x3, y3], [x4, y4]]) = (left, way, right);
+    let below = [[x1, y1], [x2, y1], [x2, low], [x3, low], [x3, y3], [x4, y3]];
+    let above = [[x4, y4], [x3, y4], [x3, high], [x2, high], [x2, y2], [x1, y2]];
+    [below, above].concat()
+}
+
+/// A round pad on all layers with a hole of 1 mm.
+pub fn pin(diameter: f64) -> Pad {
+    pad(PadKind::Through, Point::ORIGIN, round(diameter), &["*.Cu", "*.Mask"])
 }
 
 fn places(edit: &BoardEdit) -> Vec<(FootprintOwner, Point, Angle)> {

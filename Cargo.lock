@@ -228,6 +228,7 @@ name = "allsmith-board-tools"
 version = "0.3.0"
 dependencies = [
  "allsmith-board-checker",
+ "allsmith-copper-filler",
  "allsmith-copper-geometry",
  "allsmith-electronics-model",
  "allsmith-electronics-state",

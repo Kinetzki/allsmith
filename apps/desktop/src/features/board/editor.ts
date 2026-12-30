@@ -29,8 +29,8 @@ export type BoardTool =
 /** What the settings of a board are about, one tab for each. The figures can only be read. */
 export type SettingsTab = "edge" | "layers" | "rules" | "openings" | "figures";
 
-/** What components can be set in after some sizes were asked for, each with a form of its own. */
-export type Arranging = "gap" | "grid" | "circle";
+/** Forms that ask for sizes before the app works on what is selected. */
+export type FormName = "gap" | "grid" | "circle" | "stitch" | "line" | "heat" | "widen";
 
 interface EditorState {
   tool: BoardTool;
@@ -45,8 +45,7 @@ interface EditorState {
   /** Whether the app is looking for places of components. */
   isPlacing: boolean;
   suggested: Suggested | undefined;
-  /** The open form for arranging components. */
-  arranging: Arranging | undefined;
+  form: FormName | undefined;
   /** What a tool did, as long as there is something to say about it and the user has not closed it. */
   work: BoardWork | undefined;
 }
@@ -60,7 +59,7 @@ const INITIAL: EditorState = {
   isPreparingRoute: false,
   isPlacing: false,
   suggested: undefined,
-  arranging: undefined,
+  form: undefined,
   work: undefined,
 };
 
@@ -83,18 +82,19 @@ export const drawEdge = () => {
   openSettings(undefined);
 };
 
-export function openArranging(arranging: Arranging): void {
+/** Under a form stands only what came of that form. */
+export function openForm(form: FormName): void {
   chooseTool(SELECT);
-  editor.set({ arranging, isPreparingRoute: false, suggested: undefined });
+  editor.set({ form, work: undefined, isPreparingRoute: false, suggested: undefined });
 }
 
-export const closeArranging = () => editor.set({ arranging: undefined });
+export const closeForm = () => editor.set({ form: undefined });
 
 /** Whether the user would lose something that they have begun, if another document was opened now. */
 export function isInUse(): boolean {
-  const { tool, settings, isPreparingRoute, isPlacing, arranging } = editor.get();
+  const { tool, settings, isPreparingRoute, isPlacing, form } = editor.get();
   const isIdle = tool.type === "select" && tool.doing.type === "idle";
-  return !isIdle || settings !== undefined || arranging !== undefined || isPreparingRoute || isPlacing;
+  return !isIdle || settings !== undefined || form !== undefined || isPreparingRoute || isPlacing;
 }
 
 /** Leaves the open tool, or the selection when none is open. */

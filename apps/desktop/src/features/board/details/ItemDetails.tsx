@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
 import { type Fact, Facts } from "../../../shared/ui";
+import { PadButtons } from "../copper/CopperButtons";
 import { captionFacts, courseFacts, reachFact } from "../model/details";
 import type { BoardItem } from "../model/items";
 import type { OpenBoard } from "../model/open";
-import { NetButton } from "../nets/NetButton";
 import { NetDetails } from "../nets/NetDetails";
 import { AreaDetails } from "./AreaDetails";
 import { CaptionDetails } from "./CaptionDetails";
@@ -37,11 +37,11 @@ export function ItemDetails({ open, name, item, facts }: ItemDetailsProps): Reac
       return (
         <div className="fl-form">
           <Facts facts={facts} />
-          <NetButton net={item.loose.pads[item.pad.number]} />
+          <PadButtons open={open} pad={item.pad} net={item.loose.pads[item.pad.number]} />
         </div>
       );
     case "pad":
-      return <PadDetails open={open} item={name} facts={facts} />;
+      return <PadDetails open={open} item={name} pad={item.pad} facts={facts} />;
     case "track":
       return <CopperDetails open={open} tracks={[item.track]} vias={[]} facts={courseFacts(item.track, open.project.units)} />;
     case "via":

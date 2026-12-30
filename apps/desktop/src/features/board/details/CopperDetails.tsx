@@ -1,6 +1,7 @@
 import type { Track, Via } from "../../../shared/contract";
 import { commonTo } from "../../../shared/model/commonTo";
 import { type Fact, Facts, LengthProperty, SelectProperty } from "../../../shared/ui";
+import { LineButton } from "../copper/CopperButtons";
 import { correct } from "../corrections";
 import { RINGS } from "../model/details";
 import type { OpenBoard } from "../model/open";
@@ -62,6 +63,7 @@ export function CopperDetails({ open, tracks, vias, facts }: CopperDetailsProps)
       />
       {facts && <Facts facts={facts} />}
       <NetButton net={net} />
+      {tracks.length > 0 && <LineButton open={open} tracks={tracks} />}
     </div>
   );
 }

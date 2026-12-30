@@ -63,7 +63,7 @@ struct Span<'a> {
 /// Locked components stay, and the others are spread between them (A779).
 pub fn spread(state: &BoardState, names: &[String], along: Along, gap: Option<Length>) -> Result<Outcome, ToolError> {
     if gap.is_some_and(|gap| gap < Length::ZERO) {
-        return Err(ToolError::Invalid { field: "gap", reason: "has to be 0 or more" });
+        return Err(ToolError::invalid("gap", "has to be 0 or more"));
     }
     let parts = parts(state, names, if gap.is_some() { 2 } else { 3 })?;
     let mut spans: Vec<Span> = parts.into_iter().map(|part| Span::of(part, along)).collect();
@@ -145,10 +145,10 @@ pub struct Grid {
 pub fn grid(state: &BoardState, names: &[String], grid: &Grid) -> Result<Outcome, ToolError> {
     let parts = parts(state, names, 2)?;
     if grid.columns == 0 {
-        return Err(ToolError::Invalid { field: "columns", reason: "has to be 1 or more" });
+        return Err(ToolError::invalid("columns", "has to be 1 or more"));
     }
     let step = |field, wanted: Option<Length>, side| match wanted {
-        Some(step) if step <= Length::ZERO => Err(ToolError::Invalid { field, reason: "has to be more than 0" }),
+        Some(step) if step <= Length::ZERO => Err(ToolError::invalid(field, "has to be more than 0")),
         Some(step) => Ok(step.nm()),
         None => Ok(closest(&parts, side)),
     };
@@ -182,7 +182,7 @@ pub fn circle(state: &BoardState, names: &[String], circle: &Circle, turns: bool
     let parts = parts(state, names, 2)?;
     let radius = circle.radius.unwrap_or_else(|| smallest_radius(&parts));
     if radius <= Length::ZERO {
-        return Err(ToolError::Invalid { field: "radius", reason: "has to be more than 0" });
+        return Err(ToolError::invalid("radius", "has to be more than 0"));
     }
     let center = circle.center.unwrap_or_else(|| middle_of_all(&parts));
     let (count, first) = (parts.len() as f64, parts[0].placed.angle);

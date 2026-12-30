@@ -8,7 +8,10 @@ use allsmith_electronics_state::BoardState;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::BoardFigures;
+use crate::{
+    BoardFigures,
+    figures::{holes_on, size},
+};
 
 /// When the page was changed last. It was read on 2026-12-30.
 const AS_OF: &str = "2026-11-10";
@@ -43,7 +46,7 @@ pub fn costs(state: &BoardState, copper: &Copper, figures: &BoardFigures) -> Ext
         }
     };
     let holes: usize = figures.holes.iter().map(|hole| hole.count).sum();
-    if let Some(Size { width, height }) = figures.size {
+    if let Some(size @ Size { width, height }) = figures.size {
         let (short, long) = (width.min(height), width.max(height));
         // Boards are paid for by the rectangle around them.
         let surface = width.mm() * height.mm();
@@ -51,8 +54,7 @@ pub fn costs(state: &BoardState, copper: &Copper, figures: &BoardFigures) -> Ext
         add(surface > LARGE, "It is larger than 650 cm².".into());
         add(long >= LONG, "It is 60 cm long or longer.".into());
         add(short <= SHORT, "One side is 3 cm or shorter.".into());
-        let is_dense = holes as f64 > MOST_HOLES_ON_A_SQUARE_METRE * surface / 1e6;
-        add(is_dense, "It has more than 150,000 holes per square metre.".into());
+        add(is_dense(holes, size), "It has more than 150,000 holes per square metre.".into());
     }
     let small: usize = figures.holes.iter().filter(|hole| hole.size.width < SMALLEST_HOLE).map(|hole| hole.count).sum();
     let are = if small == 1 { "hole is" } else { "holes are" };
@@ -65,4 +67,13 @@ pub fn costs(state: &BoardState, copper: &Copper, figures: &BoardFigures) -> Ext
     let is_thick = outer > usual.outer || layers > 2 && inner > usual.inner;
     add(is_thick, "Its copper is thicker than usual, which is 1 oz outside and 0.5 oz inside.".into());
     ExtraCosts { as_of: AS_OF.into(), reasons, not_judged: NOT_JUDGED.into() }
+}
+
+/// Whether the holes stand too close for the usual price once there are so many more.
+pub fn becomes_dense(state: &BoardState, copper: &Copper, more: usize) -> bool {
+    size(&state.outline).is_some_and(|size| is_dense(holes_on(state, copper).count() + more, size))
+}
+
+fn is_dense(holes: usize, size: Size) -> bool {
+    holes as f64 > MOST_HOLES_ON_A_SQUARE_METRE * size.width.mm() * size.height.mm() / 1e6
 }

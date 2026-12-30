@@ -67,29 +67,31 @@ The reply counts the `placed` ones and names those `without_room`. They stay bes
 Example: arrange_board {base_revision, board: \"<uuid>\", components: [\"U1\", \"C1\", \"C2\"]}";
 
 const USE_BOARD_TOOL: &str = "\
-Arranges components on a board as one change, where edit_board would need a place for each. `components` takes \
-references, and `tool` says how:
-- align puts edges in one line, or middles: `to` left, right, top, bottom, column (middles above each other) or row \
-(beside each other). The outermost component gives the line.
+Does as one change what would take edit_board many edits. `tool` says what:
+- align puts edges of components in one line, or middles: `to` left, right, top, bottom, column (middles above each \
+other) or row (beside each other). The outermost component gives the line.
 - spread leaves equal gaps `along` x, or along y from the top down. The two outermost stay. With a `gap` only the \
 first one stays, and the others follow.
 - grid fills rows from the top left in the order of the references, R2 before R10. `across` and `down` go from middle \
 to middle, `at` is the middle of the first one.
-- circle sets them at equal angles from `start` on, where 0 is right of the center and 90 above it. They turn along \
-with the circle unless `turn` is false.
+- circle sets them at equal angles from `start` on, where 0 is right of the center and 90 above it.
+- stitch joins the copper areas of a net on several layers with rows of vias. line_with_vias sets vias of a net such \
+as GND on both sides of tracks of others, heat_vias under a pad.
+- clean_up removes doubled tracks, loose ends and vias that join nothing. widen makes tracks wider as far as there is \
+room.
 
-Edges and gaps are those of the courtyards. A grid or circle without sizes is as small as they fit with 0.5 mm \
-between them. Without a place, the first one of a grid stays, and a circle goes around the middle of them all. Locked \
-components stay where they are, and others line up with them. Tracks do not follow, so arrange before you lay them.
+Components are named by reference, tracks and areas by `item`. Edges and gaps are those of courtyards. Without sizes a \
+grid or circle is as small as they fit with 0.5 mm between them. Locked components stay, and others line up with them. \
+Tracks do not follow, so arrange before you lay them. No new via or wider track breaks a rule.
 
-`done` says where each one stands now that was moved. `left_out` names those that are locked, `to_check` pairs that \
-overlap now, which is not prevented, and `not_judged` those without a courtyard. How large the board is and what is \
-on it, get_board tells under `figures`.
+`done` names what was moved, changed or added, `summary` counts it. `left_out` tells what was not done and why, \
+`to_check` what to look at, such as components that overlap now, which is not prevented, and `not_judged` those \
+without a courtyard. How large the board is and what is on it, get_board tells under `figures`.
 
 Examples:
-use_board_tool {base_revision, board: \"<uuid>\", tool: {type: \"align\", components: [\"R1\", \"R2\"], to: \"bottom\"}}
-use_board_tool {base_revision, board: \"<uuid>\", tool: {type: \"circle\", components: [\"R1\", \"R2\"], center: [25, 15], \
-radius: 10}}";
+use_board_tool {base_revision, board: \"<uuid>\", tool: {type: \"align\", components: [\"R1\", \"R2\"], to: \
+\"bottom\"}}
+use_board_tool {base_revision, board: \"<uuid>\", tool: {type: \"clean_up\", nets: [\"OUT\"]}}";
 
 const GET_BOARD: &str = "\
 Shows a board, its rules and the current `revision`. `list` selects what to show:

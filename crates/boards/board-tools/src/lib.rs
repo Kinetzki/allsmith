@@ -1,13 +1,25 @@
 //! Turns a wish for a board, such as components in a row, into edits of the board (D146). Nothing here performs I/O.
 
 mod arrange;
+mod clean_up;
+mod draft;
 mod error;
 mod extra;
+mod fence;
 mod figures;
+mod geometry;
+mod in_the_way;
 mod part;
+mod settled;
 mod standing;
+mod stitch;
+mod under_pad;
+mod vias;
+mod widen;
+mod words;
 
-use allsmith_electronics_model::{Angle, BoardEdit, Length, Point};
+use allsmith_copper_geometry::Copper;
+use allsmith_electronics_model::{Angle, BoardEdit, Length, NetName, Point};
 use allsmith_electronics_state::{BoardItem, BoardState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -16,6 +28,8 @@ use ts_rs::TS;
 pub use error::ToolError;
 pub use extra::ExtraCosts;
 pub use figures::{BoardFigures, ComponentFigures, HoleFigures, NetFigures, TrackFigures, figures};
+
+use settled::Settled;
 
 /// Something to do on a board. Lengths are in millimetres, angles in degrees counterclockwise. Components are named by
 /// their references, or by the names that scenes give them. Locked ones stay where they are.
@@ -60,6 +74,48 @@ pub enum BoardTool {
         #[serde(default = "turning_by_default")]
         turn: bool,
     },
+    /// Adds rows of vias wherever a net has copper areas on two layers.
+    Stitch {
+        net: NetName,
+        /// Only within this area, by its `item`.
+        area: Option<String>,
+        /// From middle to middle. When left out, 3 mm, or twice the width of the vias if that is more.
+        spacing: Option<Length>,
+    },
+    /// Adds vias of a net, usually ground, on both sides of tracks of other nets, as close to them as the rules allow.
+    LineWithVias {
+        net: NetName,
+        /// By their `item`.
+        tracks: Vec<String>,
+        /// 2 mm when left out.
+        spacing: Option<Length>,
+    },
+    /// Adds vias under a pad that lead its heat to the other layers.
+    HeatVias {
+        /// Such as `U1.9`, or its `item`.
+        pad: String,
+        /// 1 mm when left out.
+        spacing: Option<Length>,
+    },
+    /// Removes doubled tracks, loose ends and vias that join nothing, and makes one track of several in one line.
+    CleanUp {
+        /// All of them when empty.
+        #[serde(default)]
+        nets: Vec<NetName>,
+    },
+    /// Makes narrower tracks as wide as this, or as wide as the rules allow in steps of 0.05 mm.
+    Widen {
+        /// The first one gets the room that several could take.
+        nets: Vec<NetName>,
+        width: Length,
+    },
+}
+
+impl BoardTool {
+    /// Whether it goes by the filled areas, which take longer to work out than the rest of a board.
+    pub fn needs_areas(&self) -> bool {
+        !matches!(self, Self::Align { .. } | Self::Spread { .. } | Self::Grid { .. } | Self::Circle { .. })
+    }
 }
 
 fn turning_by_default() -> bool {
@@ -99,6 +155,8 @@ pub struct Outcome {
     pub edits: Vec<BoardEdit>,
     /// What the edits change or add.
     pub done: Vec<BoardItem>,
+    /// What was done, in sentences without a full stop. Empty where `done` tells enough.
+    pub summary: Vec<String>,
     /// What the tool was asked for and did not do.
     pub left_out: Vec<Remark>,
     /// What somebody should look at now.
@@ -117,8 +175,15 @@ pub struct Remark {
     pub reason: String,
 }
 
-/// What a tool would do to a board as it is now.
-pub fn work_out(state: &BoardState, tool: &BoardTool) -> Result<Outcome, ToolError> {
+/// What a tool would do to a board as it is now. `copper` is that of the board with its areas. Tools that need them also
+/// fill them anew, to see what becomes of them, and give up as soon as the result is no longer wanted.
+pub fn work_out(
+    state: &BoardState,
+    copper: &Copper,
+    tool: &BoardTool,
+    is_wanted: &(dyn Fn() -> bool + Sync),
+) -> Result<Outcome, ToolError> {
+    let board = Settled { state, copper, is_wanted };
     match tool {
         BoardTool::Align { components, to } => arrange::align(state, components, *to),
         BoardTool::Spread { components, along, gap } => arrange::spread(state, components, *along, *gap),
@@ -130,5 +195,10 @@ pub fn work_out(state: &BoardState, tool: &BoardTool) -> Result<Outcome, ToolErr
             let circle = arrange::Circle { center: *center, radius: *radius, start: *start, clockwise: *clockwise };
             arrange::circle(state, components, &circle, *turn)
         }
+        BoardTool::Stitch { net, area, spacing } => stitch::stitch(board, net, area.as_deref(), *spacing),
+        BoardTool::LineWithVias { net, tracks, spacing } => fence::line_with_vias(board, net, tracks, *spacing),
+        BoardTool::HeatVias { pad, spacing } => under_pad::heat_vias(board, pad, *spacing),
+        BoardTool::CleanUp { nets } => clean_up::clean_up(state, copper, nets),
+        BoardTool::Widen { nets, width } => widen::widen(board, nets, *width),
     }
 }

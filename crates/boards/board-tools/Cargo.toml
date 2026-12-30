@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 allsmith-board-checker.workspace = true
+allsmith-copper-filler.workspace = true
 allsmith-copper-geometry.workspace = true
 allsmith-electronics-model.workspace = true
 allsmith-electronics-state.workspace = true

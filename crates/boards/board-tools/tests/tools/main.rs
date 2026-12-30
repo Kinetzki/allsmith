@@ -1,6 +1,11 @@
 mod aligning;
 mod bench;
+mod cleaning;
 mod figures;
 mod locked;
 mod patterns;
+mod shielding;
 mod spreading;
+mod stitching;
+mod under_pads;
+mod widening;

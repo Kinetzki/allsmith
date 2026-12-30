@@ -49,6 +49,7 @@ impl From<allsmith_board_tools::ToolError> for SessionError {
                 (ErrorCode::InvalidArgs, json!({ "field": "components" }))
             }
             ToolError::Invalid { field, .. } => (ErrorCode::InvalidArgs, json!({ "field": field })),
+            ToolError::NotWanted => (ErrorCode::Cancelled, Value::Null),
         };
         Self::new(code, error.to_string()).with_details(details)
     }

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use allsmith_board_tools::{AlignTo, BoardTool, work_out};
+use allsmith_board_tools::{AlignTo, BoardTool};
 use allsmith_copper_geometry::testing::mm;
 use allsmith_electronics_model::{Angle, BoardEdit, Side, TextPlace, TextStyle};
 
@@ -114,7 +114,6 @@ fn t_btool_04_without_a_courtyard_nothing_is_said_about_overlaps() {
     bench.component("R1", [3.0, 1.5], [10.0, 50.0]);
     let bare = bench.component("J1", [3.0, 1.5], [20.0, 40.0]);
     Arc::make_mut(&mut bare.footprint).drawings.clear();
-    let state = bench.state();
-    let outcome = work_out(&state, &align(&["R1", "J1"])).unwrap();
+    let outcome = bench.work_out(&align(&["R1", "J1"])).unwrap();
     assert_eq!(sentences(&outcome.not_judged), ["J1 has no courtyard, so nothing says what it overlaps"]);
 }

@@ -76,26 +76,35 @@ pub struct NetFigures {
 /// `copper` is that of the board, with whatever areas.
 pub fn figures(state: &BoardState, copper: &Copper) -> BoardFigures {
     let board = &*state.board;
-    let placed: BTreeSet<_> = state.footprints.iter().filter(|one| one.is_placed).map(|one| one.owner).collect();
-    let on_board = |hole: &&Hole| hole.item.owner().is_none_or(|owner| placed.contains(&owner));
     let mut figures = BoardFigures {
-        size: None,
+        size: size(&state.outline),
         area: None,
         copper_layers: board.copper_layers,
         components: components(state),
         tracks: tracks(board),
         vias: board.vias.len(),
-        holes: holes(copper.holes().iter().filter(on_board)),
+        holes: holes(holes_on(state, copper)),
         nets: nets(state),
         extra_costs: ExtraCosts::default(),
     };
     if let Outline::Closed { edge, cutouts } = &state.outline {
-        figures.size = Bounds::of(edge.iter().copied())
-            .map(|around| Size::new(Length::from_nm(around.width()), Length::from_nm(around.height())));
         figures.area = Some(surface(edge) - cutouts.iter().map(|cutout| surface(cutout)).sum::<f64>());
     }
     figures.extra_costs = extra::costs(state, copper, &figures);
     figures
+}
+
+/// Of the upright rectangle around a board whose edge is closed.
+pub fn size(outline: &Outline) -> Option<Size> {
+    let Outline::Closed { edge, .. } = outline else { return None };
+    let around = Bounds::of(edge.iter().copied())?;
+    Some(Size::new(Length::from_nm(around.width()), Length::from_nm(around.height())))
+}
+
+/// Those of components without a place lie beside the board.
+pub fn holes_on<'a>(state: &'a BoardState, copper: &'a Copper) -> impl Iterator<Item = &'a Hole> {
+    let placed: BTreeSet<_> = state.footprints.iter().filter(|one| one.is_placed).map(|one| one.owner).collect();
+    copper.holes().iter().filter(move |hole| hole.item.owner().is_none_or(|owner| placed.contains(&owner)))
 }
 
 /// In square millimetres, whichever way the corners run.

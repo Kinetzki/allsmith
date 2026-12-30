@@ -3,7 +3,7 @@ import { Icon } from "../../../shared/icons/Icon";
 import { useItemSelection } from "../../../shared/state/itemSelection";
 import { useRoutedBoard } from "../../../shared/state/routing";
 import { Menu, type MenuEntry } from "../../../shared/ui";
-import { openArranging } from "../editor";
+import { openForm } from "../editor";
 import type { OpenBoard } from "../model/open";
 import type { Rest } from "../ToolbarSelect";
 import { workFromMenu } from "../work/work";
@@ -47,10 +47,10 @@ export function ArrangeMenu({ open, rest }: { open: OpenBoard; rest: Rest }) {
         { type: "separator" },
         atOnce(3, "Spread evenly across", { type: "spread", components, along: "x", gap: null }),
         atOnce(3, "Spread evenly down", { type: "spread", components, along: "y", gap: null }),
-        entry(2, "Spread with a gap…", () => openArranging("gap")),
+        entry(2, "Spread with a gap…", () => openForm("gap")),
         { type: "separator" },
-        entry(2, "Set in a grid…", () => openArranging("grid")),
-        entry(2, "Set on a circle…", () => openArranging("circle")),
+        entry(2, "Set in a grid…", () => openForm("grid")),
+        entry(2, "Set on a circle…", () => openForm("circle")),
       ]}
     />
   );

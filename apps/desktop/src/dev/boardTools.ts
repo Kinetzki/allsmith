@@ -1,7 +1,8 @@
-import type { Board, BoardEdit, BoardTool, Component, LooseFootprint, Placement, Point, Project, Remark } from "../shared/contract";
+import type { Board, BoardEdit, BoardTool, Component, LooseFootprint, Placement, Point, Project } from "../shared/contract";
 import { compareNames } from "../shared/flat/listing";
 import { distance2 } from "../shared/geometry/vector";
 import { nameOf } from "./boardEdits";
+import { type CopperTool, copperWork, type Worked } from "./copperTools";
 import { rounded } from "./nets";
 import { standOf } from "./pads";
 import { refusal } from "./refusal";
@@ -12,7 +13,14 @@ export const BOARD_TOOL_LABELS: Record<BoardTool["type"], string> = {
   spread: "Spread components",
   grid: "Set in grid",
   circle: "Set on circle",
+  stitch: "Stitch with vias",
+  line_with_vias: "Line tracks with vias",
+  heat_vias: "Set vias under pad",
+  clean_up: "Clean up tracks",
+  widen: "Widen tracks",
 };
+
+type Arrangement = Exclude<BoardTool, CopperTool>;
 
 /** Two that stand nearer to each other than this are said to overlap, because the stand-in knows no courtyards. */
 const ROOM = 1;
@@ -26,16 +34,11 @@ interface Movable {
   before: Placement | LooseFootprint;
 }
 
-interface Worked {
-  edits: BoardEdit[];
-  done: string[];
-  left_out: Remark[];
-  to_check: Remark[];
-  not_judged: Remark[];
-}
+export const workedOut = (project: Project, board: Board, tool: BoardTool): Worked =>
+  "components" in tool ? arranged(project, board, tool) : copperWork(project, board, tool);
 
-/** What a tool does with a board. It goes by the origins of footprints instead of their courtyards. */
-export function workedOut(project: Project, board: Board, tool: BoardTool): Worked {
+/** What a tool for components does with a board. It goes by the origins of footprints instead of their courtyards. */
+function arranged(project: Project, board: Board, tool: Arrangement): Worked {
   const chosen = [...new Set(tool.components)].map((name) => movableOf(project, board, name));
   const needed = tool.type === "spread" && tool.gap === null ? 3 : 2;
   if (chosen.length < needed) {
@@ -57,6 +60,7 @@ export function workedOut(project: Project, board: Board, tool: BoardTool): Work
       ...(loose.length > 0 ? [drawn] : []),
     ],
     done: moved.map(({ item }) => item),
+    summary: [],
     left_out: locked.map(({ item, name }) => ({ items: [item], what: name, reason: "is locked and stays where it is" })),
     to_check: now.flatMap((one, index) =>
       now
@@ -88,7 +92,7 @@ const isSame = (a: Pick<Placement, "at" | "angle">, b: Pick<Placement, "at" | "a
   a.at.join() === b.at.join() && a.angle === b.angle;
 
 /** Where each of them is to stand, in their order. */
-function standsOf(tool: BoardTool, parts: Movable[]): Pick<Placement, "at" | "angle">[] {
+function standsOf(tool: Arrangement, parts: Movable[]): Pick<Placement, "at" | "angle">[] {
   const places = parts.map(({ before }) => before.at);
   const givers = parts.filter(({ before }) => before.locked);
   const stays = ({ before: { at, angle } }: Movable, axis: 0 | 1, value: number) => ({

@@ -17,7 +17,11 @@ const LISTS = [
 export function WorkNote({ open, work }: { open: OpenBoard; work: BoardWork }) {
   return (
     <section className="bd-options bd-router bd-result" aria-label="What was done">
-      <p role="status">{doneInWords(work)}</p>
+      <div role="status">
+        {doneInWords(work).map((words) => (
+          <p key={words}>{words}</p>
+        ))}
+      </div>
       <IconButton icon="close" label="Close" onClick={() => editor.set({ work: undefined })} />
       {LISTS.map(([list, title]) => (
         <Remarks key={list} open={open} title={title} remarks={work[list]} />
@@ -26,12 +30,14 @@ export function WorkNote({ open, work }: { open: OpenBoard; work: BoardWork }) {
   );
 }
 
-function doneInWords({ done, left_out }: BoardWork): string {
-  if (done.length > 0) return `${countsInWords([[done.length, "component"]])} moved.`;
-  return left_out.length > 0 ? "Nothing was moved." : "Nothing to do, they stand like that already.";
+/** Only what was done to copper is summed up by the app. */
+function doneInWords({ done, summary, left_out }: BoardWork): string[] {
+  if (summary.length > 0) return summary.map(sentence);
+  if (done.length > 0) return [`${countsInWords([[done.length, "component"]])} moved.`];
+  return [left_out.length > 0 ? "Nothing was moved." : "Nothing to do, they stand like that already."];
 }
 
-/** Each of them leads to its place. */
+/** Those that are about something on the board lead to it. */
 function Remarks({ open, title, remarks }: { open: OpenBoard; title: string; remarks: Remark[] }) {
   const { shown, rest } = useFirstOnes(remarks, "entries");
   if (remarks.length === 0) return null;
@@ -39,13 +45,20 @@ function Remarks({ open, title, remarks }: { open: OpenBoard; title: string; rem
     <div className="bd-remarks" role="group" aria-label={title}>
       <h3>{title}</h3>
       <ul>
-        {shown.map(({ items, what, reason }) => (
-          <li key={items.join(" ")}>
-            <button type="button" onClick={() => showAmong(open, items)}>
-              {sentence(`${what} ${reason}`)}
-            </button>
-          </li>
-        ))}
+        {shown.map(({ items, what, reason }) => {
+          const words = sentence(`${what} ${reason}`);
+          return (
+            <li key={[words, ...items].join(" ")}>
+              {items.length > 0 ? (
+                <button type="button" onClick={() => showAmong(open, items)}>
+                  {words}
+                </button>
+              ) : (
+                <p>{words}</p>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {rest}
     </div>

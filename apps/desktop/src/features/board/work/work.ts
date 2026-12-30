@@ -10,8 +10,9 @@ import type { OpenBoard } from "../model/open";
 export async function work({ board }: OpenBoard, wish: Wish): Promise<void> {
   editor.set({ note: undefined, work: undefined });
   const result = await workOnBoard(board.id, wish);
-  const remarks = result.left_out.length + result.to_check.length + result.not_judged.length;
-  if ((remarks > 0 || result.done.length === 0) && isOpenDocument(board.id)) editor.set({ work: result });
+  const { done, summary, left_out, to_check, not_judged } = result;
+  const isTelling = done.length === 0 || [summary, left_out, to_check, not_judged].some((list) => list.length > 0);
+  if (isTelling && isOpenDocument(board.id)) editor.set({ work: result });
 }
 
 /** The same without a form that could show why it was refused. */

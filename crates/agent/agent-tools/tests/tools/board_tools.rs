@@ -85,6 +85,92 @@ fn t_tools_117_several_calls_of_a_script_are_one_undo_step() {
     assert_eq!(bench.snapshot().project, before);
 }
 
+/// The same with GND on the outer pads and in areas on both sides.
+fn with_ground(bench: &Bench) -> Value {
+    let TwoResistors { board, circuit } = two_resistors(bench);
+    let ground = json!([{ "type": "connect", "net": "GND", "pins": ["R1.1", "R2.2"] }]);
+    bench.change("edit_circuit", json!({ "circuit": circuit, "edits": ground }));
+    let edits = [
+        place("R1", [10.0, 15.0]),
+        place("R2", [20.0, 15.0]),
+        json!({ "type": "add_area", "net": "GND", "layers": ["F.Cu", "B.Cu"] }),
+    ];
+    bench.change("edit_board", json!({ "board": board, "edits": edits }));
+    board
+}
+
+fn listed(bench: &Bench, board: &Value, list: &str) -> Value {
+    bench.call("get_board", json!({ "board": board, "list": list })).unwrap()
+}
+
+fn lay_track(bench: &Bench, board: &Value, points: Value) {
+    let track = json!([{ "type": "add_track", "net": "MID", "layer": "F.Cu", "points": points }]);
+    bench.change("edit_board", json!({ "board": board, "edits": track }));
+}
+
+#[test]
+fn t_tools_118_stitching_counts_its_vias_and_the_places_without_one() {
+    let bench = Bench::new();
+    let board = with_ground(&bench);
+    let stitch = json!({ "type": "stitch", "net": "GND", "spacing": 2 });
+    let reply = bench.change("use_board_tool", work(&board, stitch.clone()));
+    // 25 by 15 places without the four at the pads.
+    assert_eq!((&reply["summary"], &reply["left_out"]), (&json!(["371 vias of GND were added"]), &json!([])));
+    let first = reply["done"]["first"].as_array().unwrap();
+    assert_eq!((&reply["done"]["total"], first.len()), (&json!(371), 50));
+    assert!(first.iter().all(|item| item.as_str().unwrap().starts_with("via:")), "{reply}");
+    assert_eq!(reply["to_check"]["first"][0]["what"], "the board", "it has many holes for its size: {reply}");
+    assert_eq!(listed(&bench, &board, "vias")["total"], json!(371));
+    assert_eq!(bench.snapshot().undo.as_ref().unwrap().label, "Stitch with vias");
+
+    let again = bench.change("use_board_tool", work(&board, stitch));
+    assert_eq!((&again["done"]["total"], &again["summary"][0]), (&json!(0), &json!("No via of GND was added")));
+    let there = json!({ "items": [], "what": "371 places", "reason": "have a via or a pin of GND nearby already" });
+    assert_eq!(again["left_out"], json!({ "total": 1, "first": [there] }));
+}
+
+#[test]
+fn t_tools_118_cleaning_up_tells_what_went() {
+    let bench = Bench::new();
+    let board = side_by_side(&bench);
+    let line = json!([[10.825, 15], [19.175, 15]]);
+    lay_track(&bench, &board, line.clone());
+    lay_track(&bench, &board, line);
+    lay_track(&bench, &board, json!([[15, 15], [15, 20], [18, 20]]));
+    let reply = bench.change("use_board_tool", work(&board, json!({ "type": "clean_up" })));
+    assert_eq!(reply["summary"], json!(["1 doubled track was removed", "2 tracks that led nowhere were removed"]));
+    assert_eq!((&reply["done"], &reply["left_out"]), (&json!({ "total": 0, "first": [] }), &json!([])), "{reply}");
+    assert_eq!(listed(&bench, &board, "tracks")["total"], json!(1));
+    bench.change("undo", json!({}));
+    assert_eq!(listed(&bench, &board, "tracks")["total"], json!(4));
+}
+
+#[test]
+fn t_tools_118_widening_names_what_stays_narrower() {
+    let bench = Bench::new();
+    let board = with_ground(&bench);
+    lay_track(&bench, &board, json!([[10.825, 15], [19.175, 15]]));
+    let track = listed(&bench, &board, "tracks")["tracks"][0]["item"].take();
+    let widen = |width: f64| work(&board, json!({ "type": "widen", "nets": ["MID"], "width": width }));
+    let reply = bench.change("use_board_tool", widen(1.0));
+    assert_eq!((&reply["summary"], &reply["left_out"]), (&json!(["1 track is 1 mm wide now"]), &json!([])), "{reply}");
+
+    // The outer pads of both resistors begin 1.25 mm beside its ends, and 0.2 mm have to stay free.
+    let reply = bench.change("use_board_tool", widen(2.52));
+    assert_eq!(reply["done"], json!({ "total": 1, "first": [track] }), "{reply}");
+    assert_eq!(reply["summary"], json!(["1 track is wider than before, but less than 2.52 mm"]));
+    let reason = "is 2.07 mm wide, because more would come too close to copper of another net";
+    let narrower = json!({ "items": [track], "what": "1 track", "reason": reason });
+    assert_eq!(reply["left_out"], json!({ "total": 1, "first": [narrower] }));
+
+    let mut late = widen(0.5);
+    late["base_revision"] = json!(bench.revision() - 1);
+    let refused = bench.call("use_board_tool", late).unwrap_err();
+    assert_eq!(refused.code, "STALE_REVISION", "{refused}");
+    let missing = bench.refused("use_board_tool", work(&board, json!({ "type": "clean_up", "nets": ["VBUS"] })));
+    assert_eq!((missing.code.as_str(), &missing.details["what"]), ("NOT_FOUND", &json!("net")), "{missing}");
+}
+
 #[test]
 fn t_tools_117_the_figures_of_a_board_are_told() {
     let bench = Bench::new();

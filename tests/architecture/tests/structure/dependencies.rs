@@ -40,7 +40,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("copper-filler", &["copper-geometry", "electronics-model", "electronics-state"]),
     ("board-checker", &["copper-geometry", "electronics-model", "electronics-state"]),
     ("track-tool", &["board-checker", "copper-geometry", "electronics-model", "electronics-state"]),
-    ("board-tools", &["board-checker", "copper-geometry", "electronics-model", "electronics-state"]),
+    ("board-tools", &["board-checker", "copper-filler", "copper-geometry", "electronics-model", "electronics-state"]),
     ("board-sync", &["copper-geometry", "electronics-model", "electronics-state"]),
     ("placer", &["electronics-model", "electronics-state"]),
     ("stand-in", &["doc-model", "electronics-model", "sketch-outline"]),

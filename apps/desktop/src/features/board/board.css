@@ -277,6 +277,10 @@
   text-align: left;
 }
 
+.bd-remarks li p {
+  padding: 3px var(--gap-2);
+}
+
 .bd-remarks li button:hover,
 .bd-figures td button:hover {
   background: var(--surface-hover);

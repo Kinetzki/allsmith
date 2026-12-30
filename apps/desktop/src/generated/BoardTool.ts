@@ -3,6 +3,7 @@ import type { AlignTo } from "./AlignTo";
 import type { Along } from "./Along";
 import type { Angle } from "./Angle";
 import type { Length } from "./Length";
+import type { NetName } from "./NetName";
 import type { Point } from "./Point";
 
 /**
@@ -42,4 +43,36 @@ start: Angle, clockwise: boolean,
 /**
  * Whether they turn along with the circle, so that all stand to its centre as the first one does.
  */
-turn: boolean, };
+turn: boolean, } | { "type": "stitch", net: NetName, 
+/**
+ * Only within this area, by its `item`.
+ */
+area: string | null, 
+/**
+ * From middle to middle. When left out, 3 mm, or twice the width of the vias if that is more.
+ */
+spacing: Length | null, } | { "type": "line_with_vias", net: NetName, 
+/**
+ * By their `item`.
+ */
+tracks: Array<string>, 
+/**
+ * 2 mm when left out.
+ */
+spacing: Length | null, } | { "type": "heat_vias", 
+/**
+ * Such as `U1.9`, or its `item`.
+ */
+pad: string, 
+/**
+ * 1 mm when left out.
+ */
+spacing: Length | null, } | { "type": "clean_up", 
+/**
+ * All of them when empty.
+ */
+nets: Array<NetName>, } | { "type": "widen", 
+/**
+ * The first one gets the room that several could take.
+ */
+nets: Array<NetName>, width: Length, };

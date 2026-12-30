@@ -2,8 +2,9 @@ import type { Board, Component, FootprintId, Project } from "../../../shared/con
 import { boxAround, boxCorners, grown } from "../../../shared/flat/box";
 import { compareNames, type ListedComponent } from "../../../shared/flat/listing";
 import { reachOf } from "../../../shared/flat/reach";
-import { middle2, type Vec2 } from "../../../shared/geometry/vector";
+import { distance2, middle2, type Vec2 } from "../../../shared/geometry/vector";
 import { type Place, showItems } from "../../../shared/state/itemSelection";
+import { ownerOf } from "./handling";
 import { itemOf } from "./items";
 import { componentsOn, footprintOf } from "./lookup";
 import type { OpenBoard } from "./open";
@@ -49,14 +50,19 @@ export function showAmong({ project, board }: OpenBoard, names: string[]): void 
   showItems(present, { at: middle2(min, max), radius: Math.max(max[0] - min[0], max[1] - min[1]) / 2, isClose: true });
 }
 
-/** Nothing for what lies beside the board or is no footprint. */
+/** A pad is shown with its footprint. Nothing for what lies beside the board, or is neither a footprint nor laid. */
 function placeOf(project: Project, board: Board, name: string): Place | undefined {
-  const item = itemOf(project, board, name);
+  const item = itemOf(project, board, ownerOf(project, board, name) ?? name);
   const around = (footprint: FootprintId | null, at: Vec2): Place => {
     const pads = footprintOf(project, footprint)?.pads ?? [];
     return { at, radius: reachOf(pads.map((pad) => pad.at), LEAST_REACH) };
   };
   if (item?.type === "loose") return around(item.loose.footprint, item.loose.at);
   if (item?.type === "component" && item.placement) return around(item.component.footprint, item.placement.at);
+  if (item?.type === "via") return { at: item.via.at, radius: LEAST_REACH };
+  if (item?.type === "track") {
+    const { from, to } = item.track;
+    return { at: middle2(from, to), radius: Math.max(distance2(from, to) / 2, LEAST_REACH) };
+  }
   return undefined;
 }

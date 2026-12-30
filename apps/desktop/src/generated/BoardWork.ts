@@ -11,6 +11,10 @@ export type BoardWork = { outcome: ChangeOutcome,
  */
 done: Array<string>, 
 /**
+ * What was done, in sentences without a full stop. Empty where `done` tells enough.
+ */
+summary: Array<string>, 
+/**
  * What the tool was asked for and did not do.
  */
 left_out: Array<Remark>, 

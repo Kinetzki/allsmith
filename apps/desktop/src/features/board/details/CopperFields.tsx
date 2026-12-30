@@ -1,5 +1,6 @@
 import type { AreaFill, AreaJoin, AreaKind, Islands } from "../../../shared/contract";
 import { CountProperty, LengthProperty, type Option, SelectProperty, type Send } from "../../../shared/ui";
+import { StitchButton } from "../copper/CopperButtons";
 import type { OpenBoard } from "../model/open";
 import { NetButton } from "../nets/NetButton";
 import { NetProperty } from "./NetProperty";
@@ -35,6 +36,7 @@ export function CopperFields({ open, kind, send }: { open: OpenBoard; kind: Copp
     <>
       <NetProperty open={open} value={net} send={(next) => send({ ...kind, net: next })} />
       <NetButton net={net} />
+      {net && <StitchButton open={open} net={net} />}
       <CountProperty
         label="Priority"
         value={priority}

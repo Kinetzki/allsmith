@@ -4,10 +4,11 @@ import { Icon } from "../../../shared/icons/Icon";
 import { isRouting } from "../../../shared/model/routing";
 import { startRouting, useRouting } from "../../../shared/state/routing";
 import { useProblems } from "../../../shared/state/useProblems";
-import { Button, ErrorNote, Select, useAction } from "../../../shared/ui";
+import { Button, ErrorNote, oncePerDoubleClick, Select, useAction } from "../../../shared/ui";
 import { namesInWords } from "../../../shared/units/count";
 import { unplacedOn } from "../model/components";
 import type { OpenBoard } from "../model/open";
+import { work } from "../work/work";
 import { NetChoice } from "./NetChoice";
 import { closeRoute } from "./stage";
 import { useChosenNets } from "./useChosenNets";
@@ -35,6 +36,7 @@ export function RouterForm({ open }: { open: OpenBoard }) {
   const start = async () => {
     if (await run(() => startRouting(board.id, scope === "all" ? null : chosen.nets))) closeRoute();
   };
+  const cleanUp = () => void run(() => work(open, { type: "clean_up", nets: [] }));
   const closeOnEscape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
@@ -66,6 +68,13 @@ export function RouterForm({ open }: { open: OpenBoard }) {
       <div className="bd-choices">
         <Button variant="primary" disabled={busy || hasNothing || other !== undefined} onClick={() => void start()}>
           Start
+        </Button>
+        <Button
+          disabled={busy || board.tracks.length + board.vias.length === 0}
+          title="Removes doubled tracks, loose ends and vias that join nothing"
+          onClick={oncePerDoubleClick(cleanUp)}
+        >
+          Clean up tracks
         </Button>
         <Button onClick={closeRoute}>Close</Button>
       </div>

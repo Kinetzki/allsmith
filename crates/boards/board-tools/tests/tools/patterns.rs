@@ -1,7 +1,10 @@
 //! T-BTOOL-02: components in grids and on circles.
 
 use allsmith_board_tools::BoardTool;
-use allsmith_copper_geometry::testing::{long, mm};
+use allsmith_copper_geometry::{
+    Copper,
+    testing::{long, mm},
+};
 use allsmith_electronics_model::{Angle, Point, Side};
 use allsmith_electronics_state::BoardState;
 use serde_json::json;
@@ -156,7 +159,8 @@ fn t_btool_02_without_sizes_they_come_as_near_as_they_fit() {
     }
 
     // Used again, it finds nothing to do, because the circle has the same centre.
-    let again = allsmith_board_tools::work_out(&after, &tool).unwrap();
+    let copper = Copper::new(&after.board, &after.footprints);
+    let again = allsmith_board_tools::work_out(&after, &copper, &tool, &|| true).unwrap();
     assert!(again.edits.is_empty(), "{again:?}");
 }
 

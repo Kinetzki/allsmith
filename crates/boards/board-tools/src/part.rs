@@ -23,8 +23,8 @@ pub fn parts<'a>(state: &'a BoardState, names: &[String], needed: usize) -> Resu
 }
 
 /// What is meant by a reference or by the name of an item. Of several with the same reference it is the component.
-fn called<'a>(state: &'a BoardState, name: &str) -> Result<&'a PlacedFootprint, ToolError> {
-    let missing = || ToolError::NotThere { name: name.to_owned() };
+pub fn called<'a>(state: &'a BoardState, name: &str) -> Result<&'a PlacedFootprint, ToolError> {
+    let missing = || ToolError::NotThere { what: "component", name: name.to_owned() };
     if let Ok(BoardItem::Footprint(owner)) = name.parse() {
         return state.footprint(owner).map(AsRef::as_ref).ok_or_else(missing);
     }
