@@ -137,6 +137,7 @@ it("T-E2E-55: a component without a 3D shape gets one from a STEP file, which is
   expect((await footprint()).models).toEqual([]);
 
   await app.press("y", true);
+  await expect.poll(withoutShape, SOON).toBe(amount - 1);
   await app.click(await app.find("aside button", "J1"));
   const button = "[role=group].sh-shapes button";
   const turn = await app.find(`${button}[aria-label='Turn about X by 90°']`);
