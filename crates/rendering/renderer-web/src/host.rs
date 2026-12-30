@@ -12,7 +12,7 @@ use allsmith_renderer::{Backend, Drawable, RenderError, Screen, Trouble};
 use js_sys::{Function, Promise};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{AddEventListenerOptions, Event, HtmlCanvasElement, console};
+use web_sys::{AddEventListenerOptions, Event, HtmlCanvasElement, WebGl2RenderingContext, WebglLoseContext, console};
 
 /// The time one frame may take at 60 frames per second.
 const FRAME_BUDGET_MS: f64 = 1000.0 / 60.0;
@@ -60,6 +60,25 @@ impl<V: Drawable + Default> Host<V> {
             }
         }
         self.failure.clone().map_or(Ok(()), Err)
+    }
+}
+
+impl<V: Drawable> Drop for Host<V> {
+    fn drop(&mut self) {
+        self.screen = None;
+        // A canvas that is still in the page can have another view already: React opens each twice during development.
+        if self.backend == Backend::WebGl2 && !self.canvas.is_connected() {
+            give_context_back(&self.canvas);
+        }
+    }
+}
+
+/// By itself the browser does that only when it collects garbage. Until then the context counts among the 16 that a
+/// page may have, and for one more the browser takes the oldest away, although somebody may be looking at it.
+fn give_context_back(canvas: &HtmlCanvasElement) {
+    let context = canvas.get_context("webgl2").ok().flatten().map(JsCast::unchecked_into::<WebGl2RenderingContext>);
+    if let Some(Ok(Some(extension))) = context.map(|context| context.get_extension("WEBGL_lose_context")) {
+        extension.unchecked_into::<WebglLoseContext>().lose_context();
     }
 }
 

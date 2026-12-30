@@ -82,7 +82,12 @@ function LineWithParts({ board, tick, onOpen }: LineWithPartsProps) {
     <>
       <Checkbox label={label} {...tick} />
       {kinds && kinds.length > 0 && (
-        <Button aria-label={`Parts of ${board.name}…`} disabled={tick.disabled} onClick={() => onOpen(kinds)}>
+        <Button
+          aria-label={`Parts of ${board.name}…`}
+          disabled={tick.disabled}
+          tabIndex={tick.tabIndex}
+          onClick={() => onOpen(kinds)}
+        >
           Parts…
         </Button>
       )}

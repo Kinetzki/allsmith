@@ -189,6 +189,15 @@ fn t_render_05_an_error_between_two_frames_is_announced() {
     a_failure_is_announced("fails", "webgpu", "BufferUsage");
 }
 
+#[test]
+#[ignore = "needs a browser"]
+fn t_render_05_views_that_are_gone_cost_no_other_its_webgl2_context() {
+    let result = run_case("outlivesOthers", "webgl2", two_cubes());
+    assert_eq!(result["isLost"], false, "{result}");
+    assert_ne!(result["before"], json!({ "left": [] }), "{result}");
+    assert_eq!(result["after"], result["before"], "{result}");
+}
+
 /// The browser frees graphics memory only when it collects garbage, which can be much too late.
 #[test]
 #[ignore = "needs a browser"]

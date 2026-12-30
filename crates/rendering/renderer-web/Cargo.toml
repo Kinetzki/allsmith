@@ -19,7 +19,7 @@ allsmith-renderer.workspace = true
 js-sys = "0.3"
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["AddEventListenerOptions", "Event", "EventTarget", "HtmlCanvasElement", "Performance", "Window", "console"] }
+web-sys = { version = "0.3", features = ["AddEventListenerOptions", "Event", "EventTarget", "HtmlCanvasElement", "Node", "Performance", "WebGl2RenderingContext", "WebglLoseContext", "Window", "console"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 allsmith-flat-scene.workspace = true

@@ -64,7 +64,7 @@ export function ViewportPane({
   useEffect(() => {
     if (standpoint) controller?.resume(standpoint);
   }, [controller]);
-  const { failure, isEmpty, withoutBody, updates } = useScene(controller, model, share);
+  const { failure, isEmpty, withoutBody, updates } = useScene(controller, model, { exploded: share });
   const shapes = usePicking({ controller, document: board ? null : model, updates, isCovered: overlay !== undefined });
   const components = useComponentPicking({ controller, board, updates });
   const picking = board ? components : shapes;

@@ -18,11 +18,14 @@ interface CanvasFrameProps extends HTMLAttributes<HTMLDivElement> {
   options?: ReactNode;
   /** Why the picture is older than the project. */
   failure: string | undefined;
+  /** What can be done although nothing can draw the picture. */
+  withoutIt?: string;
 }
 
 /** A canvas for pointer and keys. Its messages are shown over it, or in its place when nothing can draw it. */
 export function CanvasFrame(props: CanvasFrameProps) {
-  const { pane, canvas, rendering, name, controls, options, failure, className = "", children, ...rest } = props;
+  const { pane, canvas, rendering, name, controls, options, failure, className = "", children, ...others } = props;
+  const { withoutIt = "The panels keep working.", ...rest } = others;
   const { state, attempt, retry } = rendering;
   return (
     <div className={`cv-pane ${className}`} ref={pane} role="application" tabIndex={0} {...rest}>
@@ -36,7 +39,7 @@ export function CanvasFrame(props: CanvasFrameProps) {
       {state.type === "unavailable" && (
         <div className="cv-message" role="alert">
           <h2>{name} is not available</h2>
-          <p>It needs WebGPU or WebGL2. Updating the graphics driver usually helps. The panels keep working.</p>
+          <p>It needs WebGPU or WebGL2. Updating the graphics driver usually helps. {withoutIt}</p>
           <p className="cv-reason">{state.reason}</p>
           <Button onClick={retry}>Try again</Button>
         </div>

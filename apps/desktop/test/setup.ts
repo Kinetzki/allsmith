@@ -39,7 +39,8 @@ const focusedBefore = new WeakMap<HTMLDialogElement, Element | null>();
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
   focusedBefore.set(this, document.activeElement);
-  this.querySelector<HTMLElement>("button:enabled, input:enabled, select:enabled, textarea:enabled")?.focus();
+  const first = this.querySelector<HTMLElement>("button:enabled, input:enabled, select:enabled, textarea:enabled");
+  (this.querySelector<HTMLElement>("[autofocus]:enabled") ?? first)?.focus();
 };
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   if (!this.open) return;

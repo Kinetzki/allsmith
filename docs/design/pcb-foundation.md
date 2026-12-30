@@ -483,7 +483,7 @@ After every slice there is a portable build to try (D33). It brings the library 
 
 ## 11. Test plan and verification
 
-312 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 214 unit, 74 integration, 14 contract, 10 end to end. All 174 of release 1 keep passing.
+312 cases in [pcb-foundation.tests.md](pcb-foundation.tests.md): 214 unit, 74 integration, 14 contract, 10 end to end. All 177 of release 1 keep passing.
 
 - `cargo test --tests -p <crate>` while working on one crate: nothing that depends on it is compiled.
 - `cargo quick` when the crate is finished: it takes less than a minute, and nothing else has to be installed.

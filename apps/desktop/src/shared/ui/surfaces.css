@@ -133,6 +133,10 @@
   width: min(960px, calc(100vw - 48px));
 }
 
+.ui-dialog-widest {
+  width: min(1120px, calc(100vw - 48px));
+}
+
 .ui-dialog::backdrop {
   background: rgb(10 14 18 / 45%);
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { answer, callsOf, choose, dialog, onlyElectronics, start, text } from "../../test/support/app";
 import { holdBackChanges, turnTo } from "../../test/support/form";
+import { lendSpaces } from "../../test/support/inSpace";
 import { changeAs } from "../../test/support/open";
 import { box, boxes, click, isTicked, lines } from "../../test/support/ticks";
 import type { FakeBackend } from "../dev/fakeBackend";
@@ -24,6 +25,7 @@ function fill(project: Project): void {
 }
 
 async function openList(prepare = fill): Promise<FakeBackend> {
+  lendSpaces();
   const fake = await start({ prepare });
   await choose(EXPORT);
   return fake;

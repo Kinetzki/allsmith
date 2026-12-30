@@ -235,9 +235,10 @@ interface CheckboxProps extends Pick<InputProps<boolean>, "onChange"> {
   /** Nothing when several things differ in it. */
   value: boolean | undefined;
   disabled?: boolean;
+  tabIndex?: number;
 }
 
-export function Checkbox({ label, value, disabled, onChange }: CheckboxProps) {
+export function Checkbox({ label, value, disabled, tabIndex, onChange }: CheckboxProps) {
   return (
     <label className="ui-checkbox">
       <input
@@ -247,6 +248,7 @@ export function Checkbox({ label, value, disabled, onChange }: CheckboxProps) {
         }}
         checked={value ?? false}
         disabled={disabled}
+        tabIndex={tabIndex}
         onChange={(event) => onChange(event.currentTarget.checked)}
       />
       {label}

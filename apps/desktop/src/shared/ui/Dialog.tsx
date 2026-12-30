@@ -11,7 +11,7 @@ interface DialogProps {
   /** Called for Escape. Leave out when the user has to choose. */
   onCancel?(): void;
   /** For more than a question. */
-  width?: "medium" | "wide";
+  width?: "medium" | "wide" | "widest";
 }
 
 /** The dialog that has got the latest single click, or the first half of the latest double click. */
@@ -33,12 +33,13 @@ function dropRestOfDoubleClick(event: MouseEvent): void {
 export function Dialog({ title, children, actions, onCancel, width }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const focusDefault = () => dialog.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  const defaultControl = () => dialog.current?.querySelector<HTMLElement>("[data-autofocus]");
   const show = () => {
     const element = dialog.current;
     if (!element || element.open) return;
+    // Without it the browser begins with the first control, as if the user had gone there.
+    defaultControl()?.setAttribute("autofocus", "");
     element.showModal();
-    focusDefault();
   };
   // The browser gives the focus back only as long as the dialog is still in the document when it closes.
   useLayoutEffect(() => {
@@ -48,7 +49,7 @@ export function Dialog({ title, children, actions, onCancel, width }: DialogProp
   }, []);
   // A button that is disabled while it works loses the focus.
   useEffect(() => {
-    if (!dialog.current?.contains(document.activeElement)) focusDefault();
+    if (!dialog.current?.contains(document.activeElement)) defaultControl()?.focus();
   });
   return (
     <dialog

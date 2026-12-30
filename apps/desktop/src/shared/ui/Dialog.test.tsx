@@ -36,6 +36,17 @@ it.each([
   expect(document.activeElement).toBe(opener);
 });
 
+it("a dialog begins with its default control, and touches no other", () => {
+  const onFocus = vi.fn();
+  render(
+    <Dialog title="Question" actions={<Button data-autofocus>Keep</Button>}>
+      <input onFocus={onFocus} />
+    </Dialog>,
+  );
+  expect(document.activeElement?.textContent).toBe("Keep");
+  expect(onFocus).not.toHaveBeenCalled();
+});
+
 it("a double click that has opened a dialog presses nothing in it", () => {
   render(<Asking />);
   fireEvent.click(screen.getByRole("button", { name: "Ask" }), { detail: 1 });

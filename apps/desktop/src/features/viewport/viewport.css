@@ -3,6 +3,11 @@
   color: var(--canvas-text);
 }
 
+.vp-preview {
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+}
+
 .vp-prompt {
   padding: 5px 10px;
   border: 1px solid var(--line-soft);

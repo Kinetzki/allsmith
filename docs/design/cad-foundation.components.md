@@ -71,7 +71,7 @@ Operation names are this design's own. External APIs are checked against install
 ### Renderer (new) · Full
 - **Interface:** setScene, updateBodies, camera, pick → body and reference, renderPng(view, size).
 - **Data:** GPU buffers only.
-- **Failure behavior:** WebGPU → WebGL2 → message; no adapter headless → RENDER_UNAVAILABLE; lost device recreated within 5 s, otherwise a message and "Try again" (A85).
+- **Failure behavior:** WebGPU → WebGL2 → message; no adapter headless → RENDER_UNAVAILABLE; lost device recreated within 5 s, otherwise a message and "Try again" (A85). A browser allows a page 16 WebGL2 contexts and takes the oldest away for one more, so a view that is gone gives its own back at once.
 - **Security:** mesh bounds checked. **Concurrency:** one scene per surface. **Observability:** adapter and frame-time log.
 
 ## Drawings
@@ -182,7 +182,7 @@ Operation names are this design's own. External APIs are checked against install
 - Depends on: Session, AttachChannel
 
 ### ViewportUI (new) · Compact
-- **Interface:** orbit, pan, zoom, standard views, select face or edge.
+- **Interface:** orbit, pan, zoom, standard views, select face or edge; a preview of one part or board, which only turns, moves and zooms (A596).
 - **Failure behavior:** keeps the last frame and shows the error.
 - **Security:** renders only session data.
 - Depends on: AppShell, Renderer
@@ -194,7 +194,7 @@ Operation names are this design's own. External APIs are checked against install
 - Depends on: AppShell
 
 ### PanelsUI (new) · Compact
-- **Interface:** feature tree, property forms, assembly list, settings, the list of parts to export as STL files (A554, A555).
+- **Interface:** feature tree, property forms, assembly list, settings, the list of parts to export as STL files (A554, A555), with the preview beside it and beside the lists for boards (A595, A597).
 - **Failure behavior:** errors inline; no optimistic state.
 - **Security:** names rendered as text, never HTML.
 - Depends on: AppShell
@@ -367,3 +367,8 @@ The owner has confirmed all of them.
 | A558 | All files show the project at the same revision. When one part cannot be exported, nothing is written, and the message names the part. Each file appears whole or not at all. When one cannot be written, such as on a full disk, the message names it, and those before it are there |
 | A559 | A file holds what "Export STL…" writes for the part: all of its bodies, in mm, where they lie in the part. Each part gives one file, however often an assembly has it. The bill of materials says how many are needed |
 | A560 | Agents see in `get_model` which parts are left out, and choose with `choose_for_export`. They export one part at a time with `export_file`, into the project, as before |
+| A595 | The preview shows one model at a time: that of the line on which the pointer or the keyboard rests for a moment. This line is marked. At first it is the first ticked one. The model stays when the pointer leaves the list, so that it can be turned, also when such a drag ends on another line, or when the user goes to another program and comes back. The arrow keys go from line to line, and Tab leads from the marked line to its model |
+| A596 | The model turns, moves and zooms as in the 3D view, with mouse and keyboard. Nothing in it can be selected or changed. The next model is seen from the same side, as large as it fits |
+| A597 | Beside the parts that JLCPCB solders the preview shows their board, and lights up the components of the marked line. Those on the back are seen when the user turns the board |
+| A598 | A board is shown with all of its components, whoever solders them |
+| A599 | Where a part has no body yet, the preview says so, and for a board it says why. When the graphics cannot draw, it says so, too, and the export works all the same |

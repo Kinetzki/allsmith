@@ -10,7 +10,7 @@ The goal is a production-grade desktop app that creates 3D models and KiCad-styl
 
 **Release 1:** parametric parts, joint-based assemblies and 2D drawings, on Windows, open source (GPL-3). Agents work through typed MCP tools and sandboxed JavaScript, attached to the running app or with no window.
 
-**Order:** 3 throwaway prototypes (P1–P3), then 11 slices (B1–B11), each usable. B86 came after release 3 and exports several parts as STL files at once (D126).
+**Order:** 3 throwaway prototypes (P1–P3), then 11 slices (B1–B11), each usable. B86 came after release 3 and exports several parts as STL files at once (D126). B88 shows the 3D model beside the lists of what is exported (D129).
 
 **Top risks**
 - Face and edge references break across rebuilds, the classic parametric CAD problem.
@@ -259,10 +259,11 @@ In [cad-foundation.components.md](cad-foundation.components.md#key-flows).
 | D32 | A reference does not break when only the surroundings of its face or edge changed (A98) |
 | D33 | Besides the installer there is a portable version, a folder with the same files that runs without being installed |
 | D126 | The app writes an STL file for each of several parts at once. Before that the user ticks in a list which ones, and the project keeps the ticks |
+| D129 | The windows in which parts or boards are ticked for an export show the 3D model on their right side: the one for STL files, both for boards ([D127](pcb-foundation.md#7-decisions)), and the one for the parts that JLCPCB solders |
 
 ## 8. Assumptions
 
-The owner has accepted A1 to A114 and A554 to A560; they stand in [cad-foundation.components.md](cad-foundation.components.md#accepted-defaults). A new default stands here, marked ASSUMED, until the owner has confirmed it.
+The owner has accepted A1 to A114, A554 to A560 and A595 to A599; they stand in [cad-foundation.components.md](cad-foundation.components.md#accepted-defaults). A new default stands here, marked ASSUMED, until the owner has confirmed it.
 
 ## 9. Build plan
 
@@ -294,6 +295,7 @@ The owner has accepted A1 to A114 and A554 to A560; they stand in [cad-foundatio
 | B10 | Assemblies, interference, BOM | AssemblySolver, Session, KernelWorker, PanelsUI, AgentTools | B4 | T-JOINT-*, T-WORKER-05, T-SESSION-17, T-PANEL-04, T-TOOLS-06, T-SEAM-03, T-SEAM-14 |
 | B11 | Drawings with PDF and DXF export | DrawingEngine, DrawingExporter, DrawingUI, DocModel, Session, KernelWorker, AgentTools | B7, B10 | T-DOC-07, T-DRAW-*, T-DRAWEXP-*, T-DRAWUI-01, T-WORKER-08, T-SESSION-18, T-TOOLS-07, T-SEAM-04, T-SEAM-05, T-SEAM-10, T-SEAM-27, T-SEAM-28, T-E2E-05 |
 | B86 | Several parts as STL files at once | DocModel (choose_for_export), Session (exportAll), AgentTools (get_model, choose_for_export), AppShell (folder, names of the files, question about existing ones), PanelsUI (menu, list, messages) | B7 | T-DOC-27, T-SESSION-92, T-SESSION-93, T-TOOLS-81, T-SHELL-49, T-SHELL-50, T-PANEL-45, T-PANEL-46 |
+| B88 | The 3D model beside the lists of what is exported | ViewportUI (preview), PanelsUI (lists of parts, of boards and of the parts that JLCPCB solders) | B86 | T-VIEW-31, T-PANEL-47, T-PANEL-48 |
 
 The slices between B11 and B86 stand in the designs that came later.
 
@@ -315,7 +317,7 @@ Rollout: tagged GitHub releases with the unsigned installer (`npm run bundle` in
 
 ## 11. Test plan and verification
 
-174 cases in [cad-foundation.tests.md](cad-foundation.tests.md): 95 unit, 69 integration, 2 contract, 8 end to end.
+177 cases in [cad-foundation.tests.md](cad-foundation.tests.md): 98 unit, 69 integration, 2 contract, 8 end to end.
 
 Highest-risk cases:
 - T-REF-03: a split face is reported as ambiguous, never guessed.
@@ -334,7 +336,7 @@ Highest-risk cases:
 
 ## 12. Open questions and next steps
 
-No question is open. The owner has accepted A1 to A114 and A554 to A560.
+No question is open. The owner has accepted A1 to A114, A554 to A560 and A595 to A599.
 
 **Not done yet**
 

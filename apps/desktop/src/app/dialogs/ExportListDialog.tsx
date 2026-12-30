@@ -5,11 +5,14 @@ import { commonTo } from "../../shared/model/commonTo";
 import { Button, Checkbox, Dialog, ErrorNote } from "../../shared/ui";
 import { chooseForExport } from "../exportChoice";
 import { closeQuestion } from "../shell";
+import { BesidePreview } from "./BesidePreview";
+import { goThroughLines, usePointedLine } from "./usePointedLine";
 import { useTicks } from "./useTicks";
 
 /** What parts and boards have in common here. */
 interface Exportable {
   id: string;
+  name: string;
   left_out_of_export?: boolean;
 }
 
@@ -17,6 +20,8 @@ interface Exportable {
 export interface Tick {
   value: boolean;
   disabled: boolean;
+  /** Also for whatever else the line offers. */
+  tabIndex: number;
   onChange(next: boolean): void;
 }
 
@@ -41,6 +46,8 @@ export function ExportListDialog<T extends Exportable>(props: ExportListProps<T>
   const offered = items.filter(canExport);
   const isTicked = (item: T) => ticks.get(item.id) ?? isTickedInProject(item);
   const ticked = offered.filter(isTicked);
+  const { pointed, pointing } = usePointedLine((ticked[0] ?? offered[0])?.id);
+  const shown = items.find(({ id }) => id === pointed) ?? items[0];
   const change = (of: T[], next: boolean) => tick(of.map((item) => [item.id, isTickedInProject(item)]), next);
   const goAhead = () =>
     goOn(
@@ -54,7 +61,7 @@ export function ExportListDialog<T extends Exportable>(props: ExportListProps<T>
   return (
     <Dialog
       title={title}
-      width="medium"
+      width="widest"
       onCancel={closeQuestion}
       actions={
         <>
@@ -65,30 +72,33 @@ export function ExportListDialog<T extends Exportable>(props: ExportListProps<T>
         </>
       }
     >
-      <p>The project remembers your choice.</p>
-      <ul className="ap-ticks">
-        <li className="ap-ticks-all">
-          <Checkbox
-            label={`All ${type}s`}
-            value={ticked.length > 0 && commonTo(offered.map(isTicked))}
-            disabled={busy || offered.length === 0}
-            onChange={(next) => change(offered, next)}
-          />
-        </li>
-        {items.map((item) => (
-          <li key={item.id}>
-            {line(item, {
-              value: ticked.includes(item),
-              disabled: busy || !offered.includes(item),
-              onChange: (next) => change([item], next),
-            })}
+      <BesidePreview shown={shown && { model: { type, id: shown.id }, name: shown.name }}>
+        <p>The project remembers your choice.</p>
+        <ul className="ap-ticks" onKeyDown={goThroughLines}>
+          <li className="ap-ticks-all">
+            <Checkbox
+              label={`All ${type}s`}
+              value={ticked.length > 0 && commonTo(offered.map(isTicked))}
+              disabled={busy || offered.length === 0}
+              onChange={(next) => change(offered, next)}
+            />
           </li>
-        ))}
-      </ul>
-      <p aria-live="polite">
-        {ticked.length > 0 ? `${ticked.length} of ${items.length} ${type}s, one ${each} each.` : `No ${type} is ticked.`}
-      </p>
-      {failure && <ErrorNote>{failure.message}</ErrorNote>}
+          {items.map((item) => (
+            <li key={item.id} aria-current={item === shown || undefined} {...pointing(item.id)}>
+              {line(item, {
+                value: ticked.includes(item),
+                disabled: busy || !offered.includes(item),
+                tabIndex: item === shown ? 0 : -1,
+                onChange: (next) => change([item], next),
+              })}
+            </li>
+          ))}
+        </ul>
+        <p aria-live="polite">
+          {ticked.length > 0 ? `${ticked.length} of ${items.length} ${type}s, one ${each} each.` : `No ${type} is ticked.`}
+        </p>
+        {failure && <ErrorNote>{failure.message}</ErrorNote>}
+      </BesidePreview>
     </Dialog>
   );
 }

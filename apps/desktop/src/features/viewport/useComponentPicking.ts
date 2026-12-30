@@ -19,6 +19,10 @@ interface ComponentPickingProps {
 
 const wholeBody = (body: string): Highlight => ({ body, kind: "body", index: 0 });
 
+/** All bodies of these components of a board by itself. */
+export const bodiesOfItems = (items: readonly string[], controller: ViewportController): Highlight[] =>
+  items.flatMap((item) => controller.bodiesOf(`${item}:`)).map(wholeBody);
+
 /**
  * On a board by itself, components are selected like in its flat picture, and with it. Everything else on the board can
  * be selected there only.
@@ -29,8 +33,7 @@ export function useComponentPicking({ controller, board, updates }: ComponentPic
 
   useEffect(() => {
     if (!controller || !board) return;
-    const lit = selected.flatMap((item) => controller.bodiesOf(`${item}:`)).map(wholeBody);
-    controller.highlight(hovered === undefined ? undefined : wholeBody(hovered), lit);
+    controller.highlight(hovered === undefined ? undefined : wholeBody(hovered), bodiesOfItems(selected, controller));
   }, [controller, board, hovered, selected, updates]);
 
   /** The body of a component there. The picture can be a moment older than the project. */

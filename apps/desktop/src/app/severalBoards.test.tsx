@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { answer, callsOf, choose, dialog, onlyElectronics, start, text } from "../../test/support/app";
 import { BOARD, board, CIRCUIT, loose } from "../../test/support/electronics";
 import { holdBackChanges, turnTo } from "../../test/support/form";
+import { lendSpaces } from "../../test/support/inSpace";
 import { changeAs } from "../../test/support/open";
 import { HOLES, OPEN, outline, problem, spoil, TOUCHING } from "../../test/support/problems";
 import { box, click, isTicked, lines } from "../../test/support/ticks";
@@ -34,6 +35,7 @@ function fill(project: Project): void {
 }
 
 async function openList(entry = FOR_JLCPCB, wrong: Partial<Record<string, Problem[]>> = {}, prepare = fill): Promise<FakeBackend> {
+  lendSpaces();
   const fake = await start({ prepare });
   for (const item of [CIRCUIT, BOARD, ESC, POWER]) await spoil(fake, item, wrong[item.id] ?? []);
   await choose(entry);

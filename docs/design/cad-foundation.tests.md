@@ -73,7 +73,7 @@ Design: [cad-foundation.md](cad-foundation.md) · 174 rows (95 unit, 69 integrat
 | T-SESSION-18 | a part used elsewhere | deleted | delete applies, users flagged | assembly instance; drawing view | unit | R3, D14 |
 | T-SESSION-19 | a project with something to redo | a change that leaves everything as it was | succeeds; revision, undo and redo stay | same number; same name; there and back; drag of a fixed point; each alone and in a script | unit | R10, A76 |
 | T-SESSION-92 | built parts | some are left out of the STL files | one undo step with a name of its own, the kernel is not asked; undo and redo change the ticks back and forth | several at once; parts that are left out already | unit | R8, D126, A555 |
-| T-SESSION-93 | several parts | exported as STL files at once | one file for each with what the part alone gives, all of one revision | without a body, deleted, or refused by the kernel: no file at all, and the part is named; a file that is there and may not be replaced; a full disk: the file is named | unit | R8, A557, A558, A559 |
+| T-SESSION-93 | several parts | exported as STL files at once | one file for each with what the part alone gives, all of one revision | without a body, deleted, or refused by the kernel: no file at all, and the part is named; a file that is there and may not be replaced; a full disk: the file is named, with those that are written already | unit | R8, A557, A558, A559 |
 
 ## Rebuilder
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -197,7 +197,7 @@ Design: [cad-foundation.md](cad-foundation.md) · 174 rows (95 unit, 69 integrat
 | T-RENDER-02 | a face or edge under the cursor | pick | body and reference; background gives nothing | an edge behind a thin wall; two edges within reach | integration | R4, A86 |
 | T-RENDER-03 | 200 bodies, 2M triangles | orbit | at least 60 fps on the reference GPU | WebGPU; WebGL2; without a window | integration | Q2, A9, A87 |
 | T-RENDER-04 | a bad mesh | uploaded | rejected, no panic | index out of range; NaN; empty | unit | Q1 |
-| T-RENDER-05 | GPU missing or lost | render | fallback, RENDER_UNAVAILABLE, or recreated; a failure that stays is announced | replaced; given up after 5 s; an error between two frames | unit | R13, D13, A85 |
+| T-RENDER-05 | GPU missing or lost | render | fallback, RENDER_UNAVAILABLE, or recreated; a failure that stays is announced | replaced; given up after 5 s; an error between two frames; with WebGL2, 20 views come and go beside one that stays | unit | R13, D13, A85 |
 | T-RENDER-06 | size over 4096 | renderPng | INVALID_ARGS | 0; 4097 | unit | R13, A23 |
 
 ## ViewportUI
@@ -206,6 +206,7 @@ Design: [cad-foundation.md](cad-foundation.md) · 174 rows (95 unit, 69 integrat
 | T-VIEW-01 | an open part | a face is clicked | highlighted, its feature selected | edge | e2e | R4 |
 | T-VIEW-02 | a mesh-changed event | handled | only changed bodies refetched, camera kept; no click selects before picture and faces agree | late answers; answers out of order; a change to something else | unit | R4, Q2, A84 |
 | T-VIEW-03 | no WebGPU | opened | WebGL2; with neither, message and panels work; "Try again" starts anew | drawing fails later on | unit | R4, D13, A85 |
+| T-VIEW-31 | a part, and a board | shown in the preview | drawn and framed, and again when it changes or its 3D shapes are loaded; it turns, moves and zooms; a click selects nothing, and no faces are read for it | another model: seen from the same side; no body: says so, for a board also why; the first body while it is shown: framed; no graphics: message; closed, also before the graphics have started: the renderer is freed | unit | R8, D129, A596, A599 |
 
 ## SketchUI
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -223,6 +224,8 @@ Design: [cad-foundation.md](cad-foundation.md) · 174 rows (95 unit, 69 integrat
 | T-PANEL-04 | the assembly list | parts jointed, checks run | commands sent; overlaps and quantities shown | an agent's change while a form is open; two shapes of one part | unit | R5, R6, A78, A81 |
 | T-PANEL-45 | a project with parts | the list for STL files is opened, ticked and sent | every part with its tick, one for all, and how many files there will be; the choice is one undo step, and the next list shows it again | nothing changed; Cancel; all; none; a part without a body; a step that failed; an agent's change while the list is open | unit | R8, D126, A554, A555 |
 | T-PANEL-46 | ticked parts | the folder is picked, given up or refused | how many files are where; no message; the reason, with the offer to choose another folder | one file; the kernel refuses a part; the choice stays each time | unit | R8, A555, A557, A558 |
+| T-PANEL-47 | the list for STL files, and both lists for boards | opened, and a line pointed at or reached with the arrow keys | the preview shows the first ticked one, then that of the line, which is marked; Tab leads from there to the model | lines crossed on the way; a line that comes to a pointer at rest; a drag in the preview that ends on a line; the pointer leaves the list; the window loses the focus and gets it back; a line that cannot be ticked; nothing ticked; an agent deletes the shown one; no graphics: the export works | unit | R8, D129, A595, A599 |
+| T-PANEL-48 | the list of the parts that JLCPCB solders | a line is pointed at or reached with the arrow keys | the board is shown, and all components of the line are lit | nothing pointed at yet; several components; some that JLCPCB does not solder; on top of the list of the boards; an agent changes the parts meanwhile | unit | R8, D129, A597, A598 |
 
 ## DrawingUI
 | ID | Given | When | Then | Probes | Level | Covers |

@@ -1,5 +1,6 @@
 import {
   SIZE,
+  after,
   announcement,
   countMemory,
   countUploads,
@@ -73,6 +74,29 @@ export async function fails(opened) {
   const usage = GPUBufferUsage.MAP_READ | GPUBufferUsage.MAP_WRITE;
   opened.graphics.device.createBuffer({ size: 4, usage });
   return announcement(opened);
+}
+
+/**
+ * Opens a second view on the same canvas and closes the first, as React does during development. Then more views come
+ * and go on other canvases than the browser has WebGL2 contexts for.
+ */
+export async function outlivesOthers({ viewport: first, canvas, graphics }) {
+  const { gl } = graphics;
+  const View = first.constructor;
+  const viewport = await View.create(canvas, () => {});
+  first.free();
+  viewport.resize(SIZE.width, SIZE.height, 1);
+  const staying = { viewport, canvas };
+  await showCubes(staying);
+  const before = look(staying, { left: [400, 450] });
+  for (let count = 0; count < 20; count += 1) {
+    const other = document.body.appendChild(document.createElement("canvas"));
+    const view = await View.create(other, () => {});
+    other.remove();
+    view.free();
+  }
+  await after(100);
+  return { isLost: gl.isContextLost(), before, after: look(staying, { left: [400, 450] }) };
 }
 
 async function showCubes({ viewport }) {

@@ -28,14 +28,18 @@ interface SceneState {
   updates: number;
 }
 
-/**
- * Shows a model and follows its changes. After a failure the last good picture stays. `exploded` is how far apart its
- * parts are shown, or nothing while it is put together.
- */
+interface SceneOptions {
+  /** How far apart the parts of the model are shown, or nothing while it is put together. */
+  exploded?: number | undefined;
+  /** Whether its faces and edges can be selected. Only then are they read. */
+  canSelect?: boolean;
+}
+
+/** Shows a model and follows its changes. After a failure the last good picture stays. */
 export function useScene(
   controller: ViewportController | undefined,
   model: ShownModel | null,
-  exploded: number | undefined,
+  { exploded, canSelect = true }: SceneOptions = {},
 ): SceneState {
   const [state, setState] = useState<SceneState>({ failure: null, isEmpty: false, withoutBody: null, updates: 0 });
   const epoch = useSession(({ epoch }) => epoch);
@@ -69,7 +73,10 @@ export function useScene(
         setState(({ updates }) => ({ failure: null, isEmpty: bodyCount === 0, withoutBody, updates: updates + 1 }));
       }),
     );
-    const loadTopologies = (members: Member[]) => run(async () => void (await Promise.all(members.map(loadTopology))));
+    const loadTopologies = (members: Member[]) =>
+      run(async () => {
+        if (canSelect) await Promise.all(members.map(loadTopology));
+      });
 
     askAgain.current = () => void showScene();
 
@@ -107,7 +114,7 @@ export function useScene(
       stopChanges();
       stopShapes();
     };
-  }, [controller, type, id, epoch]);
+  }, [controller, type, id, epoch, canSelect]);
 
   return state;
 }

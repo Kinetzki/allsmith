@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { answer, callsOf, choose, dialog, onlyElectronics, start } from "../../test/support/app";
 import { BOARD, CIRCUIT, component, ITEMS, placement } from "../../test/support/electronics";
 import { holdBackChanges, turnTo } from "../../test/support/form";
+import { lendSpaces } from "../../test/support/inSpace";
 import { changeAs } from "../../test/support/open";
 import { spoil, TOUCHING } from "../../test/support/problems";
 import { box, boxes, click, isTicked, lines } from "../../test/support/ticks";
@@ -36,6 +37,7 @@ function fill(project: Project): void {
 }
 
 async function openList(ofBoard: Problem[] = [], prepare = fill): Promise<FakeBackend> {
+  lendSpaces();
   const fake = await start({ prepare });
   await spoil(fake, CIRCUIT, []);
   await spoil(fake, BOARD, ofBoard);

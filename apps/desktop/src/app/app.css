@@ -390,6 +390,31 @@
   padding-bottom: 6px;
 }
 
+/* Its model is in the preview. */
+.ap-ticks li[aria-current] {
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.ap-beside {
+  display: grid;
+  grid-template-columns: minmax(min(520px, 60%), 1fr) minmax(0, 1fr);
+  gap: var(--gap-4);
+}
+
+.ap-beside-choice {
+  display: grid;
+  align-content: start;
+  gap: var(--gap-2);
+}
+
+.ap-preview {
+  display: grid;
+  grid-template-rows: minmax(min(360px, 46vh), 1fr) auto;
+  gap: var(--gap-2);
+  margin: 0;
+  text-align: center;
+}
+
 .ap-remark {
   color: var(--text-muted);
 }
