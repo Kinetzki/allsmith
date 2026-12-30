@@ -406,6 +406,7 @@ dependencies = [
  "lopdf",
  "miniz_oxide 0.9.1",
  "pdf-writer",
+ "sha2",
  "subsetter",
  "thiserror 2.0.21",
  "ttf-parser",
@@ -620,6 +621,14 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "ts-rs",
+]
+
+[[package]]
+name = "allsmith-lettering"
+version = "0.3.0"
+dependencies = [
+ "thiserror 2.0.21",
+ "ttf-parser",
 ]
 
 [[package]]

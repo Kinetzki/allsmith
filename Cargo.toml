@@ -20,6 +20,7 @@ allsmith-doc-checks = { path = "crates/shared/doc-checks" }
 allsmith-fasteners = { path = "crates/shared/fasteners" }
 allsmith-formula = { path = "crates/shared/formula" }
 allsmith-ids = { path = "crates/shared/ids" }
+allsmith-lettering = { path = "crates/shared/lettering" }
 allsmith-mesh-data = { path = "crates/shared/mesh-data" }
 allsmith-stroke-font = { path = "crates/shared/stroke-font" }
 allsmith-electronics-model = { path = "crates/documents/electronics-model" }
