@@ -11,7 +11,7 @@ use allsmith_copper_geometry::{
 };
 use allsmith_electronics_model::{
     Angle, BoardEdit, Bounds, Catalog, ComponentId, Layer, LayerDrawing, Length, LooseFootprint, LooseId, Pad, PadKind,
-    Point, Shape, Side, Track, Via, apply::edited_board,
+    Point, Shape, Side, TextPlace, Track, Via, apply::edited_board,
 };
 use allsmith_electronics_state::{BoardItem, BoardProblem, BoardRule, BoardState, FootprintOwner, PlacedFootprint};
 
@@ -116,10 +116,11 @@ impl Bench {
     pub fn used(&self, tool: &BoardTool) -> (BoardState, Outcome) {
         let mut state = self.state();
         let outcome = self.work_out(tool).expect("the tool can be used");
-        for (owner, at, angle) in outcome.edits.iter().flat_map(places) {
+        for (owner, at, angle, [reference, value]) in outcome.edits.iter().flat_map(places) {
             let mut standing = state.footprints.iter_mut().filter(|placed| placed.owner == owner);
             let placed = Arc::make_mut(standing.next().expect("only what is on the board is moved"));
             (placed.at, placed.angle, placed.is_placed) = (at, angle, true);
+            (placed.reference_place, placed.value_place) = (reference, value);
         }
         (state, outcome)
     }
@@ -196,13 +197,18 @@ pub fn pin(diameter: f64) -> Pad {
     pad(PadKind::Through, Point::ORIGIN, round(diameter), &["*.Cu", "*.Mask"])
 }
 
-fn places(edit: &BoardEdit) -> Vec<(FootprintOwner, Point, Angle)> {
+/// Of footprints, with those of their reference and value.
+fn places(edit: &BoardEdit) -> Vec<(FootprintOwner, Point, Angle, [Option<TextPlace>; 2])> {
     match edit {
         BoardEdit::Place { placement } => {
-            vec![(FootprintOwner::Component(placement.component), placement.at, placement.angle)]
+            let texts = [placement.reference_text, placement.value_text];
+            vec![(FootprintOwner::Component(placement.component), placement.at, placement.angle, texts)]
         }
         BoardEdit::Draw { loose, .. } => {
-            loose.iter().map(|loose| (FootprintOwner::Loose(loose.id), loose.at, loose.angle)).collect()
+            let place = |loose: &LooseFootprint| {
+                (FootprintOwner::Loose(loose.id), loose.at, loose.angle, [loose.reference_text, loose.value_text])
+            };
+            loose.iter().map(place).collect()
         }
         edit => panic!("components are only placed, but there is {edit:?}"),
     }

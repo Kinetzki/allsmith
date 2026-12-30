@@ -8,3 +8,13 @@ export const chosenFootprints = ({ project, board }: OpenBoard, selected: string
     const item = itemOf(project, board, name);
     return item?.type === "loose" || (item?.type === "component" && item.component.footprint !== null);
   });
+
+/** Those whose reference or value is to move. Each of these stands for its footprint, too. */
+export const namedFootprints = (open: OpenBoard, selected: string[]): string[] =>
+  chosenFootprints(
+    open,
+    selected.map((name) => {
+      const item = itemOf(open.project, open.board, name);
+      return item?.type === "caption" ? item.owner : name;
+    }),
+  );

@@ -7,7 +7,7 @@ import { openForm } from "../editor";
 import type { OpenBoard } from "../model/open";
 import type { Rest } from "../ToolbarSelect";
 import { workFromMenu } from "../work/work";
-import { chosenFootprints } from "./chosen";
+import { chosenFootprints, namedFootprints } from "./chosen";
 
 const LINES: [to: AlignTo, label: string][] = [
   ["left", "Align left edges"],
@@ -18,9 +18,11 @@ const LINES: [to: AlignTo, label: string][] = [
   ["row", "Align middles side by side"],
 ];
 
-/** Sets the selected components in lines, grids and circles. */
+/** Sets the selected components in lines, grids and circles, and moves names to free places. */
 export function ArrangeMenu({ open, rest }: { open: OpenBoard; rest: Rest }) {
-  const components = chosenFootprints(open, useItemSelection((state) => state.selected));
+  const selected = useItemSelection((state) => state.selected);
+  const components = chosenFootprints(open, selected);
+  const named = namedFootprints(open, selected);
   const isRouted = useRoutedBoard({ type: "board", id: open.board.id }) !== undefined;
   const entry = (needed: number, label: string, run: () => void): MenuEntry => ({
     type: "item",
@@ -39,7 +41,7 @@ export function ArrangeMenu({ open, rest }: { open: OpenBoard; rest: Rest }) {
         </>
       }
       accessibleName="Arrange"
-      title="Set the selected components in a line, a grid or a circle"
+      title="Set the selected components in a line, a grid or a circle, or move names to free places"
       disabled={isRouted}
       {...rest}
       entries={[
@@ -51,6 +53,8 @@ export function ArrangeMenu({ open, rest }: { open: OpenBoard; rest: Rest }) {
         { type: "separator" },
         entry(2, "Set in a grid…", () => openForm("grid")),
         entry(2, "Set on a circle…", () => openForm("circle")),
+        { type: "separator" },
+        atOnce(0, `Move ${named.length > 0 ? "their" : "all"} names to free places`, { type: "place_names", components: named }),
       ]}
     />
   );

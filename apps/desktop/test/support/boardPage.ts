@@ -1,5 +1,5 @@
 import type { FakeBackend } from "../../src/dev/fakeBackend";
-import type { Board, BoardEdit, Motion, Placement, Project, SceneRequest } from "../../src/shared/contract";
+import type { Board, BoardEdit, BoardWork, Motion, Placement, Project, SceneRequest } from "../../src/shared/contract";
 import type { Stroke } from "../../src/shared/flat/tool";
 import type { Vec2 } from "../../src/shared/geometry/vector";
 import { session } from "../../src/shared/state/session";
@@ -61,6 +61,17 @@ export function shownBoard(): Board {
   if (!board) throw new Error("The window has no board.");
   return board;
 }
+
+/** What a board tool answers that has done this. */
+export const didOnBoard = (work: Partial<BoardWork>): BoardWork => ({
+  outcome: { revision: session.get().snapshot?.revision ?? 0, changed: [], failures: [], skipped: [], warnings: [] },
+  done: [],
+  summary: [],
+  left_out: [],
+  to_check: [],
+  not_judged: [],
+  ...work,
+});
 
 /** What the app was asked to move, one entry for each change. */
 export const sentMoves = (fake: FakeBackend) =>

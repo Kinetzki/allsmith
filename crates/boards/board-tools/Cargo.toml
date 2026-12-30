@@ -15,6 +15,7 @@ allsmith-copper-filler.workspace = true
 allsmith-copper-geometry.workspace = true
 allsmith-electronics-model.workspace = true
 allsmith-electronics-state.workspace = true
+rstar = "0.14"
 schemars.workspace = true
 serde.workspace = true
 thiserror.workspace = true

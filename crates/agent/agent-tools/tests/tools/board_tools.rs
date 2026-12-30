@@ -172,6 +172,43 @@ fn t_tools_118_widening_names_what_stays_narrower() {
 }
 
 #[test]
+fn t_tools_120_names_that_got_a_place_are_counted_and_the_others_are_named() {
+    let bench = Bench::new();
+    let board = side_by_side(&bench);
+    // Both names lie on the pads of their resistors, and that of R2 has to stay there.
+    let edits = json!([
+        { "type": "place_text", "component": "R1", "which": "reference", "at": [10, 15] },
+        { "type": "place_text", "component": "R2", "which": "reference", "at": [20, 15] },
+        { "type": "place", "component": "R2", "at": [20, 15], "locked": true },
+    ]);
+    bench.change("edit_board", json!({ "board": board, "edits": edits }));
+    let reference_of = |component: &str| {
+        let texts = listed(&bench, &board, "texts")["texts"].take();
+        let is_meant = |text: &&Value| text["component"] == component && text["which"] == "reference";
+        texts.as_array().unwrap().iter().find(is_meant).unwrap().clone()
+    };
+    let reply = bench.change("use_board_tool", work(&board, json!({ "type": "place_names" })));
+    assert_eq!(reply["summary"], json!(["1 name placed where it can be read"]), "{reply}");
+    assert_eq!(reply["done"], json!({ "total": 1, "first": [reference_of("R1")["item"]] }));
+    assert!(reference_of("R1")["at"][1].as_f64().unwrap() > 16.0, "{}", reference_of("R1"));
+    let locked = reference_of("R2");
+    assert_eq!(locked["at"], json!([20.0, 15.0]));
+    let reason = "is locked, so its reference stays hard to read";
+    let left_out = json!({ "items": [locked["item"]], "what": "R2", "reason": reason });
+    assert_eq!(reply["left_out"], json!({ "total": 1, "first": [left_out] }));
+    assert_eq!(bench.snapshot().undo.as_ref().unwrap().label, "Place names");
+
+    let chosen = json!({ "type": "place_names", "components": ["R1"] });
+    let again = bench.change("use_board_tool", work(&board, chosen));
+    assert_eq!(
+        (&again["summary"], &again["left_out"]),
+        (&json!(["1 name can be read already"]), &json!([])),
+        "{again}"
+    );
+    assert_eq!(again["revision"], reply["revision"], "nothing had to be done");
+}
+
+#[test]
 fn t_tools_117_the_figures_of_a_board_are_told() {
     let bench = Bench::new();
     let board = side_by_side(&bench);

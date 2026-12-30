@@ -50,13 +50,17 @@ export function showAmong({ project, board }: OpenBoard, names: string[]): void 
   showItems(present, { at: middle2(min, max), radius: Math.max(max[0] - min[0], max[1] - min[1]) / 2, isClose: true });
 }
 
-/** A pad is shown with its footprint. Nothing for what lies beside the board, or is neither a footprint nor laid. */
+/**
+ * A pad and a name are shown with their footprint. Nothing for what lies beside the board, or is neither a footprint nor
+ * laid.
+ */
 function placeOf(project: Project, board: Board, name: string): Place | undefined {
   const item = itemOf(project, board, ownerOf(project, board, name) ?? name);
   const around = (footprint: FootprintId | null, at: Vec2): Place => {
     const pads = footprintOf(project, footprint)?.pads ?? [];
     return { at, radius: reachOf(pads.map((pad) => pad.at), LEAST_REACH) };
   };
+  if (item?.type === "caption") return placeOf(project, board, item.owner);
   if (item?.type === "loose") return around(item.loose.footprint, item.loose.at);
   if (item?.type === "component" && item.placement) return around(item.component.footprint, item.placement.at);
   if (item?.type === "via") return { at: item.via.at, radius: LEAST_REACH };

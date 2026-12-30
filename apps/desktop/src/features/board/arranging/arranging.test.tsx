@@ -1,8 +1,8 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { AT_R1, HOLE, openBoard, place, R1, R10, shownBoard, TRACK } from "../../../../test/support/boardPage";
-import { ITEMS } from "../../../../test/support/electronics";
+import { AT_R1, didOnBoard, HOLE, openBoard, place, R1, R10, shownBoard, TRACK } from "../../../../test/support/boardPage";
+import { captionsOf, ITEMS, text } from "../../../../test/support/electronics";
 import type { FakeFlatRenderer } from "../../../../test/support/fakeFlatRenderer";
 import { click } from "../../../../test/support/flat";
 import { fill, press, submit, tick } from "../../../../test/support/form";
@@ -20,7 +20,7 @@ const button = () =>
 const form = () => within(screen.getByRole("form"));
 const submitter = () => form().getByRole<HTMLButtonElement>("button", { name: "Arrange" });
 const note = () => screen.queryByRole("region", { name: "What was done" });
-const said = () => note()?.querySelector("p")?.textContent;
+const said = () => [...(note()?.querySelectorAll("[role=status] p") ?? [])].map(({ textContent }) => textContent);
 const selected = () => itemSelection.get().selected;
 const lastStep = () => session.get().snapshot?.undo?.label;
 
@@ -76,14 +76,14 @@ describe("T-BOARDUI-41 the menu Arrange", () => {
       return found;
     };
     const [two, three] = ["needs 2 components", "needs 3 components"];
-    const tooFew = [...Array<string>(6).fill(two), three, three, two, two, two];
+    const tooFew = [...Array<string>(6).fill(two), three, three, two, two, two, "ready"];
     expect(lacks()).toEqual(tooFew);
     await select(renderer, [R1, TRACK]);
     expect(lacks()).toEqual(tooFew);
     await select(renderer, [`pad:${R1}:0`, R10]);
-    expect(lacks()).toEqual([...Array<string>(6).fill("ready"), three, three, "ready", "ready", "ready"]);
+    expect(lacks()).toEqual([...Array<string>(6).fill("ready"), three, three, ...Array<string>(4).fill("ready")]);
     await select(renderer, ALL);
-    expect(lacks()).toEqual(Array<string>(11).fill("ready"));
+    expect(lacks()).toEqual(Array<string>(12).fill("ready"));
   });
 
   it("T-BOARDUI-41 takes the components whose pads are selected", async () => {
@@ -216,7 +216,7 @@ describe("T-BOARDUI-41 what there is to say afterwards", () => {
     await choose("Align left edges");
     const places = shownBoard().placements.map(({ component, at }) => [component, at]);
     expect(Object.fromEntries(places)).toEqual({ [ITEMS.r1]: [30, AT_R1[1]], [ITEMS.r10]: [30, 10] });
-    expect(said()).toBe("1 component moved.");
+    expect(said()).toEqual(["1 component moved."]);
 
     await changeAs(fake, "agent", [{ type: "rename_project", name: "Lamp" }]);
     await click(renderer, undefined);
@@ -244,7 +244,7 @@ describe("T-BOARDUI-41 what there is to say afterwards", () => {
     const { renderer } = await openBoard(place(ITEMS.r10, AT_R1[0], 10));
     await select(renderer, [R1, R10]);
     await choose("Align left edges");
-    expect(said()).toBe("Nothing to do, they stand like that already.");
+    expect(said()).toEqual(["Nothing to do, they stand like that already."]);
     expect(lastStep()).toBeUndefined();
   });
 
@@ -255,5 +255,58 @@ describe("T-BOARDUI-41 what there is to say afterwards", () => {
     await select(renderer, [R1, HOLE]);
     await choose("Align top edges");
     expect(note()).toBeNull();
+  });
+});
+
+describe("T-BOARDUI-46 names that cannot be read", () => {
+  /** Both lie on their pads, and that of R10 has to stay there. */
+  const ON_PADS = [
+    place(ITEMS.r1, ...AT_R1, { reference_text: text(0, 0) }),
+    place(ITEMS.r10, 30, 10, { reference_text: text(0, 0), locked: true }),
+  ];
+  const [NAME_OF_R10 = ""] = captionsOf(R10);
+  const [NAME_OF_HOLE = ""] = captionsOf(HOLE);
+
+  it("T-BOARDUI-46 all get free places in one step when nothing is selected", async () => {
+    const { fake } = await openBoard(...ON_PADS);
+    await choose("Move all names to free places");
+    expect(asked(fake)).toEqual([{ type: "place_names", components: [] }]);
+    expect(said()).toEqual(["1 name placed where it can be read.", "1 name can be read already."]);
+    const names = shownBoard().placements.map(({ component, reference_text }) => [component, reference_text]);
+    expect(Object.fromEntries(names)).toEqual({ [ITEMS.r1]: null, [ITEMS.r10]: text(0, 0) });
+    expect(lastStep()).toBe("Place names");
+    const list = within(screen.getByRole("group", { name: "Left out" }));
+    expect(list.getAllByRole("button").map(({ textContent }) => textContent)).toEqual([
+      "R10 is locked, so its reference stays hard to read.",
+    ]);
+  });
+
+  it.each([
+    ["components", [R1, HOLE]],
+    ["a pad and a name", [`pad:${R1}:0`, NAME_OF_HOLE]],
+  ])("T-BOARDUI-46 get free places only for what is selected: %s", async (_, items) => {
+    const { fake, renderer } = await openBoard(...ON_PADS);
+    await select(renderer, items);
+    await choose("Move their names to free places");
+    expect(asked(fake)).toEqual([{ type: "place_names", components: [R1, HOLE] }]);
+    expect(selected()).toEqual(items);
+  });
+
+  it("T-BOARDUI-46 are listed when nothing is free for them, and lead to their component", async () => {
+    const { fake, renderer } = await openBoard(...ON_PADS);
+    const without = { items: [NAME_OF_R10], what: "the reference of R10", reason: "finds no free place" };
+    fake.on("tool_use_on_board", () => didOnBoard({ left_out: [without] }));
+    await choose("Move all names to free places");
+    expect(said()).toEqual(["Nothing was moved."]);
+    await submit("The reference of R10 finds no free place.");
+    expect(selected()).toEqual([NAME_OF_R10]);
+    expect(renderer.last("show")).toEqual([30, 10, 5, true]);
+  });
+
+  it("T-BOARDUI-46 stay when all can be read already, without a step", async () => {
+    await openBoard(place(ITEMS.r10, 30, 10));
+    await choose("Move all names to free places");
+    expect(said()).toEqual(["3 names can be read already."]);
+    expect(lastStep()).toBeUndefined();
   });
 });

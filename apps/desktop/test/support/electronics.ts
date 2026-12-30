@@ -46,7 +46,7 @@ export const captionsOf = (owner: string) => [`reference:${owner}`, `value:${own
 export const CIRCUIT = { type: "circuit", id: ITEMS.circuit } as const;
 export const BOARD = { type: "board", id: ITEMS.board } as const;
 
-const text = (x: number, y: number): CircuitSymbol["value_text"] => ({
+export const text = (x: number, y: number): CircuitSymbol["value_text"] => ({
   at: [x, y],
   angle: 0,
   style: { size: [1.27, 1.27], pen: 0.15, italic: false, horizontal: "center", vertical: "center" },

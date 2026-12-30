@@ -6,7 +6,7 @@ import { type CopperTool, copperWork, type Worked } from "./copperTools";
 import { rounded } from "./nets";
 import { standOf } from "./pads";
 import { refusal } from "./refusal";
-import { componentsOn } from "./standing";
+import { componentsOn, standingOn } from "./standing";
 
 export const BOARD_TOOL_LABELS: Record<BoardTool["type"], string> = {
   align: "Align components",
@@ -18,9 +18,10 @@ export const BOARD_TOOL_LABELS: Record<BoardTool["type"], string> = {
   heat_vias: "Set vias under pad",
   clean_up: "Clean up tracks",
   widen: "Widen tracks",
+  place_names: "Place names",
 };
 
-type Arrangement = Exclude<BoardTool, CopperTool>;
+type Arrangement = Exclude<BoardTool, CopperTool | { type: "place_names" }>;
 
 /** Two that stand nearer to each other than this are said to overlap, because the stand-in knows no courtyards. */
 const ROOM = 1;
@@ -34,8 +35,10 @@ interface Movable {
   before: Placement | LooseFootprint;
 }
 
-export const workedOut = (project: Project, board: Board, tool: BoardTool): Worked =>
-  "components" in tool ? arranged(project, board, tool) : copperWork(project, board, tool);
+export function workedOut(project: Project, board: Board, tool: BoardTool): Worked {
+  if (tool.type === "place_names") return named(project, board, tool.components);
+  return "components" in tool ? arranged(project, board, tool) : copperWork(project, board, tool);
+}
 
 /** What a tool for components does with a board. It goes by the origins of footprints instead of their courtyards. */
 function arranged(project: Project, board: Board, tool: Arrangement): Worked {
@@ -50,15 +53,9 @@ function arranged(project: Project, board: Board, tool: Arrangement): Worked {
   const wanted = parts.map((part, index) => ({ ...part, after: { ...part.before, ...stands[index] } }));
   const locked = wanted.filter(({ before }) => before.locked);
   const moved = wanted.filter(({ before, after }) => !before.locked && !isSame(before, after));
-  const placements = moved.flatMap(({ after }) => ("component" in after ? after : []));
-  const loose = moved.flatMap(({ after }) => ("component" in after ? [] : after));
-  const drawn: BoardEdit = { type: "draw", areas: [], texts: [], drawings: [], loose };
   const now = wanted.map(({ item, name, before, after }) => ({ item, name, at: before.locked ? before.at : after.at }));
   return {
-    edits: [
-      ...placements.map((placement): BoardEdit => ({ type: "place", placement })),
-      ...(loose.length > 0 ? [drawn] : []),
-    ],
+    edits: editsFor(moved.map(({ after }) => after)),
     done: moved.map(({ item }) => item),
     summary: [],
     left_out: locked.map(({ item, name }) => ({ items: [item], what: name, reason: "is locked and stays where it is" })),
@@ -70,6 +67,42 @@ function arranged(project: Project, board: Board, tool: Arrangement): Worked {
     ),
     not_judged: [],
   };
+}
+
+/** Puts references back that somebody has moved. The stand-in does not know which of them can be read. */
+function named(project: Project, board: Board, components: string[]): Worked {
+  const chosen = components.length > 0 ? components : standingOn(project, board).map(({ name }) => name);
+  const parts = [...new Set(chosen)].map((name) => movableOf(project, board, name));
+  const shown = parts.filter(({ before }) => !before.reference_text?.hidden);
+  const astray = shown.filter(({ before }) => before.reference_text !== null);
+  const moved = astray.filter(({ before }) => !before.locked);
+  const captionOf = ({ item }: Movable) => `reference:${item}`;
+  return {
+    edits: editsFor(moved.map(({ before }) => ({ ...before, reference_text: null }))),
+    done: moved.map(captionOf),
+    summary: [
+      ...namesInWords(moved.length, "placed where it can be read", "placed where they can be read"),
+      ...namesInWords(shown.length - astray.length, "can be read already"),
+    ],
+    left_out: astray
+      .filter(({ before }) => before.locked)
+      .map((part) => ({ items: [captionOf(part)], what: part.name, reason: "is locked, so its reference stays hard to read" })),
+    to_check: [],
+    not_judged: [],
+  };
+}
+
+const namesInWords = (count: number, one: string, more = one): string[] =>
+  count === 0 ? [] : [count === 1 ? `1 name ${one}` : `${count} names ${more}`];
+
+/** As the app does it, each component by itself and all others at once. */
+function editsFor(changed: (Placement | LooseFootprint)[]): BoardEdit[] {
+  const loose = changed.flatMap((one) => ("component" in one ? [] : one));
+  const drawn: BoardEdit = { type: "draw", areas: [], texts: [], drawings: [], loose };
+  return [
+    ...changed.flatMap((one): BoardEdit[] => ("component" in one ? [{ type: "place", placement: one }] : [])),
+    ...(loose.length > 0 ? [drawn] : []),
+  ];
 }
 
 function movableOf(project: Project, board: Board, item: string): Movable {
