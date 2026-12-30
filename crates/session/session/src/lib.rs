@@ -39,6 +39,7 @@ mod simulation_models;
 mod sketching;
 mod solids;
 mod taking_edges;
+mod templates;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod transaction;
@@ -53,6 +54,7 @@ pub use allsmith_circuit_drafter::{
 pub use allsmith_fabrication_writer::{JlcpcbKind, JlcpcbPart};
 pub use allsmith_flat_view::BoardView;
 pub use allsmith_part_library::{LibraryError, PartSource};
+pub use allsmith_part_templates::StandardKind;
 pub use allsmith_rebuilder::FeatureStatus;
 pub use allsmith_sketch_tools::{SketchPlace, SketchTool};
 pub use allsmith_track_tool::{Bend, TrackRequest};
@@ -80,4 +82,5 @@ pub use simulation_models::{
 };
 pub use sketching::{SketchPreview, Sketched};
 pub use taking_edges::{LeftOutEdge, TakenEdges};
+pub use templates::MadePart;
 pub use transaction::Transaction;

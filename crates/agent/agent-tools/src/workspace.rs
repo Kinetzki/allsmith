@@ -8,8 +8,9 @@ use allsmith_doc_model::{
 use allsmith_electronics_state::BoardState;
 use allsmith_session::{
     Actor, ArrangeRequest, Arranged, BoardTool, BoardToolRequest, BoardWork, ChangeOutcome, ChangeRequest, CircuitStep,
-    DraftRequest, ExchangeRequest, Exchanged, ProjectView, RepeatRequest, Repeated, Repetition, Session, SessionError,
-    SketchTool, SketchToolRequest, Sketched, TakeEdgesRequest, TakenEdges, Transaction,
+    DraftRequest, ExchangeRequest, Exchanged, MadePart, ProjectView, RepeatRequest, Repeated, Repetition, Session,
+    SessionError, SketchTool, SketchToolRequest, Sketched, StandardKind, StandardPartRequest, TakeEdgesRequest,
+    TakenEdges, Transaction,
 };
 
 pub trait Workspace {
@@ -63,6 +64,13 @@ pub trait Workspace {
         assembly: AssemblyId,
         repetition: Repetition,
     ) -> Result<Repeated, SessionError>;
+    fn add_standard_part(
+        &mut self,
+        base_revision: u64,
+        kind: StandardKind,
+        size: &str,
+        length: Option<f64>,
+    ) -> Result<MadePart, SessionError>;
     fn apply(&mut self, base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError>;
 }
 
@@ -161,6 +169,17 @@ impl Workspace for Live<'_> {
         self.0.repeat_instance(RepeatRequest { actor: Actor::Agent, base_revision, assembly, repetition })
     }
 
+    fn add_standard_part(
+        &mut self,
+        base_revision: u64,
+        kind: StandardKind,
+        size: &str,
+        length: Option<f64>,
+    ) -> Result<MadePart, SessionError> {
+        let (base_revision, size) = (Some(base_revision), size.to_owned());
+        self.0.add_standard_part(StandardPartRequest { actor: Actor::Agent, base_revision, kind, size, length })
+    }
+
     fn apply(&mut self, base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {
         self.0.apply(ChangeRequest { actor: Actor::Agent, base_revision: Some(base_revision), commands, label: None })
     }
@@ -237,6 +256,16 @@ impl Workspace for Transaction<'_> {
         repetition: Repetition,
     ) -> Result<Repeated, SessionError> {
         Transaction::repeat_instance(self, assembly, &repetition)
+    }
+
+    fn add_standard_part(
+        &mut self,
+        _base_revision: u64,
+        kind: StandardKind,
+        size: &str,
+        length: Option<f64>,
+    ) -> Result<MadePart, SessionError> {
+        Transaction::add_standard_part(self, kind, size, length)
     }
 
     fn apply(&mut self, _base_revision: u64, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {

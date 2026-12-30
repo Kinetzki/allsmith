@@ -1,12 +1,14 @@
 //! Solid features of a part.
 
 use allsmith_doc_model::{Command, Feature, FeatureId, FeatureKind, Formulas, PartId};
+use allsmith_fasteners::ScrewHole;
 use allsmith_session::{FeatureStatus, Snapshot};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
+    catalog::screws::Screw,
     changes::{self, bodies_of},
     errors, schema,
     tool::{Outcome, Tool},
@@ -14,16 +16,15 @@ use crate::{
 };
 
 const ADD_FEATURE: &str = "\
-Adds a solid feature to a part and returns its id as `feature` and the bodies it created as `bodies`. `kind.type` \
-selects it:
+Adds a solid feature to a part. Returns its id as `feature` and its new bodies as `bodies`. `kind.type` selects it:
 - extrude: pushes the closed outlines of `sketch` along its normal, by `distance` or `until` a flat face or through \
-all. `direction` reverse goes the other way, symmetric half of `distance` each way.
+all. `direction` reverse goes the other way, symmetric half of it each way.
 - revolve: turns the outlines about `axis`, which must not cross them, by `angle` degrees.
 - sweep: moves the outline of `profile` along the sketch `path`. An open path needs an end on the plane of `profile`, \
 a closed one crosses it.
 - loft: connects two or more sketches.
 - hole: drills at every point of `sketch` that no curve uses, against its normal. So put the sketch on the face where \
-the drill enters, or on xy with `offset` at the height of the top.
+it enters, or on xy with `offset` at the height of the top. `screw` knows its numbers.
 - fillet and chamfer take `edges`, shell takes `openings` (faces to remove): references from get_topology.
 - linear_pattern, circular_pattern and mirror repeat `source`, one or several of extrude, revolve, sweep, loft and \
 hole. `count` includes the original.
@@ -76,6 +77,9 @@ struct AddFeature {
     /// "depth.depth": "height - 1"}. The number in that place can then be any.
     #[serde(default)]
     formulas: Formulas,
+    /// For a hole, instead of `diameter`, `style` and `thread`. The answer tells the numbers, for an insert also how deep
+    /// the hole has to be at least.
+    screw: Option<Screw>,
     /// Inserts the feature after this one instead of at the end.
     after: Option<FeatureId>,
 }
@@ -88,6 +92,8 @@ struct EditFeature {
     part: PartId,
     feature: FeatureId,
     kind: Option<FeatureKind>,
+    /// As in add_feature.
+    screw: Option<Screw>,
     /// All formulas of the feature from now on, as in add_feature. When left out, each one stays whose number you send
     /// unchanged, and a new number ends it.
     formulas: Option<Formulas>,
@@ -129,22 +135,28 @@ pub fn tools() -> Vec<Tool> {
 }
 
 fn add_feature(workspace: &mut dyn Workspace, arguments: AddFeature) -> Outcome {
-    let AddFeature { base_revision, part, name, kind, formulas, after } = arguments;
+    let AddFeature { base_revision, part, name, mut kind, formulas, screw, after } = arguments;
     refuse_others(&kind)?;
+    let hole = screw.map(|screw| screw.fit_into(&mut kind)).transpose()?;
     let id = FeatureId::new();
     let feature = Feature { id, name, formulas, ..Feature::new(kind) };
     let command = Command::AddFeature { part, feature, after };
     changes::apply(workspace, base_revision, vec![command], |snapshot| {
         let made = [("feature", json!(id)), ("bodies", json!(bodies_of(snapshot, part, id)))];
-        made.into_iter().chain(switched_off(snapshot, part, id)).collect()
+        made.into_iter().chain(for_screw(hole)).chain(switched_off(snapshot, part, id)).collect()
     })
 }
 
 fn edit_feature(workspace: &mut dyn Workspace, arguments: EditFeature) -> Outcome {
-    let EditFeature { base_revision, part, feature, kind, formulas, off, before } = arguments;
+    let EditFeature { base_revision, part, feature, mut kind, screw, formulas, off, before } = arguments;
     if formulas.is_some() && kind.is_none() {
         return Err(errors::invalid("formulas: send them together with `kind`"));
     }
+    let hole = match (screw, &mut kind) {
+        (Some(screw), Some(kind)) => Some(screw.fit_into(kind)?),
+        (Some(_), None) => return Err(errors::invalid("screw: send it together with `kind`")),
+        (None, _) => None,
+    };
     kind.iter().try_for_each(refuse_others)?;
     // First, so that new parameters of a feature that comes back are refused if they do not work.
     let switch = off.map(|off| Command::SwitchFeature { part, feature, off });
@@ -160,8 +172,12 @@ fn edit_feature(workspace: &mut dyn Workspace, arguments: EditFeature) -> Outcom
     }
     changes::apply(workspace, base_revision, commands, |snapshot| {
         let bodies = ("bodies", json!(bodies_of(snapshot, part, feature)));
-        std::iter::once(bodies).chain(switched_off(snapshot, part, feature)).collect()
+        std::iter::once(bodies).chain(for_screw(hole)).chain(switched_off(snapshot, part, feature)).collect()
     })
+}
+
+fn for_screw(hole: Option<ScrewHole>) -> Option<(&'static str, Value)> {
+    Some(("screw", json!(hole?)))
 }
 
 /// Because of what a feature is off, or what is off because of it.

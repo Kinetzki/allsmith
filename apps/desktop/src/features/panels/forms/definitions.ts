@@ -161,9 +161,9 @@ export const FORMS: Record<FormType, FormDefinition> = {
   hole: {
     fields: [
       { type: "step", key: "sketch", label: "Points in", accepts: SKETCH },
+      { type: "hole_style", key: "style", label: "Head" },
       { type: "length", key: "diameter", label: "Diameter" },
       { type: "hole_depth", key: "depth", label: "Depth" },
-      { type: "hole_style", key: "style", label: "Head" },
       { type: "optional_text", key: "thread", label: "Thread", hint: "A note such as M6x1. No thread is modelled." },
       { type: "body", key: "target", label: "Body", isOptional: true },
     ],

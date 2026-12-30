@@ -39,6 +39,7 @@ allsmith-kicad-format.workspace = true
 allsmith-mesh-data.workspace = true
 allsmith-model-reader.workspace = true
 allsmith-part-library.workspace = true
+allsmith-part-templates.workspace = true
 allsmith-placer.workspace = true
 allsmith-project-store.workspace = true
 allsmith-rebuilder.workspace = true

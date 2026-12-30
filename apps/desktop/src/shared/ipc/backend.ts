@@ -41,6 +41,7 @@ import type {
   LibraryItem,
   LibraryRef,
   Lifted,
+  MadePart,
   MeasuredPair,
   MeasuredThing,
   Member,
@@ -82,6 +83,7 @@ import type {
   SimulationResults,
   Snapshot,
   SnapshotUpdate,
+  StandardKind,
   TestSetupId,
   TakenEdges,
   Theme,
@@ -165,6 +167,9 @@ export const backend = {
     /** Adds instances at more places like that of one, each with a joint like its own. */
     repeatInstance: (assembly: AssemblyId, repetition: Repetition) =>
       call<Repeated>("tool_repeat_instance", { assembly, repetition }),
+    /** Makes a screw or what belongs to one, unless the project has the same one already. `length` is in millimetres. */
+    addStandardPart: (kind: StandardKind, size: string, length: number | null) =>
+      call<MadePart>("tool_add_standard_part", { kind, size, length }),
     /** What the tool would do, without doing it. */
     previewInSketch: (part: PartId, sketch: FeatureId, tool: SketchTool) =>
       call<SketchPreview>("tool_preview_in_sketch", { part, sketch, tool }),

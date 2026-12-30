@@ -256,6 +256,7 @@ pub enum FeatureKind {
     /// Drills against the sketch normal at every free-standing point of the sketch.
     Hole {
         sketch: FeatureId,
+        #[serde(default)]
         diameter: f64,
         depth: HoleDepth,
         #[serde(default)]

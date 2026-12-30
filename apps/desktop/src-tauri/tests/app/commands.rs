@@ -203,6 +203,28 @@ fn t_seam_25_edges_taken_into_a_sketch_are_one_undo_step() {
 }
 
 #[test]
+fn t_seam_26_a_standard_part_is_added_once_and_found_again() {
+    let rig = Rig::new();
+    let before = rig.snapshot();
+    let screw = |length: Value| json!({ "kind": "cap_screw", "size": "M3", "length": length });
+    let refusal = rig.window.refusal("tool_add_standard_part", screw(json!(0.0)));
+    assert_eq!((&refusal["code"], &refusal["details"]["field"]), (&json!("INVALID_ARGS"), &json!("length")));
+    assert_eq!(rig.snapshot(), before);
+
+    let made = rig.window.call("tool_add_standard_part", screw(json!(10.0)));
+    let after = rig.snapshot();
+    let part = after["project"]["parts"].as_array().unwrap().last().unwrap();
+    assert_eq!((&part["name"], &part["id"]), (&json!("Cap screw M3 × 10 (ISO 4762)"), &made["part"]));
+    assert_eq!((&made["is_new"], &after["undo"]["label"]), (&json!(true), &json!("Add standard part")));
+
+    let found = rig.window.call("tool_add_standard_part", screw(json!(10.0)));
+    assert_eq!((&found["part"], &found["is_new"]), (&made["part"], &json!(false)));
+    assert_eq!(rig.snapshot(), after);
+    let nut = json!({ "kind": "nut", "size": "M3", "length": null });
+    assert_eq!(rig.window.call("tool_add_standard_part", nut)["is_new"], true);
+}
+
+#[test]
 fn t_seam_26_a_part_is_exchanged_and_repeated_in_one_step_each() {
     let rig = Rig::new();
     let twin = box_part("Twin", [30.0, 20.0, 10.0]);
@@ -307,10 +329,8 @@ fn t_seam_27_an_exported_drawing_is_written_where_the_user_picked() {
     let kind = ViewKind::Base { model: ModelRef::Part(sample.part), direction: ViewDirection::Front, exploded: 0.0 };
     let mut commands = sample.commands;
     commands.push(Command::AddDrawing { id: drawing, name: "Sheet".to_owned(), sheet: Sheet::default() });
-    commands.push(Command::AddView {
-        drawing,
-        view: DrawingView { id: view, name: "Front".to_owned(), position: [100.0, 100.0], kind },
-    });
+    commands
+        .push(Command::AddView { drawing, view: DrawingView { id: view, ..DrawingView::new(kind, [100.0, 100.0]) } });
     window.call("change_apply", json!({ "commands": commands, "label": null }));
     let rendered = window.call("drawing_render", json!({ "drawing": drawing }));
     assert_eq!(rendered["revision"], window.session().snapshot().revision);

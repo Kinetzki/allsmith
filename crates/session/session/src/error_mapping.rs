@@ -11,6 +11,7 @@ use allsmith_fabrication_writer::FabricationError;
 use allsmith_kernel_proto::KernelError;
 use allsmith_kicad_format::{KicadError, ProjectError, SaveError};
 use allsmith_part_library::LibraryError;
+use allsmith_part_templates::TemplateError;
 use allsmith_project_store::StoreError;
 use allsmith_rebuilder::{FailureCode, FeatureFailure, RebuildError};
 use allsmith_sketch_tools::ToolError;
@@ -66,6 +67,12 @@ impl From<ToolError> for SessionError {
             }
         };
         Self::new(ErrorCode::InvalidArgs, error.to_string()).with_details(details)
+    }
+}
+
+impl From<TemplateError> for SessionError {
+    fn from(error: TemplateError) -> Self {
+        Self::new(ErrorCode::InvalidArgs, error.to_string()).with_details(json!({ "field": error.field }))
     }
 }
 

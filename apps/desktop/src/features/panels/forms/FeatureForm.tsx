@@ -82,6 +82,15 @@ export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
     },
   });
 
+  /** Several fields at once. Their numbers follow no formula any more. */
+  const fill = (values: Draft) => {
+    const isFilled = (place: string) => place.split(".", 1).some((key) => key in values);
+    const ended = Object.keys(allFormulas).filter(isFilled).map((place) => [place, undefined]);
+    setTouched((previous) => ({ ...previous, ...values }));
+    setTouchedFormulas((previous) => ({ ...previous, ...Object.fromEntries(ended) }));
+    clear();
+  };
+
   const submit = () => {
     if (fields.some((spec) => gapIn(spec, draft[spec.key]))) return setShowGaps(true);
     const kind = toKind(type, draft);
@@ -121,6 +130,8 @@ export function FeatureForm({ part, state, type, feature }: FeatureFormProps) {
               setTouched((previous) => ({ ...previous, [spec.key]: value }));
               clear();
             }}
+            draft={draft}
+            onFill={fill}
             earlier={earlier}
             bodies={spec.type === "bodies" ? others(bodies) : bodies}
             points={state?.sketch_points}

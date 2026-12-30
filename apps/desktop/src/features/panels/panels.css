@@ -4,6 +4,7 @@
 
 nav .ui-section-header h2 {
   min-width: 0;
+  margin-right: auto;
   overflow-wrap: anywhere;
 }
 

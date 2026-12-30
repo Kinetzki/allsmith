@@ -7,6 +7,7 @@ export const ICON_PATHS = {
   import: "M8 2v7.5M5 6.5l3 3 3-3M2.5 10v3.5h11V10",
   export: "M8 9.5V2M5 5l3-3 3 3M2.5 10v3.5h11V10",
   part: "M8 1.8 13.5 5v6L8 14.2 2.5 11V5zM2.5 5 8 8.2 13.5 5M8 8.2v6",
+  standard_part: "M4.5 2h7v4h-7zM6.3 6v8h3.4V6M6.3 8.5l3.4 1.2M6.3 11l3.4 1.2",
   assembly: "M5 2 8 3.7v3.4L5 8.8 2 7.1V3.7zM11 7.2l3 1.7v3.4L11 14l-3-1.7V8.9zM8 5.5h3v1.7M5 8.8V11h3",
   drawing: "M2 2.5h12v11H2zM8.5 10H14M8.5 10v3.5M4.5 5h4v3h-4z",
   circuit: "M1.5 6h3M4.5 4h7v4h-7zM11.5 6H14v7H9.5M6.5 13h-5M6.5 11v4M9.5 11v4",

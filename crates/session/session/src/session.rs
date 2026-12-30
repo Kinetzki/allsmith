@@ -159,6 +159,20 @@ impl Session {
         Ok(outcome)
     }
 
+    /// For what can find that there is nothing to do.
+    pub(crate) fn change_if_any(
+        &self,
+        writer: &mut Writer,
+        actor: Actor,
+        commands: &[Command],
+        label: &str,
+    ) -> Result<ChangeOutcome, SessionError> {
+        if commands.is_empty() {
+            return Ok(outcome(&writer.model, &writer.model, writer.revision, Vec::new()));
+        }
+        self.change(writer, actor, commands, Some(label.to_owned()))
+    }
+
     /// For whoever has reserved what the command changes. Also returns the version that it leads to.
     pub(crate) fn change_reserved(
         &self,

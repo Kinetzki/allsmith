@@ -86,6 +86,7 @@ dependencies = [
  "allsmith-doc-model",
  "allsmith-electronics-model",
  "allsmith-electronics-state",
+ "allsmith-fasteners",
  "allsmith-flat-scene",
  "allsmith-ids",
  "allsmith-kernel-proto",
@@ -232,6 +233,7 @@ dependencies = [
  "allsmith-copper-geometry",
  "allsmith-electronics-model",
  "allsmith-electronics-state",
+ "rstar",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -502,6 +504,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-fasteners"
+version = "0.3.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "allsmith-flat-scene"
 version = "0.3.0"
 dependencies = [
@@ -706,6 +718,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "allsmith-part-templates"
+version = "0.3.0"
+dependencies = [
+ "allsmith-doc-model",
+ "allsmith-fasteners",
+ "allsmith-sketch-solver",
+ "allsmith-sketch-tools",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "allsmith-placer"
 version = "0.3.0"
 dependencies = [
@@ -859,6 +883,7 @@ dependencies = [
  "allsmith-mesh-data",
  "allsmith-model-reader",
  "allsmith-part-library",
+ "allsmith-part-templates",
  "allsmith-placer",
  "allsmith-project-store",
  "allsmith-rebuilder",
@@ -3402,6 +3427,7 @@ dependencies = [
  "allsmith-shape-refs",
  "allsmith-sketch-outline",
  "glam",
+ "rstar",
  "sha2",
  "thiserror 2.0.21",
  "uuid",

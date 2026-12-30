@@ -17,7 +17,7 @@ use crate::{
 const FRAGMENTS: [(&str, &str, &str); 8] = [
     ("add_sketch", "\n{", "@"),
     ("add_feature", "\n{", "{base_revision, part, kind: @}"),
-    ("edit_sketch", "add_sketch: {", "{base_revision, part, sketch, edits: [@]}"),
+    ("edit_sketch", "\n{", "{base_revision, part, sketch, edits: [@]}"),
     ("use_sketch_tool", "\n{", "@"),
     ("edit_assembly", "\nedits: [", "{base_revision, assembly, edits: @}"),
     ("edit_drawing", "\nedits: [", "{base_revision, drawing, edits: @}"),
@@ -26,7 +26,7 @@ const FRAGMENTS: [(&str, &str, &str); 8] = [
 ];
 
 /// What the examples leave open, and the name from `scene` that takes its place.
-const PLACEHOLDERS: [(&str, &str); 26] = [
+const PLACEHOLDERS: [(&str, &str); 28] = [
     ("base_revision: 12", "base_revision"),
     ("[\"U1\", \"C1\", \"C2\"]", "[\"R1\", \"R2\"]"),
     ("job: \"<uuid>\", nets", "job: simulation, nets"),
@@ -43,6 +43,7 @@ const PLACEHOLDERS: [(&str, &str); 26] = [
     ("feature: \"<uuid>\"", "feature"),
     ("constraint: \"<uuid>\"", "constraint"),
     ("point: \"<uuid>\"", "point: corner"),
+    ("curve: \"<uuid>\"", "curve: ring"),
     ("curves: [\"<uuid>\", \"<uuid>\"]", "curves: sides"),
     ("circuit: \"<uuid>\", test_setup", "circuit: divider, test_setup"),
     ("net: \"OUT\"", "net: \"MID\""),
@@ -52,6 +53,7 @@ const PLACEHOLDERS: [(&str, &str); 26] = [
     ("instance: \"<uuid>\", component", "instance: lamp, component"),
     ("<reference of an edge>", "edge"),
     ("<reference of a face>", "face"),
+    ("<reference of another face>", "opposite"),
     ("Button_Switch_THT:SW_PUSH_6mm", "Resistor_SMD:R_0603_1608Metric"),
 ];
 
@@ -69,9 +71,13 @@ fn scene() -> (Bench, Value) {
         "add_sketch",
         json!({
             "part": part,
-            "plane": { "type": "xy", "offset": 10 },
+            "plane": { "type": "xy", "offset": 5 },
             "shapes": [{ "type": "rectangle", "label": "pad", "min": [5, 5], "max": [35, 15] }],
-            "entities": [{ "id": "spot", "geometry": { "type": "point", "at": [20, 10] } }],
+            "entities": [
+                { "id": "spot", "geometry": { "type": "point", "at": [20, 10] } },
+                { "id": "hub", "geometry": { "type": "point", "at": [29, 10] } },
+                { "id": "ring", "geometry": { "type": "circle", "center": "hub", "radius": 3 } },
+            ],
         }),
     );
     let TwoResistors { circuit: divider, board } = two_resistors(&bench);
@@ -105,9 +111,11 @@ fn scene() -> (Bench, Value) {
         "sketch": drawn["sketch"],
         "constraint": drawn["ids"]["pad.width"],
         "corner": drawn["ids"]["pad.top_right"],
+        "ring": drawn["ids"]["ring"],
         "sides": (["pad.bottom", "pad.right"].map(|side| &drawn["ids"][side])),
         "edge": bench.shapes(&part, json!({ "kind": "edge", "direction": [1, 0, 0] }))[0]["reference"],
         "face": bench.face(&part, [0, 0, 1]),
+        "opposite": bench.face(&part, [0, 0, -1]),
         "assembly": assembly,
         "lamp": standing["lamp"],
         "lid": standing["lid"],
@@ -165,7 +173,7 @@ fn evaluate(bench: &Bench, names: &Value, literal: &str) -> Value {
 #[ignore = "slow"]
 fn every_example_in_the_tool_texts_works() {
     let examples = examples();
-    assert_eq!(examples.len(), 72, "an example was added, or one is no longer found: {examples:#?}");
+    assert_eq!(examples.len(), 79, "an example was added, or one is no longer found: {examples:#?}");
     for (tool, literal) in examples {
         let (bench, names) = scene();
         let arguments = evaluate(&bench, &names, &literal);

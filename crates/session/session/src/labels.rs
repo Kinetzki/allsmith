@@ -6,6 +6,7 @@ use allsmith_doc_model::Command;
 use allsmith_sketch_tools::SketchTool;
 
 pub(crate) const ADD_SIMULATION_MODEL: &str = "Add simulation model";
+pub(crate) const ADD_STANDARD_PART: &str = "Add standard part";
 pub(crate) const ARRANGE: &str = "Suggest placement";
 pub(crate) const EDIT_CIRCUIT: &str = "Edit circuit";
 pub(crate) const EXCHANGE_PART: &str = "Exchange part";
@@ -32,6 +33,7 @@ pub(crate) fn board_tool(tool: &BoardTool) -> &'static str {
         BoardTool::HeatVias { .. } => "Set vias under pad",
         BoardTool::CleanUp { .. } => "Clean up tracks",
         BoardTool::Widen { .. } => "Widen tracks",
+        BoardTool::PlaceNames { .. } => "Place names",
     }
 }
 

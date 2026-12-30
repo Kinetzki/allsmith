@@ -1,6 +1,9 @@
 import colors from "../generated/layerColors.json";
 import type { Material } from "../generated/Material";
 import listed from "../generated/materials.json";
+import type { ScrewHole } from "../generated/ScrewHole";
+import screwTable from "../generated/screws.json";
+import type { StandardKind } from "../generated/StandardKind";
 
 /** Every type that crosses the IPC boundary, exported from the Rust crates. */
 export type { Actor } from "../generated/Actor";
@@ -74,6 +77,7 @@ export type { DimensionId } from "../generated/DimensionId";
 export type { DimensionKind } from "../generated/DimensionKind";
 export type { DimensionOutcome } from "../generated/DimensionOutcome";
 export type { DimensionTarget } from "../generated/DimensionTarget";
+export type { DimensionTolerance } from "../generated/DimensionTolerance";
 export type { DisplayUnits } from "../generated/DisplayUnits";
 export type { Drawing } from "../generated/Drawing";
 export type { DrawingId } from "../generated/DrawingId";
@@ -94,6 +98,7 @@ export type { FeatureFailure } from "../generated/FeatureFailure";
 export type { FeatureId } from "../generated/FeatureId";
 export type { FeatureKind } from "../generated/FeatureKind";
 export type { FeatureStatus } from "../generated/FeatureStatus";
+export type { Fit } from "../generated/Fit";
 export type { Footprint } from "../generated/Footprint";
 export type { FootprintEdit } from "../generated/FootprintEdit";
 export type { FootprintId } from "../generated/FootprintId";
@@ -104,6 +109,7 @@ export type { HistoryStep } from "../generated/HistoryStep";
 export type { HoleDepth } from "../generated/HoleDepth";
 export type { HoleFigures } from "../generated/HoleFigures";
 export type { HoleStyle } from "../generated/HoleStyle";
+export type { HoleTop } from "../generated/HoleTop";
 export type { Horizontal } from "../generated/Horizontal";
 export type { ImportedParts } from "../generated/ImportedParts";
 export type { Instance } from "../generated/Instance";
@@ -132,6 +138,7 @@ export type { Load } from "../generated/simulation/Load";
 export type { LooseFootprint } from "../generated/LooseFootprint";
 export type { LooseLine } from "../generated/LooseLine";
 export type { LostJoint } from "../generated/LostJoint";
+export type { MadePart } from "../generated/MadePart";
 export type { Material } from "../generated/Material";
 export type { Measurand } from "../generated/simulation/Measurand";
 export type { Measured } from "../generated/simulation/Measured";
@@ -202,6 +209,8 @@ export type { Rules } from "../generated/Rules";
 export type { Role } from "../generated/simulation/Role";
 export type { SavedSetup } from "../generated/simulation/SavedSetup";
 export type { SceneRequest } from "../generated/SceneRequest";
+export type { ScrewFit } from "../generated/ScrewFit";
+export type { ScrewHole } from "../generated/ScrewHole";
 export type { SearchPage } from "../generated/SearchPage";
 export type { SessionError } from "../generated/SessionError";
 export type { SessionEvent } from "../generated/SessionEvent";
@@ -233,6 +242,7 @@ export type { SketchTool } from "../generated/SketchTool";
 export type { SkippedFile } from "../generated/SkippedFile";
 export type { Snapshot } from "../generated/Snapshot";
 export type { Source } from "../generated/simulation/Source";
+export type { StandardKind } from "../generated/StandardKind";
 export type { Start } from "../generated/simulation/Start";
 export type { Supplied } from "../generated/simulation/Supplied";
 export type { Supply } from "../generated/Supply";
@@ -243,6 +253,7 @@ export type { SymbolUnit } from "../generated/SymbolUnit";
 export type { TakenEdges } from "../generated/TakenEdges";
 export type { TestSetup } from "../generated/simulation/TestSetup";
 export type { TestSetupId } from "../generated/TestSetupId";
+export type { TextPiece } from "../generated/TextPiece";
 export type { TextPlace } from "../generated/TextPlace";
 export type { TextStyle } from "../generated/TextStyle";
 export type { TitleBlock } from "../generated/TitleBlock";
@@ -267,6 +278,7 @@ export type { ViewAxes } from "../generated/ViewAxes";
 export type { ViewDirection } from "../generated/ViewDirection";
 export type { ViewId } from "../generated/ViewId";
 export type { ViewKind } from "../generated/ViewKind";
+export type { ViewLines } from "../generated/ViewLines";
 export type { ViewOutcome } from "../generated/ViewOutcome";
 export type { ViewSide } from "../generated/ViewSide";
 export type { Warning } from "../generated/Warning";
@@ -314,3 +326,15 @@ export const layerColors: Record<string, string> = colors;
 
 /** What parts are usually made of. */
 export const materials: readonly (Material & { group: string })[] = listed;
+
+export interface StandardParts {
+  kind: StandardKind;
+  title: string;
+  /** Such as "ISO 4762". Inserts and standoffs have none. */
+  norm: string | null;
+  /** With the usual lengths of each. There are none where the size alone says how long it is. */
+  sizes: { size: string; lengths: number[] }[];
+}
+
+/** The holes for metric screws and what else belongs to them, in millimetres. */
+export const screws = screwTable as { holes: ScrewHole[]; parts: StandardParts[] };

@@ -1,0 +1,20 @@
+[package]
+name = "allsmith-part-templates"
+description = "The steps of standard parts, such as screws."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-doc-model.workspace = true
+allsmith-fasteners.workspace = true
+allsmith-sketch-tools.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+allsmith-sketch-solver.workspace = true

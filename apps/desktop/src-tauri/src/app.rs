@@ -92,6 +92,7 @@ pub fn build<R: Runtime>(
             simulation::simulation_start,
             simulation::simulation_stop,
             snapshots::query_snapshot,
+            tools::tool_add_standard_part,
             tools::tool_exchange_part,
             tools::tool_preview_in_sketch,
             tools::tool_repeat_instance,

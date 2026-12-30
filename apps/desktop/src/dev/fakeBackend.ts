@@ -30,6 +30,7 @@ import type {
   ShownModel,
   SketchEdit,
   SketchTool,
+  StandardKind,
   TrackRequest,
   Warning,
 } from "../shared/contract";
@@ -323,6 +324,11 @@ export class FakeBackend extends FakeSession {
       case "tool_repeat_instance":
         this.refuseBeforeRecovery();
         return this.repeatInstance("user", args.assembly as string, args.repetition as Repetition);
+      case "tool_add_standard_part": {
+        this.refuseBeforeRecovery();
+        const { kind, size, length } = args as { kind: StandardKind; size: string; length: number | null };
+        return this.addStandardPart("user", kind, size, length);
+      }
       case "tool_use_on_board":
         this.refuseBeforeRecovery();
         return this.workOn("user", args.board as string, args.tool as BoardTool);

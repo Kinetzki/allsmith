@@ -3,7 +3,7 @@ import { placeError, readable, type Refusal } from "../../../shared/fields/gaps"
 import type { FormulaSlot } from "../../../shared/formula/following";
 import { AngleInput, LengthInput, Select } from "../../../shared/ui";
 
-interface HoleFieldProps<T> extends Refusal {
+export interface HoleFieldProps<T> extends Refusal {
   label: string;
   value: T;
   onChange(value: T): void;
@@ -40,7 +40,11 @@ export function HoleDepthField({ label, value, onChange, units, formulaAt, ...re
   );
 }
 
-export function HoleStyleField({ label, value, onChange, units, formulaAt, ...refusal }: HoleFieldProps<HoleStyle>) {
+interface HoleStyleFieldProps extends HoleFieldProps<HoleStyle> {
+  onChoose(type: HoleStyle["type"]): void;
+}
+
+export function HoleStyleField({ label, value, onChange, onChoose, units, formulaAt, ...refusal }: HoleStyleFieldProps) {
   const error = placeError(value, refusal);
   return (
     <>
@@ -53,11 +57,7 @@ export function HoleStyleField({ label, value, onChange, units, formulaAt, ...re
           { value: "counterbore", label: "Counterbore" },
           { value: "countersink", label: "Countersink" },
         ]}
-        onChange={(type) => {
-          if (type === "simple") onChange({ type });
-          else if (type === "counterbore") onChange({ type, diameter: Number.NaN, depth: Number.NaN });
-          else onChange({ type, diameter: Number.NaN, angle: 90 });
-        }}
+        onChange={onChoose}
       />
       {value.type !== "simple" && (
         <LengthInput

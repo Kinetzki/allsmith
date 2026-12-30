@@ -6,7 +6,6 @@ import type {
   Feature,
   FeatureId,
   HoleDepth,
-  HoleStyle,
   PartState,
   ShapeRef,
 } from "../../../shared/contract";
@@ -15,14 +14,16 @@ import { type PlaneDraft, PlaneField } from "../../../shared/fields/PlaneField";
 import { ShapesField } from "../../../shared/fields/ShapesField";
 import type { IsLost } from "../../../shared/fields/useLostShapes";
 import type { FormulaSlot } from "../../../shared/formula/following";
+import type { HoleNumbers } from "../../../shared/model/screws";
 import { AngleInput, Checkbox, CountInput, LengthInput, Select, TextInput } from "../../../shared/ui";
 import { BodiesField, BodyField } from "./BodyField";
-import { type FieldSpec, REPEATABLE } from "./definitions";
+import { type Draft, type FieldSpec, REPEATABLE } from "./definitions";
 import { type EndDraft, ExtrudeEndField, OtherSideField } from "./ExtrudeFields";
-import { HoleDepthField, HoleStyleField } from "./HoleFields";
+import { HoleDepthField } from "./HoleFields";
 import { CopiesField, type MotionDraft, MotionField } from "./MotionField";
 import { OperationField } from "./OperationField";
 import { RepeatedField } from "./RepeatedField";
+import { ScrewField } from "./ScrewField";
 import { type SecondRowDraft, SecondRowField } from "./SecondRowField";
 import { type SecondDraft, SecondSizeField } from "./SecondSizeField";
 import { StepsField } from "./StepsField";
@@ -31,6 +32,9 @@ interface FeatureFieldProps {
   spec: FieldSpec;
   value: unknown;
   onChange(value: unknown): void;
+  /** What all fields have, for one that decides about others too. */
+  draft: Draft;
+  onFill(values: Draft): void;
   /** The steps this one may refer to. */
   earlier: Feature[];
   bodies: BodyId[];
@@ -49,7 +53,7 @@ interface FeatureFieldProps {
 
 /** Shows the control for one parameter. The casts mirror the value types in `definitions.ts`. */
 export function FeatureField(props: FeatureFieldProps) {
-  const { spec, value, onChange, earlier, bodies, points, units, formulaAt, isLost, error, failedPart, autoPick } = props;
+  const { spec, value, onChange, draft, onFill, earlier, bodies, points, units, formulaAt, isLost, error, failedPart, autoPick } = props;
   const { label } = spec;
   const common = { label, onChange, error };
   switch (spec.type) {
@@ -132,7 +136,14 @@ export function FeatureField(props: FeatureFieldProps) {
     case "hole_depth":
       return <HoleDepthField {...common} value={value as HoleDepth} {...{ units, formulaAt, failedPart }} />;
     case "hole_style":
-      return <HoleStyleField {...common} value={value as HoleStyle} {...{ units, formulaAt, failedPart }} />;
+      return (
+        <ScrewField
+          {...common}
+          hole={draft as unknown as HoleNumbers}
+          onFill={(values) => onFill({ ...values })}
+          {...{ units, formulaAt, failedPart }}
+        />
+      );
     case "extrude_end":
       return <ExtrudeEndField {...common} value={value as EndDraft} {...{ units, formulaAt, isLost, failedPart }} />;
     case "other_side":

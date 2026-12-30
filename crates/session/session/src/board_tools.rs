@@ -7,7 +7,6 @@ use ts_rs::TS;
 
 use crate::{
     BoardToolRequest, ChangeOutcome, Session, SessionError, labels::board_tool, model::Model, session::logged,
-    writer::outcome,
 };
 
 /// What a board tool did. If nothing is `done`, there is no undo step either.
@@ -41,12 +40,7 @@ impl Session {
         logged(actor, "use_board_tool", || {
             let mut writer = self.begin(actor, base_revision)?;
             let work = planned(&writer.model, board, &tool, &|| self.admission().check(actor))?;
-            let commands = commands(board, &work);
-            let outcome = if commands.is_empty() {
-                outcome(&writer.model, &writer.model, writer.revision, Vec::new())
-            } else {
-                self.change(&mut writer, actor, &commands, Some(board_tool(&tool).to_owned()))?
-            };
+            let outcome = self.change_if_any(&mut writer, actor, &commands(board, &work), board_tool(&tool))?;
             Ok(BoardWork::new(outcome, work))
         })
     }

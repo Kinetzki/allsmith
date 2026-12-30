@@ -11,11 +11,12 @@ use allsmith_circuit_drafter::CircuitStep;
 use allsmith_doc_model::{
     AssemblyId, BoardId, CircuitId, Command, ComponentId, FeatureId, InstanceId, PartId, ShapeRef,
 };
+use allsmith_part_templates::StandardKind;
 use allsmith_sketch_tools::SketchTool;
 
 use crate::{
-    Actor, Arranged, BoardWork, ChangeOutcome, ErrorCode, Exchanged, Repeated, Repetition, Session, SessionError,
-    Sketched, Snapshot, TakenEdges,
+    Actor, Arranged, BoardWork, ChangeOutcome, ErrorCode, Exchanged, MadePart, Repeated, Repetition, Session,
+    SessionError, Sketched, Snapshot, TakenEdges,
     arranging::{Suggested, suggested},
     board_tools,
     drafting::{Drafted, drafted},
@@ -27,6 +28,7 @@ use crate::{
     shape_files::NewCopies,
     sketching::{command, find, sketched},
     taking_edges::{Taking, take},
+    templates::{Making, making},
     writer::outcome,
 };
 
@@ -169,6 +171,19 @@ impl<'a> Transaction<'a> {
         self.check_may_go_on()?;
         let Repeat { commands, made, taken } = repeat(self.model(), assembly, repetition)?;
         Ok(Repeated { outcome: self.apply(commands)?, made, taken })
+    }
+
+    /// Like `Session::add_standard_part`, as part of this transaction.
+    pub fn add_standard_part(
+        &mut self,
+        kind: StandardKind,
+        size: &str,
+        length: Option<f64>,
+    ) -> Result<MadePart, SessionError> {
+        self.check_may_go_on()?;
+        let Making { part, commands } = making(&self.model().project, kind, size, length)?;
+        let is_new = !commands.is_empty();
+        Ok(MadePart { outcome: self.apply_any(commands)?, part, is_new })
     }
 
     fn apply_any(&mut self, commands: Vec<Command>) -> Result<ChangeOutcome, SessionError> {

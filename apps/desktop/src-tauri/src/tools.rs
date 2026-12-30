@@ -4,8 +4,9 @@ use std::sync::Arc;
 
 use allsmith_doc_model::{AssemblyId, BoardId, FeatureId, InstanceId, PartId, ShapeRef, SketchEdit};
 use allsmith_session::{
-    Actor, BoardTool, BoardToolRequest, BoardWork, ExchangeRequest, Exchanged, RepeatRequest, Repeated, Repetition,
-    SessionError, SketchPreview, SketchTool, SketchToolRequest, Sketched, TakeEdgesRequest, TakenEdges,
+    Actor, BoardTool, BoardToolRequest, BoardWork, ExchangeRequest, Exchanged, MadePart, RepeatRequest, Repeated,
+    Repetition, SessionError, SketchPreview, SketchTool, SketchToolRequest, Sketched, StandardKind,
+    StandardPartRequest, TakeEdgesRequest, TakenEdges,
 };
 use tauri::State;
 
@@ -72,6 +73,19 @@ pub async fn tool_repeat_instance(
     let session = desktop.projects.session()?;
     let request = RepeatRequest { actor: Actor::User, base_revision: None, assembly, repetition };
     background::run(move || session.repeat_instance(request)).await
+}
+
+/// Makes a screw or what belongs to one, or finds the same one in the project.
+#[tauri::command]
+pub async fn tool_add_standard_part(
+    desktop: State<'_, Arc<Desktop>>,
+    kind: StandardKind,
+    size: String,
+    length: Option<f64>,
+) -> Result<MadePart, SessionError> {
+    let session = desktop.projects.session()?;
+    let request = StandardPartRequest { actor: Actor::User, base_revision: None, kind, size, length };
+    background::run(move || session.add_standard_part(request)).await
 }
 
 /// What the tool would do. Changes nothing.

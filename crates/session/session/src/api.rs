@@ -17,6 +17,7 @@ use allsmith_electronics_model::{Length, LibraryRef, Motion, Turn};
 use allsmith_flat_view::BoardView;
 use allsmith_kernel_proto::SketchPlane;
 use allsmith_kicad_format::LeftOut;
+use allsmith_part_templates::StandardKind;
 use allsmith_rebuilder::{FeatureFailure, FeatureStatus};
 use allsmith_sketch_tools::SketchTool;
 use schemars::JsonSchema;
@@ -126,6 +127,19 @@ pub struct TakeEdgesRequest {
     /// Edges, or faces for all of their edges. They have to be there before the sketch.
     pub shapes: Vec<ShapeRef>,
     pub construction: bool,
+}
+
+/// Adds a standard part such as a screw, or finds the one that is there (D149).
+#[derive(Debug, Clone)]
+pub struct StandardPartRequest {
+    pub actor: Actor,
+    /// The revision the caller last read. Required for agents.
+    pub base_revision: Option<u64>,
+    pub kind: StandardKind,
+    /// Such as `M3`.
+    pub size: String,
+    /// Only for kinds that are made in several lengths.
+    pub length: Option<f64>,
 }
 
 /// Puts another part in the place of one (D153).

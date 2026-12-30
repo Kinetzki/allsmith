@@ -26,6 +26,7 @@ import type {
   SketchEdit,
   SketchTool,
   Snapshot,
+  StandardKind,
 } from "../contract";
 import { backend, type StatedPins } from "../ipc/backend";
 import { type Failure, toFailure } from "../ipc/failure";
@@ -275,6 +276,9 @@ export const exchangePart = (assembly: AssemblyId, instances: InstanceId[], part
 /** Adds instances at more places like that of one. */
 export const repeatInstance = (assembly: AssemblyId, repetition: Repetition) =>
   userChange(() => inTurn(() => backend.tools.repeatInstance(assembly, repetition)));
+/** Adds a screw or what belongs to one, or finds the same one in the project. */
+export const addStandardPart = (kind: StandardKind, size: string, length: number | null) =>
+  userChange(() => inTurn(() => backend.tools.addStandardPart(kind, size, length)));
 /** Without `pins` their names have to say which of them belong together. */
 export const giveSimulationModel = (
   circuit: CircuitId,

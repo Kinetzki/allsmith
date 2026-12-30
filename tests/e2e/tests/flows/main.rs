@@ -11,5 +11,6 @@ mod routing;
 mod shipped;
 mod simulation;
 mod simulation_models;
+mod standard_parts;
 mod support;
 mod taken_edges;

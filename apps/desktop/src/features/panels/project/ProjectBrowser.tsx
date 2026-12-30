@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { Command, Project } from "../../../shared/contract";
+import type { Command, DisplayUnits, Project } from "../../../shared/contract";
 import { freeName } from "../../../shared/model/freeName";
 import { newId } from "../../../shared/model/ids";
 import { itemsOf, type ProjectItem } from "../../../shared/model/projectItems";
@@ -15,6 +15,7 @@ import { whyNoNewBoard } from "./newBoard";
 import { NewBoardDialog } from "./NewBoardDialog";
 import { Numbers } from "./Numbers";
 import { PartCopies } from "./PartCopies";
+import { StandardPartDialog } from "./StandardPartDialog";
 
 const problemMark = (item: ProjectItem, name: string) =>
   (item.type === "circuit" || item.type === "board") && <ProblemMark item={item} name={name} />;
@@ -52,12 +53,15 @@ export function ProjectBrowser() {
         title={title}
         actions={
           create ? (
-            <IconButton
-              icon="insert"
-              label={`New ${create.noun.toLowerCase()}`}
-              disabled={busy}
-              onClick={() => void add((id) => create.command(id, freeName(create.noun, itemsOf(project, mode))))}
-            />
+            <>
+              {mode === "part" && <StandardPart units={project.units} />}
+              <IconButton
+                icon="insert"
+                label={`New ${create.noun.toLowerCase()}`}
+                disabled={busy}
+                onClick={() => void add((id) => create.command(id, freeName(create.noun, itemsOf(project, mode))))}
+              />
+            </>
           ) : (
             <NewBoard project={project} />
           )
@@ -83,6 +87,16 @@ function NewBoard({ project }: { project: Project }) {
     <>
       <IconButton icon="insert" label={lack ?? "New board"} disabled={lack !== undefined} onClick={() => setAsking(true)} />
       {isAsking && <NewBoardDialog project={project} onClose={() => setAsking(false)} />}
+    </>
+  );
+}
+
+function StandardPart({ units }: { units: DisplayUnits }) {
+  const [isAsking, setAsking] = useState(false);
+  return (
+    <>
+      <IconButton icon="standard_part" label="Standard part" onClick={() => setAsking(true)} />
+      {isAsking && <StandardPartDialog units={units} onClose={() => setAsking(false)} />}
     </>
   );
 }
