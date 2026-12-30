@@ -69,7 +69,9 @@ fn t_helper_04_a_helper_is_ended_and_the_caller_learns_why() {
     let ended = |process: Process| {
         let start = Instant::now();
         drop(process);
-        assert!(!is_hanging(folder) && start.elapsed() < SOON);
+        // Dropping it waits only for its first program. The others can end a moment later.
+        wait_for("the end of the helper", SOON, || !is_hanging(folder));
+        assert!(start.elapsed() < SOON);
     };
 
     let mut process = Process::start(&mut hanging(folder), Limits::default()).unwrap();
