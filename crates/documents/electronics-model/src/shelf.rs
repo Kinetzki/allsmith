@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::{Catalog, Footprint, SimulationModel, Symbol};
+use crate::{Catalog, ComponentModel, Footprint, SimulationModel, Symbol};
 
 /// The symbols, footprints and simulation models of a project while others are copied into it (A147).
 ///
@@ -50,8 +50,13 @@ impl Copied for Footprint {
         Self { name, ..self }
     }
 
-    /// Somebody may have entered a height, and its 3D shapes were copied into the project as well (A137, A138).
+    /// Somebody may have entered a height or chosen 3D shapes for it, and those of KiCad were copied into the project as
+    /// well (A137, A138, A563).
     fn with_own_of(mut self, copy: &Self) -> Self {
+        let is_chosen = |model: &ComponentModel| model.origin.is_some();
+        if copy.models.iter().any(is_chosen) && !self.models.iter().any(is_chosen) {
+            self.models.clone_from(&copy.models);
+        }
         for (model, known) in self.models.iter_mut().zip(&copy.models) {
             model.copy = model.copy.take().or_else(|| known.copy.clone());
         }

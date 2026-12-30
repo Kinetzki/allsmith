@@ -1,0 +1,17 @@
+[package]
+name = "allsmith-shape-placer"
+description = "Proposes how a 3D shape stands on a footprint."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+allsmith-electronics-model.workspace = true
+allsmith-mesh-data.workspace = true
+
+[dev-dependencies]
+allsmith-electronics-model = { workspace = true, features = ["testing"] }

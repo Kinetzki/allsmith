@@ -1,28 +1,22 @@
 import "./boxes.css";
 
-import { useEffect, useRef } from "react";
-
 import type { Footprint, Project } from "../contract";
-import { usersOf } from "../model/usage";
+import { reachOf } from "../model/usage";
+import { useIsThere } from "../state/useIsThere";
 import { Button, ErrorNote, OptionalLengthProperty } from "../ui";
 import { forgetLostRefusal, setHeight, useLostRefusal } from "./heights";
 
 /** How far a component stands out from its board, which can be entered wherever it has a simple body. */
 export function HeightField({ project, footprint }: { project: Project; footprint: Footprint }) {
-  const uses = usersOf(project, { type: "footprint", id: footprint.id }).amount;
-  const isThere = useRef(false);
-  useEffect(() => {
-    isThere.current = true;
-    return () => void (isThere.current = false);
-  }, []);
+  const isThere = useIsThere();
   return (
     <OptionalLengthProperty
       label="Height"
       units={project.units}
       value={footprint.height}
       placeholder="Not known"
-      hint={uses > 1 ? `For ${uses === 2 ? "both" : `all ${uses}`} with this footprint.` : "For this component only."}
-      send={(height) => setHeight(footprint, height, () => isThere.current)}
+      hint={reachOf(project, footprint)}
+      send={(height) => setHeight(footprint, height, isThere)}
     />
   );
 }

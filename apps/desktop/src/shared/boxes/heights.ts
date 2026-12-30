@@ -7,13 +7,14 @@ import { formatLengthWithUnit } from "../units/length";
 export type MadeUpHeight = Pick<BoxedComponent, "is_loading" | "is_height_known" | "usual_height">;
 
 interface HeightsState {
-  /** Why a height was refused whose field was gone by then, because something else was selected right after. */
+  /** Why something was refused whose field was gone by then, because something else was selected right after. */
   lostRefusal: string | null;
 }
 
 const store = createStore<HeightsState>({ lostRefusal: null });
 
 export const forgetLostRefusal = () => store.set({ lostRefusal: null });
+export const keepLostRefusal = (lostRefusal: string) => store.set({ lostRefusal });
 export const useLostRefusal = (): string | null => useStore(store, ({ lostRefusal }) => lostRefusal);
 
 /** Nothing for a height that somebody has entered, because its field shows it, or that its 3D shape will soon show. */
@@ -35,7 +36,7 @@ export async function setHeight(
   } catch (cause) {
     const reason = fieldReason(toFailure(cause));
     if (isFieldThere()) return reason;
-    store.set({ lostRefusal: `The height of ${name} stays as it was. ${reason}` });
+    keepLostRefusal(`The height of ${name} stays as it was. ${reason}`);
   }
   return undefined;
 }

@@ -6,7 +6,7 @@ use allsmith_board_solid::ShapeFiles;
 use allsmith_doc_model::Command;
 use allsmith_electronics_model::{ComponentModel, Footprint};
 use allsmith_part_library::{PartSource, ShapeError};
-use allsmith_project_store::{ProjectRepository, stored_name};
+use allsmith_project_store::{ProjectRepository, StoreError, StoredImport, stored_name};
 
 pub(crate) struct ProjectShapes {
     pub repository: Arc<dyn ProjectRepository>,
@@ -84,18 +84,17 @@ impl<'a> NewCopies<'a> {
                 return None;
             }
         };
-        match self.repository.store_import(&file) {
-            Ok(stored) => {
-                if stored.is_new {
-                    self.names.push(stored.name.clone());
-                }
-                Some(stored.name)
-            }
-            Err(error) => {
-                tracing::warn!(%error, "a 3D shape cannot be copied into the project");
-                None
-            }
+        let copy = self.add(&file);
+        copy.inspect_err(|error| tracing::warn!(%error, "a 3D shape cannot be copied into the project")).ok()
+    }
+
+    /// Returns what the copy is called.
+    pub fn add(&mut self, file: &[u8]) -> Result<String, StoreError> {
+        let StoredImport { name, is_new } = self.repository.store_import(file)?;
+        if is_new {
+            self.names.push(name.clone());
         }
+        Ok(name)
     }
 
     pub fn keep(mut self) {

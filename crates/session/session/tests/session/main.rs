@@ -20,6 +20,7 @@ mod kicad;
 mod kicad_parts;
 mod moving;
 mod own_library;
+mod own_shapes;
 mod painted_boards;
 mod problems;
 mod queries;

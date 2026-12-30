@@ -1,6 +1,6 @@
 use allsmith_electronics_model::{
     Angle, ComponentModel, Footprint, Forbidden, Horizontal, Keepout, Layer, LayerDrawing, LayerSet, LayerText, Length,
-    Mount, Pad, PadKind, PadRules, PadShape, Point, Presence, Ratio, Shape, Side, Size, TextPlace, TextStyle,
+    Mount, Pad, PadKind, PadRules, PadShape, Point, Presence, Shape, Side, Size, TextPlace, TextStyle,
 };
 use allsmith_kicad_format::read_footprint;
 
@@ -43,11 +43,9 @@ fn a_footprint_has_everything_that_its_file_says() {
         presence: Presence::default(),
         height: None,
         models: vec![ComponentModel {
-            file: "Plugs.3dshapes/Plug.step".to_owned(),
-            copy: None,
             offset: [um(1000), um(-2000), um(500)],
             rotation: [270, 0, 45].map(Angle::from_degrees),
-            scale: [Ratio::ONE; 3],
+            ..ComponentModel::new("Plugs.3dshapes/Plug.step")
         }],
         reference_text: text(print, "${REFERENCE}", Point::um(0, 3000), 0, TextStyle::BOARD, false),
         value_text: text(body, "${VALUE}", Point::um(0, -3000), 0, left, true),

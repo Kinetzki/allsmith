@@ -167,11 +167,10 @@ pub fn every_kind_of_thing() -> Footprint {
         mount: Mount::ThroughHole,
         presence: Presence { in_bill: false, ..Presence::default() },
         models: vec![ComponentModel {
-            file: "Resistor_SMD.3dshapes/R (0603) ä.step".into(),
-            copy: None,
             offset: [length(1.5), length(-0.123_457), Length::ZERO],
             rotation: [Angle::ZERO, Angle::try_from(-90.5).unwrap(), Angle::from_degrees(180)],
             scale: [Ratio::ONE, Ratio::try_from(0.393_7).unwrap(), Ratio::try_from(2.5).unwrap()],
+            ..ComponentModel::new("Resistor_SMD.3dshapes/R (0603) ä.step")
         }],
         reference_text: LayerText { place: place(90.0, 1.0), ..sample.reference_text.clone() },
         value_text: LayerText { place: place(-30.5, -1.0), ..sample.value_text.clone() },

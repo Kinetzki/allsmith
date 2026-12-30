@@ -36,6 +36,7 @@ allsmith-board-surface = { path = "crates/rendering/board-surface" }
 allsmith-copper-filler = { path = "crates/boards/copper-filler" }
 allsmith-copper-geometry = { path = "crates/boards/copper-geometry" }
 allsmith-placer = { path = "crates/boards/placer" }
+allsmith-shape-placer = { path = "crates/boards/shape-placer" }
 allsmith-stand-in = { path = "crates/boards/stand-in" }
 allsmith-track-tool = { path = "crates/boards/track-tool" }
 allsmith-helper-process = { path = "crates/processes/helper-process" }
@@ -116,6 +117,8 @@ opt-level = 1
 opt-level = 1
 [profile.dev.package.allsmith-renderer]
 opt-level = 1
+[profile.dev.package.allsmith-shape-placer]
+opt-level = 2
 [profile.dev.package.allsmith-stand-in]
 opt-level = 2
 [profile.dev.package.crc32fast]

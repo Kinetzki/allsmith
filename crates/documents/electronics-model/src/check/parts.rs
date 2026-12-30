@@ -1,13 +1,13 @@
-use allsmith_doc_checks::{Check, Within, ensure, name, optional_name, text};
+use allsmith_doc_checks::{Check, Within, ensure, invalid, name, optional_name, text};
 
 use super::{
     tangle::not_tangled,
     values::{at_most, length, margin, place, placed_text, polygon, rule, shape, size, text_place, width},
 };
 use crate::{
-    ComponentModel, Footprint, LayerDrawing, LayerText, Length, LibraryRef, Pad, PadKind, PadRules, PadShape, Shape,
-    Symbol, SymbolUnit,
-    limits::{MAX_MARKS, MAX_PINS, MAX_UNITS},
+    ComponentModel, Footprint, LayerDrawing, LayerText, Length, LibraryRef, Pad, PadKind, PadRules, PadShape, Ratio,
+    Shape, ShapeOrigin, ShapePlace, Symbol, SymbolUnit,
+    limits::{MAX_MARKS, MAX_ORIGIN_CHARS, MAX_PINS, MAX_UNITS},
 };
 
 pub fn symbol(symbol: &Symbol) -> Check {
@@ -88,10 +88,36 @@ pub fn footprint(footprint: &Footprint) -> Check {
 }
 
 fn model(model: &ComponentModel) -> Check {
-    ensure(!model.file.trim().is_empty(), "file", "must not be empty")?;
-    text("file", &model.file)?;
+    shape_file("file", &model.file)?;
     model.copy.as_ref().map_or(Ok(()), |copy| name("copy", copy))?;
-    model.offset.iter().try_for_each(|offset| margin("offset", *offset))
+    model.origin.as_ref().map_or(Ok(()), shape_origin).within("origin")?;
+    offset(model.offset)
+}
+
+fn shape_file(field: &str, file: &str) -> Check {
+    ensure(!file.trim().is_empty(), field, "must not be empty")?;
+    text(field, file)
+}
+
+pub fn shape_origin(origin: &ShapeOrigin) -> Check {
+    let words = |field: &str, words: &str| {
+        let fits = words.chars().count() <= MAX_ORIGIN_CHARS;
+        if fits { Ok(()) } else { Err(invalid(field, format!("must be at most {MAX_ORIGIN_CHARS} characters"))) }
+    };
+    match origin {
+        ShapeOrigin::Similar { instead_of } => shape_file("instead_of", instead_of),
+        ShapeOrigin::File { source, license } => words("source", source).and_then(|()| words("license", license)),
+    }
+}
+
+fn offset(offset: [Length; 3]) -> Check {
+    offset.into_iter().try_for_each(|along| margin("offset", along))
+}
+
+/// Documents can hold a shape without a size, as other programs may have written it, but nobody puts one there.
+pub(crate) fn shape_place(place: &ShapePlace) -> Check {
+    offset(place.offset)?;
+    ensure(!place.scale.contains(&Ratio::ZERO), "scale", "must not be 0")
 }
 
 pub(super) fn layer_drawing(drawing: &LayerDrawing) -> Check {

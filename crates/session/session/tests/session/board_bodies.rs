@@ -7,8 +7,8 @@ use allsmith_doc_model::{
     ViewDirection, ViewId, ViewKind,
 };
 use allsmith_electronics_model::{
-    Angle, Board, BoardEdit, BoardId, BoardOutline, ComponentModel, Footprint, FootprintEdit, Length, LibraryRef,
-    Point, Ratio, Shape, testing::Sample,
+    Board, BoardEdit, BoardId, BoardOutline, ComponentModel, Footprint, FootprintEdit, Length, LibraryRef, Point,
+    Shape, testing::Sample,
 };
 use allsmith_session::{
     Actor, BoxedComponent, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, InterferenceReport,
@@ -34,17 +34,12 @@ struct Bench {
     board_instance: InstanceId,
 }
 
-fn shape(file: &str) -> ComponentModel {
-    let (offset, rotation, scale) = ([Length::ZERO; 3], [Angle::ZERO; 3], [Ratio::ONE; 3]);
-    ComponentModel { file: file.into(), copy: None, offset, rotation, scale }
-}
-
 /// A resistor's footprint with this shape, and pins with that one.
 pub fn sample(resistor: Option<&str>, header: Option<&str>) -> (Sample, Board) {
     let mut sample = Sample::new().with("R", &["R1", "R2", "J1"]);
     for (name, file) in [("R_0603", resistor), ("Pins_1x02", header)] {
         let footprint = sample.footprints.iter_mut().find(|footprint| footprint.name == name).unwrap();
-        Arc::make_mut(footprint).models = file.map(shape).into_iter().collect();
+        Arc::make_mut(footprint).models = file.map(ComponentModel::new).into_iter().collect();
     }
     let pins = sample.footprint("Pins_1x02").id;
     let last = Arc::make_mut(&mut sample.circuit.components[2]);

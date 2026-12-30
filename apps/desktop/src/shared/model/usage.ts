@@ -1,4 +1,4 @@
-import type { Component, Project } from "../contract";
+import type { Component, Footprint, Project } from "../contract";
 import { compareNames } from "../flat/listing";
 import type { ProjectItem } from "./projectItems";
 
@@ -16,6 +16,12 @@ export function usersOf(project: Project, item: ProjectItem): Users {
   const users = referencesWith(project, item);
   const names = [...new Set(users.map((name) => name || "one without a reference"))].toSorted(compareNames);
   return { names, amount: users.length };
+}
+
+/** Which components a correction of a footprint reaches, for the place where one of them is corrected. */
+export function reachOf(project: Project, { id }: Footprint): string {
+  const { amount } = usersOf(project, { type: "footprint", id });
+  return amount > 1 ? `For ${amount === 2 ? "both" : `all ${amount}`} with this footprint.` : "For this component only.";
 }
 
 function referencesWith({ circuits, boards }: Project, { type, id }: ProjectItem): string[] {

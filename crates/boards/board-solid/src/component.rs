@@ -81,7 +81,8 @@ impl ComponentSolid {
                 made_up(Reason::Unusable { file: file.clone(), reason: reason.clone() })?
             }
             Found::Loaded(loaded) => {
-                let places = loaded.iter().zip(placed.footprint.models.iter().map(|model| place.of_shape(model)));
+                let models = &placed.footprint.models;
+                let places = loaded.iter().map(|(index, shape)| (shape, place.of_shape(&models[*index])));
                 let bodies = places.clone().map(|(shape, place)| Body::new(shape.solid.clone(), place));
                 let boxes = places.map(|(shape, place)| Body::new(shape.around.clone(), place.moved(shape.middle)));
                 (None, bodies.collect(), boxes.collect())

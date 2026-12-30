@@ -41,3 +41,7 @@ pub const MAX_MODEL_TEXT: usize = 4_000_000;
 /// That a simulation model takes instead of its own.
 pub const MAX_MODEL_VALUES: usize = 1_000;
 pub const MAX_PROBLEM_ITEMS: usize = 100;
+/// That one can add up to on a footprint (A562). Footprints of KiCad with more keep them.
+pub const MAX_SHAPES: usize = 10;
+/// Of characters in what somebody says about where a 3D shape is from.
+pub const MAX_ORIGIN_CHARS: usize = 500;

@@ -9,13 +9,7 @@ const MM_PER_INCH: f64 = 25.4;
 /// None for a shape that is hidden or lies elsewhere, which is noted.
 pub(super) fn read(list: &mut List<'_, '_>, left_out: &mut LeftOuts) -> Result<Option<ComponentModel>, KicadError> {
     let path = list.text()?;
-    let mut model = ComponentModel {
-        file: String::new(),
-        copy: None,
-        offset: [Length::ZERO; 3],
-        rotation: [Angle::ZERO; 3],
-        scale: [Ratio::ONE; 3],
-    };
+    let mut model = ComponentModel::new("");
     let mut is_hidden = false;
     while let Some(mut item) = list.next_list()? {
         match item.name() {

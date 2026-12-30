@@ -113,7 +113,8 @@ export class FakeSession {
     return { revision: this.revision, changed: [], failures: [], skipped: [], warnings: this.warnings() };
   }
 
-  private changeWith(actor: Actor, label: string, change: (project: Project) => ChangedItem[]): ChangeOutcome {
+  /** The same for a change that the window has no command for. */
+  changeWith(actor: Actor, label: string, change: (project: Project) => ChangedItem[]): ChangeOutcome {
     const project = structuredClone(this.project);
     const changed = change(project);
     refuseReserved(this.project, project, this.reserved);

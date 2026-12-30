@@ -837,6 +837,7 @@ dependencies = [
  "allsmith-project-store",
  "allsmith-rebuilder",
  "allsmith-session",
+ "allsmith-shape-placer",
  "allsmith-sheet-model",
  "allsmith-track-tool",
  "glam",
@@ -847,6 +848,14 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "ts-rs",
+]
+
+[[package]]
+name = "allsmith-shape-placer"
+version = "0.3.0"
+dependencies = [
+ "allsmith-electronics-model",
+ "allsmith-mesh-data",
 ]
 
 [[package]]

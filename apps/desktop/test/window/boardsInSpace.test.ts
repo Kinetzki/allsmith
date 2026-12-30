@@ -1,17 +1,21 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
 
 import { afterEach, beforeEach, expect, it } from "vitest";
 
+import type { Project } from "../../src/shared/contract";
 import { addBlinker, openBlinker } from "./blinker";
+import { cylinder } from "./parts";
 import { greenIn } from "./pictures";
 import { type Clip, ShippedApp } from "./shippedApp";
 import { call, openToPrograms, SOON } from "./stranger";
 
 const PROJECT = "Blinker project";
 const SWITCH = "[role=group][aria-label='Show the board in'] button";
-/** In milliseconds. The longest that anyone may have to wait for a board in 3D (Q31). */
+/** In milliseconds. The longest that anyone may have to wait for a board in 3D (Q31), or for a shape on it (Q41). */
 const LONGEST_WAIT = 1000;
 
 let folder: string;
@@ -93,5 +97,54 @@ it("T-E2E-52: an agent shows a component of a board in 3D and hears that it is s
   await show({});
   await app.find(`[role=application][aria-label='Board ${board}']`);
   expect(await seen()).toMatchObject({ panes: [{ document, view: "2d" }] });
+  expect(app.complaints).toEqual([]);
+});
+
+it("T-E2E-55: a component without a 3D shape gets one from a STEP file, which is one undo step", async () => {
+  const [FOOTPRINT, FILE] = ["PinHeader_2x03_P2.54mm_Vertical", "plug.step"];
+  const server = await openToPrograms(app, PROJECT);
+  const { id } = await addBlinker(app);
+  const footprint = async () => {
+    const { snapshot } = await app.call<{ snapshot: { project: Project } }>("query_snapshot", { known: null });
+    const found = snapshot.project.footprints.find(({ name }) => name === FOOTPRINT);
+    if (!found) throw new Error(`${FOOTPRINT} is missing`);
+    return found;
+  };
+  const plug = randomUUID();
+  const edits = [{ type: "remove_shape", index: 0 }];
+  const commands = [...cylinder(plug, "Plug", 4, 12), { type: "edit_footprint", footprint: (await footprint()).id, edits }];
+  await app.call("change_apply", { commands, label: "Take the shape away" });
+  await call(server, "export_file", { item: { type: "part", id: plug }, format: "step", path: FILE });
+  await call(server, "show_in_app", { document: { type: "board", id, view: "3d" } });
+  const middle = middleOf(await app.find("main canvas"));
+  await expect.poll(() => greenIn(app, middle), SOON).toBeGreaterThan(0.05);
+  await app.find("main p", "no 3D shape.");
+  const before = await settledPicture(middle);
+  const withoutShape = () => app.ask<number>("Number.parseInt(document.querySelector('.bx-line p')?.textContent ?? '0', 10)");
+  const amount = await withoutShape();
+
+  const { revision } = await call(server, "project_info");
+  await call(server, "add_shape", { base_revision: revision, footprint: FOOTPRINT, path: FILE });
+  const start = performance.now();
+  await expect.poll(withoutShape, { ...SOON, interval: 20 }).toBe(amount - 1);
+  await expect.poll(() => app.picture(middle), { ...SOON, interval: 20 }).not.toBe(before);
+  const waited = performance.now() - start;
+  expect((await footprint()).models).toMatchObject([{ file: FILE, origin: { type: "file" } }]);
+
+  await app.press("z", true);
+  await expect.poll(withoutShape, SOON).toBe(amount);
+  await expect.poll(() => app.picture(middle), SOON).toBe(before);
+  expect((await footprint()).models).toEqual([]);
+
+  // Nobody answers Windows' own dialog here. The button waits as long as it is open.
+  await app.click(await app.find("aside button", "J1"));
+  const button = "[role=group].sh-shapes button";
+  await app.click(await app.find(button, "Choose a file…"));
+  await app.find(`${button}:disabled`);
+  await pause(1000);
+  expect(await app.ask(`document.querySelector("${button}").disabled`)).toBe(true);
+
+  console.log(`The shape was seen ${Math.round(waited)} ms after its file was read.`);
+  expect(waited).toBeLessThan(LONGEST_WAIT);
   expect(app.complaints).toEqual([]);
 });

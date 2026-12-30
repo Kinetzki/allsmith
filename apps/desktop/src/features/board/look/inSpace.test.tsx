@@ -5,12 +5,13 @@ import { AT_R1, HOLE, openBoard, R1, R10, sentBoardEdits, sentMoves, shownBoard,
 import { enter, noteAt, reasons } from "../../../../test/support/details";
 import { ITEMS } from "../../../../test/support/electronics";
 import { click as clickFlat, lendRenderer, picture } from "../../../../test/support/flat";
-import { fill, press, submit, tick } from "../../../../test/support/form";
+import { fill, holdBack, press, submit, tick } from "../../../../test/support/form";
 import { backToFlat, lendSpaces, openInSpace, turn } from "../../../../test/support/inSpace";
 import { changeAs, settle } from "../../../../test/support/open";
 import type { FakeFlatRenderer } from "../../../../test/support/fakeFlatRenderer";
 import type { Project } from "../../../shared/contract";
 import { clearItems, itemSelection } from "../../../shared/state/itemSelection";
+import { undo } from "../../../shared/state/session";
 import { workspace } from "../../../shared/state/workspace";
 
 const FLAT = "Board Blinker board";
@@ -213,13 +214,13 @@ describe("T-BOARDUI-13 what needs a place in the flat picture", () => {
   });
 });
 
-describe("T-BOARDUI-14 components without a 3D shape on a board in 3D", () => {
-  const withModels = ({ footprints }: Project) => {
-    for (const footprint of footprints) {
-      footprint.models = [{ file: "shape.step", copy: null, offset: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }];
-    }
-  };
+const withModels = ({ footprints }: Project) => {
+  for (const footprint of footprints) {
+    footprint.models = [{ file: "shape.step", copy: null, offset: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }];
+  }
+};
 
+describe("T-BOARDUI-14 components without a 3D shape on a board in 3D", () => {
   it("T-BOARDUI-14 says above the view how many there are, and lists them in the place of the details", async () => {
     const { lit } = await openInSpace();
     expect(line()).toBe("2 components have no 3D shape.");
@@ -287,6 +288,51 @@ describe("T-BOARDUI-14 components without a 3D shape on a board in 3D", () => {
     const { fake } = await openBoard();
     await choose("R1 10k");
     expect(fake.count("query_boxed_components")).toBe(0);
+  });
+});
+
+describe("T-LIBRARYUI-07 a 3D shape from a file for a component without one", () => {
+  const CHOOSE = "Choose a file…";
+  const button = () => screen.queryByRole<HTMLButtonElement>("button", { name: CHOOSE });
+  const isMadeUp = () => region("Selection")!.textContent.includes("allsmith has made up a simple body for it.");
+
+  it("T-LIBRARYUI-07 is offered with the simple body, and goes to all with the footprint", async () => {
+    const { fake, click } = await openInSpace();
+    await click(bodyOf(R1));
+    const hint = document.getElementById(button()?.getAttribute("aria-describedby") ?? "");
+    expect(hint?.textContent).toBe("For both with this footprint.");
+    fake.shapes.file = "resistor.step";
+    await submit(CHOOSE);
+    await settle();
+    expect(fake.project.footprints.find(({ id }) => id === ITEMS.resistorFootprint)?.models).toHaveLength(1);
+    expect([line(), isMadeUp(), button()]).toEqual(["1 component has no 3D shape.", false, null]);
+    await act(() => undo());
+    await settle();
+    expect([line(), isMadeUp()]).toEqual(["2 components have no 3D shape.", true]);
+  });
+
+  it("T-LIBRARYUI-07 is not offered while the shape that is there is still loading", async () => {
+    lendSpaces();
+    const { fake } = await openBoard(withModels);
+    fake.loading.add(ITEMS.resistorFootprint);
+    await turn("3D");
+    await choose("R1 10k");
+    expect([isMadeUp(), button()]).toEqual([true, null]);
+  });
+
+  it("T-LIBRARYUI-07 does not lose a refusal when something else is selected right after", async () => {
+    const { fake, click } = await openInSpace();
+    await click(bodyOf(R1));
+    const release = holdBack(fake, "exchange_add_shape", () => {
+      throw { code: "IMPORT_FAILED", message: "the file a.step has no solid in it", details: null };
+    });
+    press(CHOOSE);
+    await settle();
+    act(() => clearItems());
+    await release();
+    expect(reasons()).toEqual([expect.stringMatching(/ has no new 3D shape\. The file a\.step has no solid in it\.$/)]);
+    press("Dismiss");
+    expect(reasons()).toEqual([]);
   });
 });
 

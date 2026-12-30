@@ -66,12 +66,75 @@ pub struct ComponentModel {
     /// The project's own copy among its imported files (A138). Without one the shape is taken from KiCad's folder.
     #[serde(default)]
     pub copy: Option<String>,
+    /// None for the shape that KiCad has for this footprint. It stays out of the file, so that projects from before it
+    /// do not change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub origin: Option<ShapeOrigin>,
     #[serde(default)]
     pub offset: [Length; 3],
     #[serde(default)]
     pub rotation: [Angle; 3],
     #[serde(default = "full_size")]
     pub scale: [Ratio; 3],
+}
+
+impl ComponentModel {
+    /// The one that KiCad has under this name, neither moved nor turned.
+    pub fn new(file: impl Into<String>) -> Self {
+        let ShapePlace { offset, rotation, scale } = ShapePlace::default();
+        Self { file: file.into(), copy: None, origin: None, offset, rotation, scale }
+    }
+
+    pub fn place(&self) -> ShapePlace {
+        ShapePlace { offset: self.offset, rotation: self.rotation, scale: self.scale }
+    }
+
+    pub fn placed(self, place: &ShapePlace) -> Self {
+        let ShapePlace { offset, rotation, scale } = *place;
+        Self { offset, rotation, scale, ..self }
+    }
+}
+
+/// Where a 3D shape comes from that is not the one KiCad has for this footprint.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[ts(export)]
+pub enum ShapeOrigin {
+    /// KiCad's shape of a footprint that is alike.
+    Similar {
+        /// The one that this footprint names itself, in KiCad's folder of 3D shapes.
+        instead_of: String,
+    },
+    /// Somebody has chosen a file.
+    File {
+        /// Where they have it from, such as the address of a page. Empty when nobody has said it.
+        #[serde(default)]
+        source: String,
+        /// What its licence allows, in their words.
+        #[serde(default)]
+        license: String,
+    },
+}
+
+/// How a 3D shape stands on its footprint, counted as KiCad does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ShapePlace {
+    #[serde(default)]
+    pub offset: [Length; 3],
+    /// About x, y and z.
+    #[serde(default)]
+    pub rotation: [Angle; 3],
+    #[serde(default = "full_size")]
+    pub scale: [Ratio; 3],
+}
+
+impl Default for ShapePlace {
+    fn default() -> Self {
+        Self { offset: [Length::ZERO; 3], rotation: [Angle::ZERO; 3], scale: full_size() }
+    }
 }
 
 fn full_size() -> [Ratio; 3] {

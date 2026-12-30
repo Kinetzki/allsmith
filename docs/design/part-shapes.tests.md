@@ -7,17 +7,18 @@ Companion to [part-shapes.md](part-shapes.md). One row per rule. The numbers lea
 ## ElectronicsModel
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-ELEC-35 | a footprint with two shapes | one is placed anew, one removed | only that shape has changed, in one step that undo takes back | refused, naming the field, and nothing changes: a shape that is not there; a scale of 0; an offset that is no length; an eleventh shape | unit | R81, A562, A563, D7 |
+| T-ELEC-35 | a footprint with two shapes | one is placed anew, one removed | only that shape has changed, in one step that undo takes back | refused, naming the field, and nothing changes: a shape that is not there; a scale of 0; an offset that is no length; an eleventh shape; a footprint that has eleven: kept | unit | R81, A562, A563, A642, D7 |
 | T-ELEC-36 | projects whose shapes come from KiCad, from a file, and from a similar footprint | saved and read | equal; the first is byte for byte as before this design | source and licence of 500 characters: kept; of 501: refused; a word for the origin that nobody knows: refused, naming the field | unit | R81, R83, A580 |
 
 ## ShapePlacer
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-SEAT-01 | the switch, turned and shifted, and its footprint | places are asked for | in the first one the pins stand in their holes and the block lies on the board | all 24 turns | unit | R82, A564 |
+| T-SEAT-01 | the switch, turned and shifted, and its footprint | places are asked for | in the first one the pins stand in their holes and the block lies on the board | all 24 turns; with a peg that is a little wider than its hole | unit | R82, A564 |
 | T-SEAT-02 | 450 of KiCad's footprints whose own shape was turned and shifted at random | places are asked for | the first place is right for at least 80 %, one of the six for at least 92 %; each within 0.2 s | needs KiCad | integration | R82, F127, A564 |
 | T-SEAT-03 | a shape that brings its place along | places are asked for | that place is the first if the shape stands on the board and over the pads with it; otherwise it is not among them | an offset in inches, as KiCad 4 wrote it and one service still does; one that hangs 5 mm above the board | unit | R82, R87 |
 | T-SEAT-04 | shapes without pins for holes | places are asked for | feet lie on their pads, the outline on the drawn one, and nothing reaches into the board | a chip with feet on two and on four sides; two pads; a round body; a socket that belongs below the board | unit | R82 |
 | T-SEAT-05 | shapes and footprints that say little | places are asked for | at least one place and no panic, within 0.2 s | no triangles; a flat sheet; 200,000 triangles; a footprint without pads, without an outline, without both; a shape a thousand times too large | unit | Q41, Q43 |
+| T-SEAT-06 | a part that is far larger than what its footprint draws | places are asked for | in the first one its middle stands over that of the pads, and it lies on the board | pads with holes; pads without | unit | R82, A646 |
 
 ## StandIn
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -33,6 +34,7 @@ Companion to [part-shapes.md](part-shapes.md). One row per rule. The numbers lea
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
 | T-SOLID-11 | a board with a component without a shape | its bodies are asked for | a simple body, with the reason and whether its height is known; the kernel is asked for one block, and pins and feet are only in the picture | on the back; a shape that is still loading; one that cannot be read; a component without a place: none; the interference check lists it as it lists a box | unit | R84, D134, A571, A627 |
+| T-SOLID-12 | a chip that names a shape of KiCad, and has one that somebody chose | its bodies are asked for | the chosen one is seen at its place, and the component counts as one with a 3D shape | KiCad does not have the other one: only the chosen one is seen; KiCad has it: both; the chosen one is gone: a simple body with that reason; a file that was read beforehand: not read again | unit | R81, A641 |
 
 ## KicadFormat
 | ID | Given | When | Then | Probes | Level | Covers |
@@ -62,7 +64,7 @@ Companion to [part-shapes.md](part-shapes.md). One row per rule. The numbers lea
 ## Session
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-SESSION-95 | a board with three components of one footprint | the switch is added to it | all three show it at the proposed place; one revision, one undo step, one copy in the project, and the answer names the other places | undo and redo; a second shape beside the first; the same file for another footprint: no second copy | unit | R81, R82, A562, A563 |
+| T-SESSION-95 | a board with three components of one footprint | the switch is added to it | all three show it at the proposed place; one revision, one undo step, one copy in the project, and the answer names the other places | undo and redo; a second shape beside the first; KiCad's shape is not there: only the switch; the same file for another footprint: no second copy; the footprint is added from the library again: the one with the switch; something else is changed while the file is read | unit | R81, R82, A562, A563, A641, A647, A650 |
 | T-SESSION-96 | the same board | a shape is added that cannot be used | refused with the reason; project, revision, undo steps and the folder of the project are as before | surfaces only; not a STEP file; over 200 MB; the kernel crashes; it takes over 30 s; a path outside the project from an agent; a revision that is out of date; a footprint that is gone | unit | R81, Q43, A561, D20 |
 | T-SESSION-97 | a library in which a footprint has no shape of its own | the footprint is added to a project | with the similar shape that differs only below, its copy, and where it comes from; others get none | a height that does not fit: none; undo: the copy is gone | unit | R83, A566, A567 |
 | T-SESSION-98 | a project with components without shapes | the list is asked for, and similar shapes are used for all | by footprint: components, reason, similar ones; then one undo step for all that differ only below | those that need no body are not in it; one that is chosen from the others; a board by itself; a project without boards: empty | unit | R83, R88, A566 |
@@ -84,12 +86,12 @@ Companion to [part-shapes.md](part-shapes.md). One row per rule. The numbers lea
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
 | T-SHELL-51 | the window asks for a page | it is opened | one of the fixed `https` addresses with the text encoded in it, and only then | refused: a service that is not in the list, more than 100 characters, control characters; kept as text: `&`, `#`, `%`, quotes, `../`, letters outside of ASCII; no browser: the address to copy; an agent has no way to ask | unit | R88, Q44, A581 |
-| T-SHELL-52 | an open project | the window adds a shape | Session does it as the user, and errors arrive typed | the user closes the dialog without a choice: nothing happens | integration | R81 |
+| T-SHELL-52 | an open project | the window adds a shape | Session does it as the user, and errors arrive typed | the user closes the dialog without a choice: nothing happens; no project is open: nobody is asked for a file | integration | R81 |
 
 ## LibraryUI
 | ID | Given | When | Then | Probes | Level | Covers |
 |---|---|---|---|---|---|---|
-| T-LIBRARYUI-07 | the details of a footprint | they are shown, and a file is chosen | they say where each shape comes from; then the new one, or the reason at the button | KiCad's; from a file, with source and licence as text; none; several | unit | R81, A562, A580 |
+| T-LIBRARYUI-07 | the details of a footprint | they are shown, and a file is chosen | they say where each shape comes from; then the new one, or the reason at the button | KiCad's; from a file, with source and licence as text; none; several; at a component with a simple body, on a board in 3D and in an assembly; while the shape is loading: no button; while a file is read: the button waits and the rest does not; refused after the user has gone on: a note; the project was closed: none | unit | R81, A562, A580, A647, A648 |
 | T-LIBRARYUI-08 | a shape that was just added | "Next place", a button to turn, a field or "Remove" is used | the matching command, one for each click; what is refused is shown at its field | the last place: the first again | unit | R82, A564, A565 |
 | T-LIBRARYUI-09 | a footprint with similar ones | "Similar shapes…" is opened and one chosen | their names, those of the same kind first, with heights as they become known; the matching command | none: it says so; one that stands in by itself: whose it is; the preview in the search says which shape a footprint would get | unit | R83, A568 |
 | T-LIBRARYUI-10 | a component with a part number, and a ZIP file | "Find online…" and "Import" are used | the text can be changed before a page opens; after the import the names of the parts, what was left out, and the mark that a shape may not be passed on | no part number: the value; an empty text: the buttons rest | unit | R87, R88, A580, A581 |
@@ -107,7 +109,7 @@ Companion to [part-shapes.md](part-shapes.md). One row per rule. The numbers lea
 | T-SEAM-98 | S152 | a ZIP file like one of a service, with files that KiCad 6 has written | it is imported | the same symbol, footprint and place as when each file is added by hand | integration | R87, D136 |
 | T-SEAM-99 | S43 | the shipped library and an installed KiCad (needs KiCad) | the seven footprints of the racing drone that have a similar shape are added | each has one, with pin 1 where the footprint has it | integration | R83, F125 |
 | T-SEAM-100 | S45 | a project with KiCad's shapes and shapes from files, saved for KiCad (needs KiCad) | KiCad's own command line writes the board as a STEP file | it finds every shape, and each stands where allsmith shows it | integration | R85, A583 |
-| T-E2E-55 | the real window in the real app | a board in 3D with a component without a shape | a STEP file is added to it, then undone | the shape is on the board within a second after it was read, then all is as before; the console shows no error | e2e | R81, Q41 |
+| T-E2E-55 | the real window in the real app | a board in 3D with a component without a shape | an agent adds a STEP file to it, that is undone, and the user presses "Choose a file…" | the shape is on the board within a second after it was read, then all is as before; the button waits for the file that the user chooses; the console shows no error | e2e | R81, Q41, A648 |
 | T-E2E-56 | headless agent | a project with a board, and a STEP file in its folder | it adds the file to a footprint, turns it, and asks for a picture | the picture shows the shape, and the project is saved | e2e | R90 |
 
 ## Coverage

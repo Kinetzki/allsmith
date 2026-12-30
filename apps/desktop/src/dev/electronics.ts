@@ -104,7 +104,7 @@ function renumberPins({ circuits }: Project, isMeant: (component: Component) => 
 }
 
 /** Boards show the footprints of their components, so they change along with them. */
-const boardsWith = (project: Project, footprint: string): ChangedItem[] =>
+export const boardsWith = (project: Project, footprint: string): ChangedItem[] =>
   project.boards
     .filter((board) => standingOn(project, board).some((standing) => standing.footprint?.id === footprint))
     .map(({ id }) => ({ type: "board", id }));

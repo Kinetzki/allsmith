@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import type {
   AddedParts,
+  AddedShape,
   AgentQuestion,
   AgentStatus,
   Arranged,
@@ -25,6 +26,7 @@ import type {
   ExportItem,
   ExportTarget,
   FolderKind,
+  FootprintId,
   GivenModel,
   ImportedParts,
   InterferenceReport,
@@ -220,6 +222,8 @@ export const backend = {
     openKicad: () => call<OpenedKicad | null>("exchange_open_kicad"),
     /** Adds the symbols or the footprint of one file to the project. */
     importParts: () => call<ImportedParts | null>("exchange_import_parts"),
+    /** Asks for a STEP file and puts its 3D shape on the footprint. */
+    addShape: (footprint: FootprintId) => call<AddedShape | null>("exchange_add_shape", { footprint }),
     /** Files to make a board with errors are refused, unless they are wanted `despiteProblems`. */
     exportTo: (target: ExportTarget, format: ExportFormat, despiteProblems = false) =>
       call<Exported | null>("exchange_export", { target, format, despiteProblems }),

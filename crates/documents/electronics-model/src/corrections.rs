@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    Angle, Footprint, Layer, LayerSet, Length, Mount, Pad, PadKind, PadShape, Pin, PinKind, Point, Side, Size, Symbol,
-    check,
+    Angle, ComponentModel, Footprint, Layer, LayerSet, Length, Mount, Pad, PadKind, PadShape, Pin, PinKind, Point,
+    ShapePlace, Side, Size, Symbol, check, limits::MAX_SHAPES,
 };
 
 /// One correction of a symbol. Those of one change apply together or not at all.
@@ -63,6 +63,19 @@ pub enum FootprintEdit {
     },
     SetDescription {
         description: String,
+    },
+    /// `index` counts the 3D shapes from 0, as the edits before have left them.
+    PlaceShape {
+        index: usize,
+        place: ShapePlace,
+    },
+    RemoveShape {
+        index: usize,
+    },
+    /// Never comes from outside, because the project needs its copy of the file first.
+    #[serde(skip)]
+    AddShape {
+        shape: ComponentModel,
     },
 }
 
@@ -142,10 +155,30 @@ pub fn corrected_footprint(footprint: &Footprint, edits: &[FootprintEdit]) -> Re
             }
             FootprintEdit::SetHeight { height } => footprint.height = *height,
             FootprintEdit::SetDescription { description } => footprint.description.clone_from(description),
+            FootprintEdit::PlaceShape { index, place: wanted } => {
+                let known = footprint.models.get_mut(*index).ok_or_else(|| no_such("3D shape", &index.to_string()));
+                known.and_then(|known| place_shape(known, wanted)).within_item("edits", place)?;
+            }
+            FootprintEdit::RemoveShape { index } => {
+                if *index >= footprint.models.len() {
+                    return Err(no_such("3D shape", &index.to_string()));
+                }
+                footprint.models.remove(*index);
+            }
+            FootprintEdit::AddShape { shape } => {
+                check::at_most("3D shapes on a footprint", footprint.models.len() + 1, MAX_SHAPES)?;
+                footprint.models.push(shape.clone());
+            }
         }
     }
     check::footprint(&footprint)?;
     Ok(footprint)
+}
+
+fn place_shape(shape: &mut ComponentModel, place: &ShapePlace) -> Check {
+    check::shape_place(place).within("place")?;
+    *shape = shape.clone().placed(place);
+    Ok(())
 }
 
 fn set_pad(pad: &mut Pad, row: &PadRow) -> Check {

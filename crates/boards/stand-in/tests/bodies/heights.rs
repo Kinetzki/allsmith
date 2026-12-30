@@ -1,6 +1,6 @@
 //! T-BODY-02 to T-BODY-04: how high a part is, and what is none.
 
-use allsmith_electronics_model::{Angle, ComponentModel, Footprint, Length, Ratio};
+use allsmith_electronics_model::{ComponentModel, Footprint, Length};
 use allsmith_stand_in::{Height, HeightOrigin, body};
 
 use crate::support::{part, shown};
@@ -37,13 +37,7 @@ fn t_body_03_what_is_only_copper_printing_or_a_hole_has_no_body() {
     for (name, footprint) in kinds {
         assert_eq!(body(&footprint), None, "{name}");
         // A chip antenna and a loop to clip a probe to are in the same libraries.
-        let shape = ComponentModel {
-            file: "Part.step".into(),
-            copy: None,
-            offset: [Length::ZERO; 3],
-            rotation: [Angle::ZERO; 3],
-            scale: [Ratio::ONE; 3],
-        };
+        let shape = ComponentModel::new("Part.step");
         assert!(body(&Footprint { models: vec![shape], ..footprint.clone() }).is_some(), "{name} with a 3D shape");
         assert!(body(&Footprint { height: um(1_500), ..footprint }).is_some(), "{name} with a height");
     }

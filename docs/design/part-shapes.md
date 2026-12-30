@@ -1,8 +1,8 @@
 # allsmith: more 3D shapes for the parts on boards (design)
 
-**Status:** Agreed on 2026-12-30. Built so far: B91, B94 · **Last updated:** 2026-12-30 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
+**Status:** Agreed on 2026-12-30. Built so far: B91, B92, B94 · **Last updated:** 2026-12-30 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
 
-Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131, A561, S151, P16, B91), so every ID means one thing in all documents. Defaults that came up while B94 was built begin at A621. What the earlier designs say still holds unless this document changes it.
+Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131, A561, S151, P16, B91), so every ID means one thing in all documents. Defaults that came up while B94 was built begin at A621, those of B92 at A641. What the earlier designs say still holds unless this document changes it.
 
 ## Decision brief
 
@@ -23,7 +23,7 @@ Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131
 | Simple bodies | up to 96 %, but simple | nothing |
 | Single files from makers and part services | any part that is sold with a 3D file | a person, mostly a login, a few minutes for each |
 
-**Open now:** nothing. The owner accepted the decisions D131 to D138 and the defaults A561 to A586 on 2026-12-30, and on the same day A621 to A628, which came up while B94 was built.
+**Open now:** nothing waits for the owner's word. The decisions D131 to D138 and the defaults A561 to A586, A621 to A628 and A641 to A650 are accepted since 2026-12-30.
 
 **Decisions that shaped the design most:**
 - D131: allsmith still fetches nothing by itself. It opens the right page in the browser and reads what was downloaded.
@@ -188,8 +188,11 @@ S15 to S69 exist since releases 1 and 2. The table says what they carry in addit
 crates/
   boards/shape-placer/                      new
     src/lib.rs            places(footprint, shape), all that others use
-    src/turns.rs          24 ways to stand, and where each one touches the board
-    src/fit.rs            how well pins, feet and outline fit
+    src/turns.rs          24 ways to stand
+    src/solid.rs          the shape as a surface: its lowest faces, and cuts through its pins
+    src/contacts.rs       which pads and holes are there for feet and pins
+    src/extent.rs         upright rectangles
+    src/fit.rs            sets the shape down and rates how well it fits
   boards/stand-in/                          new
     src/lib.rs            body(footprint)
     src/outline.rs        which outline is that of the body
@@ -249,9 +252,11 @@ apps/desktop/
 - **Interface:** `places(footprint, shape, given)` → up to 6 places, the best first. `shape` is the picture of the shape as triangles, `given` a place that came with it.
 - **Rules:**
   1. A place that came with the file is the first, if the shape then stands on the board and over the pads.
-  2. All 24 ways to stand are tried. In each the shape is set down: pins go through the holes, otherwise its lowest faces lie on the board.
-  3. It is shifted so that pins meet holes, or feet meet pads, or else its outline lies on that of the footprint.
-  4. Better is what has more pins in holes, more feet on pads, and an outline nearer to the drawn one. What is as good is ordered with the fewest turns first.
+  2. All 24 ways to stand are tried. In each the shape is set down: pins go through the holes, otherwise its lowest faces lie on the board. Only a pin that meets a hole brings a shape into the board.
+  3. It is shifted so that pins meet holes, or feet meet pads, or else its outline lies on that of the footprint. A part that fits nowhere stands over the middle of the pads (A646).
+  4. Better is what has more pins in holes, more feet on pads, and an outline nearer to the drawn one. A foot counts as far as it covers its pad. Each side of the outline counts by itself, so a part that sticks out on one side still lies on the other three. A pin without a hole is worse than a hole without a pin. What is as good is ordered with the fewest turns first.
+- **Measured** on 2026-12-30 with 450 of KiCad's shapes that were turned and shifted at random (F127, now with their triangles): 88.4 % stand right at once, 94.9 % at one of the first two places, 96.0 % at one of the six. It takes 3 ms on average, and 37 ms for 47,000 triangles.
+- **Measured with parts that KiCad did not draw**, 307 of seven other libraries, each on the footprint of its own library: 73.9 % stand right at once, 81.4 % at one of the first two places, 83.4 % at one of the six. In another 11 % the first place has the right spot and turn and only another height, mostly by 0.3 to 1.3 mm. Some libraries hold their parts a little above the board themselves. The rest are mostly parts for the back or the edge of the board, and those with contacts on one side only.
 - **Invariants:** always at least one place. The same input gives the same places.
 - Pure: no I/O.
 
@@ -303,7 +308,7 @@ apps/desktop/
 
   | Operation | Input | Output | Errors | Idempotent? |
   |---|---|---|---|---|
-  | `add_shape` | footprint, path of a STEP file, source, licence | the change, the place, other places | IMPORT_FAILED, FILE_TOO_LARGE, PATH_OUTSIDE_PROJECT, LIMIT_REACHED, KERNEL_* | no, the revision keeps it from happening twice |
+  | `add_shape` | footprint, path of a STEP file, source, licence | the change, the place, other places | NOT_FOUND, IMPORT_FAILED, FILE_TOO_LARGE, PATH_OUTSIDE_PROJECT, LIMIT_REACHED, KERNEL_* | no, the revision keeps it from happening twice |
   | `use_similar` | footprints, and which one stands in, or the one that differs only below | the change | NOT_FOUND, KERNEL_* | the second time nothing changes |
   | `missing_shapes` | a board or the project | footprints without a shape of their own, with components, reason and similar ones | NOT_FOUND | yes, it only reads |
   | `import_parts` | now also a ZIP file | symbols, footprints and shapes, what was left out, whether the shape may be passed on | IMPORT_FAILED, KICAD_UNREADABLE | as before |
@@ -312,7 +317,7 @@ apps/desktop/
 - **Data owned:** none new.
 - **Invariants:** a change that fails leaves no copy behind. A shape is read by the kernel before anything changes, so none that is broken gets onto a footprint.
 - **Failure behavior:** a crash or timeout of the kernel refuses the change. In a ZIP file or a KiCad project a broken shape is listed, and the rest arrives.
-- **Concurrency:** the file is read and placed before the change begins, so nobody waits for it. If the project has changed meanwhile, agents are told so (D20).
+- **Concurrency:** the file is read before the change begins, so nobody waits for it (A647). The shape is then placed on the footprint as it is by that time. If the project has changed meanwhile, agents are told so (D20).
 - **Security:** agents name files inside the project only (A19). The user chooses in the system's dialog.
 - **Observability:** duration, kind of source and outcome. No names.
 - Depends on: ShapePlacer, PartArchive, PartLibrary, KicadFormat, BoardSolid
@@ -336,6 +341,7 @@ apps/desktop/
 - Depends on: AppShell
 
 ### BoardUI (modified) · Compact
+- The details of a component with a simple body have "3D shape" with "Choose a file…" below the height, on a board in 3D and in an assembly (A648).
 - The list of boxes becomes the list of components without a shape of their own, by footprint, with the same buttons. Above it stands "Use similar shapes" for all where only the pad below differs.
 - **Failure behavior, security:** as before.
 - Depends on: AppShell
@@ -392,7 +398,7 @@ Each follows the recommendation, and the owner accepted all of them on 2026-12-3
 
 ## 8. Assumptions
 
-The owner accepted all of them on 2026-12-30, A621 to A628 after B94 was built.
+The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, which came up while B92 was built.
 
 | ID | Default | If it is wrong |
 |---|---|---|
@@ -430,6 +436,16 @@ The owner accepted all of them on 2026-12-30, A621 to A628 after B94 was built.
 | A626 | A dot needs three different pads and a body at most half as high as it is wide | Dots on more parts |
 | A627 | A usual height is only for looking. The interference check still lists such a component instead of passing it, and STEP and STL files leave it out, as before (D47). Agents are told that the height is unknown but not which one is usual, because they could enter it as the real one | Usual heights count as known |
 | A628 | KiCad marks the first pin in its drawings by cutting off a corner of the body at 45°, as with 1,214 of the 2,077 flat gaps that have a dot. If no other side is slanted, the dot stands in this corner, and the corner is whole again. A body without a dot keeps the cut, because it has no other mark | Chips with a cut corner |
+| A641 | KiCad's shape that a footprint names, but that is not there, is passed over as soon as somebody has chosen another one. The component then counts as one with a 3D shape. A chosen shape that is gone is told, as before | The component stays a simple body until KiCad's name is removed |
+| A642 | At most 10 shapes, and no scale of 0: that holds for what is added or corrected. Projects and parts that have it otherwise keep it | Projects that could be opened before are refused |
+| A643 | In each of the six places the shape stands another way. Where it could only be shifted, the best place counts, in whole micrometres | Several of the six look alike |
+| A644 | The outline to compare with is the one drawn for the body, else the courtyard. Pins belong into plated holes with a number, except vias as in A625. Holes without copper are for pegs, and a part need not have those | Rules in one file |
+| A645 | A part with pins is set down on its lowest corner that is not in a hole. A kink that holds a pin in its hole, a peg that reaches at most 0.2 mm beyond the edge of its hole and the head of a screw below the board do not count. If its leads have no shoulder, the body lies on the board | The part stands a little too high or too low until somebody corrects it |
+| A646 | A part that is far larger than what its footprint draws lies on the board, over the middle of the pads | It lies with a side on a side of the drawing |
+| A647 | While a file is read, everything else can be changed. If the file is refused after the user has gone on to something else, they are told so, but not once the project is closed | The window waits for each file |
+| A648 | "Choose a file…" is in the details of a footprint and at each component with a simple body, on a board in 3D and in an assembly, but not while its shape is still loading | Only in the details of a footprint |
+| A649 | In the window a shape is added without a question about source and licence. Fields for both come with B93 (A580). Agents can name them at once | A dialog before each file |
+| A650 | A footprint with chosen shapes still counts as the one of the library. Another component with it gets the same shapes | Each new component brings a second footprint with KiCad's shape |
 
 ## 9. Build plan
 
@@ -446,8 +462,8 @@ The owner accepted all of them on 2026-12-30, A621 to A628 after B94 was built.
 | ID | Slice | Components | Depends on | Done when |
 |---|---|---|---|---|
 | B91 | Repair: KiCad's shapes stay with their footprints on the way to KiCad and into the own library | KicadFormat (writing) | none | T-KICAD-31 |
-| B92 | Walking skeleton: a STEP file on a footprint, seen on the board | ElectronicsModel (where it comes from), ShapePlacer, BoardSolid (read), KicadFormat (lists them), Session (add_shape), AgentTools (add_shape), AppShell, LibraryUI (3D shape) | none | T-ELEC-35, T-ELEC-36, T-SEAT-01, T-SESSION-95, T-TOOLS-85, T-SHELL-52, T-LIBRARYUI-07, T-SEAM-97, T-E2E-55 |
-| B93 | Any file, any place: refusals, corrections, several shapes | ShapePlacer, Session, AgentTools (edits), LibraryUI (place) | B92 | T-SEAT-02, T-SEAT-03, T-SEAT-04, T-SEAT-05, T-SESSION-96, T-TOOLS-86, T-LIBRARYUI-08, T-E2E-56 |
+| B92 | Walking skeleton: a STEP file on a footprint, seen on the board | ElectronicsModel (where it comes from), ShapePlacer, BoardSolid (read), KicadFormat (lists them), Session (add_shape), AgentTools (add_shape), AppShell, LibraryUI (3D shape) | none | T-ELEC-35, T-ELEC-36, T-SEAT-01, T-SEAT-06, T-SOLID-12, T-SESSION-95, T-TOOLS-85, T-SHELL-52, T-LIBRARYUI-07, T-SEAM-97, T-E2E-55 |
+| B93 | Any file, any place: refusals, corrections, source and licence, several shapes | ShapePlacer, Session, AgentTools (edits), LibraryUI (place) | B92 | T-SEAT-02, T-SEAT-03, T-SEAT-04, T-SEAT-05, T-SESSION-96, T-TOOLS-86, T-LIBRARYUI-08, T-E2E-56 |
 | B94 | Simple bodies instead of boxes | StandIn, BoardSolid, BoardUI (details) | none | T-BODY-01, T-BODY-02, T-BODY-03, T-BODY-04, T-BODY-05, T-BODY-06, T-SOLID-11, T-BOARDUI-26 |
 | B95 | Shapes from files stay with their parts, in the own library and for KiCad | KicadFormat (writing), PartLibrary (own shapes), Session (save) | B91, B92 | T-KICAD-32, T-LIB-28, T-SESSION-101, T-SEAM-100 |
 | B96 | Similar shapes of KiCad, and the list of what is missing | PartLibrary (similar, shapes_for), Session (use_similar, missing_shapes), AgentTools (find_shapes), LibraryUI (Similar shapes), BoardUI (list) | B95 | T-LIB-25, T-LIB-26, T-LIB-27, T-SESSION-97, T-SESSION-98, T-SESSION-102, T-TOOLS-87, T-LIBRARYUI-09, T-BOARDUI-25, T-SEAM-99 |
@@ -456,6 +472,8 @@ The owner accepted all of them on 2026-12-30, A621 to A628 after B94 was built.
 | B99 | KiCad projects bring their own shapes | KicadFormat (embedded files), Session (open) | B97 | T-KICAD-35, T-SESSION-100 |
 
 **B91 is built** (2026-12-30). A copy in the project is no reason to leave a shape out any more, because until B92 every shape in a project is KiCad's own. On the drone's three boards KiCad 10 now finds all 154 shapes that it has, and nothing else in the files has changed. Left for B95: names that end in `.wrl`, as boards of KiCad 8 have them, are written as they came. KiCad 10 shows these shapes, but leaves them out of its STEP files.
+
+**B92 is built** (2026-12-30). A STEP file can be put on a footprint in the window and by agents, and stands on the board at the best proposal. Until B93 a shape that stands wrong can only be taken back. Until B95 shapes from files are not kept in the own library, and "Save as KiCad project" lists them as left out.
 
 **B94 is built** (2026-12-30). Of the 7,337 gaps, 6,999 have a body with the outline that is drawn for them (95.4 %), and of all footprints that name a shape 97.7 %. Most of the others are 270 rows of soldered wires, which get one block, and coils of which only the corners are drawn. Making up a body takes 0.15 ms on average. What looks least like the real part: such wires, flat coils of a kind that usually stands, and kinds of which KiCad has no shape at all, such as rotary encoders, which stay 1 mm high until somebody enters their height.
 
@@ -481,7 +499,7 @@ After every slice there is a portable build when the owner wants one (D33).
 
 ## 11. Test plan
 
-54 test cases: 44 unit, 8 integration, 2 e2e, in the [test spec](part-shapes.tests.md). The commands stay those of the releases.
+56 test cases: 46 unit, 8 integration, 2 e2e, in the [test spec](part-shapes.tests.md). The commands stay those of the releases.
 
 Highest-risk cases:
 - T-SEAT-02: 450 shapes of KiCad, turned at random, are put back.

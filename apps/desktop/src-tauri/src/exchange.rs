@@ -6,10 +6,10 @@ use std::{
     sync::Arc,
 };
 
-use allsmith_doc_model::{ExportItem, PartId, Project};
+use allsmith_doc_model::{ExportItem, FootprintId, PartId, Project};
 use allsmith_session::{
-    Actor, ChangeOutcome, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, ImportedParts, OpenedKicad,
-    Session, SessionError,
+    Actor, AddedShape, ChangeOutcome, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported, ImportedParts,
+    OpenedKicad, Session, SessionError, ShapeRequest,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
@@ -169,9 +169,36 @@ pub async fn exchange_import_step<R: Runtime>(
     part: Option<PartId>,
 ) -> Result<Option<ChangeOutcome>, SessionError> {
     let session = desktop.projects.session()?;
-    background::run(move || match dialogs::pick_step_file(&app)? {
+    background::run(move || match dialogs::pick_step_file(&app, "Import a STEP file")? {
         Some(path) => session.import_step(Actor::User, None, &path, part).map(Some),
         None => Ok(None),
+    })
+    .await
+}
+
+/// Puts the STEP file that `pick` returns on a footprint of the project. Returns nothing when there is none.
+pub fn add_shape_as_user(
+    session: &Session,
+    footprint: FootprintId,
+    pick: impl FnOnce() -> Result<Option<PathBuf>, SessionError>,
+) -> Result<Option<AddedShape>, SessionError> {
+    let Some(path) = pick()? else { return Ok(None) };
+    // The window does not ask where a file comes from.
+    let (source, license) = (String::new(), String::new());
+    let request = ShapeRequest { actor: Actor::User, base_revision: None, footprint, path, source, license };
+    session.add_shape(request).map(Some)
+}
+
+/// Gives a footprint of the project the 3D shape of a file. Returns nothing when cancelled.
+#[tauri::command]
+pub async fn exchange_add_shape<R: Runtime>(
+    app: AppHandle<R>,
+    desktop: State<'_, Arc<Desktop>>,
+    footprint: FootprintId,
+) -> Result<Option<AddedShape>, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || {
+        add_shape_as_user(&session, footprint, || dialogs::pick_step_file(&app, "Choose a STEP file with the 3D shape"))
     })
     .await
 }

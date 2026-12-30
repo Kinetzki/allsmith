@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use allsmith_electronics_model::{
-    Angle, ComponentModel, Footprint, Length, Ratio,
+    Angle, ComponentModel, Footprint, ShapeOrigin,
     testing::{Sample, header},
 };
 use allsmith_kicad_format::{Source, read_footprint, write_footprint, write_project};
@@ -16,19 +16,12 @@ use super::{
 /// A socket, and a plug that is moved and turned.
 fn shapes(copies: Option<[&str; 2]>) -> Vec<ComponentModel> {
     let [socket, plug] = copies.map_or([None, None], |names| names.map(|name| Some(name.to_owned())));
-    let socket = ComponentModel {
-        file: "Connector.3dshapes/Socket.step".into(),
-        copy: socket,
-        offset: [Length::ZERO; 3],
-        rotation: [Angle::ZERO; 3],
-        scale: [Ratio::ONE; 3],
-    };
+    let socket = ComponentModel { copy: socket, ..ComponentModel::new("Connector.3dshapes/Socket.step") };
     let plug = ComponentModel {
-        file: "Connector.3dshapes/Plug.step".into(),
         copy: plug,
         offset: [length(1.5), length(-0.25), length(8.5)],
         rotation: [Angle::ZERO, Angle::ZERO, Angle::from_degrees(-90)],
-        ..socket.clone()
+        ..ComponentModel::new("Connector.3dshapes/Plug.step")
     };
     vec![socket, plug]
 }
@@ -72,4 +65,29 @@ fn t_kicad_31_a_board_and_the_library_beside_it_keep_them_too() {
     let again = read_again(&saved).item.footprints;
     assert!(!again.is_empty());
     again.iter().for_each(|footprint| assert_eq!(footprint.models, shapes(None)));
+}
+
+/// Even if it is called like one of KiCad's. B95 writes it beside the board.
+#[test]
+fn a_shape_from_a_file_is_listed_as_left_out() {
+    let origin = ShapeOrigin::File { source: "https://example.org/socket".into(), license: "CC0".into() };
+    let own = ComponentModel {
+        copy: Some("3c6d.step".into()),
+        origin: Some(origin),
+        ..ComponentModel::new("Connector.3dshapes/Socket.step")
+    };
+    let kicads = Footprint { models: copied_shapes()[1..].to_vec(), ..header("Pins") };
+    let with_own = Footprint { models: vec![own, kicads.models[0].clone()], ..kicads.clone() };
+    let written = write_footprint(&with_own, "");
+    assert_eq!(written.text, write_footprint(&kicads, "").text);
+    let listed: Vec<_> = written.left_out.iter().map(|entry| (entry.what.as_str(), entry.count)).collect();
+    assert_eq!(listed, [("3D shapes from elsewhere", 1)]);
+
+    let mut sample = Sample::new().with("R", &["R1", "R2"]);
+    sample.footprints.iter_mut().for_each(|footprint| Arc::make_mut(footprint).models = with_own.models.clone());
+    let saved = write_project("Sample", None, Some(&settled(&sample, sample.board())), &[]).unwrap();
+    let board = file(&saved, "Sample.kicad_pcb").unwrap();
+    assert_eq!([times_named(board, "Socket"), times_named(board, "Plug")], [0, 2]);
+    let listed: Vec<_> = losses(&saved).into_iter().map(|(what, _)| what).collect();
+    assert_eq!(listed, ["3D shapes from elsewhere"]);
 }

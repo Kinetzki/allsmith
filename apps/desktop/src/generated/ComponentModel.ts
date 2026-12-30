@@ -2,6 +2,7 @@
 import type { Angle } from "./Angle";
 import type { Length } from "./Length";
 import type { Ratio } from "./Ratio";
+import type { ShapeOrigin } from "./ShapeOrigin";
 
 /**
  * A 3D shape and how it stands on the footprint. The rotations are about x, y and z, in KiCad's order.
@@ -14,4 +15,9 @@ file: string,
 /**
  * The project's own copy among its imported files (A138). Without one the shape is taken from KiCad's folder.
  */
-copy: string | null, offset: [Length, Length, Length], rotation: [Angle, Angle, Angle], scale: [Ratio, Ratio, Ratio], };
+copy: string | null, 
+/**
+ * None for the shape that KiCad has for this footprint. It stays out of the file, so that projects from before it
+ * do not change.
+ */
+origin?: ShapeOrigin, offset: [Length, Length, Length], rotation: [Angle, Angle, Angle], scale: [Ratio, Ratio, Ratio], };

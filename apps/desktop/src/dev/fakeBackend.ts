@@ -36,6 +36,7 @@ import { modelScene } from "./modelScene";
 import { liftedFrom } from "./moving";
 import { netOnPage } from "./nets";
 import { FakeLibrary } from "./ownLibrary";
+import { FakeShapes } from "./ownShapes";
 import { netOnBoard } from "./pads";
 import { acceptance, withdrawal } from "./problems";
 import { refusal } from "./refusal";
@@ -78,6 +79,7 @@ export class FakeBackend extends FakeSession {
   readonly simulator = new FakeSimulator(this);
   readonly models = new FakeModels(this);
   readonly library = new FakeLibrary(this);
+  readonly shapes = new FakeShapes(this);
   /** What the user picks in the dialog for a folder. Nothing when they cancel it. */
   folder: string | null = null;
   /** What another program wrote since the work that waits for recovery was recorded. */
@@ -358,6 +360,9 @@ export class FakeBackend extends FakeSession {
         return null;
       case "exchange_import_parts":
         return this.library.importFile();
+      case "exchange_add_shape":
+        this.refuseBeforeRecovery();
+        return this.shapes.add(args.footprint as string);
       case "exchange_export":
         return this.export(args.target as ExportTarget, args.format as ExportFormat, args.despiteProblems as boolean);
       case "exchange_export_all":

@@ -14,7 +14,7 @@ use allsmith_doc_model::{
     PartId, PlaneRef, ShapeKind, ShapeRef, Sheet, Transform, ViewDirection, ViewId, ViewKind,
 };
 use allsmith_electronics_model::{
-    Angle, Board, ComponentModel, Footprint, FootprintId, Length, Ratio, Side,
+    Board, ComponentModel, Footprint, FootprintId, Side,
     testing::{Sample, large},
 };
 use allsmith_kernel_client::KernelClient;
@@ -53,10 +53,8 @@ const KICADS: [&str; 12] = [
 fn with_shapes(sample: &mut Sample, files: &[String]) {
     let chip = Footprint::clone(sample.footprint("R_0603"));
     let footprint = |file: &String| {
-        let (offset, rotation, scale) = ([Length::ZERO; 3], [Angle::ZERO; 3], [Ratio::ONE; 3]);
-        let model = ComponentModel { file: file.clone(), copy: None, offset, rotation, scale };
-        let name = Path::new(file).file_stem().unwrap().to_str().unwrap().to_owned();
-        Footprint { id: FootprintId::new(), name, source: None, models: vec![model], height: None, ..chip.clone() }
+        let (models, name) = (vec![ComponentModel::new(file)], Path::new(file).file_stem().unwrap().to_str().unwrap());
+        Footprint { id: FootprintId::new(), name: name.into(), source: None, models, height: None, ..chip.clone() }
     };
     let footprints: Vec<_> = files.iter().map(|file| Arc::new(footprint(file))).collect();
     for (component, footprint) in sample.circuit.components.iter_mut().zip(footprints.iter().cycle()) {
@@ -129,14 +127,6 @@ fn lamp(sample: &Sample, board: Board, cover: PartId, z: f64) -> (Lamp, Vec<Comm
     commands.push(Command::AddAssembly { id: lamp.assembly, name: "Lamp".into() });
     commands.extend([on_board, add(lamp.cover, Member::Part(cover), [0.0, 0.0, z])]);
     (lamp, commands)
-}
-
-fn wait_until(what: &str, longest: Duration, is_done: impl Fn() -> bool) {
-    let end = Instant::now() + longest;
-    while !is_done() {
-        assert!(Instant::now() < end, "{what} takes longer than {longest:?}");
-        thread::sleep(Duration::from_millis(10));
-    }
 }
 
 #[test]

@@ -40,9 +40,8 @@ fn pick_new_folder<R: Runtime>(app: &AppHandle<R>, title: &str, name: &str) -> R
     over_main_window(app).set_title(title).set_file_name(name).blocking_save_file().map(local_path).transpose()
 }
 
-pub fn pick_step_file<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, SessionError> {
-    let picked =
-        over_main_window(app).set_title("Import a STEP file").add_filter("STEP", &["step", "stp"]).blocking_pick_file();
+pub fn pick_step_file<R: Runtime>(app: &AppHandle<R>, title: &str) -> Result<Option<PathBuf>, SessionError> {
+    let picked = over_main_window(app).set_title(title).add_filter("STEP", &["step", "stp"]).blocking_pick_file();
     picked.map(local_path).transpose()
 }
 

@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, expect, it } from "vitest";
 
+import { cylinder } from "./parts";
 import { type Clip, ShippedApp } from "./shippedApp";
 import { call, openToPrograms, SOON } from "./stranger";
 
@@ -31,18 +32,10 @@ afterEach(async () => {
 
 /** A disc of 40 mm, `height` thick, that stands `above` the ground in the assembly. */
 function disc(id: string, name: string, height: number, above: number): object[] {
-  const [part, sketch, center] = [randomUUID(), randomUUID(), randomUUID()];
-  const entities = [
-    { id: center, construction: false, geometry: { type: "point", at: [0, 0] } },
-    { id: randomUUID(), construction: false, geometry: { type: "circle", center, radius: 20 } },
-  ];
-  const outline = { type: "sketch", sketch: { plane: { type: "xy", offset: 0 }, entities, constraints: [] } };
-  const body = { type: "extrude", sketch, distance: height, direction: "normal", operation: { type: "new_body" } };
+  const part = randomUUID();
   const placement = { translation: [0, 0, above], rotation: [0, 0, 0, 1] };
   return [
-    { type: "add_part", id: part, name },
-    { type: "add_feature", part, feature: { id: sketch, name: "", kind: outline }, after: null },
-    { type: "add_feature", part, feature: { id: randomUUID(), name: "", kind: body }, after: null },
+    ...cylinder(part, name, 20, height),
     { type: "add_instance", assembly: ASSEMBLY, instance: { id, name: "", part, grounded: above === 0, placement } },
   ];
 }

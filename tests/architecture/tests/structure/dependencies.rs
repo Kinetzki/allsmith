@@ -42,6 +42,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("board-sync", &["copper-geometry", "electronics-model", "electronics-state"]),
     ("placer", &["electronics-model", "electronics-state"]),
     ("stand-in", &["doc-model", "electronics-model", "sketch-outline"]),
+    ("shape-placer", &["electronics-model", "mesh-data"]),
     ("fabrication-writer", &["csv-table", "electronics-model", "electronics-state"]),
     (
         "board-solid",
@@ -109,6 +110,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "placer",
             "project-store",
             "rebuilder",
+            "shape-placer",
             "sheet-model",
             "track-tool",
         ],

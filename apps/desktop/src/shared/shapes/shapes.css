@@ -1,0 +1,17 @@
+.sh-shapes :is(ul, .ui-field-control > p:first-child) {
+  padding-bottom: 6px;
+}
+
+.sh-shapes ul {
+  display: grid;
+  gap: 6px;
+}
+
+.sh-shapes li {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.sh-origin {
+  color: var(--text-muted);
+}

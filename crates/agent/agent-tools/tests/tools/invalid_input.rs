@@ -78,6 +78,7 @@ fn t_tools_02_every_changing_tool_insists_on_a_revision() {
         ("undo", json!({})),
         ("redo", json!({})),
         ("import_step", json!({ "path": "a.step" })),
+        ("add_shape", json!({ "footprint": "a", "path": "a.step" })),
         ("import_kicad", json!({ "path": "a.kicad_pro" })),
         ("run_script", json!({ "code": "return 1" })),
     ] {

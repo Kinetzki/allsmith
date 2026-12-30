@@ -41,6 +41,7 @@ allsmith-part-library.workspace = true
 allsmith-placer.workspace = true
 allsmith-project-store.workspace = true
 allsmith-rebuilder.workspace = true
+allsmith-shape-placer.workspace = true
 allsmith-sheet-model.workspace = true
 allsmith-track-tool.workspace = true
 glam.workspace = true

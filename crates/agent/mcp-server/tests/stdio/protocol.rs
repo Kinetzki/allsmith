@@ -41,6 +41,7 @@ fn the_handshake_and_the_tool_list_need_no_project() {
         "add_sketch",
         "add_feature",
         "add_to_library",
+        "add_shape",
         "add_circuit",
         "add_board",
         "import_step",

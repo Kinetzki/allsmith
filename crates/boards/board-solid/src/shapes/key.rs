@@ -17,13 +17,7 @@ impl ShapeKey {
 
     /// The shape without its place.
     pub fn model(&self) -> ComponentModel {
-        ComponentModel {
-            file: self.file.clone(),
-            copy: self.copy.clone(),
-            offset: Default::default(),
-            rotation: Default::default(),
-            scale: self.scale,
-        }
+        ComponentModel { copy: self.copy.clone(), scale: self.scale, ..ComponentModel::new(self.file.clone()) }
     }
 
     pub fn scale(&self) -> [f64; 3] {

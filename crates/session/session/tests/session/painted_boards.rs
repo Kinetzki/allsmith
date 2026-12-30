@@ -186,14 +186,7 @@ fn t_session_77_everything_but_the_picture_is_as_without_paint() {
 fn t_session_78_a_large_board_is_seen_within_a_second() {
     let mut sample = large::circuit();
     for footprint in &mut sample.footprints {
-        let model = ComponentModel {
-            file: RESISTOR.into(),
-            copy: None,
-            offset: [Length::ZERO; 3],
-            rotation: Default::default(),
-            scale: [allsmith_electronics_model::Ratio::ONE; 3],
-        };
-        Arc::make_mut(footprint).models = vec![model];
+        Arc::make_mut(footprint).models = vec![ComponentModel::new(RESISTOR)];
     }
     let rig = Rig::app();
     rig.library.add_shape(RESISTOR, RESISTOR.as_bytes());

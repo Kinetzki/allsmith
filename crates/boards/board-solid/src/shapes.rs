@@ -13,6 +13,7 @@ use std::{
 use allsmith_electronics_model::{BoardId, ComponentModel};
 use allsmith_electronics_state::PlacedFootprint;
 use allsmith_kernel_proto::{Kernel, KernelError, StateId};
+use allsmith_mesh_data::SceneShape;
 use allsmith_stand_in::SimpleBody;
 
 pub use files::ShapeFiles;
@@ -80,7 +81,8 @@ pub(crate) enum Found {
         file: String,
         reason: String,
     },
-    Loaded(Vec<Arc<LoadedShape>>),
+    /// Those that are seen, each with its number among the shapes of the footprint.
+    Loaded(Vec<(usize, Arc<LoadedShape>)>),
 }
 
 impl Found {
@@ -91,8 +93,10 @@ impl Found {
                 file == other && reason == its
             }
             (Self::Loaded(shapes), Self::Loaded(others)) => {
-                shapes.len() == others.len()
-                    && shapes.iter().zip(others).all(|(shape, other)| Arc::ptr_eq(shape, other))
+                let is_same = |((index, shape), (its, other)): (&(usize, Arc<_>), &(usize, Arc<_>))| {
+                    index == its && Arc::ptr_eq(shape, other)
+                };
+                shapes.len() == others.len() && shapes.iter().zip(others).all(is_same)
             }
             _ => false,
         }
@@ -133,7 +137,7 @@ impl Shapes {
     pub fn load_next(&self) -> Loading {
         let Some(key) = self.take_next() else { return Loading::Done };
         let started = Instant::now();
-        let loaded = self.load(&key);
+        let loaded = self.load(&key, &*self.files);
         let failure = loaded.as_ref().err().map(ToString::to_string);
         tracing::info!(file = key.file, elapsed = ?started.elapsed(), failure, "loaded a 3D shape");
 
@@ -158,6 +162,18 @@ impl Shapes {
         outcome
     }
 
+    /// Loads a shape that is on no footprint yet, from where `files` has it. Whatever uses it afterwards has it at once.
+    pub fn read(&self, shape: &ComponentModel, files: &dyn ShapeFiles) -> Result<Arc<SceneShape>, KernelError> {
+        let key = ShapeKey::of(shape);
+        let loaded = self.load(&key, files).map_err(|error| match error {
+            LoadError::Kernel(error) => error,
+            LoadError::TooSlow => KernelError::Timeout,
+            other => KernelError::ImportFailed { reason: other.to_string() },
+        })?;
+        self.progress().done.insert(key, Ok(loaded.clone()));
+        Ok(loaded.solid.shape.clone())
+    }
+
     /// Waits until no shape does, but not longer than `until`. Whether it came to that is the result.
     pub fn wait(&self, until: Instant) -> bool {
         let mut progress = self.progress();
@@ -171,20 +187,25 @@ impl Shapes {
         true
     }
 
-    /// Shapes that nobody has wanted yet count as loading.
+    /// Shapes that nobody has wanted yet count as loading. One of KiCad's that cannot be used is passed over once
+    /// somebody has chosen another one, which is often why they did (A641).
     pub(crate) fn find(&self, models: &[ComponentModel]) -> Found {
         if models.is_empty() {
             return Found::Nothing;
         }
+        let is_chosen = |model: &ComponentModel| model.origin.is_some();
+        let has_chosen = models.iter().any(is_chosen);
         let progress = self.progress();
-        let known: Vec<_> = models.iter().map(|model| progress.done.get(&ShapeKey::of(model))).collect();
-        let failed = models.iter().zip(&known).find_map(|(model, known)| match known {
-            Some(Err(reason)) => Some(Found::Unusable { file: model.file.clone(), reason: reason.clone() }),
-            _ => None,
-        });
-        let loaded: Option<Vec<_>> =
-            known.iter().map(|known| known.and_then(|result| result.as_ref().ok()).cloned()).collect();
-        failed.or_else(|| loaded.map(Found::Loaded)).unwrap_or(Found::Loading)
+        let (mut loaded, mut is_loading) = (Vec::with_capacity(models.len()), false);
+        for (index, model) in models.iter().enumerate() {
+            match progress.done.get(&ShapeKey::of(model)) {
+                Some(Ok(shape)) => loaded.push((index, shape.clone())),
+                Some(Err(_)) if has_chosen && !is_chosen(model) => {}
+                Some(Err(reason)) => return Found::Unusable { file: model.file.clone(), reason: reason.clone() },
+                None => is_loading = true,
+            }
+        }
+        if is_loading { Found::Loading } else { Found::Loaded(loaded) }
     }
 
     /// Boxes of the same size are one solid.
@@ -244,12 +265,12 @@ impl Shapes {
         Some(next)
     }
 
-    fn load(&self, key: &ShapeKey) -> Result<Arc<LoadedShape>, LoadError> {
-        let content = Content::of(key, &*self.files)?;
+    fn load(&self, key: &ShapeKey, files: &dyn ShapeFiles) -> Result<Arc<LoadedShape>, LoadError> {
+        let content = Content::of(key, files)?;
         if let Some(known) = self.loaded_as(content.state) {
             return Ok(known);
         }
-        let shape = content.load(key, &*self.files, &*self.kernel)?;
+        let shape = content.load(key, files, &*self.kernel)?;
         let extent = extent(shape.mesh())?;
         Ok(Arc::new(LoadedShape {
             solid: Arc::new(content.solid(key, shape)),

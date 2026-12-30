@@ -18,8 +18,9 @@ top, bottom. For a detail use `camera` instead: `eye` is where you look from, `t
 coordinates. A part without bodies gives an empty picture.
 
 A board is shown with its components. One without a 3D shape has a simple body, made up from its footprint: do not \
-take its form for the real one, and its height only if somebody has entered it. The board lies as in 2D, with its \
-underside at z = 0, so `from: \"bottom\"` shows its back. For its layers use render_sheet.
+take its form for the real one, and its height only if somebody has entered it. add_shape gives it the real one from a \
+STEP file. The board lies as in 2D, with its underside at z = 0, so `from: \"bottom\"` shows its back. For its layers \
+use render_sheet.
 
 `exploded` pulls an assembly apart in the picture, from 0 (put together) to 1 (fully apart). The parts leave in the \
 order in which they lie on each other, each board with all that is on it. So the picture shows what is inside and how \

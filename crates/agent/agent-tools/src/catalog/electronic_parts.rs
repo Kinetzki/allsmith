@@ -133,15 +133,18 @@ fn edit_electronic_part(workspace: &mut dyn Workspace, arguments: EditElectronic
             (Command::EditSymbol { symbol: id, edits: symbol_edits(symbol, edits)? }, used_by)
         }
         PartKind::Footprint => {
-            let footprint = the_one(&project.footprints, &name, |found| (found.source.as_ref(), &found.name))?;
+            let footprint = footprint_called(&project, &name)?;
             let id = footprint.id;
-            let used_by = components(&project, move |component| component.footprint == Some(id));
-            let used_by = used_by.chain(loose(&project, id)).collect();
-            (Command::EditFootprint { footprint: id, edits: footprint_edits(footprint, edits)? }, used_by)
+            let command = Command::EditFootprint { footprint: id, edits: footprint_edits(footprint, edits)? };
+            (command, users_of(&project, id))
         }
     };
     let outcome = workspace.apply(base_revision, vec![command])?;
     changes::describe(&workspace.view().snapshot(), &outcome, vec![("used_by", pages::first_of(&used_by)?)])
+}
+
+pub fn footprint_called<'p>(project: &'p Project, name: &str) -> Outcome<&'p Arc<Footprint>> {
+    the_one(&project.footprints, name, |footprint| (footprint.source.as_ref(), &footprint.name))
 }
 
 /// The project's copy that is called so. The number of a second copy belongs to its name in the project only (A174).
@@ -222,6 +225,12 @@ fn put<T>(old: &mut T, new: Option<T>) {
     if let Some(new) = new {
         *old = new;
     }
+}
+
+/// The components with this footprint, and where it stands without one.
+pub fn users_of(project: &Project, footprint: FootprintId) -> Vec<String> {
+    let with_it = components(project, move |component| component.footprint == Some(footprint));
+    with_it.chain(loose(project, footprint)).collect()
 }
 
 fn components<'p>(project: &'p Project, has_it: impl Fn(&Component) -> bool + 'p) -> impl Iterator<Item = String> + 'p {

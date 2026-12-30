@@ -48,11 +48,8 @@ fn equal_parts_with_different_names_stay_two() {
 fn what_only_the_project_knows_about_a_footprint_does_not_make_it_another() {
     let sample = Sample::new();
     let model = |copy: Option<&str>| ComponentModel {
-        file: "Pins.3dshapes/Pins_1x02.step".into(),
         copy: copy.map(str::to_owned),
-        offset: Default::default(),
-        rotation: Default::default(),
-        scale: [Ratio::ONE; 3],
+        ..ComponentModel::new("Pins.3dshapes/Pins_1x02.step")
     };
     let header = sample.footprint("Pins_1x02");
     let from_library = Footprint { models: vec![model(None)], height: None, ..Footprint::clone(header) };
@@ -69,6 +66,22 @@ fn what_only_the_project_knows_about_a_footprint_does_not_make_it_another() {
     assert_eq!(shelf.take_footprint(elsewhere).name, "Pins_1x02_2", "another shape under the same name");
     let lower = Footprint { height: Some(Length::from_um(2_500)), ..again };
     assert_eq!(shelf.take_footprint(lower).name, "Pins_1x02_3");
+}
+
+#[test]
+fn t_session_95_a_footprint_that_was_given_other_shapes_is_still_the_one_of_the_library() {
+    let sample = Sample::new();
+    let named = || ComponentModel::new("Pins.3dshapes/Pins_1x02.step");
+    let from_library = Footprint { models: vec![named()], ..Footprint::clone(sample.footprint("Pins_1x02")) };
+    let origin = ShapeOrigin::File { source: String::new(), license: String::new() };
+    let chosen =
+        ComponentModel { copy: Some("0123.step".into()), origin: Some(origin), ..ComponentModel::new("a.step") };
+    for models in [vec![named(), chosen.clone()], vec![chosen]] {
+        let own = Arc::new(Footprint { models, ..from_library.clone() });
+        let mut shelf = Shelf::new(Catalog { footprints: std::slice::from_ref(&own), ..Catalog::default() });
+        let again = shelf.take_footprint(Footprint { id: FootprintId::new(), ..from_library.clone() });
+        assert!(Arc::ptr_eq(&again, &own), "{:?}", own.models);
+    }
 }
 
 #[test]

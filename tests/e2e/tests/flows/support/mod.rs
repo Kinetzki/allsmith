@@ -12,6 +12,8 @@ pub mod programs;
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
+    thread,
+    time::{Duration, Instant},
 };
 
 use allsmith_doc_model::{CircuitId, Command, Feature, FeatureId, FeatureKind, PartId, ShapeRef};
@@ -90,6 +92,14 @@ pub fn edge(session: &Session, part: PartId, fits: impl Fn(&EdgeInfo) -> bool) -
 /// The upper edge along X at y = 0.
 pub fn is_front_top(edge: &EdgeInfo, top: f64) -> bool {
     [edge.start, edge.end].iter().all(|[_, y, z]| y.abs() < 1e-6 && (z - top).abs() < 1e-6)
+}
+
+pub fn wait_until(what: &str, longest: Duration, is_done: impl Fn() -> bool) {
+    let end = Instant::now() + longest;
+    while !is_done() {
+        assert!(Instant::now() < end, "{what} takes longer than {longest:?}");
+        thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// Whether one of the lines goes through both points, to within a hundredth of a millimetre.

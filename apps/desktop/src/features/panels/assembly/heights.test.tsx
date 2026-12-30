@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { open } from "../../../../test/support/assembly";
 import { COIL, HEADER, heightOf, ON_BOARD, PLACE, withBoardInAssembly } from "../../../../test/support/boardInAssembly";
 import { enter, noteAt, reasons } from "../../../../test/support/details";
-import { fill, press } from "../../../../test/support/form";
+import { fill, press, submit } from "../../../../test/support/form";
 import { settle } from "../../../../test/support/open";
 import { clearSelection, selectComponent } from "../../../shared/state/selection";
 
@@ -16,6 +16,17 @@ async function check() {
   await settle();
   await settle();
 }
+
+it("T-LIBRARYUI-07 offers a component on a board in an assembly a 3D shape from a file", async () => {
+  const fake = await open(withBoardInAssembly);
+  act(() => selectComponent(L1));
+  fake.shapes.file = "coil.step";
+  await submit("Choose a file…");
+  await settle();
+  const withFile = fake.project.footprints.filter(({ models }) => models.some(({ origin }) => origin?.type === "file"));
+  expect(withFile.map(({ id }) => id)).toEqual([COIL]);
+  expect(screen.queryByRole("button", { name: "Choose a file…" })).toBeNull();
+});
 
 describe("T-PANEL-06 entering a height", () => {
   const PLACES: [string, () => Promise<unknown>][] = [

@@ -8,7 +8,7 @@ use std::{
 use allsmith_board_solid::{BoardSolid, Body, ComponentSolid, Loading, ShapeFiles, Shapes, Source};
 use allsmith_doc_model::{EntityId, Point2, Point3, Transform};
 use allsmith_electronics_model::{
-    Angle, BoardId, ComponentId, ComponentModel, Footprint, Length, Point, Presence, Ratio, Side,
+    Angle, BoardId, ComponentId, ComponentModel, Footprint, Length, Point, Presence, Side,
 };
 use allsmith_electronics_state::{FootprintOwner, PlacedFootprint};
 use allsmith_kernel_proto::{
@@ -169,13 +169,7 @@ pub fn placed(footprint: Footprint, x: f64, y: f64) -> PlacedFootprint {
 
 /// A 3D shape at the origin of its footprint.
 pub fn model(file: &str) -> ComponentModel {
-    ComponentModel {
-        file: file.into(),
-        copy: None,
-        offset: [Length::ZERO; 3],
-        rotation: [Angle::ZERO; 3],
-        scale: [Ratio::ONE; 3],
-    }
+    ComponentModel::new(file)
 }
 
 pub fn point(x: f64, y: f64) -> Point {

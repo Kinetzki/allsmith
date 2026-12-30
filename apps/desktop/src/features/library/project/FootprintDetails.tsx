@@ -1,5 +1,6 @@
 import type { DisplayUnits, Footprint } from "../../../shared/contract";
 import { LONGEST_TEXT } from "../../../shared/model/limits";
+import { ShapesOf } from "../../../shared/shapes/ShapesOf";
 import { Facts, OptionalLengthProperty, TextProperty } from "../../../shared/ui";
 import { correctFootprint, type OnFailure } from "./corrections";
 
@@ -29,6 +30,7 @@ export function FootprintDetails({ footprint, units, onFailure }: FootprintDetai
         hasLines
         send={(text) => correct(() => [{ type: "set_description", description: text }], "Change description of footprint")}
       />
+      <ShapesOf footprint={footprint} onLost={onFailure} />
       <Facts facts={[["Comes from", source ?? "This project"]]} />
     </>
   );

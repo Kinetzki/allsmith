@@ -11,6 +11,7 @@ mod limits;
 mod motion;
 mod old_models;
 mod quantities;
+mod shapes;
 mod shelf;
 mod simulation;
 mod simulation_models;

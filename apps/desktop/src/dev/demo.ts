@@ -38,6 +38,7 @@ export function installDemo(): void {
   demo.models.picked = MODEL_FILE;
   fillLibrary(demo.library);
   demo.folder = "D:\\Electronics\\Parts";
+  demo.shapes.file = "own-part.step";
   demo.on("change_arrange", async ({ board, components }) => {
     await new Promise((resolve) => setTimeout(resolve, PLACING_TIME));
     return demo.arrange("user", board as string, components as string[] | null);

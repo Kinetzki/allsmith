@@ -19,6 +19,7 @@ pub(crate) use board::{copper_thickness, counts_of_board, layers, openings, outl
 pub use circuit::{circuit, label, page_text, supply, wire};
 pub(crate) use circuit::{component, counts_of_page, page, page_title, pin_use};
 pub use links::{BrokenLink, LinkOwner, board_links, broken_board_links, broken_circuit_links, circuit_links};
-pub use parts::{footprint, symbol};
+pub(crate) use parts::shape_place;
+pub use parts::{footprint, shape_origin, symbol};
 pub use simulation::simulation_model;
 pub(crate) use values::{at_most, net};

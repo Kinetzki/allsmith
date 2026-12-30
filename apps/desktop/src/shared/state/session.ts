@@ -7,6 +7,7 @@ import type {
   CircuitStep,
   Command,
   ComponentId,
+  FootprintId,
   LeftOut,
   ModelSource,
   Motion,
@@ -165,6 +166,14 @@ export async function recover(answer: RecoveryAnswer): Promise<void> {
 async function userChange<T>(change: () => Promise<T>): Promise<T> {
   session.set((state) => ({ pending: state.pending + 1 }));
   try {
+    return await seenThrough(change);
+  } finally {
+    session.set((state) => ({ pending: state.pending - 1 }));
+  }
+}
+
+async function seenThrough<T>(change: () => Promise<T>): Promise<T> {
+  try {
     const outcome = await change();
     await refresh();
     return outcome;
@@ -172,8 +181,6 @@ async function userChange<T>(change: () => Promise<T>): Promise<T> {
     const failure = toFailure(cause);
     for (const listener of [...refusedListeners]) listener(failure);
     throw failure;
-  } finally {
-    session.set((state) => ({ pending: state.pending - 1 }));
   }
 }
 
@@ -264,6 +271,11 @@ export const importStep = (part: PartId | null) => userChange(() => backend.exch
 export const openKicad = () => userChange(backend.exchange.openKicad);
 /** Asks for a file with symbols or a footprint and adds them to the project. */
 export const importParts = () => userChange(backend.exchange.importParts);
+/**
+ * Asks for a STEP file and puts its 3D shape on a footprint. A large one takes a while to read, and until then the
+ * project is not being changed, so that nothing else has to wait.
+ */
+export const addShape = (footprint: FootprintId) => seenThrough(() => backend.exchange.addShape(footprint));
 
 export async function save(): Promise<void> {
   await inTurn(backend.project.save);
