@@ -1,11 +1,14 @@
 mod aligning;
 mod bench;
+mod channels;
 mod cleaning;
 mod figures;
 mod for_currents;
 mod locked;
+mod motors;
 mod naming;
 mod patterns;
+mod repeating;
 mod shielding;
 mod spreading;
 mod stitching;

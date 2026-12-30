@@ -14,7 +14,10 @@ import type {
   BoardWork,
   BomRow,
   BoxedComponent,
+  CaseChoices,
+  CasePlan,
   ChangeOutcome,
+  Channels,
   CheckedItem,
   CircuitId,
   CircuitStep,
@@ -41,6 +44,7 @@ import type {
   LibraryItem,
   LibraryRef,
   Lifted,
+  MadeCase,
   MadePart,
   MeasuredPair,
   MeasuredThing,
@@ -170,6 +174,8 @@ export const backend = {
     /** Makes a screw or what belongs to one, unless the project has the same one already. `length` is in millimetres. */
     addStandardPart: (kind: StandardKind, size: string, length: number | null) =>
       call<MadePart>("tool_add_standard_part", { kind, size, length }),
+    /** Makes two parts around a board, and an assembly in which all three stand together. */
+    makeCase: (board: BoardId, choices: CaseChoices) => call<MadeCase>("tool_make_case", { board, choices }),
     /** What the tool would do, without doing it. */
     previewInSketch: (part: PartId, sketch: FeatureId, tool: SketchTool) =>
       call<SketchPreview>("tool_preview_in_sketch", { part, sketch, tool }),
@@ -216,6 +222,10 @@ export const backend = {
     lifted: (board: BoardId, items: string[]) => call<Lifted>("query_lifted", { board, items }),
     /** What there is on a board in numbers. */
     boardFigures: (board: BoardId) => call<BoardFigures>("query_board_figures", { board }),
+    /** Groups that are wired like these components. A tool can lay them out in the same way. */
+    channels: (board: BoardId, components: string[]) => call<Channels>("query_channels", { board, components }),
+    /** What a case around a board would be like. Can take up to a minute while 3D shapes are still read. */
+    casePlan: (board: BoardId, choices: CaseChoices) => call<CasePlan>("query_case", { board, choices }),
     /** What a click with the track tool would lay. */
     track: (board: BoardId, request: TrackRequest) => call<TrackPreview>("query_track", { board, request }),
   },

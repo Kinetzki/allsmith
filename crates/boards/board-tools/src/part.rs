@@ -39,7 +39,7 @@ pub fn called<'a>(state: &'a BoardState, name: &str) -> Result<&'a PlacedFootpri
 }
 
 impl<'a> Part<'a> {
-    fn new(placed: &'a PlacedFootprint) -> Self {
+    pub fn new(placed: &'a PlacedFootprint) -> Self {
         Self { placed, room: room(&placed.footprint) }
     }
 
@@ -63,8 +63,12 @@ impl<'a> Part<'a> {
         middle - Frame::on_board(Point::ORIGIN, angle, self.placed.side).point(self.own_bounds().center())
     }
 
-    pub fn has_courtyard(&self) -> bool {
+    fn has_courtyard(&self) -> bool {
         self.placed.footprint.drawings.iter().any(|drawing| matches!(drawing.layer, Layer::Courtyard(_)))
+    }
+
+    pub fn without_courtyard(&self) -> Option<Remark> {
+        (!self.has_courtyard()).then(|| self.remark("has no courtyard, so nothing says what it overlaps"))
     }
 
     pub fn remark(&self, reason: &str) -> Remark {

@@ -281,6 +281,15 @@
   padding: 3px var(--gap-2);
 }
 
+.bd-remarks .ui-checkbox {
+  padding: 0 var(--gap-2);
+}
+
+/* Below the words of the tick. */
+.bd-remarks .ui-checkbox ~ p {
+  padding: 0 var(--gap-2) 6px calc(var(--gap-2) + 19px);
+}
+
 .bd-remarks li button:hover,
 .bd-figures td button:hover {
   background: var(--surface-hover);

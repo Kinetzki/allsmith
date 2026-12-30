@@ -1,5 +1,7 @@
 use thiserror::Error;
 
+use crate::words::counted;
+
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ToolError {
     /// `what` is the kind of thing that was asked for, such as `component`.
@@ -8,7 +10,7 @@ pub enum ToolError {
     /// Footprints without a component can share a reference.
     #[error("several footprints are called {name}, so name one by its `item`, such as loose:<uuid>")]
     Several { name: String },
-    #[error("this needs at least {needed} components, and there {}", are(*given))]
+    #[error("this needs at least {}, and there {}", counted(*needed, "component"), are(*given))]
     TooFew { needed: usize, given: usize },
     #[error("{field} {reason}")]
     Invalid { field: &'static str, reason: String },

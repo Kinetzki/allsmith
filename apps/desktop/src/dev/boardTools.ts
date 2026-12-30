@@ -1,12 +1,14 @@
 import type { Board, BoardEdit, BoardTool, Component, LooseFootprint, Placement, Point, Project } from "../shared/contract";
 import { compareNames } from "../shared/flat/listing";
 import { distance2 } from "../shared/geometry/vector";
+import { namesInWords } from "../shared/units/count";
 import { nameOf } from "./boardEdits";
 import { type CopperTool, copperWork, type Worked } from "./copperTools";
+import { equalGroups } from "./equalGroups";
 import { rounded } from "./nets";
 import { standOf } from "./pads";
 import { refusal } from "./refusal";
-import { componentsOn, standingOn } from "./standing";
+import { componentsOn, onBoard, type Stand, standingOn } from "./standing";
 
 export const BOARD_TOOL_LABELS: Record<BoardTool["type"], string> = {
   align: "Align components",
@@ -19,9 +21,11 @@ export const BOARD_TOOL_LABELS: Record<BoardTool["type"], string> = {
   clean_up: "Clean up tracks",
   widen: "Widen tracks",
   place_names: "Place names",
+  repeat_channel: "Repeat layout",
 };
 
-type Arrangement = Exclude<BoardTool, CopperTool | { type: "place_names" }>;
+type RepeatChannel = Extract<BoardTool, { type: "repeat_channel" }>;
+type Arrangement = Exclude<BoardTool, CopperTool | RepeatChannel | { type: "place_names" }>;
 
 /** Two that stand nearer to each other than this are said to overlap, because the stand-in knows no courtyards. */
 const ROOM = 1;
@@ -37,6 +41,7 @@ interface Movable {
 
 export function workedOut(project: Project, board: Board, tool: BoardTool): Worked {
   if (tool.type === "place_names") return named(project, board, tool.components);
+  if (tool.type === "repeat_channel") return repeated(project, board, tool);
   return "components" in tool ? arranged(project, board, tool) : copperWork(project, board, tool);
 }
 
@@ -81,8 +86,8 @@ function named(project: Project, board: Board, components: string[]): Worked {
     edits: editsFor(moved.map(({ before }) => ({ ...before, reference_text: null }))),
     done: moved.map(captionOf),
     summary: [
-      ...namesInWords(moved.length, "placed where it can be read", "placed where they can be read"),
-      ...namesInWords(shown.length - astray.length, "can be read already"),
+      ...countOfNames(moved.length, "placed where it can be read", "placed where they can be read"),
+      ...countOfNames(shown.length - astray.length, "can be read already"),
     ],
     left_out: astray
       .filter(({ before }) => before.locked)
@@ -92,7 +97,40 @@ function named(project: Project, board: Board, components: string[]): Worked {
   };
 }
 
-const namesInWords = (count: number, one: string, more = one): string[] =>
+/** Moves the others of each group to where the chosen components stand around the one that stays. It lays no copper. */
+function repeated(project: Project, board: Board, { components, to }: RepeatChannel): Worked {
+  const { main, groups } = equalGroups(project, board, components);
+  const standOfItem = (item: string) => movableOf(project, board, item);
+  const isStaying = ([own, other]: [string, string]) => (to.length > 0 ? to.includes(other) : own === main);
+  const wanted = groups.flatMap(({ pairs }) => pairs.filter(isStaying).map((stays) => ({ pairs, stays })));
+  const moved = wanted.flatMap(({ pairs, stays: [from, onto] }) =>
+    pairs.flatMap(([own, other]) => {
+      const part = standOfItem(other);
+      const stand = carried(standOfItem(own).before, standOfItem(from).before, standOfItem(onto).before);
+      return isSame(part.before, stand) ? [] : [{ ...part, before: { ...part.before, ...stand } }];
+    }),
+  );
+  const names = wanted.map(({ pairs }) => standOfItem(pairs.find(([own]) => own === main)?.[1] ?? main).name);
+  const like = `${namesInWords(names)} ${names.length === 1 ? "is" : "are"} laid out like ${standOfItem(main).name}`;
+  const were = moved.length === 1 ? "component was" : "components were";
+  return {
+    edits: editsFor(moved.map(({ before }) => before)),
+    done: moved.map(({ item }) => item),
+    summary: moved.length > 0 ? [like, `${moved.length} ${were} moved`] : [`${like} already`],
+    left_out: [],
+    to_check: [],
+    not_judged: [],
+  };
+}
+
+/** Where something belongs around `onto` that stands like this around `from`. */
+function carried({ at, angle }: Stand, from: Stand, onto: Stand): Pick<Placement, "at" | "angle"> {
+  const turn = onto.angle - from.angle;
+  const away: Point = [at[0] - from.at[0], at[1] - from.at[1]];
+  return { at: onBoard({ at: onto.at, angle: turn, side: "front" }, away), angle: rounded((angle + turn + 360) % 360) };
+}
+
+const countOfNames = (count: number, one: string, more = one): string[] =>
   count === 0 ? [] : [count === 1 ? `1 name ${one}` : `${count} names ${more}`];
 
 /** As the app does it, each component by itself and all others at once. */

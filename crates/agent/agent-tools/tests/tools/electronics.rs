@@ -17,7 +17,7 @@ pub struct TwoResistors {
     pub board: Value,
 }
 
-fn resistor(reference: &str) -> Value {
+pub fn resistor(reference: &str) -> Value {
     json!({ "symbol": "Device:R", "reference": reference, "value": "10k", "footprint": "Resistor_SMD:R_0603_1608Metric" })
 }
 

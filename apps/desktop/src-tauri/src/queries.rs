@@ -6,8 +6,9 @@ use allsmith_doc_model::{AssemblyId, BoardId, Member, ModelRef};
 use allsmith_electronics_model::NetName;
 use allsmith_kernel_proto::Topology;
 use allsmith_session::{
-    BoardFigures, BomRow, BoxedComponent, CheckedItem, InterferenceReport, JlcpcbKind, Lifted, MeasuredPair,
-    MeasuredThing, ProblemCounts, Problems, SceneRequest, SessionError, TrackPreview, TrackRequest, Weight,
+    BoardFigures, BomRow, BoxedComponent, CaseChoices, CasePlan, Channels, CheckedItem, InterferenceReport, JlcpcbKind,
+    Lifted, MeasuredPair, MeasuredThing, ProblemCounts, Problems, SceneRequest, SessionError, TrackPreview,
+    TrackRequest, Weight,
 };
 use serde::Serialize;
 use tauri::State;
@@ -93,6 +94,28 @@ pub async fn query_board_figures(
 ) -> Result<BoardFigures, SessionError> {
     let session = desktop.projects.session()?;
     background::run(move || session.view().board_figures(board)).await
+}
+
+/// What a case around a board would be like. Waits for the 3D shapes on it.
+#[tauri::command]
+pub async fn query_case(
+    desktop: State<'_, Arc<Desktop>>,
+    board: BoardId,
+    choices: CaseChoices,
+) -> Result<CasePlan, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || session.view().plan_case(board, &choices)).await
+}
+
+/// Groups that are wired like these components, for the user to choose from.
+#[tauri::command]
+pub async fn query_channels(
+    desktop: State<'_, Arc<Desktop>>,
+    board: BoardId,
+    components: Vec<String>,
+) -> Result<Channels, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || session.view().channels(board, &components)).await
 }
 
 /// What JLCPCB can solder on a board. One with errors is refused, unless the user wants its files `despite_problems`.

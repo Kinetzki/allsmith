@@ -83,4 +83,13 @@ width: Length | null, } | { "type": "place_names",
 /**
  * All of them when empty. Hidden names stay hidden.
  */
-components: Array<string>, };
+components: Array<string>, } | { "type": "repeat_channel", 
+/**
+ * Those of the group that is finished.
+ */
+components: Array<string>, 
+/**
+ * One component of each group, which stays where it is. When empty, all groups are laid out, and what stands
+ * for the component with the most pads stays.
+ */
+to: Array<string>, };

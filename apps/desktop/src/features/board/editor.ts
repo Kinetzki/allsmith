@@ -30,7 +30,7 @@ export type BoardTool =
 export type SettingsTab = "edge" | "layers" | "rules" | "openings" | "figures";
 
 /** Forms that ask for sizes before the app works on what is selected. */
-export type FormName = "gap" | "grid" | "circle" | "stitch" | "line" | "heat" | "widen";
+export type FormName = "gap" | "grid" | "circle" | "repeat" | "stitch" | "line" | "heat" | "widen";
 
 interface EditorState {
   tool: BoardTool;

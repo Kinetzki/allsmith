@@ -72,18 +72,18 @@ Does as one change what would take edit_board many edits. `tool` says what:
 other) or row (beside each other). The outermost component gives the line.
 - spread leaves equal gaps `along` x, or along y from the top down. The two outermost stay. With a `gap` only the \
 first one stays, and the others follow.
-- grid fills rows from the top left in the order of the references, R2 before R10. `across` and `down` go from middle \
-to middle, `at` is the middle of the first one.
-- circle sets them at equal angles from `start` on, where 0 is right of the center and 90 above it.
+- grid fills rows from the top left in the order of the references, R2 before R10. circle sets them at equal angles.
+- repeat_channel gives groups that are wired like these components the same places, tracks, vias and areas. `to` names \
+one component of each, which stays. get_board lists such `channels`.
 - stitch joins the copper areas of a net on several layers with rows of vias. line_with_vias sets vias of a net such \
 as GND on both sides of tracks of others, heat_vias under a pad.
 - clean_up removes doubled tracks, loose ends and vias that join nothing. widen makes tracks wider as far as there is \
-room. Without a `width` each gets as wide as the current of its net class asks for.
+room. Without a `width` it goes by the current of the net class.
 - place_names moves the printed names of components, or of all, to places where they can be read.
 
 Components are named by reference, tracks and areas by `item`. Edges and gaps are those of courtyards. Without sizes a \
-grid or circle is as small as they fit with 0.5 mm between them. Locked components stay, and others line up with them. \
-Tracks do not follow, so arrange before you lay them. No new via or wider track breaks a rule.
+grid or circle is as small as they fit with 0.5 mm between them. Locked ones stay, others line up with them. \
+Tracks do not follow, so arrange before you lay them. Nothing new breaks a rule.
 
 `done` names what was moved, changed or added, `summary` counts it. `left_out` tells what was not done and why, \
 `to_check` what to look at, such as components that overlap now, which is not prevented, and `not_judged` components \
@@ -107,6 +107,8 @@ square millimetres of copper on each layer. The texts with `which` belong to com
 - outline: the shapes of the edge and the cutouts.
 - figures: size and area of the board, how many components, tracks, vias and holes there are, the finest track, and \
 what JLCPCB charges extra for.
+- channels: groups that are wired like `components`, such as the parts around one of several motor drivers. `pairs` \
+are a chosen one and its like, `unlike` tells where such a group was looked for in vain. use_board_tool lays them out.
 
 `of` narrows components, pads and texts to one reference, the others to one net. A long list goes on with `start` set \
 to the `next_start` of the reply. What is wrong with a board is told by get_problems.

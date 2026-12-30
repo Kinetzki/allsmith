@@ -76,14 +76,16 @@ describe("T-BOARDUI-41 the menu Arrange", () => {
       return found;
     };
     const [two, three] = ["needs 2 components", "needs 3 components"];
-    const tooFew = [...Array<string>(6).fill(two), three, three, two, two, two, "ready"];
-    expect(lacks()).toEqual(tooFew);
+    const tooFew = (one: string) => [...Array<string>(6).fill(two), three, three, two, two, two, one, "ready"];
+    expect(lacks()).toEqual(tooFew("needs 1 component"));
+    await select(renderer, [HOLE]);
+    expect(lacks()).toEqual(tooFew("needs 1 component"));
     await select(renderer, [R1, TRACK]);
-    expect(lacks()).toEqual(tooFew);
+    expect(lacks()).toEqual(tooFew("ready"));
     await select(renderer, [`pad:${R1}:0`, R10]);
-    expect(lacks()).toEqual([...Array<string>(6).fill("ready"), three, three, ...Array<string>(4).fill("ready")]);
+    expect(lacks()).toEqual([...Array<string>(6).fill("ready"), three, three, ...Array<string>(5).fill("ready")]);
     await select(renderer, ALL);
-    expect(lacks()).toEqual(Array<string>(12).fill("ready"));
+    expect(lacks()).toEqual(Array<string>(13).fill("ready"));
   });
 
   it("T-BOARDUI-41 takes the components whose pads are selected", async () => {

@@ -3,11 +3,12 @@ import { Icon } from "../../../shared/icons/Icon";
 import { useItemSelection } from "../../../shared/state/itemSelection";
 import { useRoutedBoard } from "../../../shared/state/routing";
 import { Menu, type MenuEntry } from "../../../shared/ui";
+import { countsInWords } from "../../../shared/units/count";
 import { openForm } from "../editor";
 import type { OpenBoard } from "../model/open";
 import type { Rest } from "../ToolbarSelect";
 import { workFromMenu } from "../work/work";
-import { chosenFootprints, namedFootprints } from "./chosen";
+import { chosenComponents, chosenFootprints, namedFootprints } from "./chosen";
 
 const LINES: [to: AlignTo, label: string][] = [
   ["left", "Align left edges"],
@@ -18,17 +19,17 @@ const LINES: [to: AlignTo, label: string][] = [
   ["row", "Align middles side by side"],
 ];
 
-/** Sets the selected components in lines, grids and circles, and moves names to free places. */
+/** Sets the selected components in lines, grids and circles, repeats their layout, and moves names to free places. */
 export function ArrangeMenu({ open, rest }: { open: OpenBoard; rest: Rest }) {
   const selected = useItemSelection((state) => state.selected);
   const components = chosenFootprints(open, selected);
   const named = namedFootprints(open, selected);
   const isRouted = useRoutedBoard({ type: "board", id: open.board.id }) !== undefined;
-  const entry = (needed: number, label: string, run: () => void): MenuEntry => ({
+  const entry = (needed: number, label: string, run: () => void, given = components): MenuEntry => ({
     type: "item",
     label,
     run,
-    lack: components.length < needed ? `needs ${needed} components` : undefined,
+    lack: given.length < needed ? `needs ${countsInWords([[needed, "component"]])}` : undefined,
   });
   const atOnce = (needed: number, label: string, wish: Wish) => entry(needed, label, () => workFromMenu(open, wish));
   return (
@@ -41,7 +42,7 @@ export function ArrangeMenu({ open, rest }: { open: OpenBoard; rest: Rest }) {
         </>
       }
       accessibleName="Arrange"
-      title="Set the selected components in a line, a grid or a circle, or move names to free places"
+      title="Set the selected components in a line, a grid or a circle, repeat their layout, or move names to free places"
       disabled={isRouted}
       {...rest}
       entries={[
@@ -54,6 +55,7 @@ export function ArrangeMenu({ open, rest }: { open: OpenBoard; rest: Rest }) {
         entry(2, "Set in a grid…", () => openForm("grid")),
         entry(2, "Set on a circle…", () => openForm("circle")),
         { type: "separator" },
+        entry(1, "Repeat layout for equal groups…", () => openForm("repeat"), chosenComponents(open, selected)),
         atOnce(0, `Move ${named.length > 0 ? "their" : "all"} names to free places`, { type: "place_names", components: named }),
       ]}
     />

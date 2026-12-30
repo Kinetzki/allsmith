@@ -33,9 +33,7 @@ pub fn moved<'a>(state: &BoardState, wanted: impl IntoIterator<Item = (Part<'a>,
             continue;
         }
         outcome.done.push(BoardItem::Footprint(placed.owner));
-        if !part.has_courtyard() {
-            outcome.not_judged.push(part.remark("has no courtyard, so nothing says what it overlaps"));
-        }
+        outcome.not_judged.extend(part.without_courtyard());
         let moved = Arc::new(PlacedFootprint { at, angle, is_placed: true, ..placed.clone() });
         if let Some(before) = footprints.iter_mut().find(|other| other.owner == placed.owner) {
             *before = Arc::clone(&moved);
@@ -77,7 +75,7 @@ pub fn edits<'a>(state: &BoardState, changed: impl Iterator<Item = &'a PlacedFoo
 }
 
 /// Of each pair at least one has moved, and that one comes first.
-fn overlaps(footprints: &[Arc<PlacedFootprint>], moved: &[BoardItem]) -> Vec<Remark> {
+pub fn overlaps(footprints: &[Arc<PlacedFootprint>], moved: &[BoardItem]) -> Vec<Remark> {
     if moved.is_empty() {
         return Vec::new();
     }

@@ -11,7 +11,7 @@ use allsmith_copper_geometry::{
 };
 use allsmith_electronics_model::{
     Angle, BoardEdit, Bounds, Catalog, ComponentId, Layer, LayerDrawing, Length, LooseFootprint, LooseId, Pad, PadKind,
-    Point, Shape, Side, TextPlace, Track, Via, apply::edited_board,
+    Placement, Point, Shape, Side, TextPlace, Track, Via, apply::edited_board,
 };
 use allsmith_electronics_state::{BoardItem, BoardProblem, BoardRule, BoardState, FootprintOwner, PlacedFootprint};
 
@@ -116,11 +116,8 @@ impl Bench {
     pub fn used(&self, tool: &BoardTool) -> (BoardState, Outcome) {
         let mut state = self.state();
         let outcome = self.work_out(tool).expect("the tool can be used");
-        for (owner, at, angle, [reference, value]) in outcome.edits.iter().flat_map(places) {
-            let mut standing = state.footprints.iter_mut().filter(|placed| placed.owner == owner);
-            let placed = Arc::make_mut(standing.next().expect("only what is on the board is moved"));
-            (placed.at, placed.angle, placed.is_placed) = (at, angle, true);
-            (placed.reference_place, placed.value_place) = (reference, value);
+        for edit in &outcome.edits {
+            move_footprints(&mut state.footprints, edit);
         }
         (state, outcome)
     }
@@ -155,9 +152,15 @@ impl Settled {
     }
 
     pub fn after(&self, edits: &[BoardEdit]) -> Self {
+        let mut footprints = self.state.footprints.clone();
+        let (places, others): (Vec<_>, Vec<_>) =
+            edits.iter().cloned().partition(|edit| matches!(edit, BoardEdit::Place { .. }));
+        for edit in &places {
+            move_footprints(&mut footprints, edit);
+        }
         let nothing = Catalog { symbols: &[], footprints: &[], simulation_models: &[] };
-        let board = edited_board(&self.state.board, None, nothing, edits).expect("the edits fit the board");
-        Self::new(BoardState { board: Arc::new(board), ..self.state.clone() })
+        let board = edited_board(&self.state.board, None, nothing, &others).expect("the edits fit the board");
+        Self::new(BoardState { board: Arc::new(board), footprints, ..self.state.clone() })
     }
 
     pub fn problems(&self) -> &[BoardProblem] {
@@ -197,18 +200,23 @@ pub fn pin(diameter: f64) -> Pad {
     pad(PadKind::Through, Point::ORIGIN, round(diameter), &["*.Cu", "*.Mask"])
 }
 
-/// Of footprints, with those of their reference and value.
-fn places(edit: &BoardEdit) -> Vec<(FootprintOwner, Point, Angle, [Option<TextPlace>; 2])> {
+/// Their references and values move as well.
+fn move_footprints(footprints: &mut [Arc<PlacedFootprint>], edit: &BoardEdit) {
+    let mut place = |owner, at: Point, angle: Angle, side: Side, texts: [Option<TextPlace>; 2]| {
+        let mut standing = footprints.iter_mut().filter(|placed| placed.owner == owner);
+        let placed = Arc::make_mut(standing.next().expect("only what is on the board is moved"));
+        (placed.at, placed.angle, placed.side, placed.is_placed) = (at, angle, side, true);
+        [placed.reference_place, placed.value_place] = texts;
+    };
     match edit {
         BoardEdit::Place { placement } => {
-            let texts = [placement.reference_text, placement.value_text];
-            vec![(FootprintOwner::Component(placement.component), placement.at, placement.angle, texts)]
+            let Placement { component, at, angle, side, reference_text, value_text, .. } = *placement;
+            place(FootprintOwner::Component(component), at, angle, side, [reference_text, value_text]);
         }
         BoardEdit::Draw { loose, .. } => {
-            let place = |loose: &LooseFootprint| {
-                (FootprintOwner::Loose(loose.id), loose.at, loose.angle, [loose.reference_text, loose.value_text])
-            };
-            loose.iter().map(place).collect()
+            for &LooseFootprint { id, at, angle, side, reference_text, value_text, .. } in loose {
+                place(FootprintOwner::Loose(id), at, angle, side, [reference_text, value_text]);
+            }
         }
         edit => panic!("components are only placed, but there is {edit:?}"),
     }

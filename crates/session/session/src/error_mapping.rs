@@ -61,6 +61,7 @@ impl From<ToolError> for SessionError {
         let details = match &error {
             ToolError::Invalid { field, .. } => json!({ "field": field }),
             ToolError::TooLarge { at_most } => json!({ "at_most": at_most }),
+            ToolError::TooNarrow { at, at_most } => json!({ "at": at, "at_most": at_most }),
             ToolError::Crosses { at } => json!({ "at": at }),
             ToolError::NotACorner | ToolError::NothingToTrim | ToolError::FollowsEdge | ToolError::NotOneChain => {
                 Value::Null

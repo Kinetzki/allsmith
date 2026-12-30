@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { useItemSelection } from "../../shared/state/itemSelection";
 import { CircleForm, GapForm, GridForm } from "./arranging/ArrangeForms";
+import { RepeatForm } from "./arranging/RepeatForm";
 import { HeatForm, LineForm, StitchForm } from "./copper/ViaForms";
 import { WidenForm } from "./copper/WidenForm";
 import type { FormName } from "./editor";
@@ -12,6 +13,7 @@ const FORMS: Record<FormName, (props: FormProps) => ReactNode> = {
   gap: GapForm,
   grid: GridForm,
   circle: CircleForm,
+  repeat: RepeatForm,
   stitch: StitchForm,
   line: LineForm,
   heat: HeatForm,

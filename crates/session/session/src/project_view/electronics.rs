@@ -1,9 +1,10 @@
 //! Circuits, boards and the parts for them.
 
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 
-use allsmith_board_tools::{BoardFigures, figures};
-use allsmith_doc_model::{BoardId, CircuitId};
+use allsmith_board_tools::{BoardFigures, Channels, channels, figures};
+use allsmith_circuit_drafter::{NewReference, NumberOrder, renumbered};
+use allsmith_doc_model::{BoardId, CircuitId, ComponentId};
 use allsmith_electronics_model::{LibraryRef, Turn};
 use allsmith_electronics_state::{BoardState, CircuitState};
 use allsmith_flat_scene::FlatScene;
@@ -21,6 +22,16 @@ impl<'a> ProjectView<'a> {
         self.model().circuit(circuit).cloned()
     }
 
+    /// Which components a step that numbers them would call something else.
+    pub fn renumbered(
+        &self,
+        circuit: CircuitId,
+        order: NumberOrder,
+        only: Option<&BTreeSet<ComponentId>>,
+    ) -> Result<Vec<NewReference>, SessionError> {
+        Ok(renumbered(&self.model().circuit(circuit)?.circuit, order, only))
+    }
+
     /// Its copper areas can still be those of an earlier version.
     pub fn board(&self, board: BoardId) -> Result<Arc<BoardState>, SessionError> {
         self.model().board(board).cloned()
@@ -36,6 +47,12 @@ impl<'a> ProjectView<'a> {
     pub fn board_figures(&self, board: BoardId) -> Result<BoardFigures, SessionError> {
         let version = self.model().board_version(board)?;
         Ok(figures(version.state(), &version.copper()))
+    }
+
+    /// Groups that are wired like these components, so that a board tool can lay them out like these.
+    pub fn channels(&self, board: BoardId, components: &[String]) -> Result<Channels, SessionError> {
+        let version = self.model().board_version(board)?;
+        Ok(channels(version.state(), &version.copper(), components, &|| true)?)
     }
 
     /// What JLCPCB can solder, for the user to choose from (D125). A board that cannot be made is refused as in an

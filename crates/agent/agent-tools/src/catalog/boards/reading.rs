@@ -7,7 +7,7 @@ use allsmith_electronics_model::{
     Area, AreaKind, BoardOutline, Caption, LayerText, NetName, Point, Region, Rules, same_reference,
 };
 use allsmith_electronics_state::{BoardItem, BoardState, FootprintOwner, Outline, PlacedFootprint};
-use allsmith_session::{BoardFigures, ProjectView};
+use allsmith_session::{BoardFigures, Channels, ProjectView};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 use crate::{
     catalog::circuits::{show_absence, shown_name},
     changes::to_json,
+    errors::invalid,
     pages,
     tool::Outcome,
     workspace,
@@ -35,6 +36,7 @@ enum List {
     Drawings,
     Outline,
     Figures,
+    Channels,
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
@@ -45,6 +47,9 @@ pub struct GetBoard {
     list: List,
     /// Such as `R1` for components, pads and texts, or `GND` for all others.
     of: Option<String>,
+    /// For `channels` only: the components of one of them by reference.
+    #[serde(default)]
+    components: Vec<String>,
     #[serde(default)]
     start: usize,
 }
@@ -52,6 +57,9 @@ pub struct GetBoard {
 pub fn get_board(view: &ProjectView<'_>, arguments: GetBoard) -> Outcome {
     let state = workspace::board(view, arguments.board)?;
     let of = arguments.of.as_deref();
+    if !arguments.components.is_empty() && !matches!(arguments.list, List::Channels) {
+        return Err(invalid("components goes with the list of channels, other lists are narrowed by of"));
+    }
     let mut reply = overview(&state);
     reply["revision"] = json!(view.revision());
     let (name, items) = match arguments.list {
@@ -68,6 +76,10 @@ pub fn get_board(view: &ProjectView<'_>, arguments: GetBoard) -> Outcome {
         List::Figures => {
             reply["figures"] = figures(&view.board_figures(arguments.board)?)?;
             return Ok(reply);
+        }
+        List::Channels => {
+            let found = view.channels(arguments.board, &arguments.components)?;
+            ("channels", channels(&state, &found, &mut reply)?)
         }
     };
     pages::add(&mut reply, name, items, arguments.start);
@@ -335,6 +347,21 @@ fn figures(figures: &BoardFigures) -> Outcome {
         fields.remove("nets");
     }
     Ok(shown)
+}
+
+/// Each with the component that `to` of `repeat_channel` takes for it.
+fn channels(state: &BoardState, found: &Channels, reply: &mut Value) -> Outcome<Vec<Value>> {
+    let names: BTreeMap<_, _> =
+        state.footprints.iter().map(|placed| (placed.owner.to_string(), name(placed))).collect();
+    reply["main"] = json!(names.get(&found.main));
+    reply["unlike"] = pages::first_if_any(&found.unlike)?;
+    reply["not_chosen"] = pages::first_if_any(&found.not_chosen)?;
+    let groups = found.groups.iter().map(|group| {
+        let like_main = group.pairs.iter().find(|[own, _]| *own == found.main).and_then(|[_, like]| names.get(like));
+        let pairs: Vec<_> = group.pairs.iter().map(|pair| pair.each_ref().map(|item| names.get(item))).collect();
+        json!({ "to": like_main, "pairs": pairs, "differences": group.differences })
+    });
+    Ok(groups.collect())
 }
 
 fn outline(state: &BoardState) -> Vec<Value> {

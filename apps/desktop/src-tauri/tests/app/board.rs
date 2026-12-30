@@ -109,6 +109,40 @@ fn t_shell_61_the_window_reads_a_board_in_numbers() {
 }
 
 #[test]
+fn t_shell_61_the_window_asks_for_groups_that_are_wired_alike() {
+    let layout = Layout::new();
+    let window = &layout.rig.window;
+    let ask = |components: Value| json!({ "board": layout.board, "components": components });
+    let found = window.call("query_channels", ask(json!(["R1"])));
+    // Only one of them is joined with its second pad.
+    assert_eq!((&found["groups"], &found["unlike"][0]["what"]), (&json!([]), &json!("R2")), "{found}");
+    let missing = window.refusal("query_channels", ask(json!(["R9"])));
+    assert_eq!(missing["code"], "NOT_FOUND", "{missing}");
+}
+
+#[test]
+fn t_shell_61_a_case_is_planned_and_made_around_a_board() {
+    let layout = Layout::new();
+    let window = &layout.rig.window;
+    let before = layout.rig.snapshot();
+    let ask = |choices: Value| json!({ "board": layout.board, "choices": choices });
+    let plan = window.call("query_case", ask(json!({ "wall": 3 })));
+    assert_eq!((&plan["sizes"]["wall"], &plan["sizes"]["gap"]), (&json!(3.0), &json!(1.0)), "{plan}");
+    for command in ["query_case", "tool_make_case"] {
+        let refused = window.refusal(command, ask(json!({ "wall": 0.2 })));
+        assert_eq!((&refused["code"], &refused["details"]["field"]), (&json!("INVALID_ARGS"), &json!("wall")));
+    }
+    assert_eq!(layout.rig.snapshot(), before);
+
+    let made = window.call("tool_make_case", ask(json!({ "wall": 3 })));
+    assert_eq!(made["plan"], plan);
+    let after = layout.rig.snapshot();
+    assert_eq!(after["undo"], json!({ "label": "Add case", "actor": "user" }));
+    let newest = |list: &str| after["project"][list].as_array().unwrap().last().unwrap()["id"].clone();
+    assert_eq!((&made["lid"], &made["assembly"]), (&newest("parts"), &newest("assemblies")));
+}
+
+#[test]
 fn the_window_learns_what_jlcpcb_can_solder() {
     let layout = Layout::new();
     let window = &layout.rig.window;

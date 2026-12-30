@@ -5,6 +5,7 @@ use allsmith_board_tools::BoardTool;
 use allsmith_doc_model::Command;
 use allsmith_sketch_tools::SketchTool;
 
+pub(crate) const ADD_CASE: &str = "Add case";
 pub(crate) const ADD_SIMULATION_MODEL: &str = "Add simulation model";
 pub(crate) const ADD_STANDARD_PART: &str = "Add standard part";
 pub(crate) const ARRANGE: &str = "Suggest placement";
@@ -34,6 +35,7 @@ pub(crate) fn board_tool(tool: &BoardTool) -> &'static str {
         BoardTool::CleanUp { .. } => "Clean up tracks",
         BoardTool::Widen { .. } => "Widen tracks",
         BoardTool::PlaceNames { .. } => "Place names",
+        BoardTool::RepeatChannel { .. } => "Repeat layout",
     }
 }
 
@@ -89,6 +91,11 @@ fn describe(command: &Command) -> String {
         Command::AddDimension { .. } => "Add dimension",
         Command::EditDimension { .. } => "Edit dimension",
         Command::DeleteDimension { .. } => "Delete dimension",
+        Command::AddNote { .. } => "Add note",
+        Command::EditNote { .. } => "Edit note",
+        Command::DeleteNote { .. } => "Delete note",
+        Command::SetPartsList { shown: true, .. } => "Show parts list",
+        Command::SetPartsList { shown: false, .. } => "Hide parts list",
         Command::AddCircuit { .. } => "Add circuit",
         Command::RenameCircuit { .. } => "Rename circuit",
         Command::DeleteCircuit { .. } => "Delete circuit",

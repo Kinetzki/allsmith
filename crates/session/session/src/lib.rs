@@ -7,6 +7,7 @@ mod assemblies;
 mod board_tools;
 mod boards_in_space;
 mod bodies;
+mod cases;
 mod drafting;
 mod drawings;
 mod electronic_parts;
@@ -47,20 +48,23 @@ mod view_cache;
 mod workshop;
 mod writer;
 
-pub use allsmith_board_tools::{AlignTo, Along, BoardFigures, BoardTool, Remark};
+pub use allsmith_board_tools::{AlignTo, Along, BoardFigures, BoardTool, Channel, Channels, Remark};
+pub use allsmith_circuit_checker::{CableFit, CableWire, PlugPin};
 pub use allsmith_circuit_drafter::{
-    CircuitStep, ComponentChange, ItemName, NewComponent, NewLabel, NewSupply, NewText, PinName,
+    CircuitStep, ComponentChange, ItemName, NewComponent, NewLabel, NewReference, NewSupply, NewText, NumberOrder,
+    PinName,
 };
 pub use allsmith_fabrication_writer::{JlcpcbKind, JlcpcbPart};
 pub use allsmith_flat_view::BoardView;
 pub use allsmith_part_library::{LibraryError, PartSource};
-pub use allsmith_part_templates::StandardKind;
+pub use allsmith_part_templates::{CaseChoices, CaseOpening, CasePlan, CaseSizes, NeededPart, StandardKind};
 pub use allsmith_rebuilder::FeatureStatus;
 pub use allsmith_sketch_tools::{SketchPlace, SketchTool};
 pub use allsmith_track_tool::{Bend, TrackRequest};
 pub use api::*;
 pub use arranging::Arranged;
 pub use board_tools::BoardWork;
+pub use cases::MadeCase;
 pub use electronic_parts::{ElectronicParts, new_own_parts};
 pub use error::{ErrorCode, SessionError};
 pub use error_mapping::while_opening;
@@ -72,7 +76,8 @@ pub use moving::{movable, moved};
 pub use own_shapes::{PlacedShape, ShapeRequest, ShapeTurn};
 pub use problems::{CheckedItem, Problem, ProblemCounts, Problems};
 pub use project_view::{
-    LARGEST_GAP, Lifted, LooseLine, MeasuredPair, MeasuredThing, ProjectView, TrackEnd, TrackPreview, Weight,
+    Cable, KnownPlug, LARGEST_GAP, Lifted, LooseLine, MeasuredPair, MeasuredThing, PlugName, ProjectView, TrackEnd,
+    TrackPreview, Weight,
 };
 pub use reservation::{Laid, Reservation};
 pub use session::{Session, SessionDeps};

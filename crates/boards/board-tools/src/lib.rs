@@ -1,6 +1,7 @@
 //! Turns a wish for a board, such as components in a row, into edits of the board (D146). Nothing here performs I/O.
 
 mod arrange;
+mod channels;
 mod clean_up;
 mod draft;
 mod error;
@@ -26,6 +27,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub use channels::{Channel, Channels, channels};
 pub use error::ToolError;
 pub use extra::ExtraCosts;
 pub use figures::{BoardFigures, ComponentFigures, HoleFigures, NetFigures, TrackFigures, figures};
@@ -118,6 +120,16 @@ pub enum BoardTool {
         #[serde(default)]
         components: Vec<String>,
     },
+    /// Lays groups that are wired like these components out in the same way, with tracks, vias and areas. What would
+    /// break a rule is left out.
+    RepeatChannel {
+        /// Those of the group that is finished.
+        components: Vec<String>,
+        /// One component of each group, which stays where it is. When empty, all groups are laid out, and what stands
+        /// for the component with the most pads stays.
+        #[serde(default)]
+        to: Vec<String>,
+    },
 }
 
 impl BoardTool {
@@ -130,6 +142,7 @@ impl BoardTool {
                 | Self::Grid { .. }
                 | Self::Circle { .. }
                 | Self::PlaceNames { .. }
+                | Self::RepeatChannel { .. }
         )
     }
 }
@@ -217,5 +230,6 @@ pub fn work_out(
         BoardTool::CleanUp { nets } => clean_up::clean_up(state, copper, nets),
         BoardTool::Widen { nets, width } => widen::widen(board, nets, *width),
         BoardTool::PlaceNames { components } => names::place_names(state, components, is_wanted),
+        BoardTool::RepeatChannel { components, to } => channels::repeat_channel(board, components, to),
     }
 }

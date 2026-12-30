@@ -4,6 +4,7 @@ import type {
   AgentStatus,
   Axis,
   BoardTool,
+  CaseChoices,
   ChangeOutcome,
   CheckedItem,
   CircuitStep,
@@ -37,7 +38,9 @@ import type {
 import { isPort, portStatus } from "./agentPort";
 import { boxesOf, interferenceIn } from "./assemblyBodies";
 import { boardInNumbers } from "./boardFigures";
+import { planOfCase } from "./cases";
 import { applyCommand } from "./commands";
+import { equalGroups } from "./equalGroups";
 import { exportedAllInto, exportedInto, jlcpcbKinds } from "./exporting";
 import { FakeSession } from "./fakeSession";
 import { find } from "./lists";
@@ -329,6 +332,9 @@ export class FakeBackend extends FakeSession {
         const { kind, size, length } = args as { kind: StandardKind; size: string; length: number | null };
         return this.addStandardPart("user", kind, size, length);
       }
+      case "tool_make_case":
+        this.refuseBeforeRecovery();
+        return this.makeCase("user", args.board as string, args.choices as CaseChoices);
       case "tool_use_on_board":
         this.refuseBeforeRecovery();
         return this.workOn("user", args.board as string, args.tool as BoardTool);
@@ -365,6 +371,10 @@ export class FakeBackend extends FakeSession {
         return liftedFrom(this.project, args.board as string, args.items as string[]);
       case "query_board_figures":
         return boardInNumbers(this.project, find(this.project.boards, args.board as string));
+      case "query_case":
+        return planOfCase(this.project, find(this.project.boards, args.board as string), args.choices as CaseChoices);
+      case "query_channels":
+        return equalGroups(this.project, find(this.project.boards, args.board as string), args.components as string[]);
       case "query_track":
         return trackTo(this.project, args.board as string, args.request as TrackRequest);
       case "query_problem_counts":
