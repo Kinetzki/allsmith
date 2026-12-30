@@ -187,7 +187,13 @@ impl FlatViewport {
     /// Takes items out of the scene and shows them as the preview instead of the last one. They stay lifted when an
     /// update changes them. Items that are not in the scene are left out, until an update brings them.
     pub fn lift(&mut self, items: Vec<String>) {
-        self.replace_preview(Preview::of_items(items.into_iter().collect(), &self.drawing.pieces));
+        self.replace_preview(Preview::lifting(items.into_iter().collect(), &self.drawing.pieces));
+    }
+
+    /// Shows items of the scene a second time, as the preview instead of the last one. Updates change both. Items that
+    /// are not in the scene are left out, until an update brings them.
+    pub fn copy(&mut self, items: Vec<String>) {
+        self.replace_preview(Preview::copying(items.into_iter().collect(), &self.drawing.pieces));
     }
 
     /// Replaces the pose of the preview. One with numbers that make no sense is ignored.

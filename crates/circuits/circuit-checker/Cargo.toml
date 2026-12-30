@@ -1,6 +1,6 @@
 [package]
 name = "allsmith-circuit-checker"
-description = "Finds what is wrong with a circuit, by KiCad's rules."
+description = "Finds what is wrong with a circuit, by KiCad's rules, and compares two plugs."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,6 +12,8 @@ workspace = true
 [dependencies]
 allsmith-electronics-model.workspace = true
 allsmith-electronics-state.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
 
 [dev-dependencies]
 allsmith-electronics-model = { workspace = true, features = ["testing"] }

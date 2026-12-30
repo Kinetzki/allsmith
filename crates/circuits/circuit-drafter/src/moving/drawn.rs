@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use allsmith_electronics_model::NetName;
+use allsmith_electronics_model::{NetName, Point};
 
 use crate::{field::Field, touch::What};
 
@@ -83,38 +83,68 @@ impl Drawn {
         Self { touching: BTreeMap::new(), nets: HashMap::new(), ..self }
     }
 
+    /// The first name of a net, in the order of the alphabet. None if the drawing gives it none.
+    pub fn name_of(&self, net: usize) -> Option<&NetName> {
+        self.named.iter().filter(|(_, other)| **other == net).map(|(name, _)| name).min()
+    }
+
     /// What nobody needs where it is once `moving` has left: names that stand only at things that move, and wires that
     /// lead from one such thing to another, with the names on them.
     pub fn going_along(&self, field: &Field, moving: &BTreeSet<usize>) -> BTreeSet<usize> {
-        let is_wire = |index: usize| matches!(field.thing(index).what, What::Wire(_));
-        let can_go = |index: usize| is_wire(index) || matches!(field.thing(index).what, What::Label(_));
-        let mut seen = moving.clone();
-        let mut going = BTreeSet::new();
+        let can_go = |what| matches!(what, What::Wire(_) | What::Label(_));
+        let parts = self.parts(field, moving, can_go).into_iter();
+        parts.filter(|part| part.places.len() > 1 || !part.has_wires).flat_map(|part| part.things).collect()
+    }
+
+    /// What is drawn only for `things`: wires that lead from one of them to another, and names and supply symbols with
+    /// the wires that lead to them.
+    pub fn drawn_for(&self, field: &Field, things: &BTreeSet<usize>) -> BTreeSet<usize> {
+        let parts = self.parts(field, things, |what| !matches!(what, What::Pin { .. })).into_iter();
+        parts.filter(|part| part.places.len() > 1 || part.has_others).flat_map(|part| part.things).collect()
+    }
+
+    /// What hangs on `things` and on nothing else that cannot go with them, each time as much as hangs together.
+    fn parts(&self, field: &Field, things: &BTreeSet<usize>, can_go: impl Fn(What) -> bool) -> Vec<Part> {
+        let can_go = |index: usize| can_go(field.thing(index).what);
+        let mut seen = things.clone();
+        let mut parts = Vec::new();
         for start in self.touching.keys().filter(|index| can_go(**index)) {
             if !seen.insert(*start) {
                 continue;
             }
-            let (mut part, mut next) = (vec![*start], 0);
-            let (mut places, mut is_held) = (BTreeSet::new(), false);
-            while let Some(index) = part.get(next).copied() {
+            let mut part = Part { things: vec![*start], ..Part::default() };
+            let (mut next, mut is_held) = (0, false);
+            while let Some(index) = part.things.get(next).copied() {
                 next += 1;
+                let is_wire = matches!(field.thing(index).what, What::Wire(_));
+                part.has_wires |= is_wire;
+                part.has_others |= !is_wire;
                 for other in self.touching(index) {
-                    if moving.contains(other) {
-                        places.extend(field.thing(*other).line.held_at(&field.thing(index).line));
+                    if things.contains(other) {
+                        part.places.extend(field.thing(*other).line.held_at(&field.thing(index).line));
                     } else if !can_go(*other) {
                         is_held = true;
                     } else if seen.insert(*other) {
-                        part.push(*other);
+                        part.things.push(*other);
                     }
                 }
             }
-            let has_wires = part.iter().any(|index| is_wire(*index));
-            if !is_held && (places.len() > 1 || !has_wires) {
-                going.extend(part);
+            if !is_held {
+                parts.push(part);
             }
         }
-        going
+        parts
     }
+}
+
+/// Drawn things that hang together.
+#[derive(Default)]
+struct Part {
+    things: Vec<usize>,
+    /// Where they hang.
+    places: BTreeSet<Point>,
+    has_wires: bool,
+    has_others: bool,
 }
 
 fn first_of(joined: &[usize], mut net: usize) -> usize {

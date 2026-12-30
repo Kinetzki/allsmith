@@ -57,6 +57,18 @@ describe("what a tool shows", () => {
     expect(renderer.names()).toEqual(["lift", "placePreview", "clearPreview", "setPreview", "placePreview", "clearPreview"]);
   });
 
+  it("is only copied when it stays where it is as well", () => {
+    const items = ["unit:a:1"];
+    const copies = (x: number): Look => ({ carried: { what: items, isCopy: true, by: [x, 0], hold: UPRIGHT, around: [5, 6] } });
+    overlay.show(copies(1));
+    overlay.show(copies(2));
+    expect(told()).toEqual([
+      ["copy", items],
+      ["placePreview", 1, 0, 0, false, 5, 6],
+      ["placePreview", 2, 0, 0, false, 5, 6],
+    ]);
+  });
+
   it("can be dropped even when its picture is damaged", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     overlay.show(carrying(new TextEncoder().encode("damaged"), [1, 2]));

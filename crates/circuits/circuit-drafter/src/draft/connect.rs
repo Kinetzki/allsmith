@@ -75,19 +75,41 @@ impl<P: Parts> Draft<'_, P> {
         net: &NetName,
     ) -> Result<(), DraftError<P::Error>> {
         let stack = self.find(path, name)?;
+        self.connect_stack(path, &name.0, &stack, net_path, net)
+    }
+
+    /// Connects a pin that nobody has named. An error calls it as `called` says.
+    pub(super) fn connect_pin(
+        &mut self,
+        path: &str,
+        pin: What,
+        called: &str,
+        net: &NetName,
+    ) -> Result<(), DraftError<P::Error>> {
+        self.stack_at(pin)?.map_or(Ok(()), |stack| self.connect_stack(path, called, &stack, path, net))
+    }
+
+    fn connect_stack(
+        &mut self,
+        path: &str,
+        called: &str,
+        stack: &Stack,
+        net_path: &str,
+        net: &NetName,
+    ) -> Result<(), DraftError<P::Error>> {
         if !stack.pins().any(Pin::connects) {
-            return Err(invalid(path, format!("{} is a pin that must stay unconnected", name.0)).into());
+            return Err(invalid(path, format!("{called} is a pin that must stay unconnected")).into());
         }
         let is_right = |usage: &PinUse| matches!(usage, PinUse::Net { net: written, .. } if written == net);
         let wrong: Vec<_> = stack.uses().filter(|(_, usage)| !is_right(usage)).collect();
         let is_on_net =
-            stack.uses().any(|(_, usage)| is_right(usage)) || (wrong.is_empty() && self.is_drawn_on(&stack, net));
+            stack.uses().any(|(_, usage)| is_right(usage)) || (wrong.is_empty() && self.is_drawn_on(stack, net));
         let mut pins: BTreeMap<_, _> = wrong.into_iter().map(|(number, _)| (number.clone(), None)).collect();
         if !is_on_net {
             self.write_down(net_path, net)?;
-            pins.insert(stack.number.clone(), Some(self.written(path, &name.0, &stack, net)?));
+            pins.insert(stack.number.clone(), Some(self.written(path, called, stack, net)?));
         }
-        self.set_pins(net_path, &stack, pins)?;
+        self.set_pins(net_path, stack, pins)?;
         self.nets.name(stack.component.id, &stack.number, net);
         Ok(())
     }
@@ -153,6 +175,15 @@ impl<P: Parts> Draft<'_, P> {
         let mut seen = BTreeSet::new();
         let numbers = pins.iter().map(|pin| &pin.number).filter(|number| seen.insert(*number));
         Err(DraftError::AmbiguousPin { pin: name.clone(), numbers: numbers.cloned().collect() })
+    }
+
+    /// None for what is no pin.
+    fn stack_at(&self, what: What) -> Result<Option<Stack>, DocError> {
+        let What::Pin { component, unit, pin } = what else { return Ok(None) };
+        let Some(component) = self.editor.component(component) else { return Ok(None) };
+        let symbol = self.copies.catalog().symbol(component.symbol)?;
+        let pin = unit_of(symbol, unit).and_then(|unit| unit.pins.get(pin));
+        Ok(pin.map(|pin| Stack::new(component, symbol, &pin.number)))
     }
 
     /// Whether the pin belongs to the net without having its name.
@@ -222,13 +253,9 @@ impl<P: Parts> Draft<'_, P> {
 
     /// Gives the wire of a name another length. Where this unit stands, there is room for it already.
     pub(super) fn set_length(&mut self, path: &str, what: What, length: Length) -> Result<(), DocError> {
-        let What::Pin { component, unit, pin } = what else { return Ok(()) };
-        let Some(component) = self.editor.component(component) else { return Ok(()) };
-        let symbol = self.copies.catalog().symbol(component.symbol)?;
-        let Some(pin) = unit_of(symbol, unit).and_then(|unit| unit.pins.get(pin)) else { return Ok(()) };
-        let Some(PinUse::Net { net, .. }) = component.pins.get(&pin.number) else { return Ok(()) };
+        let (What::Pin { unit, .. }, Some(stack)) = (what, self.stack_at(what)?) else { return Ok(()) };
+        let Some(PinUse::Net { net, .. }) = stack.component.pins.get(&stack.number) else { return Ok(()) };
         let usage = PinUse::Net { net: net.clone(), length };
-        let stack = Stack::new(component, symbol, &pin.number);
         for (place, wire, _) in stack.wires(length).iter().filter(|(place, ..)| place.unit != unit) {
             if !self.is_free(&stack, place, wire) {
                 return Err(invalid(path, format!("there is no room for a name at {}", self.called(what))));

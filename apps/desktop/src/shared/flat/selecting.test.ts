@@ -13,6 +13,7 @@ const NOTHING = Promise.resolve(undefined);
 
 let state: Selecting;
 let moves: [Move, string][];
+let duplicated: Move[];
 let removed: string[][];
 let asked: [Box, boolean][];
 let openings: number;
@@ -34,6 +35,11 @@ const subjects: Subjects = {
     moves.push([move, label]);
     return NOTHING;
   },
+  copyable: (items) => items.filter((item) => item !== "a-text"),
+  duplicate: (move) => {
+    duplicated.push(move);
+    return NOTHING;
+  },
   removable: (items) => items.filter((item) => item !== "a-handle"),
   remove: (items) => {
     removed.push(items);
@@ -53,6 +59,7 @@ const carried = (pointer: Spot) => tool().look(pointer).carried;
 beforeEach(() => {
   state = IDLE;
   moves = [];
+  duplicated = [];
   removed = [];
   asked = [];
   openings = 0;
@@ -242,6 +249,47 @@ describe("the keys", () => {
     expect([press("r"), press("x"), press("Delete")]).toEqual([false, false, false]);
     session.set({ pending: 0 });
     expect([moves, removed]).toEqual([[], []]);
+  });
+});
+
+describe("copies", () => {
+  it("follow the pointer until Escape, and each press leaves one", () => {
+    select("a", "b");
+    press("ctrl+d", at(10.2, 9.9, "a"));
+    expect(tool().hint).toBe("Click where each copy goes. R turns it, X mirrors it.");
+    expect(carried(at(13.2, 9.9))).toEqual({
+      what: ["a", "a-handle", "b"],
+      isCopy: true,
+      by: [3, 0],
+      hold: { degrees: 0, mirrored: false },
+      around: [15, 12],
+    });
+    void tool().press?.(at(13.2, 9.9), false);
+    void tool().press?.(at(13.2, 9.9), true);
+    press("r");
+    void tool().press?.(at(10.2, 19.9), false);
+    const [first, second, ...others] = duplicated;
+    expect(first).toEqual({ items: ["a", "b"], by: [3, 0], hold: { degrees: 0, mirrored: false }, around: [15, 12] });
+    expect(second).toMatchObject({ items: ["a", "b"], hold: { degrees: 90, mirrored: false } });
+    expect([others, moves]).toEqual([[], []]);
+    press("Escape");
+    expect(state).toBe(IDLE);
+  });
+
+  it("come to the pointer from afar", () => {
+    select("a");
+    press("ctrl+d", at(50.2, 40.1));
+    expect(carried(at(50.2, 40.1))).toMatchObject({ by: [40, 30], isCopy: true });
+  });
+
+  it("are not made of what cannot stand alone", () => {
+    select("a-text", "b");
+    press("ctrl+d", at(10.3, 11.4, "a-text"));
+    expect(carried(at(20, 15))).toMatchObject({ what: ["b"], by: [0, 1] });
+    state = IDLE;
+    select("a-text");
+    expect(tool().keys?.["ctrl+d"]).toBeUndefined();
+    expect(tool().keys?.m).toBeDefined();
   });
 });
 

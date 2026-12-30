@@ -83,6 +83,8 @@ export interface FlatRenderer extends CanvasRenderer {
   setPreview(bytes: Uint8Array): void;
   /** Takes items out of the picture and shows them as the preview instead, also over updates. */
   lift(items: string[]): void;
+  /** Shows items a second time, as the preview. The picture keeps them, too. */
+  copy(items: string[]): void;
   /**
    * Where the preview lies, counted from where it lay at first: mirrored left to right at the vertical line
    * through (x, y), then turned counterclockwise around (x, y), then moved.

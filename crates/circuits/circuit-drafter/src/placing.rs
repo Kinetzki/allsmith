@@ -158,7 +158,8 @@ impl Pages<'_> {
     }
 }
 
-fn taken(page: &Page, circuit: &Circuit, catalog: Catalog, nets: &Netlist) -> Vec<Taken> {
+/// The room that everything on a page takes.
+pub fn taken(page: &Page, circuit: &Circuit, catalog: Catalog, nets: &Netlist) -> Vec<Taken> {
     let symbol = |id: SymbolId| catalog.symbol(id).ok().map(Arc::as_ref);
     let units = circuit.components.iter().flat_map(|component| {
         let places = component.units.iter().filter(|place| place.page == page.id);

@@ -42,6 +42,11 @@ impl Field {
         field
     }
 
+    /// The places of all things that were ever added.
+    pub fn all(&self) -> std::ops::Range<usize> {
+        0..self.things.len()
+    }
+
     pub fn thing(&self, index: usize) -> &Thing {
         &self.things[index]
     }

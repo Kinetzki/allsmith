@@ -4,13 +4,16 @@ use allsmith_flat_scene::Piece;
 
 use super::{Names, Pose, ShownPiece, parts::Parts};
 
-/// What lies above the scene and follows the pointer: a scene of its own, or items that were lifted out of the one
-/// below.
+/// What lies above the scene and follows the pointer: a scene of its own, or items of the one below, lifted out of it
+/// or copied.
 #[derive(Default)]
 pub(crate) struct Preview {
     pub pose: Pose,
     own: Vec<Arc<ShownPiece>>,
+    /// Missing in the scene below.
     pub lifted: Names,
+    /// Still in the scene below, too.
+    copied: Names,
     /// The pieces below that have some of these items, in the order of the scene.
     parts: Vec<Parts>,
 }
@@ -20,18 +23,26 @@ impl Preview {
         Self { own, ..Self::default() }
     }
 
-    pub fn of_items(lifted: Names, scene: &[Arc<ShownPiece>]) -> Self {
-        let mut preview = Self { lifted, ..Self::default() };
-        preview.update(scene);
-        preview
+    pub fn lifting(lifted: Names, scene: &[Arc<ShownPiece>]) -> Self {
+        Self { lifted, ..Self::default() }.above(scene)
     }
 
-    /// Lifts the items out of another scene. The parts of pieces that stay are the same as before, so that nothing has
+    pub fn copying(copied: Names, scene: &[Arc<ShownPiece>]) -> Self {
+        Self { copied, ..Self::default() }.above(scene)
+    }
+
+    fn above(mut self, scene: &[Arc<ShownPiece>]) -> Self {
+        self.update(scene);
+        self
+    }
+
+    /// Takes the items out of another scene. The parts of pieces that stay are the same as before, so that nothing has
     /// to be uploaded again.
     pub fn update(&mut self, scene: &[Arc<ShownPiece>]) {
+        let items = if self.lifted.is_empty() { &self.copied } else { &self.lifted };
         let split = |shown: &Arc<ShownPiece>| {
             let known = self.parts.iter().find(|parts| Arc::ptr_eq(&parts.whole, &shown.piece));
-            known.cloned().or_else(|| Parts::of(&shown.piece, &self.lifted))
+            known.cloned().or_else(|| Parts::of(&shown.piece, items))
         };
         self.parts = scene.iter().filter_map(split).collect();
     }
@@ -43,7 +54,8 @@ impl Preview {
 
     /// The scene without what was lifted out of it.
     pub fn rest_of<'a>(&'a self, scene: &'a [Arc<ShownPiece>]) -> impl Iterator<Item = &'a Arc<Piece>> {
-        let mut parts = self.parts.iter().peekable();
+        let lifted = if self.lifted.is_empty() { &[][..] } else { &self.parts };
+        let mut parts = lifted.iter().peekable();
         scene.iter().map(move |shown| {
             let own_parts = parts.next_if(|parts| Arc::ptr_eq(&parts.whole, &shown.piece));
             own_parts.map_or(&shown.piece, |parts| &parts.rest)

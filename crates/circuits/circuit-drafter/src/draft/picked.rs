@@ -23,6 +23,12 @@ pub struct Picked {
 }
 
 impl Picked {
+    pub fn is_empty(&self) -> bool {
+        let Self { components, units, captions, wires, labels, supplies, texts } = self;
+        let has_no_symbols = components.is_empty() && units.is_empty() && supplies.is_empty();
+        has_no_symbols && captions.is_empty() && wires.is_empty() && labels.is_empty() && texts.is_empty()
+    }
+
     /// The references and values that are named without their unit or component. The others go where that goes.
     pub fn take_captions(&mut self) -> BTreeSet<Written> {
         let mut captions = std::mem::take(&mut self.captions);
@@ -67,6 +73,22 @@ impl<P: Parts> Draft<'_, P> {
                 Ok(PageItem::Text(id)) => picked.texts.extend([id]),
                 Err(unknown) => return Err(invalid(path, unknown.to_string())),
             }
+        }
+        Ok(picked)
+    }
+
+    /// The same, with the units of the components that are named as a whole. Fails if one of these stands on no page.
+    pub(super) fn picked_from_pages(&self, path: &str, names: &[ItemName]) -> Result<Picked, DocError> {
+        let mut picked = self.picked(path, names)?;
+        for (path, ItemName(name)) in items(format!("{path}.items"), names)? {
+            if name.contains(':') {
+                continue;
+            }
+            let component = self.component(name)?;
+            if component.units.is_empty() {
+                return Err(invalid(path, format!("{} stands on no page yet", component.reference)));
+            }
+            picked.units.extend(component.units.iter().map(|place| (component.id, place.unit)));
         }
         Ok(picked)
     }

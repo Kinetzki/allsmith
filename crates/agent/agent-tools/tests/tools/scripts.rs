@@ -137,6 +137,7 @@ fn t_script_06_scripts_get_no_scripts_files_pictures_or_history() {
             "add_part",
             "add_sketch",
             "arrange_board",
+            "check_cable",
             "check_interference",
             "choose_for_export",
             "define_electronic_part",

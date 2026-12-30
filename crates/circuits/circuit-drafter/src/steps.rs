@@ -7,6 +7,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::NumberOrder;
+
 /// In one change.
 pub const MAX_STEPS: usize = 10_000;
 
@@ -56,6 +58,40 @@ pub enum CircuitStep {
         /// Needed for turning and mirroring.
         #[serde(default)]
         around: Option<Point>,
+    },
+    /// Copies things on pages. Copies of components get the next free numbers, in the order of the originals. Nets with
+    /// a name stay the same net, all others are new ones. The copies touch nothing that is there already.
+    Duplicate {
+        /// A component by its reference, such as `R1`, comes with everything that is drawn only for it and for others
+        /// that are copied, and each of its pins stays on its net if that has a name. All else is copied just as it is.
+        items: Vec<ItemName>,
+        /// Without it, the copies go to the nearest free place. If their page is full, that is on another one.
+        #[serde(default)]
+        #[ts(optional)]
+        by: Option<Point>,
+        /// Turned and mirrored as by `move`.
+        #[serde(default)]
+        turn: Turn,
+        #[serde(default)]
+        mirrored: bool,
+        /// Needed for turning and mirroring.
+        #[serde(default)]
+        #[ts(optional)]
+        around: Option<Point>,
+        /// Without it, that of the originals.
+        #[serde(default)]
+        #[ts(optional)]
+        page: Option<PageId>,
+    },
+    /// Numbers components in the order in which they are read, page by page, with 1 at the beginning of each kind of
+    /// reference. Boards follow. A reference without a number stays.
+    Renumber {
+        #[serde(default)]
+        order: NumberOrder,
+        /// Only these, each by its reference, such as `R1`, or its id. They get numbers that no other component has.
+        #[serde(default)]
+        #[ts(optional)]
+        components: Option<Vec<String>>,
     },
     /// Moves, turns, hides or shows the reference or the value of a component. It still goes along with its symbol.
     /// What is left out stays as it is.

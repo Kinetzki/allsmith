@@ -38,7 +38,7 @@ export function draft(project: Project, id: string, steps: CircuitStep[]): Chang
 }
 
 function take(project: Project, circuit: Circuit, step: CircuitStep): void {
-  const page = "page" in step && step.page !== null ? find(circuit.pages, step.page) : undefined;
+  const page = "page" in step && step.page ? find(circuit.pages, step.page) : undefined;
   switch (step.type) {
     case "add_components":
       circuit.components.push(...step.components.map((added) => newComponent(project, circuit, added)));

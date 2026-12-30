@@ -1,14 +1,14 @@
 //! Read-only questions about the open project.
 
-use std::{collections::BTreeSet, sync::Arc};
+use std::sync::Arc;
 
-use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, ComponentId, Member, ModelRef};
+use allsmith_doc_model::{AssemblyId, BoardId, Member, ModelRef};
 use allsmith_electronics_model::NetName;
 use allsmith_kernel_proto::Topology;
 use allsmith_session::{
-    BoardFigures, BomRow, BoxedComponent, Cable, CaseChoices, CasePlan, Channels, CheckedItem, InterferenceReport,
-    JlcpcbKind, KnownPlug, Lifted, MeasuredPair, MeasuredThing, NewReference, NumberOrder, PlugName, ProblemCounts,
-    Problems, SceneRequest, SessionError, TrackPreview, TrackRequest, Weight,
+    BoardFigures, BomRow, BoxedComponent, CaseChoices, CasePlan, Channels, CheckedItem, InterferenceReport, JlcpcbKind,
+    Lifted, MeasuredPair, MeasuredThing, ProblemCounts, Problems, SceneRequest, SessionError, TrackPreview,
+    TrackRequest, Weight,
 };
 use serde::Serialize;
 use tauri::State;
@@ -116,37 +116,6 @@ pub async fn query_channels(
 ) -> Result<Channels, SessionError> {
     let session = desktop.projects.session()?;
     background::run(move || session.view().channels(board, &components)).await
-}
-
-/// What components would be called if they were renumbered, for the user to see before.
-#[tauri::command]
-pub async fn query_renumbered(
-    desktop: State<'_, Arc<Desktop>>,
-    circuit: CircuitId,
-    order: NumberOrder,
-    only: Option<BTreeSet<ComponentId>>,
-) -> Result<Vec<NewReference>, SessionError> {
-    let session = desktop.projects.session()?;
-    background::run(move || session.view().renumbered(circuit, order, only.as_ref())).await
-}
-
-/// Everything in the project that looks like a plug.
-#[tauri::command]
-pub async fn query_plugs(desktop: State<'_, Arc<Desktop>>) -> Result<Vec<KnownPlug>, SessionError> {
-    let session = desktop.projects.session()?;
-    background::run(move || Ok(session.view().plugs())).await
-}
-
-/// What a cable between two plugs would connect.
-#[tauri::command]
-pub async fn query_cable(
-    desktop: State<'_, Arc<Desktop>>,
-    one: PlugName,
-    other: PlugName,
-    reversed: bool,
-) -> Result<Cable, SessionError> {
-    let session = desktop.projects.session()?;
-    background::run(move || session.view().cable(&one, &other, reversed)).await
 }
 
 /// What JLCPCB can solder on a board. One with errors is refused, unless the user wants its files `despite_problems`.

@@ -2,7 +2,10 @@
 
 mod reading;
 
-use std::{collections::BTreeSet, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 use allsmith_doc_model::{CircuitId, Command, ComponentId, PageId, TestSetupId};
 use allsmith_electronics_model::{Circuit, Page};
@@ -28,15 +31,16 @@ with add_board.
 Example: add_circuit {base_revision, name: \"Blinker\"}";
 
 const EDIT_CIRCUIT: &str = "\
-Changes a schematic by a list of `edits`, applied in order as one change or not at all.
+Changes a schematic by `edits`, applied in order as one change or not at all.
 
 - `add_components` takes parts from the library, named as search_library shows them. What you leave out finds itself: \
-the reference gets the next free number, value and footprint come from the symbol, and there is a free place on a \
-page. The reply lists the new `components`, and as `left_out` the simulation models of the library that cannot be used.
-- `connect` puts pins on a net by writing its name at each of them. No wires are needed, equal names are connected on \
-all pages. A pin is written as reference and number or name, such as R1.2 or U1.PB0. If several pins share the name, \
-as GND often does, use the numbers. `disconnect` takes the names away, `leave_open` marks pins that stay open on \
-purpose, `rename_net` changes a name everywhere.
+the next free number, value and footprint of the symbol, and a free place on a page. The reply lists the new \
+`components`, and as `left_out` unusable simulation models.
+- `duplicate` copies `items` with their connections. Named nets stay the same net, and the new `components` stand in \
+the order of the originals. `renumber` numbers components by where they stand, see `renamed`.
+- `connect` puts pins on a net by writing its name at each. No wires are needed, equal names are connected on all \
+pages. A pin is written as R1.2 or U1.PB0, by number or name. If several share the name, use numbers. `disconnect` \
+takes the names away, `leave_open` marks pins that stay open on purpose, `rename_net` changes a name everywhere.
 - `change_component` sets reference, value, footprint, `fitted`, `on_board`, `in_bill`, `in_placement` and fields such \
 as the manufacturer. `delete_components` takes them off the board, too.
 - `place` puts one component elsewhere, `move` shifts, turns or mirrors several `items`. Wires follow, all pins keep \
@@ -45,7 +49,7 @@ their nets. `place_text` moves or hides the reference or value of a component.
 - For people who read the pages: `add_wires`, `add_labels`, `add_supplies` with symbols such as power:GND, and \
 `add_texts`. `delete` takes away what get_circuit lists as `item`.
 - `set_test_setup` saves with the circuit what simulate_circuit takes, `delete_test_setup` deletes it. \
-`set_simulation` takes a simulation model away. A new `value` alone keeps it.
+`set_simulation` takes a model away.
 
 Two resistors in series:
 edits: [{type: \"add_components\", components: [{symbol: \"Device:R\", reference: \"R1\", value: \"10k\", footprint: \
@@ -90,7 +94,8 @@ fn edit_circuit(workspace: &mut dyn Workspace, arguments: EditCircuit) -> Outcom
     let EditCircuit { base_revision, circuit, edits } = arguments;
     let before = workspace.view();
     let components = &before.circuit(circuit)?.circuit.components;
-    let known: BTreeSet<ComponentId> = components.iter().map(|component| component.id).collect();
+    let known: BTreeMap<ComponentId, &str> =
+        components.iter().map(|component| (component.id, &*component.reference)).collect();
     let setups: BTreeSet<TestSetupId> =
         before.circuit(circuit)?.circuit.test_setups.iter().map(|setup| setup.id).collect();
     let earlier = Earlier::around(&before, CheckedItem::Circuit(circuit))?;
@@ -100,7 +105,14 @@ fn edit_circuit(workspace: &mut dyn Workspace, arguments: EditCircuit) -> Outcom
     let sheet = Sheet { project: &snapshot.project, state: &state };
     let mut reply = changes::describe(&snapshot, &outcome, Vec::new())?;
     earlier.compare(&after, &outcome, &mut reply)?;
-    let new = state.circuit.components.iter().filter(|component| !known.contains(&component.id));
+    let components = &state.circuit.components;
+    let renamed = components.iter().filter_map(|component| Some((*known.get(&component.id)?, &*component.reference)));
+    let renamed = renamed.filter(|(from, to)| from != to).map(|(from, to)| json!({ "from": from, "to": to }));
+    let renamed: Vec<_> = renamed.collect();
+    if !renamed.is_empty() {
+        reply["renamed"] = pages::first_of(&renamed)?;
+    }
+    let new = components.iter().filter(|component| !known.contains_key(&component.id));
     let new: Vec<Value> = new.map(|component| sheet.component(component)).collect();
     let new_setups = state.circuit.test_setups.iter().filter(|setup| !setups.contains(&setup.id));
     let new_setups: Vec<_> = new_setups.map(|setup| json!({ "id": setup.id, "name": setup.name })).collect();

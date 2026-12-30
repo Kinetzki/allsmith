@@ -44,6 +44,8 @@ export class FakeFlatRenderer extends CallRecorder implements FlatRenderer {
   sight = EVERYTHING;
   /** The items that are taken out of the picture, or the marks of a picture of its own. */
   preview: string[] | Record<string, string> | undefined;
+  /** The items that the preview shows a second time. */
+  copied: string[] | undefined;
   private pieces: Record<string, string> | undefined;
   private sought: Sought | undefined;
 
@@ -95,22 +97,30 @@ export class FakeFlatRenderer extends CallRecorder implements FlatRenderer {
     this.record("clear")();
     this.pieces = undefined;
     this.sought = undefined;
-    this.preview = undefined;
+    this.preview = this.copied = undefined;
   }
 
   setPreview(bytes: Uint8Array): void {
     this.record("setPreview")(bytes);
     this.preview = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, string>;
+    this.copied = undefined;
   }
 
   lift(items: string[]): void {
     this.record("lift")(items);
     this.preview = items;
+    this.copied = undefined;
+  }
+
+  copy(items: string[]): void {
+    this.record("copy")(items);
+    this.preview = undefined;
+    this.copied = items;
   }
 
   clearPreview(): void {
     this.record("clearPreview")();
-    this.preview = undefined;
+    this.preview = this.copied = undefined;
   }
 
   pick(): string[] {

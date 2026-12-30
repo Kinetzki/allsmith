@@ -60,6 +60,7 @@ fn the_catalog_is_complete() {
         ("add_circuit", false),
         ("edit_circuit", false),
         ("get_circuit", true),
+        ("check_cable", true),
         ("add_board", false),
         ("edit_board", false),
         ("arrange_board", false),

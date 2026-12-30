@@ -3,6 +3,7 @@
 pub mod app;
 pub mod assemblies;
 pub mod boards;
+pub mod cables;
 pub mod circuits;
 pub mod drawings;
 pub mod electronic_parts;

@@ -128,6 +128,12 @@ impl FlatViewport {
         self.host.borrow_mut().viewport.lift(items);
     }
 
+    /// Shows items of the picture a second time, as the preview, so that copies can be placed. Updates change both.
+    /// Items that are not in the scene are left out, until an update brings them.
+    pub fn copy(&self, items: Vec<String>) {
+        self.host.borrow_mut().viewport.copy(items);
+    }
+
     /// Where the preview lies, always counted from where it lay at first: mirrored left to right at the vertical line
     /// through (x, y), then turned counterclockwise around (x, y), then moved by (dx, dy).
     #[wasm_bindgen(js_name = placePreview)]

@@ -10,7 +10,7 @@ use allsmith_electronics_model::{
     CircuitEdit, Component, ComponentId, Label, PageId, PageText, Point, Turn, UnitPlace, Wire, WireId,
 };
 
-use super::{Draft, items, picked::Picked};
+use super::{Draft, picked::Picked};
 use crate::{
     ItemName, Parts,
     error::{invalid, renamed},
@@ -43,17 +43,7 @@ pub(super) fn shift(
 
 impl<P: Parts> Draft<'_, P> {
     pub(super) fn move_items(&mut self, path: &str, names: &[ItemName], shift: Shift) -> Result<(), DocError> {
-        let mut picked = self.picked(path, names)?;
-        for (path, ItemName(name)) in items(format!("{path}.items"), names)? {
-            if name.contains(':') {
-                continue;
-            }
-            let component = self.component(name)?;
-            if component.units.is_empty() {
-                return Err(invalid(path, format!("{} stands on no page yet", component.reference)));
-            }
-            picked.units.extend(component.units.iter().map(|place| (component.id, place.unit)));
-        }
+        let mut picked = self.picked_from_pages(path, names)?;
         let captions = picked.take_captions();
         let pages = self.by_page(picked)?;
         if shift.is_nothing() {
@@ -108,7 +98,7 @@ impl<P: Parts> Draft<'_, P> {
     }
 
     /// What stands on each page. Fails if something stands on none.
-    fn by_page(&self, mut picked: Picked) -> Result<Vec<(PageId, Picked)>, DocError> {
+    pub(super) fn by_page(&self, mut picked: Picked) -> Result<Vec<(PageId, Picked)>, DocError> {
         let mut units: BTreeMap<PageId, BTreeSet<(ComponentId, u16)>> = BTreeMap::new();
         for (id, unit) in std::mem::take(&mut picked.units) {
             let places = self.editor.component(id).into_iter().flat_map(|component| &component.units);
@@ -159,7 +149,10 @@ impl<P: Parts> Draft<'_, P> {
             lifted = lifted.onto_other_page();
         }
         let Some(field) = self.field(to) else { return Ok(()) };
-        let moved = lifted.put_down(field).map_err(|blocked| invalid(&place, self.reason(blocked)))?;
+        let moved = lifted.put_down(field).map_err(|blocked| {
+            let called = |what| self.called(what);
+            invalid(&place, reason(blocked, called))
+        })?;
         self.put_units(picked, shift, to).map_err(|error| renamed(error, |_| place.clone()))?;
         self.put_marks(picked, &moved, shift, [from, to]).map_err(|error| renamed(error, |_| place.clone()))?;
         for (what, length) in moved.names {
@@ -212,21 +205,20 @@ impl<P: Parts> Draft<'_, P> {
         }
         Ok(())
     }
+}
 
-    fn reason(&self, blocked: Blocked) -> String {
-        match blocked {
-            Blocked::Touch { what, other, at } => {
-                let (what, other) = (self.called(what), self.called(other));
-                format!("{what} would touch {other} at {at:?}, which would connect them")
-            }
-            Blocked::Name(what) => format!("there is no room for a name at {}", self.called(what)),
-            Blocked::Wire(what) => format!("there is no room for the wire of {}", self.called(what)),
+pub(super) fn reason(blocked: Blocked, called: impl Fn(What) -> String) -> String {
+    match blocked {
+        Blocked::Touch { what, other, at } => {
+            format!("{} would touch {} at {at:?}, which would connect them", called(what), called(other))
         }
+        Blocked::Name(what) => format!("there is no room for a name at {}", called(what)),
+        Blocked::Wire(what) => format!("there is no room for the wire of {}", called(what)),
     }
 }
 
 /// Those that stand on the page of the field, by their places in it.
-fn things(field: &Field, picked: &Picked) -> BTreeSet<usize> {
+pub(super) fn things(field: &Field, picked: &Picked) -> BTreeSet<usize> {
     let wires = picked.wires.iter().map(|id| Owner::Wire(*id));
     let labels = picked.labels.iter().map(|id| Owner::Label(*id));
     let supplies = picked.supplies.iter().map(|id| Owner::Supply(*id));

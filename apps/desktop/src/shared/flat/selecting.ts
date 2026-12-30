@@ -19,6 +19,8 @@ interface Carrying {
   hold: Hold;
   /** With the button held down. */
   isDragged: boolean;
+  /** Whether it stays where it lies, and copies of it are placed until Escape. */
+  isCopied?: boolean | undefined;
 }
 
 type Become = (next: Selecting) => void;
@@ -79,6 +81,10 @@ export interface Subjects {
   middleOf(items: string[]): Vec2 | undefined;
   inside(box: Box, isTouching: boolean): string[];
   move(move: Move, label: string): Answer;
+  /** Those of the movable ones that can be duplicated. Without an answer, that is none. */
+  copyable?(items: string[]): string[];
+  /** Puts copies there. */
+  duplicate?(move: Move): Answer;
   /** Those that can be deleted on their own. */
   removable(items: string[]): string[];
   remove(items: string[]): Answer;
@@ -139,19 +145,33 @@ function idle(become: Become, subjects: Subjects): FlatTool {
   const isMovable = reach ? items.length > 0 : around !== undefined;
   const meantAt = (spot: Spot) => (subjects.meantAt ? subjects.meantAt(spot) : spot.item);
 
-  const pickUp = (carried: string[], held: string | undefined, from: Vec2 | undefined, isDragged: boolean) => {
+  const copyable = subjects.copyable?.(items) ?? [];
+
+  const pickUp = (
+    carried: string[],
+    held: string | undefined,
+    from: Vec2 | undefined,
+    isDragged: boolean,
+    isCopied?: boolean,
+  ) => {
     if (reach) return reach({ items: heldFirst(carried, held), from, hold: UPRIGHT, isDragged });
     const anchor = held && subjects.anchorOf(held);
     const middle = subjects.middleOf(carried);
     if (!anchor || !middle) return;
     const load = { items: carried, lifted: subjects.withParts(carried), from, anchor, around: middle };
-    become({ type: "carrying", load, hold: UPRIGHT, isDragged });
+    become({ type: "carrying", load, hold: UPRIGHT, isDragged, isCopied });
   };
 
   /** The one of them that the pointer takes hold of. A text is not among them when its component goes along as well. */
   const heldAt = (item: string | undefined): string | undefined => {
     const own = item ? subjects.movable([item]) : [];
     return own.find((one) => items.includes(one)) ?? (item && selected.includes(item) ? items[0] : undefined);
+  };
+
+  /** Where the pointer is on one of them, it takes hold of that one there. Otherwise the first one comes to it. */
+  const takeUp = (carried: string[], pointer: Spot | undefined, isCopied?: boolean) => {
+    const held = carried.find((item) => item === heldAt(pointer && meantAt(pointer)));
+    pickUp(carried, held ?? carried[0], held ? pointer?.at : undefined, false, isCopied);
   };
 
   const changeInPlace = (hold: Hold, label: string): Answer | false | void => {
@@ -188,13 +208,11 @@ function idle(become: Become, subjects: Subjects): FlatTool {
     }),
     keys: {
       ...(isMovable && {
-        m: (pointer) => {
-          const held = heldAt(pointer && meantAt(pointer));
-          pickUp(items, held ?? items[0], held ? pointer?.at : undefined, false);
-        },
+        m: (pointer) => takeUp(items, pointer),
         r: () => changeInPlace(turnedOn(UPRIGHT), "Turn"),
         [flip.key]: () => changeInPlace(flipped(UPRIGHT), flip.label),
       }),
+      ...(copyable.length > 0 && { "ctrl+d": (pointer) => takeUp(copyable, pointer, true) }),
       ...(selected.length > 0 && { e: subjects.open }),
       ...(removable.length > 0 && { Delete: () => !isChanging() && subjects.remove(removable) }),
     },
@@ -216,20 +234,23 @@ const framing = (from: Vec2, become: Become, subjects: Subjects): FlatTool => ({
 });
 
 function carrying(state: Carrying, become: Become, subjects: Subjects): FlatTool {
-  const { load, hold, isDragged } = state;
-  const { lifted, around, tethers = [] } = load;
+  const { load, hold, isDragged, isCopied } = state;
+  const { items, lifted, around, tethers = [] } = load;
   const { flip = MIRROR } = subjects;
   const drop = ({ at }: Spot): Answer | void => {
     become(IDLE);
     return putDown(load, hold, at, subjects);
   };
+  // A double click means one of them.
+  const dropCopy = ({ at }: Spot, isSecond: boolean): Answer | void =>
+    isSecond ? undefined : subjects.duplicate?.({ items, by: distance(load, hold, at, subjects.grid), hold, around });
   return {
-    hint: isDragged ? undefined : howToPlace(flip),
+    hint: isDragged ? undefined : howToPlace(flip, isCopied ? "each copy" : "it"),
     look: (pointer) => {
       const by: Vec2 = pointer ? distance(load, hold, pointer.at, subjects.grid) : [0, 0];
       const moved = (end: Vec2) => sum(heldAround(hold, around, end), by);
       return {
-        carried: { what: lifted, by, hold, around },
+        carried: { what: lifted, isCopy: isCopied, by, hold, around },
         strokes: tethers.map(({ line, moves }) => ({
           ...line,
           from: moves[0] ? moved(line.from) : line.from,
@@ -237,7 +258,7 @@ function carrying(state: Carrying, become: Become, subjects: Subjects): FlatTool
         })),
       };
     },
-    press: isDragged ? undefined : drop,
+    press: isDragged ? undefined : isCopied ? dropCopy : drop,
     drop: isDragged ? drop : undefined,
     cancel: () => become(IDLE),
     keys: {
@@ -248,8 +269,8 @@ function carrying(state: Carrying, become: Become, subjects: Subjects): FlatTool
   };
 }
 
-export const howToPlace = ({ key, label }: Flip): string =>
-  `Click where it goes. R turns it, ${key.toUpperCase()} ${label.toLowerCase()}s it.`;
+export const howToPlace = ({ key, label }: Flip, what = "it"): string =>
+  `Click where ${what} goes. R turns it, ${key.toUpperCase()} ${label.toLowerCase()}s it.`;
 
 /** Moves a load to where the pointer is. Nothing is sent when it stays where it was. */
 export function putDown(load: Load, hold: Hold, pointer: Vec2, subjects: Subjects): Answer | void {

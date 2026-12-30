@@ -109,6 +109,34 @@ fn t_tools_08_what_is_moved_stays_connected() {
 }
 
 #[test]
+fn t_tools_122_blocks_are_duplicated_and_components_renumbered() {
+    let schematic = Schematic::new();
+    let copied = schematic.edit(json!([
+        { "type": "connect", "net": "IN", "pins": ["R1.1"] },
+        { "type": "connect", "net": "MID", "pins": ["R1.2", "R2.1"] },
+        { "type": "duplicate", "items": ["R2", "R1"] },
+    ]));
+    let new: Vec<_> =
+        copied["components"].as_array().unwrap().iter().map(|new| (&new["reference"], &new["pins"])).collect();
+    let (first, second) = (json!({ "1": "IN", "2": "MID" }), json!({ "1": "MID", "2": null }));
+    assert_eq!(new, [(&json!("R3"), &first), (&json!("R4"), &second)], "in the order of the originals");
+    assert!(copied.get("renamed").is_none(), "{copied}");
+    let there = schematic.edit(json!([{ "type": "duplicate", "items": ["R1"], "by": [0, -63.5] }]));
+    assert_eq!(there["components"][0]["places"][0]["at"], json!([50.8, 38.1]));
+
+    let renamed = schematic.edit(json!([{ "type": "renumber", "order": "columns" }]))["renamed"].clone();
+    let expected = [("R2", "R4"), ("R3", "R2"), ("R4", "R5"), ("R5", "R3")];
+    let expected = expected.map(|(from, to)| json!({ "from": from, "to": to }));
+    assert_eq!(renamed, json!({ "total": 4, "first": expected }));
+    let revision = schematic.bench.revision();
+    let again = schematic.edit(json!([{ "type": "renumber", "order": "columns" }]));
+    assert!(again.get("renamed").is_none(), "{again}");
+    assert_eq!(schematic.bench.revision(), revision, "nothing is left to do");
+    let only = schematic.edit(json!([{ "type": "renumber", "components": ["R4", "R5"] }]));
+    assert!(only.get("renamed").is_none(), "R1 to R3 keep their numbers: {only}");
+}
+
+#[test]
 fn t_tools_08_nets_are_named_joined_and_left_open() {
     let schematic = Schematic::new();
     schematic.edit(json!([

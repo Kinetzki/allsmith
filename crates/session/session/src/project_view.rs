@@ -1,5 +1,6 @@
 //! Everything that only reads the project. What changes it belongs to `Session` and `Transaction`.
 
+mod cables;
 mod electronics;
 mod interference;
 mod lifting;
@@ -15,6 +16,7 @@ mod weights;
 use std::{sync::Arc, time::Instant};
 
 use allsmith_doc_model::{AssemblyId, BoardId};
+pub use cables::{Cable, KnownPlug, PlugName};
 pub use interference::LARGEST_GAP;
 pub use lifting::{Lifted, LooseLine};
 pub use measuring::{MeasuredPair, MeasuredThing};

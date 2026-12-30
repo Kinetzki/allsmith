@@ -7,6 +7,7 @@ import type { NewComponent } from "./NewComponent";
 import type { NewLabel } from "./NewLabel";
 import type { NewSupply } from "./NewSupply";
 import type { NewText } from "./NewText";
+import type { NumberOrder } from "./NumberOrder";
 import type { PageId } from "./PageId";
 import type { PinName } from "./PinName";
 import type { Point } from "./Point";
@@ -40,7 +41,32 @@ mirrored: boolean | null, } | { "type": "move", items: Array<ItemName>, by: Poin
 /**
  * Needed for turning and mirroring.
  */
-around: Point | null, } | { "type": "place_text", 
+around: Point | null, } | { "type": "duplicate", 
+/**
+ * A component by its reference, such as `R1`, comes with everything that is drawn only for it and for others
+ * that are copied, and each of its pins stays on its net if that has a name. All else is copied just as it is.
+ */
+items: Array<ItemName>, 
+/**
+ * Without it, the copies go to the nearest free place. If their page is full, that is on another one.
+ */
+by?: Point, 
+/**
+ * Turned and mirrored as by `move`.
+ */
+turn: Turn, mirrored: boolean, 
+/**
+ * Needed for turning and mirroring.
+ */
+around?: Point, 
+/**
+ * Without it, that of the originals.
+ */
+page?: PageId, } | { "type": "renumber", order: NumberOrder, 
+/**
+ * Only these, each by its reference, such as `R1`, or its id. They get numbers that no other component has.
+ */
+components?: Array<string>, } | { "type": "place_text", 
 /**
  * Its reference, such as `R1`, or its id.
  */

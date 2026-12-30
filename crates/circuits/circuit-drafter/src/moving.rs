@@ -11,11 +11,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use allsmith_electronics_model::{LabelId, Length, Point, WireId};
 
+pub use drawn::Drawn;
 pub use shift::Shift;
 
 use self::{
     chain::Chain,
-    drawn::Drawn,
     laying::{Held, Laying},
     sliding::Sliding,
 };

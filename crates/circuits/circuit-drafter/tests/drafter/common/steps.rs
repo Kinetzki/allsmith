@@ -1,6 +1,6 @@
 //! Short ways to write the steps.
 
-use allsmith_circuit_drafter::{CircuitStep, ItemName, NewComponent, PinName};
+use allsmith_circuit_drafter::{CircuitStep, ItemName, NewComponent, NumberOrder, PinName};
 use allsmith_electronics_model::{Caption, Turn};
 
 use super::{At, point};
@@ -64,6 +64,17 @@ pub fn turn(items: &[&str], turn: Turn, mirrored: bool, around: At) -> CircuitSt
 
 pub fn turn_and_move(items: &[&str], turn: Turn, mirrored: bool, around: At, by: At) -> CircuitStep {
     CircuitStep::Move { items: item_names(items), by: point(by), turn, mirrored, around: Some(point(around)) }
+}
+
+/// Without a place, so that the copies find themselves one.
+pub fn duplicate(items: &[&str]) -> CircuitStep {
+    let items = item_names(items);
+    CircuitStep::Duplicate { items, by: None, turn: Turn::None, mirrored: false, around: None, page: None }
+}
+
+pub fn renumber(order: NumberOrder, components: Option<&[&str]>) -> CircuitStep {
+    let components = components.map(|components| components.iter().map(|&component| component.to_owned()).collect());
+    CircuitStep::Renumber { order, components }
 }
 
 fn item_names(items: &[&str]) -> Vec<ItemName> {

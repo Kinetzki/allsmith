@@ -8,6 +8,7 @@ mod field;
 mod log;
 mod moving;
 mod nets;
+mod numbering;
 mod pins;
 mod placing;
 mod sheet;
@@ -15,6 +16,7 @@ mod steps;
 mod touch;
 
 pub use error::DraftError;
+pub use numbering::{NewReference, NumberOrder, renumbered};
 pub use steps::{
     CircuitStep, ComponentChange, ItemName, MAX_STEPS, NewComponent, NewLabel, NewSupply, NewText, PinName,
     WithoutModel,

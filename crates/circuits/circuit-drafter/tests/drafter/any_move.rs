@@ -13,7 +13,7 @@ const STEP: i64 = 1_270;
 const TURNS: [Turn; 4] = [Turn::None, Turn::Quarter, Turn::Half, Turn::ThreeQuarters];
 
 /// Twelve components that stand close together, with a few or many wires, names and supply symbols between them.
-fn tangle(numbers: &mut Numbers) -> Bench {
+pub fn tangle(numbers: &mut Numbers) -> Bench {
     let mut bench = Bench::empty();
     let parts = (0..12).map(|_| NewComponent {
         at: Some(point((STEP * (20 + numbers.below(80) as i64), STEP * (20 + numbers.below(60) as i64)))),
@@ -47,7 +47,7 @@ fn tangle(numbers: &mut Numbers) -> Bench {
     bench
 }
 
-fn pins(bench: &Bench) -> Vec<String> {
+pub fn pins(bench: &Bench) -> Vec<String> {
     let components = bench.circuit().components.iter();
     let pins = components.flat_map(|component| {
         let count = if component.reference.starts_with('U') { 5 } else { 2 };

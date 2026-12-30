@@ -28,6 +28,8 @@ export interface Stroke {
 export interface Carried {
   /** Items that are lifted out of the picture, or an encoded picture of its own. */
   what: string[] | Uint8Array;
+  /** Whether the items stay in the picture, and only copies of them follow the pointer. */
+  isCopy?: boolean | undefined;
   by: Vec2;
   hold: Hold;
   /** The place that it is turned and mirrored around, counted from where it lay at first. */

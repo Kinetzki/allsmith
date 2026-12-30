@@ -131,6 +131,32 @@ fn lifted_items_follow_the_preview_and_come_back() {
 }
 
 #[test]
+fn copies_follow_the_preview_while_the_items_stay_as_they_are() {
+    let mut viewport = showing(board());
+    viewport.set_highlight(Some("left pad".to_owned()), vec![]);
+    let plain = photograph(&viewport);
+    viewport.copy(names(["left pad", "left text", "nowhere"]));
+    viewport.place_preview(shifted([10.0, 50.0]));
+    let picture = photograph(&viewport);
+    assert_color(&picture, pixel(-55, 8), over(HOVER, RED));
+    assert_color(&picture, pixel(-45, 50), RED);
+    assert_color(&picture, pixel(-30, 50), YELLOW);
+    assert_fills(&picture, RED, [[-50, 40], [-10, 60]]);
+    assert_eq!(viewport.pick(145.0, 192.0), ["left pad"], "it can still be pointed at");
+    assert_eq!(viewport.pick(155.0, 150.0), [""; 0], "but not its copy");
+
+    let moved = scene([surface("left pad", GREEN, [-90.0, -10.0], [-60.0, 10.0])]);
+    viewport.update(moved.update_for(&viewport.marks())).unwrap();
+    let picture = photograph(&viewport);
+    assert_color(&picture, pixel(-75, 8), over(HOVER, GREEN));
+    assert_fills(&picture, GREEN, [[-80, 40], [-50, 60]]);
+
+    viewport.update(board().update_for(&viewport.marks())).unwrap();
+    viewport.clear_preview();
+    assert_eq!(photograph(&viewport).difference(&plain), 0.0);
+}
+
+#[test]
 fn a_lifted_item_has_no_highlight() {
     let mut viewport = showing(board());
     viewport.set_highlight(Some("left pad".to_owned()), names(["left pad", "right pad"]));

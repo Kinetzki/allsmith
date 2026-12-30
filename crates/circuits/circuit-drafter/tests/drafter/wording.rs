@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use allsmith_circuit_drafter::{
-    CircuitStep, ComponentChange, NewComponent, NewLabel, NewSupply, NewText, WithoutModel,
+    CircuitStep, ComponentChange, ItemName, NewComponent, NewLabel, NewSupply, NewText, NumberOrder, WithoutModel,
 };
 use allsmith_electronics_model::*;
 
@@ -97,6 +97,26 @@ fn every_step_is_read_as_it_is_written() {
             r#""move", "items": ["R1"], "turn": 270, "around": [50.8, 101.6]"#.into(),
             turn(&["R1"], Turn::ThreeQuarters, false, (50_800, 101_600)),
         ),
+        (r#""duplicate", "items": ["R1"]"#.into(), duplicate(&["R1"])),
+        (
+            format!(
+                r#""duplicate", "items": ["R1"], "by": [0, 1.27], "turn": 90, "mirrored": true, "around": [50.8, 101.6],
+                {page}"#
+            ),
+            CircuitStep::Duplicate {
+                items: vec![ItemName("R1".into())],
+                by: Some(Point::um(0, 1_270)),
+                turn: Turn::Quarter,
+                mirrored: true,
+                around: Some(at),
+                page: Some(id),
+            },
+        ),
+        (r#""renumber""#.into(), renumber(NumberOrder::Rows, None)),
+        (
+            r#""renumber", "order": "columns", "components": ["R1"]"#.into(),
+            renumber(NumberOrder::Columns, Some(&["R1"])),
+        ),
         (r#""connect", "net": "SDA", "pins": ["R1.1", "U1.SDA"]"#.into(), connect("SDA", &["R1.1", "U1.SDA"])),
         (r#""disconnect", "pins": ["R1.1"]"#.into(), disconnect(&["R1.1"])),
         (r#""leave_open", "pins": ["R1.1"]"#.into(), leave_open(&["R1.1"])),
@@ -175,7 +195,7 @@ fn agents_see_every_step_with_its_fields() {
     let schema = serde_json::to_value(schemars::schema_for!(CircuitStep)).unwrap();
     let steps = schema["oneOf"].as_array().expect("one schema for each step");
     let names: Vec<&str> = steps.iter().filter_map(|step| step["properties"]["type"]["const"].as_str()).collect();
-    assert_eq!(names.len(), 21, "{names:?}");
+    assert_eq!(names.len(), 23, "{names:?}");
     let change = steps.iter().find(|step| step["properties"]["type"]["const"] == "change_component").unwrap();
     assert!(change["properties"]["fields"].is_object(), "its fields stand beside its name: {change}");
 }

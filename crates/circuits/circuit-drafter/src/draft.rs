@@ -5,8 +5,10 @@ mod components;
 mod connect;
 mod deleting;
 mod drawing;
+mod duplicating;
 mod moves;
 mod picked;
+mod renumbering;
 mod simulating;
 
 use std::{collections::BTreeMap, sync::Arc};
@@ -84,6 +86,12 @@ impl<'a, P: Parts> Draft<'a, P> {
             CircuitStep::Move { items, by, turn, mirrored, around } => {
                 self.move_items(path, items, moves::shift(path, *by, *turn, *mirrored, *around)?)?;
             }
+            CircuitStep::Duplicate { items, by, turn, mirrored, around, page } => {
+                let goal =
+                    duplicating::Goal { page: *page, by: *by, turn: *turn, mirrored: *mirrored, around: *around };
+                self.duplicate(path, items, &goal)?;
+            }
+            CircuitStep::Renumber { order, components } => self.renumber(path, *order, components.as_deref())?,
             CircuitStep::PlaceText { component, unit, which, at, turn, hidden, reset } => {
                 let to = captions::Place { at: *at, turn: *turn, hidden: *hidden, reset: *reset };
                 self.place_text(path, component, *unit, *which, &to)?;

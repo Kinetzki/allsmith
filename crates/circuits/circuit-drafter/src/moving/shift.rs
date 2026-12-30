@@ -17,6 +17,15 @@ impl Shift {
         Self { around, by, turn, mirrored }
     }
 
+    pub fn none() -> Self {
+        Self::new(Point::ORIGIN, Point::ORIGIN, Turn::None, false)
+    }
+
+    /// The same, but moved on from there.
+    pub fn then(self, by: Point) -> Self {
+        Self { by: self.by + by, ..self }
+    }
+
     /// What brings a symbol from one place to the other.
     pub fn between(old: &UnitPlace, new: &UnitPlace) -> Self {
         // A mirrored symbol turns the other way.

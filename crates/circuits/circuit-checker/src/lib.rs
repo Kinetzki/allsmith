@@ -1,6 +1,7 @@
-//! Finds what is wrong with a circuit, with the rules, the table of pins and the severities of KiCad 10 (A122).
-//! Nothing here performs I/O.
+//! Finds what is wrong with a circuit, with the rules, the table of pins and the severities of KiCad 10 (A122), and
+//! compares two plugs. Nothing here performs I/O.
 
+mod cable;
 mod drawing;
 mod findings;
 mod lines;
@@ -12,6 +13,8 @@ mod survey;
 mod words;
 
 use allsmith_electronics_state::{CircuitProblem, CircuitState};
+
+pub use cable::{CableFit, CableWire, Plug, PlugPin, compare_plugs, is_plug};
 
 use crate::{findings::Findings, survey::Survey};
 

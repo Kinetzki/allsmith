@@ -1,7 +1,7 @@
 import type { FlatRenderer } from "../renderer/types";
 import type { Answer, Carried, Look, Stroke, Words } from "./tool";
 
-type Layer = Pick<FlatRenderer, "setPreview" | "lift" | "placePreview" | "clearPreview" | "setGuides">;
+type Layer = Pick<FlatRenderer, "setPreview" | "lift" | "copy" | "placePreview" | "clearPreview" | "setGuides">;
 
 /** Something that was dropped and waits for the picture that has it. */
 interface Dropped {
@@ -88,8 +88,7 @@ export class Overlay {
     if (this.carried !== carried?.what) {
       if (this.carried) layer.clearPreview();
       this.carried = carried?.what;
-      if (Array.isArray(carried?.what)) layer.lift(carried.what);
-      else if (carried) showPicture(layer, carried.what);
+      if (carried) showPreview(layer, carried);
     }
     if (!carried) return;
     const { by, hold, around } = carried;
@@ -109,9 +108,10 @@ export class Overlay {
 }
 
 /** Whatever is carried can be dropped without a picture of it, too. */
-function showPicture(layer: Layer, bytes: Uint8Array): void {
+function showPreview(layer: Layer, { what, isCopy }: Carried): void {
+  if (Array.isArray(what)) return isCopy ? layer.copy(what) : layer.lift(what);
   try {
-    layer.setPreview(bytes);
+    layer.setPreview(what);
   } catch (cause) {
     console.error("What follows the pointer cannot be shown.", cause);
   }

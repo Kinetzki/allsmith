@@ -1,5 +1,7 @@
 //! Finds room on a page.
 
+use std::cmp::Reverse;
+
 use allsmith_electronics_model::{Bounds, Point, Size};
 
 /// KiCad's grid. Pins have to lie on it, so that wires can meet them (A116).
@@ -16,6 +18,13 @@ pub enum Taken {
 }
 
 impl Taken {
+    pub fn bounds(&self) -> Bounds {
+        match *self {
+            Self::Box(bounds) => bounds,
+            Self::Line(from, to) => Bounds { min: from, max: from }.and(Bounds { min: to, max: to }),
+        }
+    }
+
     /// What it covers of the strip between two heights, from left to right.
     fn across(&self, low: i64, high: i64) -> Option<(i64, i64)> {
         let (left, right) = match *self {
@@ -76,6 +85,57 @@ impl Sheet {
         let place = self.place_in_row(cell).or_else(|| self.place_in_new_row(cell, next))?;
         self.taken.push(Taken::Box(moved(cell, place)));
         Some(place)
+    }
+
+    /// The room that is nearest to a place on the grid, for something that reaches as far as `cell` around it. What
+    /// follows is expected below or to the right, so any other way counts twice.
+    pub fn nearest(&self, cell: Bounds, to: Point) -> Option<Point> {
+        let lowest = up_to_grid(self.area.min.y - cell.min.y);
+        let highest = down_to_grid(self.area.max.y - cell.max.y);
+        let mut lines: Vec<i64> = (lowest..=highest).step_by(GRID as usize).collect();
+        lines.sort_by_key(|line| way(to.y - line));
+        let mut best: Option<(i128, Point)> = None;
+        for line in lines {
+            let down = way(to.y - line);
+            if best.is_some_and(|(least, _)| least <= down * down) {
+                break;
+            }
+            let Some(x) = self.nearest_gap(cell, line, to.x) else { continue };
+            let along = way(x - to.x);
+            let distance = along * along + down * down;
+            if best.is_none_or(|(least, _)| distance < least) {
+                best = Some((distance, Point::nm(x, line)));
+            }
+        }
+        best.map(|(_, place)| place)
+    }
+
+    fn nearest_gap(&self, cell: Bounds, line: i64, to: i64) -> Option<i64> {
+        let first = up_to_grid(self.area.min.x - cell.min.x);
+        let last = down_to_grid(self.area.max.x - cell.max.x);
+        if last < first {
+            return None;
+        }
+        let wide = cell.grown(GAP);
+        let across = |taken: &Taken| taken.across(line + wide.min.y, line + wide.max.y);
+        let blocked = self.taken.iter().filter_map(across);
+        let mut blocked: Vec<(i64, i64)> =
+            blocked.map(|(left, right)| (left - wide.max.x, right - wide.min.x)).collect();
+        let (mut before, mut after) = (to.clamp(first, last), to.clamp(first, last));
+        blocked.sort_unstable();
+        for (from, until) in &blocked {
+            if *from < after && after < *until {
+                after = up_to_grid(*until);
+            }
+        }
+        blocked.sort_unstable_by_key(|(_, until)| Reverse(*until));
+        for (from, until) in &blocked {
+            if *from < before && before < *until {
+                before = down_to_grid(*from);
+            }
+        }
+        let fitting = [after, before].into_iter().filter(|x| (first..=last).contains(x));
+        fitting.min_by_key(|x| way(x - to))
     }
 
     /// The upper left corner, for something that is larger than a page.
@@ -162,11 +222,16 @@ impl Sheet {
     }
 }
 
+/// How far it is, twice as far against the order of reading.
+fn way(along: i64) -> i128 {
+    i128::from(along.abs()) * if along < 0 { 2 } else { 1 }
+}
+
 pub fn moved(cell: Bounds, by: Point) -> Bounds {
     Bounds { min: cell.min + by, max: cell.max + by }
 }
 
-fn down_to_grid(value: i64) -> i64 {
+pub fn down_to_grid(value: i64) -> i64 {
     value.div_euclid(GRID) * GRID
 }
 
