@@ -7,7 +7,10 @@ use super::{
     Problems, all, count_numbers,
     folders::{Found, TextFile, list},
 };
-use crate::packed::{NewItem, NewLibrary};
+use crate::{
+    packed::{NewItem, NewLibrary},
+    similar,
+};
 
 pub fn libraries(folder: &Path) -> Result<Vec<NewLibrary>, Problems> {
     let libraries = all(list(folder, "pretty")?.into_iter().map(read_library))?;
@@ -36,6 +39,7 @@ fn item(file: &TextFile) -> Result<NewItem, Problems> {
     }
     Ok(NewItem {
         pins: count_numbers(part.pads.iter().map(|pad| &pad.number)),
+        outline: similar::outline(&part),
         name: part.name,
         description: part.description,
         keywords,

@@ -64,7 +64,7 @@ impl ProjectView<'_> {
     }
 
     /// Answers as soon as the 3D shapes on the board are there, but no later than then.
-    fn with_loaded_board<R>(
+    pub(super) fn with_loaded_board<R>(
         &self,
         board: BoardId,
         until: Instant,
@@ -75,7 +75,7 @@ impl ProjectView<'_> {
         self.after_shapes(until, &is_waiting, || answer(&*self.body_of_board(board)?))
     }
 
-    /// The components of a board by itself that a simple body stands in for.
+    /// The components of a board by itself that have no 3D shape of their own.
     pub fn boxes_on_board(&self, board: BoardId) -> Result<Vec<BoxedComponent>, SessionError> {
         let solid = self.board_in_space(board)?;
         Ok(solid.map_or_else(|_| Vec::new(), |solid| boxes_on(&solid, None).collect()))

@@ -14,6 +14,7 @@ interface ShapesOfProps {
 export const ShapesOf = ({ footprint, units, onLost }: ShapesOfProps) => (
   <ChooseShape
     footprint={footprint}
+    units={units}
     hint={footprint.models.length > 0 ? "Adds another 3D shape." : undefined}
     onLost={onLost}
   >

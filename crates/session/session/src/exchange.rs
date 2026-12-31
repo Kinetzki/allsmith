@@ -382,7 +382,7 @@ fn items(current: &Model, model: ModelRef) -> Result<(Vec<ColoredState>, Content
             Ok((current.built_part(id)?.final_state.map(placed).into_iter().collect(), Contents::default()))
         }
         ModelRef::Assembly(id) => {
-            let AssemblyBodies { bodies, unknown_heights, boxes } = current.assembly_bodies(id)?;
+            let AssemblyBodies { bodies, unknown_heights, boxes, .. } = current.assembly_bodies(id)?;
             let contents = Contents { unknown_heights, boxes, ..Contents::default() };
             let colored = |body: AssemblyBody| ColoredState { item: body.placed, color: body.color };
             Ok((bodies.into_iter().map(colored).collect(), contents))

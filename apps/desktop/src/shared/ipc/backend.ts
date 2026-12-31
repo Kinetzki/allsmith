@@ -87,7 +87,9 @@ import type {
   SearchPage,
   SessionEvent,
   Settings,
+  ShapeInSight,
   ShapeRef,
+  SimilarPart,
   ShownCurves,
   ShownModel,
   ShownTopology,
@@ -218,7 +220,13 @@ export const backend = {
       call<MeasuredPair>("query_measure", { model, a, b }),
     /** Of all parts that have a material. */
     weight: (model: ModelRef) => call<Weight>("query_weight", { model }),
-    /** The components on a board, or on those of an assembly, that a box stands in for, because their 3D shapes are missing. */
+    /** KiCad's footprints whose 3D shapes fit on these, the best first. */
+    similarShapes: (footprints: FootprintId[]) =>
+      call<Record<FootprintId, SimilarPart[]>>("query_similar_shapes", { footprints }),
+    /** How high the 3D shape of such a footprint is. Its file has to be read for that. */
+    similarHeight: (footprint: FootprintId, like: LibraryRef) =>
+      call<number>("query_similar_height", { footprint, like }),
+    /** The components on a board, or on those of an assembly, that have no 3D shape of their own. */
     boxedComponents: (model: ShownModel) => call<BoxedComponent[]>("query_boxed_components", { model }),
     billOfMaterials: (assembly: AssemblyId) => call<BomRow[]>("query_bill_of_materials", { assembly }),
     /**
@@ -306,6 +314,8 @@ export const backend = {
     /** Copies a part of the project into the user's own library, together with what belongs to it. */
     add: (part: ProjectPart, replace: boolean) => call<AddedParts>("library_add", { part, replace }),
     own: () => call<OwnLibrary>("library_own"),
+    /** What components with this footprint would look like in 3D. */
+    shape: (name: LibraryRef) => call<ShapeInSight>("library_shape", { name }),
   },
   exchange: {
     importStep: (part: PartId | null) => call<ChangeOutcome | null>("exchange_import_step", { part }),
@@ -317,6 +327,12 @@ export const backend = {
     /** Turns it by a quarter about an axis of the footprint. Without one it goes on to its next place. */
     turnShape: (footprint: FootprintId, index: number, about: Axis | null) =>
       call<PlacedShape>("exchange_turn_shape", { footprint, index, about }),
+    /**
+     * Lets the 3D shape of a similar footprint stand in. Without `like`, each gets that of one that differs only in the
+     * pad below or its vias, if there is one.
+     */
+    useSimilar: (footprints: FootprintId[], like: LibraryRef | null) =>
+      call<ChangeOutcome>("exchange_use_similar", { footprints, like }),
     /** Files to make a board with errors are refused, unless they are wanted `despiteProblems`. */
     exportTo: (target: ExportTarget, format: ExportFormat, despiteProblems = false) =>
       call<Exported | null>("exchange_export", { target, format, despiteProblems }),

@@ -6,8 +6,9 @@ import { Button, ErrorNote, IconButton, Section } from "../ui";
 import { countsInWords } from "../units/count";
 import { BoxedList } from "./BoxedList";
 import { useBoxes } from "./useBoxes";
+import { UseSimilar } from "./UseSimilar";
 
-const TITLE = "Simple bodies";
+const TITLE = "Missing 3D shapes";
 
 interface BoxesLineProps {
   model: ShownModel;
@@ -21,7 +22,13 @@ export function BoxesLine({ model, onOpen }: BoxesLineProps) {
   const isOpen = useTask().type === "boxed_components";
   if (components.length === 0 && !failure) return null;
   const loading = components.filter(({ is_loading }) => is_loading).length;
-  const texts = [stillLoading(loading), withoutShape(components.length - loading), failure && NOT_REFRESHED];
+  const similar = components.filter(({ is_similar }) => is_similar).length;
+  const texts = [
+    stillLoading(loading),
+    withoutShape(components.length - loading - similar),
+    withSimilar(similar),
+    failure && NOT_REFRESHED,
+  ];
   return (
     <div className="bx-line">
       <p>{texts.filter(Boolean).join(" ")}</p>
@@ -40,10 +47,13 @@ export function BoxesLine({ model, onOpen }: BoxesLineProps) {
   );
 }
 
-const NOT_REFRESHED = "The list of simple bodies could not be refreshed.";
+const NOT_REFRESHED = "The list of missing 3D shapes could not be refreshed.";
 
 const withoutShape = (amount: number) =>
   amount > 0 && `${countsInWords([[amount, "component"]])} ${amount === 1 ? "has" : "have"} no 3D shape.`;
+
+const withSimilar = (amount: number) =>
+  amount > 0 && `${countsInWords([[amount, "component"]])} ${amount === 1 ? "has" : "have"} the 3D shape of a similar part.`;
 
 const stillLoading = (amount: number) =>
   amount > 0 &&
@@ -52,9 +62,10 @@ const stillLoading = (amount: number) =>
 export function BoxesPanel({ project, model }: { project: Project; model: ShownModel }) {
   const { components, failure } = useBoxes(model);
   return (
-    <Section title={TITLE} actions={<IconButton icon="close" label={`Close ${TITLE.toLowerCase()}`} onClick={endTask} />}>
+    <Section title={TITLE} actions={<IconButton icon="close" label="Close the list" onClick={endTask} />}>
       {failure && <ErrorNote>{NOT_REFRESHED} {failure.message}</ErrorNote>}
-      {components.length === 0 && !failure && <p className="ui-empty">All components are shown with their 3D shapes.</p>}
+      {components.length === 0 && !failure && <p className="ui-empty">All components are shown with their own 3D shapes.</p>}
+      <UseSimilar project={project} model={model} boxes={components} />
       <BoxedList project={project} model={model} boxes={components} />
     </Section>
   );

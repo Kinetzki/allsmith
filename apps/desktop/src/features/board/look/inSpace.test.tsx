@@ -226,16 +226,16 @@ describe("T-BOARDUI-14 components without a 3D shape on a board in 3D", () => {
     const { lit } = await openInSpace();
     expect(line()).toBe("2 components have no 3D shape.");
     press("Show the list");
-    const list = within(region("Simple bodies")!);
+    const list = within(region("Missing 3D shapes")!);
     fireEvent.click(list.getByRole("button", { name: "R1" }));
     await settle();
     expect([selected(), lit()]).toEqual([[R1], [bodyOf(R1)]]);
     expect(list.getByRole("button", { name: "R1" }).getAttribute("aria-current")).toBe("true");
-    press("Close simple bodies");
+    press("Close the list");
     expect(region("Selection")).not.toBeNull();
     press("Show the list");
     await backToFlat();
-    expect([line(), region("Simple bodies"), region("Selection")]).toEqual([undefined, null, expect.anything()]);
+    expect([line(), region("Missing 3D shapes"), region("Selection")]).toEqual([undefined, null, expect.anything()]);
   });
 
   it("T-BOARDUI-14 says why a body is made up, and takes its height for all with this footprint", async () => {
@@ -399,7 +399,7 @@ describe("T-BOARDUI-26 how high a simple body is", () => {
   it("T-BOARDUI-26 says it in the list as well, for each footprint", async () => {
     await openAsPlugs();
     press("Show the list");
-    const lines = [...region("Simple bodies")!.querySelectorAll("p")].map(({ textContent }) => textContent);
+    const lines = [...region("Missing 3D shapes")!.querySelectorAll("p")].map(({ textContent }) => textContent);
     expect(lines.filter((text) => text === LINE)).toHaveLength(2);
   });
 

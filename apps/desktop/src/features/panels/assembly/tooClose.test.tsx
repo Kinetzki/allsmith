@@ -33,6 +33,7 @@ const report = (...too_close: TooClose[]): InterferenceReport => ({
   overlaps: [],
   too_close,
   unknown_heights: [],
+  uncertain_heights: [],
   boxes: [],
   without_body: {},
 });

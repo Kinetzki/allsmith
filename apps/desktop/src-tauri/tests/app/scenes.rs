@@ -192,6 +192,7 @@ fn t_shell_47_a_board_says_why_it_has_no_body_and_which_components_have_no_shape
             "is_loading": false,
             "is_height_known": true,
             "usual_height": null,
+            "is_similar": false,
         })
     };
     assert_eq!(header()["without_body"], Value::Null);

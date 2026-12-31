@@ -43,8 +43,8 @@ impl OwnFootprint {
     /// With those of its shapes whose files are there now. A project would otherwise get a shape that nobody has.
     pub fn with_shapes(&self, folder: &Path) -> Footprint {
         let mut footprint = self.footprint.clone();
-        let files = KicadShapes::from_folder(folder.to_owned());
-        for (before, own) in self.shapes.iter().filter(|own| files.has(&own.file)).enumerate() {
+        let is_there = KicadShapes::from_folder(folder.to_owned()).lookup();
+        for (before, own) in self.shapes.iter().filter(|own| is_there(&own.file)).enumerate() {
             footprint.models.insert(own.shape.after + before, own.shape.shape.clone());
         }
         footprint

@@ -2,6 +2,7 @@
 
 use allsmith_board_solid::{BoardSolid, Body, ComponentSolid, HeightOrigin, Reason, StandIn};
 use allsmith_doc_model::{AssemblyId, Color, InstanceId, Transform};
+use allsmith_electronics_model::Length;
 use allsmith_electronics_state::PlacedFootprint;
 use allsmith_kernel_proto::PlacedState;
 use glam::{DQuat, DVec3};
@@ -10,6 +11,9 @@ use crate::{
     BoxedComponent, ComponentName, SessionError,
     model::{Model, Placed, Shown},
 };
+
+/// By how much a similar shape can miss the height that somebody has entered, in millimetres (A567).
+const CLOSE: f64 = 0.25;
 
 /// Bodies of the same component in the same instance belong together.
 pub(crate) struct AssemblyBody {
@@ -27,6 +31,8 @@ pub(crate) struct AssemblyBodies {
     pub bodies: Vec<AssemblyBody>,
     /// Components that are left out, because nobody knows how high they are (D47).
     pub unknown_heights: Vec<BoxedComponent>,
+    /// Components that are among the bodies with the 3D shape of a similar part (A570).
+    pub uncertain_heights: Vec<BoxedComponent>,
     /// Components that are among the bodies as a box although they have a 3D shape.
     pub boxes: Vec<BoxedComponent>,
 }
@@ -48,7 +54,7 @@ impl Model {
         Ok(all)
     }
 
-    /// The components of its boards that a simple body stands in for.
+    /// The components of its boards that have no 3D shape of their own.
     pub fn boxed_components(&self, assembly: AssemblyId) -> Result<Vec<BoxedComponent>, SessionError> {
         let boards = self.boards_in(assembly)?;
         Ok(boards.flat_map(|(instance, board)| boxes_on(board, Some(instance))).collect())
@@ -93,6 +99,7 @@ impl AssemblyBodies {
                     self.boxes.push(boxed());
                 }
             }
+            self.uncertain_heights.extend(with_similar_shape(Some(instance), component));
             let name = format!("{own_name}/{}", label(component.placed()));
             for Body { solid, transform } in component.bodies() {
                 let transform = within(&placed.transform, transform);
@@ -109,10 +116,42 @@ pub(crate) fn is_loading(board: &BoardSolid) -> bool {
     stand_ins.any(|stand_in| stand_in.reason == Reason::Loading)
 }
 
-/// The components that a simple body stands in for.
+/// The components that have no 3D shape of their own.
 pub(crate) fn boxes_on(board: &BoardSolid, instance: Option<InstanceId>) -> impl Iterator<Item = BoxedComponent> {
-    let components = board.components.iter();
-    components.filter_map(move |component| Some(boxed_component(instance, component, component.stand_in.as_ref()?)))
+    board.components.iter().filter_map(move |component| without_own_shape(instance, component))
+}
+
+pub(crate) fn without_own_shape(instance: Option<InstanceId>, component: &ComponentSolid) -> Option<BoxedComponent> {
+    match &component.stand_in {
+        Some(stand_in) => Some(boxed_component(instance, component, stand_in)),
+        None => with_similar_shape(instance, component),
+    }
+}
+
+/// Once somebody has entered how high the component is, the shape counts like its own, unless it misses that height.
+fn with_similar_shape(instance: Option<InstanceId>, component: &ComponentSolid) -> Option<BoxedComponent> {
+    let footprint = &component.placed().footprint;
+    footprint.similar_shape()?;
+    let height = component.height_of_shapes()?;
+    let reason = match footprint.height {
+        None => "the 3D shape of a similar part stands in for it".to_owned(),
+        Some(entered) if is_close(entered, height) => return None,
+        Some(_) => format!("the 3D shape of a similar part stands in for it, which is {:.2} mm high", height.mm()),
+    };
+    Some(BoxedComponent {
+        instance,
+        component: name_of(component),
+        reason,
+        is_loading: false,
+        is_height_known: footprint.height.is_some(),
+        usual_height: footprint.height.is_none().then_some(height),
+        is_similar: true,
+    })
+}
+
+/// Whether a shape is as high as somebody has entered (A567).
+pub(crate) fn is_close(entered: Length, height: Length) -> bool {
+    (entered.mm() - height.mm()).abs() <= CLOSE
 }
 
 fn boxed_component(instance: Option<InstanceId>, component: &ComponentSolid, stand_in: &StandIn) -> BoxedComponent {
@@ -128,6 +167,7 @@ fn boxed_component(instance: Option<InstanceId>, component: &ComponentSolid, sta
         is_loading: stand_in.reason == Reason::Loading,
         is_height_known: stand_in.is_height_known(),
         usual_height: (stand_in.height.origin == HeightOrigin::Usual).then_some(stand_in.height.length),
+        is_similar: false,
     }
 }
 

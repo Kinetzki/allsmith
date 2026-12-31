@@ -38,6 +38,7 @@ mod session;
 mod settler;
 mod shape_files;
 mod shape_loader;
+mod similar_shapes;
 mod simulation_models;
 mod sketching;
 mod solids;
@@ -59,7 +60,7 @@ pub use allsmith_circuit_drafter::{
 pub use allsmith_fabrication_writer::{JlcpcbKind, JlcpcbPart};
 pub use allsmith_flat_files::{Kind as FlatFileKind, LeftOut as LeftOutOfFlatFile, Unit as FlatFileUnit};
 pub use allsmith_flat_view::BoardView;
-pub use allsmith_part_library::{LibraryError, PartSource};
+pub use allsmith_part_library::{LibraryError, PartSource, SimilarPart};
 pub use allsmith_part_templates::{CaseChoices, CaseOpening, CasePlan, CaseSizes, NeededPart, StandardKind};
 pub use allsmith_rebuilder::FeatureStatus;
 pub use allsmith_sketch_tools::{SketchPlace, SketchTool};
@@ -81,11 +82,12 @@ pub use moving::{movable, moved};
 pub use own_shapes::{PlacedShape, ShapeRequest, ShapeTurn};
 pub use problems::{CheckedItem, Problem, ProblemCounts, Problems};
 pub use project_view::{
-    Cable, KnownPlug, LARGEST_GAP, Lifted, LooseLine, MeasuredPair, MeasuredThing, PlugName, ProjectView, TrackEnd,
-    TrackPreview, Weight,
+    Cable, KnownPlug, LARGEST_GAP, Lifted, LooseLine, MeasuredPair, MeasuredThing, MissingShape, PlugName, ProjectView,
+    ShapeInSight, TrackEnd, TrackPreview, Weight,
 };
 pub use reservation::{Laid, Reservation};
 pub use session::{Session, SessionDeps};
+pub use similar_shapes::SimilarRequest;
 pub use simulation_models::{
     GivenModel, LeftOutStatement, ModelInFile, ModelRequest, ModelSource, ModelsInFile, NamedPin, RefusedModel,
     StatedPins, UnmatchedPins,

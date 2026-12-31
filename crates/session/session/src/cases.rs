@@ -15,8 +15,12 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::{
-    CaseRequest, ChangeOutcome, ErrorCode, Session, SessionError, bodies::label, labels::ADD_CASE, model::Model,
-    session::logged, workshop::Workshop,
+    CaseRequest, ChangeOutcome, ErrorCode, Session, SessionError,
+    bodies::{label, without_own_shape},
+    labels::ADD_CASE,
+    model::Model,
+    session::logged,
+    workshop::Workshop,
 };
 
 /// So that there is room for what follows the name of the board.
@@ -182,7 +186,7 @@ fn component_for_case(component: &ComponentSolid, thickness: f64) -> BoardCompon
         angle,
         above: bulk(&|z| z - thickness),
         below: bulk(&|z| -z),
-        is_guess: component.stand_in.as_ref().is_some_and(|stand_in| !stand_in.is_height_known()),
+        is_guess: without_own_shape(None, component).is_some_and(|found| !found.is_height_known),
     }
 }
 

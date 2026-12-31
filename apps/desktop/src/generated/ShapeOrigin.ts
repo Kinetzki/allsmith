@@ -5,7 +5,7 @@
  */
 export type ShapeOrigin = { "type": "similar", 
 /**
- * The one that this footprint names itself, in KiCad's folder of 3D shapes.
+ * The one that this footprint names itself, in KiCad's folder of 3D shapes. Empty when it names none.
  */
 instead_of: string, } | { "type": "file", 
 /**

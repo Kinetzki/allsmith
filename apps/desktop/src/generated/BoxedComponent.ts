@@ -4,7 +4,7 @@ import type { InstanceId } from "./InstanceId";
 import type { Length } from "./Length";
 
 /**
- * A component on a board that a simple body stands in for.
+ * A component on a board without a 3D shape of its own. A simple body stands in for it, or a similar part.
  */
 export type BoxedComponent = { 
 /**
@@ -20,6 +20,11 @@ is_loading: boolean,
  */
 is_height_known: boolean, 
 /**
- * The body is as high as most parts of this kind, if that is all that is known (A572).
+ * If nobody has entered a height, that of the body: most parts of this kind are as high (A572), or the similar
+ * part is.
  */
-usual_height: Length | null, };
+usual_height: Length | null, 
+/**
+ * Whether the 3D shape of a similar part stands in for it (R83).
+ */
+is_similar: boolean, };

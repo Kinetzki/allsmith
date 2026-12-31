@@ -1,14 +1,17 @@
 //! Read-only questions about the open project.
 
-use std::{collections::BTreeSet, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
-use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, ComponentId, Member, ModelRef};
-use allsmith_electronics_model::NetName;
+use allsmith_doc_model::{AssemblyId, BoardId, CircuitId, ComponentId, FootprintId, Member, ModelRef};
+use allsmith_electronics_model::{Length, LibraryRef, NetName};
 use allsmith_kernel_proto::Topology;
 use allsmith_session::{
     BoardFigures, BomRow, BoxedComponent, Cable, CaseChoices, CasePlan, Channels, CheckedItem, InterferenceReport,
     JlcpcbKind, KnownPlug, Lifted, MeasuredPair, MeasuredThing, NewReference, NumberOrder, PlugName, ProblemCounts,
-    Problems, SceneRequest, SessionError, TrackPreview, TrackRequest, Weight,
+    Problems, SceneRequest, SessionError, SimilarPart, TrackPreview, TrackRequest, Weight,
 };
 use serde::Serialize;
 use tauri::State;
@@ -62,7 +65,28 @@ pub async fn query_weight(desktop: State<'_, Arc<Desktop>>, model: ModelRef) -> 
     background::run(move || session.view().weight(model)).await
 }
 
-/// The components on a board, or on the boards of an assembly, that a box stands in for, and why.
+/// KiCad's footprints whose 3D shapes fit on these, the best first.
+#[tauri::command]
+pub async fn query_similar_shapes(
+    desktop: State<'_, Arc<Desktop>>,
+    footprints: Vec<FootprintId>,
+) -> Result<BTreeMap<FootprintId, Vec<SimilarPart>>, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || session.view().similar_shapes(&footprints)).await
+}
+
+/// How high such a shape is, in millimetres. Its file has to be read for that.
+#[tauri::command]
+pub async fn query_similar_height(
+    desktop: State<'_, Arc<Desktop>>,
+    footprint: FootprintId,
+    like: LibraryRef,
+) -> Result<Length, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || session.view().similar_height(footprint, &like)).await
+}
+
+/// The components on a board, or on the boards of an assembly, that have no 3D shape of their own, and why.
 #[tauri::command]
 pub async fn query_boxed_components(
     desktop: State<'_, Arc<Desktop>>,

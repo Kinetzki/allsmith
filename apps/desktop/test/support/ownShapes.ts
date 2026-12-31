@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 
-import type { ComponentModel, Project } from "../../src/shared/contract";
+import type { ComponentModel, Project, SimilarPart } from "../../src/shared/contract";
 import { ITEMS } from "./electronics";
 
 /** The footprint of the sample's resistors, which has the 3D shapes that a test gives it. */
@@ -17,6 +17,15 @@ export const shape = (file: string, origin?: ComponentModel["origin"]): Componen
 });
 export const fromFile = (file: string, source = "", license = "") => shape(file, { type: "file", source, license });
 export const KICAD = shape("Resistor_SMD.3dshapes/R_0603_1608Metric.step");
+
+/** Footprints of KiCad that are similar to that of the resistors. */
+export const [NARROW, WIDE] = ["Resistor_SMD:R_Narrow", "Resistor_SMD:R_Wide"] as const;
+export const similar = (name: string, has_same_body: boolean): SimilarPart => ({
+  name,
+  shape: shape(`${name.replace(":", ".3dshapes/")}.step`, { type: "similar", instead_of: KICAD.file }),
+  has_same_body,
+  is_same_kind: true,
+});
 
 const resistorIn = ({ footprints }: Project) => {
   const known = footprints.find(({ id }) => id === R_0603.id);

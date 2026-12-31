@@ -58,12 +58,23 @@ pub struct PlacedShape {
 }
 
 /// A STEP file that the project does not have yet.
-struct NewFile {
+pub(crate) struct NewFile {
     bytes: Vec<u8>,
     /// What the project's copy of it will be called.
     name: String,
     /// The form that loads faster, with its name.
     prepared: OnceLock<(String, Vec<u8>)>,
+}
+
+impl NewFile {
+    pub fn new(bytes: Vec<u8>) -> Self {
+        Self { name: stored_name(&bytes), bytes, prepared: OnceLock::new() }
+    }
+
+    /// The shape as it will be once the project has its copy.
+    pub fn shape(&self, shape: ComponentModel) -> ComponentModel {
+        ComponentModel { copy: Some(self.name.clone()), ..shape }
+    }
 }
 
 impl ShapeFiles for NewFile {
@@ -94,12 +105,9 @@ impl Session {
             check::shape_origin(&origin)?;
             self.begin(actor, base_revision)?.model.project.catalog().footprint(footprint)?;
             let bytes = self.repository.read_external(&path, scope(actor)).map_err(while_importing)?;
-            let file = NewFile { name: stored_name(&bytes), bytes, prepared: OnceLock::new() };
-            let shape = ComponentModel {
-                copy: Some(file.name.clone()),
-                origin: Some(origin),
-                ..ComponentModel::new(path.file_name().unwrap_or_default().to_string_lossy())
-            };
+            let file = NewFile::new(bytes);
+            let shape = ComponentModel::new(path.file_name().unwrap_or_default().to_string_lossy());
+            let shape = file.shape(ComponentModel { origin: Some(origin), ..shape });
             let loader = &self.workshop.loader;
             let goes_first = loader.change();
             let picture = loader.shapes().read(&shape, &file)?;

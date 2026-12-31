@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use allsmith_electronics_model::{Footprint, Length};
+use allsmith_electronics_model::{Footprint, Length, Presence};
 use allsmith_electronics_state::{FootprintOwner, PlacedFootprint};
 use allsmith_stand_in::{Height, HeightOrigin, body};
 
 use crate::{
-    place::Place,
+    place::{Place, height_of},
     shapes::{Found, Shapes},
     simple::Simple,
     solid::Body,
@@ -74,7 +74,7 @@ impl ComponentSolid {
         let place = Place::on_board(placed.at, placed.angle, placed.side, thickness);
         let made_up = |reason| made_up(&placed.footprint, reason, place, shapes);
         let (stand_in, bodies, boxes) = match &found {
-            Found::Nothing if !is_component(placed) => return None,
+            Found::Nothing if !is_component(placed.presence, &placed.footprint) => return None,
             Found::Nothing => made_up(Reason::NoShape)?,
             Found::Loading => made_up(Reason::Loading)?,
             Found::Unusable { file, reason } => {
@@ -101,6 +101,13 @@ impl ComponentSolid {
         &self.bodies
     }
 
+    /// How far its 3D shapes stand out from the board. None while a simple body stands in for them.
+    pub fn height_of_shapes(&self) -> Option<Length> {
+        let Found::Loaded(loaded) = &self.found else { return None };
+        let models = &self.placed.footprint.models;
+        loaded.iter().map(|(index, shape)| height_of(&models[*index], shape.solid.shape.mesh())).max()
+    }
+
     /// For sheets, which show only boxes (A140): one around each 3D shape, or the simple body without pins and feet.
     pub fn boxes(&self) -> &[Body] {
         &self.boxes
@@ -114,9 +121,14 @@ impl ComponentSolid {
 
 /// Without a 3D shape, a footprint can also be a hole for a screw, a logo or a mark for the assembly machine. Whoever
 /// enters a height decides it.
-fn is_component(placed: &PlacedFootprint) -> bool {
-    let is_listed = placed.presence.in_bill || placed.presence.in_placement;
-    is_listed || placed.footprint.height.is_some()
+fn is_component(presence: Presence, footprint: &Footprint) -> bool {
+    presence.in_bill || presence.in_placement || footprint.height.is_some()
+}
+
+/// Whether a simple body stands in for a component with this footprint while no 3D shape can be used.
+pub fn has_simple_body(footprint: &Footprint) -> bool {
+    let is_component = !footprint.models.is_empty() || is_component(footprint.presence, footprint);
+    is_component && body(footprint).is_some()
 }
 
 /// The simple body with and without what is only seen. `None` for what has no body, unless a 3D shape will come.

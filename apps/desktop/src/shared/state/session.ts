@@ -16,6 +16,7 @@ import type {
   FootprintId,
   InstanceId,
   LeftOut,
+  LibraryRef,
   ModelSource,
   Motion,
   PartId,
@@ -311,6 +312,12 @@ export const importParts = () => userChange(backend.exchange.importParts);
  * project is not being changed, so that nothing else has to wait.
  */
 export const addShape = (footprint: FootprintId) => seenThrough(() => backend.exchange.addShape(footprint));
+/**
+ * Lets KiCad's 3D shape of `like` stand in, or without it the shapes of footprints that differ only in the pad below.
+ * Their files are read first, and until then the project is not being changed.
+ */
+export const takeSimilarShapes = (footprints: FootprintId[], like: LibraryRef | null) =>
+  seenThrough(() => backend.exchange.useSimilar(footprints, like));
 /** Sets a 3D shape down again after a quarter turn about an axis of its footprint, or without one at its next place. */
 export const turnShape = (footprint: FootprintId, index: number, about: Axis | null) =>
   userChange(() => inTurn(() => backend.exchange.turnShape(footprint, index, about)));

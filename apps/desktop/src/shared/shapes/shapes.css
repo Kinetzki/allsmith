@@ -41,15 +41,30 @@
   padding: 0 7px;
 }
 
+.sh-shapes .sh-similar {
+  padding: 6px 0 0;
+}
+
+.sh-similar li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+}
+
 .sh-shapes details[open] > summary {
   padding-bottom: 6px;
 }
 
-/* Beside the other fields of the panel, whose labels stand to the left of the shapes. */
+/* As wide as the panel, whose labels stand to the left of the shapes. */
+.sh-exact,
+.sh-shapes .sh-similar {
+  margin-left: calc(-88px - var(--gap-2));
+}
+
 .sh-exact {
   display: grid;
   gap: var(--gap-2);
-  margin-left: calc(-88px - var(--gap-2));
 }
 
 .sh-buttons + .sh-exact {

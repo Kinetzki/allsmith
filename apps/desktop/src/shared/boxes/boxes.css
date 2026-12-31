@@ -77,6 +77,13 @@
   background: var(--surface-active);
 }
 
+.bx-similar {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 2px var(--gap-3) var(--gap-3);
+}
+
 .bx-lost {
   display: grid;
   gap: var(--gap-2);

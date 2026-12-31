@@ -65,7 +65,7 @@ export function InterferencePanel({ project, assembly }: InAssembly) {
 }
 
 function Report({ project, assembly, report, gap }: InAssembly & Checked) {
-  const { overlaps, too_close, unknown_heights, boxes, without_body } = report;
+  const { overlaps, too_close, unknown_heights, uncertain_heights, boxes, without_body } = report;
   const inAssembly = { project, assembly };
   const length = (mm: number) => formatLengthWithUnit(mm, project.units);
   const colliding = overlaps.length === 0 ? nothingFound(report) : `${pairsThat(overlaps.length, "overlaps", "overlap")}.`;
@@ -94,6 +94,14 @@ function Report({ project, assembly, report, gap }: InAssembly & Checked) {
             {amountOf(unknown_heights.length)} not compared, because nobody has entered how high they are.
           </p>
           <BoxedList project={project} model={{ type: "assembly", id: assembly.id }} boxes={unknown_heights} />
+        </section>
+      )}
+      {uncertain_heights.length > 0 && (
+        <section aria-label="Height not certain">
+          <p className="ui-empty">
+            {amountOf(uncertain_heights.length)} compared with the 3D shape of a similar part. The real one can be higher.
+          </p>
+          <BoxedList project={project} model={{ type: "assembly", id: assembly.id }} boxes={uncertain_heights} />
         </section>
       )}
       {Object.entries(without_body).map(([instance, reason]) => (

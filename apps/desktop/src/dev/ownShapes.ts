@@ -1,4 +1,13 @@
-import type { Axis, ChangeOutcome, ComponentModel, FootprintId, PlacedShape, ShapePlace } from "../shared/contract";
+import type {
+  Axis,
+  ChangeOutcome,
+  ComponentModel,
+  FootprintId,
+  LibraryRef,
+  PlacedShape,
+  ShapePlace,
+  SimilarPart,
+} from "../shared/contract";
 import { boardsWith } from "./electronics";
 import type { FakeBackend } from "./fakeBackend";
 import { find } from "./lists";
@@ -15,6 +24,9 @@ const AXES: Axis[] = ["x", "y", "z"];
 export class FakeShapes {
   /** What the user picks in the dialog for STEP files. Nothing when they cancel it. */
   file: string | null = null;
+  /** Which footprints of KiCad fit on one of the project, and how high the 3D shapes of these are. */
+  readonly similar = new Map<FootprintId, SimilarPart[]>();
+  readonly heights = new Map<LibraryRef, number>();
 
   constructor(private readonly session: FakeBackend) {}
 
@@ -44,6 +56,33 @@ export class FakeShapes {
       Object.assign(models[index] ?? {}, places[0]),
     );
     return { outcome, index, places };
+  }
+
+  similarTo = (footprints: FootprintId[]): Record<FootprintId, SimilarPart[]> =>
+    Object.fromEntries(footprints.map((id) => [id, this.similar.get(find(this.session.project.footprints, id).id) ?? []]));
+
+  heightOf(like: LibraryRef): number {
+    const height = this.heights.get(like);
+    if (height === undefined) throw refusal("LIBRARY_UNAVAILABLE", `KiCad's 3D shape ${like} cannot be read`);
+    return height;
+  }
+
+  use(footprints: FootprintId[], like: LibraryRef | null): ChangeOutcome {
+    const chosen = footprints.flatMap((id) => {
+      const similar = this.similar.get(id) ?? [];
+      const part = like === null ? similar.find(({ has_same_body }) => has_same_body) : similar.find(({ name }) => name === like);
+      if (like !== null && !part) throw refusal("NOT_FOUND", `KiCad has no 3D shape of ${like} that fits`);
+      return part ? [{ id, shape: { ...part.shape, copy: `${part.name}.step` } }] : [];
+    });
+    return this.session.changeWith("user", "Use similar 3D shapes", (project) =>
+      chosen.flatMap(({ id, shape }) => {
+        const { models } = find(project.footprints, id);
+        const missing = models.filter(({ origin, copy }) => origin?.type === "similar" || (!origin && !copy));
+        for (const gone of missing.slice(0, 1)) models.splice(models.indexOf(gone), 1);
+        models.push(structuredClone(shape));
+        return [{ type: "footprint", id } as const, ...boardsWith(project, id)];
+      }),
+    );
   }
 
   private change(id: FootprintId, label: string, correct: (models: ComponentModel[]) => void): ChangeOutcome {

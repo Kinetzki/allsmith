@@ -34,6 +34,7 @@ mod refused_shapes;
 mod reservation;
 mod settling;
 mod shipped_library;
+mod similar_shapes;
 mod simulation_models;
 mod sketching;
 mod standard_parts;

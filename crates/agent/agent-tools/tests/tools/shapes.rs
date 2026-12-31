@@ -82,7 +82,7 @@ fn t_tools_85_what_is_missing_or_unknown_never_reaches_the_session() {
     let before = bench.state();
     for (arguments, expected) in [
         (without("base_revision"), "missing field `base_revision`"),
-        (without("path"), "missing field `path`"),
+        (without("path"), "give either `path` or `similar`"),
         (without("footprint"), "missing field `footprint`"),
         (unknown, "unknown field `place`"),
     ] {

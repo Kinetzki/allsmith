@@ -9,11 +9,11 @@ mod index;
 mod reading;
 mod writing;
 
-pub(crate) use index::{Index, Item, Library, ModelFile, Place};
+pub(crate) use index::{Index, Item, Library, ModelFile, Outline, Place};
 pub(crate) use reading::{Damage, Packed};
 pub(crate) use writing::{NewItem, NewLibrary, NewModelFile, write};
 
 /// With an end of line, so that a program that takes the file for a text gives itself away.
 const MARK: [u8; 16] = *b"allsmith parts\r\n";
 /// To be counted up with every change to what follows it.
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;

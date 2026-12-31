@@ -33,6 +33,7 @@ export function LibraryDialog({ kind, text: first, answer, onLeftOut }: PartRequ
   const name = entries[position]?.name;
   const part = useReply(name, (wanted) => backend.library.item(kind, wanted));
   const picture = useReply(name, (wanted) => backend.library.scene(kind, wanted, 1, 0, false));
+  const shape = useReply(kind === "footprint" ? name : undefined, backend.library.shape);
   const shown = isCurrent && part?.question === name ? part : undefined;
   const item = shown?.value;
   const hasNothing = isCurrent ? !name || shown?.failure !== undefined : failure !== undefined;
@@ -123,7 +124,7 @@ export function LibraryDialog({ kind, text: first, answer, onLeftOut }: PartRequ
           {own?.value && <SkippedFiles skipped={own.value.skipped} />}
           {own?.failure && <ErrorNote>Your own library cannot be used. {own.failure.message}</ErrorNote>}
         </div>
-        <PartView part={name ? part : undefined} picture={picture} />
+        <PartView part={name ? part : undefined} picture={picture} shape={shape} />
       </div>
     </Dialog>
   );

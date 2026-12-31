@@ -105,7 +105,7 @@ pub fn shape_origin(origin: &ShapeOrigin) -> Check {
         if fits { Ok(()) } else { Err(invalid(field, format!("must be at most {MAX_ORIGIN_CHARS} characters"))) }
     };
     match origin {
-        ShapeOrigin::Similar { instead_of } => shape_file("instead_of", instead_of),
+        ShapeOrigin::Similar { instead_of } => text("instead_of", instead_of),
         ShapeOrigin::File { source, license } => words("source", source).and_then(|()| words("license", license)),
     }
 }

@@ -35,6 +35,7 @@ mod routing;
 mod screws;
 mod scripts;
 mod shapes;
+mod similar_shapes;
 mod simulation;
 mod simulation_models;
 mod simulation_runs;

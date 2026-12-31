@@ -11,10 +11,11 @@ use allsmith_kicad_format::{
 
 use crate::{
     Folders, KicadShapes, Library, LibraryError, OwnPart, OwnState, PartKind, PartSimulation, PartSource, Query,
-    SearchPage, ShapeError,
+    SearchPage, ShapeError, SimilarPart,
     own::{Contents, OwnLibrary},
     packed::{Damage, Packed},
     search::{self, Catalog},
+    similar,
 };
 
 /// Where the library looks.
@@ -184,6 +185,19 @@ impl PartSource for PartLibrary {
     fn shape_from_file(&self, footprint: &LibraryRef, shape: &ComponentModel) -> Result<Vec<u8>, LibraryError> {
         let own = &self.of_user().library;
         own.shape_file(&self.contents(own), footprint, shape)
+    }
+
+    fn similar(&self, footprint: &Footprint) -> Result<Vec<SimilarPart>, LibraryError> {
+        let (shipped, of_user) = (self.shipped()?, self.of_user());
+        let started = Instant::now();
+        let found = similar::find(footprint, &shipped.packed, &of_user.shapes);
+        let found = found.map_err(|damage| self.closed(damage))?;
+        tracing::debug!(
+            found = found.len(),
+            duration_us = started.elapsed().as_micros() as u64,
+            "looked for similar footprints"
+        );
+        Ok(found)
     }
 
     fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError> {

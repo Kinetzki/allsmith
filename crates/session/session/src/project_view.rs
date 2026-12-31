@@ -10,6 +10,7 @@ mod problems;
 mod scene;
 mod shapes;
 mod sheets;
+mod similar;
 mod tracks;
 mod weights;
 
@@ -21,6 +22,7 @@ pub use cables::{Cable, KnownPlug, PlugName};
 pub use interference::LARGEST_GAP;
 pub use lifting::{Lifted, LooseLine};
 pub use measuring::{MeasuredPair, MeasuredThing};
+pub use similar::{MissingShape, ShapeInSight};
 pub use tracks::{TrackEnd, TrackPreview};
 pub use weights::Weight;
 

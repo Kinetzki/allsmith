@@ -16,7 +16,8 @@ mod simple;
 mod solid;
 
 pub use board::{BoardSolid, Source};
-pub use component::{ComponentSolid, Reason, StandIn};
+pub use component::{ComponentSolid, Reason, StandIn, has_simple_body};
+pub use place::height_of;
 pub use plate::{BoardSolidError, Plate};
 pub use shapes::{Loading, ShapeFiles, Shapes};
 pub use solid::{Body, Solid};

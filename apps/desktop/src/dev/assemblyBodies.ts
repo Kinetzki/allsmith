@@ -74,7 +74,7 @@ const TOUCHING = 0.001;
 
 /** Which boxes around the bodies lie in each other or come too close. Turned instances are taken as if they were not. */
 export function interferenceIn(project: Project, assembly: Assembly, loading: Loading, gap: number): InterferenceReport {
-  const bodies = bodiesIn(project, assembly, loading).filter(({ box }) => box?.is_height_known !== false);
+  const bodies = bodiesIn(project, assembly, loading).filter(({ box }) => !box || box.is_height_known || box.is_similar);
   const [overlaps, too_close]: [Interference[], TooClose[]] = [[], []];
   bodies.forEach((a, index) => {
     for (const b of bodies.slice(index + 1)) {
@@ -89,7 +89,8 @@ export function interferenceIn(project: Project, assembly: Assembly, loading: Lo
   return {
     overlaps,
     too_close: too_close.sort((one, other) => one.distance - other.distance),
-    unknown_heights: boxes.filter((box) => !box.is_height_known),
+    unknown_heights: boxes.filter((box) => !box.is_height_known && !box.is_similar),
+    uncertain_heights: boxes.filter(({ is_similar }) => is_similar),
     boxes: standInsIn(boxes),
     without_body: obstaclesIn(project, assembly),
   };

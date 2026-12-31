@@ -3,12 +3,13 @@ import "./boxes.css";
 import { type ReactNode, useId, useMemo } from "react";
 
 import type { BoxedComponent, Project, ShownModel } from "../contract";
-import { sentence } from "../ipc/failure";
+import { type Failure, fieldReason, sentence } from "../ipc/failure";
+import { ChooseShape } from "../shapes/ChooseShape";
 import { clickItem, useItemSelection } from "../state/itemSelection";
 import { isSameThing, selectComponent, useSelection } from "../state/selection";
 import { groupBoxes, type NamedBox, type SameFootprint } from "./boxGroups";
 import { HeightField } from "./HeightField";
-import { madeUpHeight } from "./heights";
+import { keepLostRefusal, madeUpHeight } from "./heights";
 
 interface BoxedListProps {
   project: Project;
@@ -17,7 +18,7 @@ interface BoxedListProps {
   boxes: BoxedComponent[];
 }
 
-/** Components with a simple body, by the reason and the footprint. A click selects one. */
+/** Components without a 3D shape of their own, by the reason and the footprint. A click selects one. */
 export function BoxedList({ project, model, boxes }: BoxedListProps) {
   const groups = useMemo(() => groupBoxes(project, model, boxes), [project, model, boxes]);
   return groups.map(({ reason, amount, kinds }) => (
@@ -31,6 +32,8 @@ export function BoxedList({ project, model, boxes }: BoxedListProps) {
 
 function Kind({ project, kind: { footprint, boxes } }: { project: Project; kind: SameFootprint }) {
   const madeUp = boxes[0] && madeUpHeight(boxes[0].height, project.units);
+  const keep = (failure: Failure) =>
+    keepLostRefusal(`The 3D shapes of ${footprint?.name} stay as they were. ${fieldReason(failure)}`);
   return (
     <div className="bx-kind" role="group" aria-label={footprint?.name ?? "Without a footprint"}>
       <References boxes={boxes} />
@@ -39,6 +42,7 @@ function Kind({ project, kind: { footprint, boxes } }: { project: Project; kind:
           <p className="bx-remark">{footprint.name}</p>
           {madeUp && <p className="bx-remark">{madeUp}</p>}
           <HeightField project={project} footprint={footprint} />
+          <ChooseShape footprint={footprint} units={project.units} onLost={keep} />
         </>
       )}
     </div>

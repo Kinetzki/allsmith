@@ -56,6 +56,8 @@ touching: how many in `total`, and the closest ones in `first`, each with its `d
 `unknown_heights` lists components that were not compared, because they have no 3D shape and nobody has said how high \
 they are. Enter it with edit_board, set_height, or add the shape with add_shape, and check again. `boxes` lists those \
 whose 3D shape cannot be used or is still loading, so that a simple body of that height was compared in its place. \
+`uncertain_heights` lists those that were compared with the 3D shape of a similar part, which can be lower than the \
+real one. Enter their heights as well. \
 `without_body` lists boards without a usable outline.";
 
 const GET_BOM: &str = "\
@@ -167,7 +169,7 @@ fn edit_assembly(workspace: &mut dyn Workspace, arguments: EditAssembly, labels:
 }
 
 fn check_interference(view: &ProjectView<'_>, arguments: CheckInterference) -> Outcome {
-    let InterferenceReport { overlaps, too_close, unknown_heights, boxes, without_body } =
+    let InterferenceReport { overlaps, too_close, unknown_heights, uncertain_heights, boxes, without_body } =
         view.interference(arguments.assembly, arguments.gap.unwrap_or_default())?;
     let total = overlaps.len();
     let overlaps = overlaps.iter().map(|found| {
@@ -180,6 +182,7 @@ fn check_interference(view: &ProjectView<'_>, arguments: CheckInterference) -> O
         "overlaps": overlaps,
         "total": total,
         "unknown_heights": boxed(&unknown_heights),
+        "uncertain_heights": boxed(&uncertain_heights),
         "boxes": boxed(&boxes),
         "without_body": without_body,
     });
@@ -197,14 +200,14 @@ fn check_interference(view: &ProjectView<'_>, arguments: CheckInterference) -> O
 fn with_components(mut pair: Value, a: &Option<ComponentName>, b: &Option<ComponentName>) -> Value {
     for (name, component) in [("a_component", a), ("b_component", b)] {
         if let Some(component) = component {
-            pair[name] = json!(shown_name(component));
+            pair[name] = json!(component_name(component));
         }
     }
     pair
 }
 
 /// Something without a reference, such as a mounting hole, is called by its item.
-fn shown_name(component: &ComponentName) -> &str {
+pub fn component_name(component: &ComponentName) -> &str {
     if component.reference.is_empty() { &component.item } else { &component.reference }
 }
 
@@ -212,7 +215,7 @@ fn shown_name(component: &ComponentName) -> &str {
 pub fn boxed(components: &[BoxedComponent]) -> Vec<Value> {
     let mut groups: Vec<(&BoxedComponent, Vec<&str>)> = Vec::new();
     for found in components {
-        let name = shown_name(&found.component);
+        let name = component_name(&found.component);
         match groups.iter_mut().find(|(first, _)| first.instance == found.instance && first.reason == found.reason) {
             Some((_, names)) => names.push(name),
             None => groups.push((found, vec![name])),

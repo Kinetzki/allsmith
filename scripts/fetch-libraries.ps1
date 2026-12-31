@@ -1,5 +1,6 @@
 # Downloads KiCad's symbols and footprints in a pinned version, checks them, and packs them into .deps/library.
-# To pack them again, as after a change to the reader or to the packed file, delete that folder and run this once more.
+# To pack them again, as after a change to the reader, delete that folder and run this once more. A change to the
+# format of the packed file is noticed.
 $ErrorActionPreference = 'Stop'
 
 $tag = '10.0.8'
@@ -13,7 +14,9 @@ $root = Split-Path $PSScriptRoot -Parent
 $downloads = Join-Path $root '.deps\downloads'
 $library = Join-Path $root '.deps\library'
 $marker = Join-Path $library '.complete'
-if (Test-Path $marker) { Write-Output 'library: already present'; exit }
+$source = Join-Path $root 'crates\library\part-library\src\packed.rs'
+$format = (Select-String -Path $source -Pattern 'const FORMAT: u32 = (\d+)').Matches[0].Groups[1].Value
+if ((Test-Path $marker) -and (Get-Content $marker) -eq $format) { Write-Output 'library: already present'; exit }
 New-Item -ItemType Directory -Force $downloads, $library | Out-Null
 
 function Test-Repository($folder, $commit) {
@@ -41,5 +44,5 @@ try {
 } finally {
     Pop-Location
 }
-New-Item -ItemType File $marker | Out-Null
+Set-Content -Path $marker -Value $format
 Write-Output "library: ready ($tag)"

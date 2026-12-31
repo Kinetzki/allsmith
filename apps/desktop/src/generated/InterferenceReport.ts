@@ -17,6 +17,10 @@ too_close: Array<TooClose>,
  */
 unknown_heights: Array<BoxedComponent>, 
 /**
+ * Components that were compared with the 3D shape of a similar part, which can be lower or higher (A570).
+ */
+uncertain_heights: Array<BoxedComponent>, 
+/**
  * Components that were compared as boxes as high as somebody entered, because their 3D shapes are not loaded.
  */
 boxes: Array<BoxedComponent>, 

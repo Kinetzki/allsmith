@@ -1,6 +1,6 @@
 //! Where the 3D shapes of components come from: the project's own copies, otherwise the folder of KiCad (A138).
 
-use std::{borrow::Cow, sync::Arc};
+use std::{borrow::Cow, error::Error, sync::Arc};
 
 use allsmith_board_solid::ShapeFiles;
 use allsmith_doc_model::Command;
@@ -41,6 +41,16 @@ impl ShapeFiles for ProjectShapes {
     }
 }
 
+/// Whether KiCad has no file for what a footprint calls its 3D shape.
+pub(crate) fn is_missing(library: &dyn PartSource, shape: &ComponentModel) -> bool {
+    let is_kicads = shape.origin.is_none() && shape.copy.is_none();
+    is_kicads && matches!(library.shape(&shape.file), Err(ShapeError::NotFound { .. }))
+}
+
+fn refused(error: &dyn Error) {
+    tracing::warn!(%error, "a 3D shape cannot be copied into the project");
+}
+
 /// The copies that a change brought into the project. They are taken away again unless the change stands.
 pub(crate) struct NewCopies<'a> {
     repository: &'a dyn ProjectRepository,
@@ -54,6 +64,7 @@ impl<'a> NewCopies<'a> {
 
     /// Copies the 3D shapes of new footprints, so that the project looks the same on a computer without KiCad and without
     /// the user's own library. A shape that cannot be copied is still taken from KiCad's folder wherever there is one.
+    /// Where KiCad has none, that of a similar footprint stands in.
     pub fn make<'c>(&mut self, library: &dyn PartSource, commands: &'c [Command]) -> Cow<'c, [Command]> {
         let lacks_copies = |command: &Command| match command {
             Command::AddFootprint { footprint } => footprint.models.iter().any(|model| model.copy.is_none()),
@@ -68,11 +79,26 @@ impl<'a> NewCopies<'a> {
                 for model in footprint.models.iter_mut().filter(|model| model.copy.is_none()) {
                     model.copy = self.copy(library, footprint.source.as_ref(), model);
                 }
+                if let Some(similar) = self.similar(library, &footprint) {
+                    footprint.models = vec![similar];
+                }
                 Command::AddFootprint { footprint: Arc::new(footprint) }
             }
             other => other.clone(),
         };
         commands.iter().map(copied).collect()
+    }
+
+    /// Of a footprint that differs only in the pad below or in its vias (A566). Where somebody has entered a height, it
+    /// would have to be compared first, so nothing stands in without being asked for (A663).
+    fn similar(&mut self, library: &dyn PartSource, footprint: &Footprint) -> Option<ComponentModel> {
+        let [shape] = &footprint.models[..] else { return None };
+        if footprint.height.is_some() || !is_missing(library, shape) {
+            return None;
+        }
+        let similar = library.similar(footprint).inspect_err(|error| refused(error)).ok()?;
+        let shape = similar.into_iter().next().filter(|part| part.has_same_body)?.shape;
+        Some(ComponentModel { copy: Some(self.copy(library, None, &shape)?), ..shape })
     }
 
     /// `source` is what the library calls the footprint.
@@ -82,9 +108,6 @@ impl<'a> NewCopies<'a> {
         source: Option<&LibraryRef>,
         shape: &ComponentModel,
     ) -> Option<String> {
-        let refused = |error: &dyn std::error::Error| {
-            tracing::warn!(%error, "a 3D shape cannot be copied into the project");
-        };
         let file = if shape.is_from_file() {
             library.shape_from_file(source?, shape).inspect_err(|error| refused(error)).ok()?
         } else {

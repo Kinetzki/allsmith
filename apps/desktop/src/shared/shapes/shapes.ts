@@ -9,7 +9,7 @@ export function originOf({ origin }: ComponentModel): string[] {
     case undefined:
       return ["KiCad's"];
     case "similar":
-      return [`KiCad's for a similar part, instead of ${fileName(origin.instead_of)}`];
+      return [`KiCad's for a similar part${origin.instead_of && `, instead of ${fileName(origin.instead_of)}`}`];
     case "file": {
       const { source, license } = origin;
       return ["From a file", source && `Source: ${source}`, license && `License: ${license}`].filter(Boolean);

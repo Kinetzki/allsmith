@@ -78,11 +78,14 @@ impl KicadShapes {
         Err(not_found())
     }
 
-    /// Whether the STEP file of a shape is there.
-    pub(crate) fn has(&self, name: &str) -> bool {
-        let candidates = candidates(name).unwrap_or_default();
-        let is_there = |folder: &PathBuf| candidates.iter().any(|path| matches!(find(folder, path), Ok(Some(_))));
-        self.folders().iter().any(is_there)
+    /// Tells of any number of shapes whether their STEP files are there, and looks for the folders only once.
+    pub(crate) fn lookup(&self) -> impl Fn(&str) -> bool + use<> {
+        let folders = self.folders();
+        move |name| {
+            let candidates = candidates(name).unwrap_or_default();
+            let is_there = |folder: &PathBuf| candidates.iter().any(|path| matches!(find(folder, path), Ok(Some(_))));
+            folders.iter().any(is_there)
+        }
     }
 
     /// Free of links.

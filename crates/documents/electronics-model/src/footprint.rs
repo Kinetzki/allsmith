@@ -56,6 +56,16 @@ pub enum Mount {
     Other,
 }
 
+impl Footprint {
+    /// KiCad's shape of a similar part that stands in for the one of this footprint. None once somebody has chosen a
+    /// file.
+    pub fn similar_shape(&self) -> Option<&ComponentModel> {
+        let has_file = self.models.iter().any(ComponentModel::is_from_file);
+        let is_similar = |shape: &&ComponentModel| matches!(shape.origin, Some(ShapeOrigin::Similar { .. }));
+        self.models.iter().find(is_similar).filter(|_| !has_file)
+    }
+}
+
 /// A 3D shape and how it stands on the footprint. The rotations are about x, y and z, in KiCad's order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
@@ -108,7 +118,7 @@ impl ComponentModel {
 pub enum ShapeOrigin {
     /// KiCad's shape of a footprint that is alike.
     Similar {
-        /// The one that this footprint names itself, in KiCad's folder of 3D shapes.
+        /// The one that this footprint names itself, in KiCad's folder of 3D shapes. Empty when it names none.
         instead_of: String,
     },
     /// Somebody has chosen a file.

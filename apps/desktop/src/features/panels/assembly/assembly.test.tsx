@@ -151,7 +151,7 @@ describe("T-PANEL-04 checks", () => {
   it("T-PANEL-04 lists overlaps with names and volumes, and marks them once they are outdated", async () => {
     const fake = await open();
     const overlap = { a: BRACKET, a_component: null, b: PIN, b_component: null, volume: 1234.5 };
-    const nothing = { too_close: [], unknown_heights: [], boxes: [], without_body: {} };
+    const nothing = { too_close: [], unknown_heights: [], uncertain_heights: [], boxes: [], without_body: {} };
     fake.on("query_interference", () => ({ overlaps: [overlap], ...nothing }));
     press("Interference");
     await settle();

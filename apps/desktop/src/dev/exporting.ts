@@ -41,7 +41,7 @@ export function exportedInto(
   const parts = project.parts.filter(({ id }) => id === model?.id || placed.some((member) => memberId(member) === id));
   return {
     path: `${folder}\\${name}`,
-    unknown_heights: boxes.filter(({ is_height_known }) => !is_height_known),
+    unknown_heights: boxes.filter(({ is_height_known, is_similar }) => !is_height_known && !is_similar),
     boxes: standInsIn(boxes),
     left_out: [],
     without_number: references(kinds.filter(({ number }) => number === null), true).toSorted(compareNames),

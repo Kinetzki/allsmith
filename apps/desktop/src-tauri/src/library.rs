@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol, Turn};
 use allsmith_part_library::{OwnState, PartKind, Query, SearchPage};
-use allsmith_session::{Actor, AddedParts, PartPicture, PartSource, ProjectPart, SessionError};
+use allsmith_session::{Actor, AddedParts, PartPicture, PartSource, ProjectPart, SessionError, ShapeInSight};
 use serde::Serialize;
 use tauri::{State, ipc::Response};
 use ts_rs::TS;
@@ -47,6 +47,13 @@ pub async fn library_item(
 pub async fn library_own(desktop: State<'_, Arc<Desktop>>) -> Result<OwnState, SessionError> {
     let library = Arc::clone(&desktop.library);
     background::run(move || Ok(library.own())).await
+}
+
+/// What components with this footprint would look like in 3D.
+#[tauri::command]
+pub async fn library_shape(desktop: State<'_, Arc<Desktop>>, name: LibraryRef) -> Result<ShapeInSight, SessionError> {
+    let session = desktop.projects.session()?;
+    background::run(move || session.view().shape_in_sight(&name)).await
 }
 
 /// A flat scene. `unit`, `turn` and `mirrored` say how a symbol is to stand and mean nothing for a footprint.

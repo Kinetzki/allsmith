@@ -23,7 +23,7 @@ const ON_THE_BOARD: f32 = 1.6 + 0.05;
 /// kernel that is played makes a cube of 10 mm of it, with a corner at the origin.
 pub struct Bench {
     pub rig: Rig,
-    board: BoardId,
+    pub board: BoardId,
 }
 
 impl Bench {

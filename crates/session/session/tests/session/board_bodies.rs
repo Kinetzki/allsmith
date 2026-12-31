@@ -8,7 +8,7 @@ use allsmith_doc_model::{
 };
 use allsmith_electronics_model::{
     Board, BoardEdit, BoardId, BoardOutline, ComponentModel, Footprint, FootprintEdit, Length, LibraryRef, Point,
-    Shape, testing::Sample,
+    Shape, ShapeOrigin, testing::Sample,
 };
 use allsmith_session::{
     Actor, BoxedComponent, ErrorCode, ExportFormat, ExportRequest, ExportTarget, HostMode, InterferenceReport,
@@ -539,4 +539,41 @@ fn a_board_without_an_outline_has_no_body_and_says_so() {
     assert_eq!(bench.compare().without_body, [].into());
     let plate = &bench.rig.session.view().topology(bench.board).unwrap().bodies[0];
     assert_eq!((plate.bounds_max, plate.faces.len()), ([40.0, 30.0, 1.6], 8), "six sides and two holes");
+}
+
+/// Tells of the resistors that a similar part stands in for them, and that nobody knows how high they are.
+fn put_similar(bench: &Bench) {
+    let footprint = bench.footprint("R_0603");
+    let origin = Some(ShapeOrigin::Similar { instead_of: "Resistor_SMD.3dshapes/Gone.step".into() });
+    let shape = ComponentModel { origin, ..footprint.models[0].clone() };
+    let height = FootprintEdit::SetHeight { height: None };
+    let edits = vec![FootprintEdit::RemoveShape { index: 0 }, FootprintEdit::AddShape { shape }, height];
+    bench.rig.user(vec![Command::EditFootprint { footprint: footprint.id, edits }]).unwrap();
+}
+
+#[test]
+fn t_session_102_a_similar_shape_is_compared_and_its_height_is_not_certain() {
+    const STANDS_IN: &str = "the 3D shape of a similar part stands in for it";
+    let bench = Bench::apart(sample(Some(RESISTOR), None));
+    bench.put_together();
+    let hits = bench.hits();
+    assert!(!hits.is_empty() && bench.compare().uncertain_heights.is_empty());
+
+    put_similar(&bench);
+    let resistors = |reason: &str| owned(&[("R1", reason), ("R2", reason)]);
+    let report = bench.compare();
+    assert_eq!((bench.hits(), named(&report.uncertain_heights)), (hits, resistors(STANDS_IN)));
+    assert_eq!((report.boxes.len(), report.unknown_heights.len()), (0, 1));
+    let found = &report.uncertain_heights[0];
+    let height = found.usual_height.unwrap();
+    assert_eq!((found.is_similar, found.is_height_known, found.is_loading), (true, false, false));
+
+    bench.hold_lid_at(100.0);
+    assert_eq!((bench.hits().len(), named(&bench.compare().uncertain_heights)), (0, resistors(STANDS_IN)));
+
+    bench.set_height("R_0603", height.nm() / 1_000 + 2_000);
+    let reason = format!("{STANDS_IN}, which is {:.2} mm high", height.mm());
+    assert_eq!(named(&bench.compare().uncertain_heights), resistors(&reason));
+    bench.set_height("R_0603", height.nm() / 1_000);
+    assert_eq!(bench.compare().uncertain_heights, []);
 }

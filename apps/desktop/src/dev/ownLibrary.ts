@@ -12,6 +12,7 @@ import type {
   Project,
   ProjectPart,
   Query,
+  ShapeInSight,
   SkippedFile,
 } from "../shared/contract";
 import { isOwn } from "../shared/model/libraryNames";
@@ -28,6 +29,12 @@ const USUAL_FOLDER = "C:\\Users\\Sample\\Documents\\allsmith\\library";
 interface PartFile {
   parts: LibraryItem[];
   left_out: LeftOut[];
+}
+
+/** The shipped library of the sample has none for the others. */
+function shapeInSight(part: LibraryItem): ShapeInSight {
+  if (part.type !== "footprint" || part.footprint.pads.every(({ kind }) => kind === "hole")) return { type: "nothing" };
+  return part.footprint.models.length > 0 ? { type: "own" } : { type: "missing", similar: 0 };
 }
 
 /** The library of parts, with one that belongs to the user, and what a project has of its own. */
@@ -51,6 +58,8 @@ export class FakeLibrary {
         return searchLibrary(args.query as Query, project);
       case "library_item":
         return libraryItem(kind, name, project);
+      case "library_shape":
+        return shapeInSight(libraryItem("footprint", name, project));
       case "library_scene":
         return partPicture(libraryItem(kind, name, project), unit, args as unknown as Pose);
       case "library_part_scene":

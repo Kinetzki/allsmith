@@ -34,8 +34,8 @@ export interface BoardBody {
   color: Color;
   /** Nothing for the plate itself. */
   component: ComponentName | null;
-  /** Why it is a simple body, if it is one. */
-  box?: Pick<BoxedComponent, "reason" | "is_loading" | "is_height_known" | "usual_height">;
+  /** Why it has no 3D shape of its own, if it has none. */
+  box?: Pick<BoxedComponent, "reason" | "is_loading" | "is_height_known" | "usual_height" | "is_similar">;
 }
 
 /** Why a board has no body. */
@@ -77,7 +77,7 @@ function componentsOf(project: Project, board: Board, loading: ReadonlySet<strin
     if (footprint.models.length === 0 && !isComponent) return [];
     const height = box ? (knownHeight(footprint) ?? box.usual_height ?? GUESSED_HEIGHT) : SHAPE_HEIGHT;
     const bottom = stand.side === "front" ? board.thickness + GAP : -GAP - height;
-    const color = box ? SIMPLE : SHAPE;
+    const color = box && !box.is_similar ? SIMPLE : SHAPE;
     const component = { item: name, reference: owner.reference };
     const solid = raised(plate(name, corners, height, []), bottom);
     return [{ name: `${name}:0`, solid, color, component, ...(box ? { box } : {}) }];
@@ -91,9 +91,12 @@ const knownHeight = ({ height }: Footprint): number | undefined =>
 function boxOf(footprint: Footprint, loading: ReadonlySet<string>): BoardBody["box"] {
   const is_height_known = knownHeight(footprint) !== undefined;
   const usual_height = is_height_known ? null : (USUAL_HEIGHTS.get(footprint.source?.split(":")[0] ?? "") ?? null);
-  const heights = { is_height_known, usual_height };
+  const heights = { is_height_known, usual_height, is_similar: false };
   if (footprint.models.length === 0) return { reason: "its footprint has no 3D shape", is_loading: false, ...heights };
-  return loading.has(footprint.id) ? { reason: "its 3D shape is still loading", is_loading: true, ...heights } : undefined;
+  if (loading.has(footprint.id)) return { reason: "its 3D shape is still loading", is_loading: true, ...heights };
+  if (is_height_known || !footprint.models.some(({ origin }) => origin?.type === "similar")) return undefined;
+  const reason = "the 3D shape of a similar part stands in for it";
+  return { reason, is_loading: false, is_height_known, usual_height: SHAPE_HEIGHT, is_similar: true };
 }
 
 function outlineOf({ pads }: Footprint): Vec2[] {

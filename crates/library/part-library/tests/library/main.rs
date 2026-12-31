@@ -9,5 +9,6 @@ mod packing;
 mod search;
 mod shapes;
 mod shipped;
+mod similar;
 mod simulations;
 mod support;

@@ -30,7 +30,7 @@ it("T-LIBRARYUI-07 offers a component on a board in an assembly a 3D shape from 
 
 describe("T-PANEL-06 entering a height", () => {
   const PLACES: [string, () => Promise<unknown>][] = [
-    ["the list of simple bodies", async () => press("Show the list")],
+    ["the list of what is missing", async () => press("Show the list")],
     ["the details of a component", async () => act(() => selectComponent(L1))],
     ["the result of a check", check],
   ];

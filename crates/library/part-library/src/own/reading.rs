@@ -98,7 +98,8 @@ fn read_footprints(library: &str, files: &[FoundFile], skipped: &mut Skipped<'_>
 /// Its text is not in the packed file, so its place there means nothing.
 fn item(name: &str, description: &str, keywords: String, pins: u32) -> Item {
     let (name, description) = (name.to_owned(), description.to_owned());
-    Item { name, description, keywords, pins, parent: None, place: Place { block: 0, start: 0, length: 0 } }
+    let place = Place { block: 0, start: 0, length: 0 };
+    Item { name, description, keywords, pins, outline: None, parent: None, place }
 }
 
 /// Keeps account of what is wrong with which file.

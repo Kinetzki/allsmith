@@ -55,6 +55,7 @@ fn the_catalog_is_complete() {
         ("add_to_library", false),
         ("define_electronic_part", false),
         ("edit_electronic_part", false),
+        ("find_shapes", true),
         ("add_shape", false),
         ("turn_shape", false),
         ("add_circuit", false),

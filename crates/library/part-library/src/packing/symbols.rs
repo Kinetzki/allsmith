@@ -65,6 +65,7 @@ fn item(
         description: part.description,
         keywords,
         parent: file.parent,
+        outline: None,
         text: file.text,
     })
 }

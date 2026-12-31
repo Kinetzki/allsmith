@@ -5,7 +5,7 @@ use thiserror::Error;
 use super::{
     FORMAT, Index, Item, Library, MARK, ModelFile,
     compressed::pack,
-    index::{Block, Place},
+    index::{Block, Outline, Place},
 };
 
 /// Of text in one block. Smaller ones repeat more, larger ones make a single part slower to read.
@@ -23,6 +23,7 @@ pub struct NewItem {
     pub pins: u32,
     /// The item of the same library that this one is derived from.
     pub parent: Option<String>,
+    pub outline: Option<Outline>,
     pub text: String,
 }
 
@@ -102,6 +103,7 @@ fn shelve(mut library: NewLibrary, blocks: &mut Blocks) -> Result<Library, Write
             keywords: item.keywords,
             pins: item.pins,
             parent,
+            outline: item.outline,
             place: blocks.add(&item.text)?,
         });
     }

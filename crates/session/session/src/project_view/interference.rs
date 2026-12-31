@@ -39,10 +39,11 @@ impl ProjectView<'_> {
 
     /// Compares everything in an assembly, but not what lies on a board with the rest of that board (A139).
     fn compared(&self, model: &Model, assembly: AssemblyId, gap: f64) -> Result<InterferenceReport, SessionError> {
-        let AssemblyBodies { bodies, unknown_heights, boxes } = model.assembly_bodies(assembly)?;
+        let AssemblyBodies { bodies, unknown_heights, uncertain_heights, boxes } = model.assembly_bodies(assembly)?;
         let state = model.built.assemblies.get(&assembly);
         let without_body = state.map(|state| state.without_body.clone()).unwrap_or_default();
-        let mut report = InterferenceReport { unknown_heights, boxes, without_body, ..Default::default() };
+        let mut report =
+            InterferenceReport { unknown_heights, uncertain_heights, boxes, without_body, ..Default::default() };
         let instances = (0..).zip(bodies.chunk_by(|a, b| a.instance == b.instance));
         let groups: Vec<u32> = instances.flat_map(|(group, bodies)| iter::repeat_n(group, bodies.len())).collect();
         if groups.last().is_none_or(|last| *last == 0) {

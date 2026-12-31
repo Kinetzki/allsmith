@@ -12,7 +12,7 @@ import { keepLostRefusal, madeUpHeight } from "./heights";
 
 interface BoxFactsProps {
   project: Project;
-  /** Nothing for a component that is shown with its 3D shape. */
+  /** Nothing for a component that is shown with a 3D shape of its own. */
   box: BoxedComponent | undefined;
   footprint: Footprint | undefined;
 }
@@ -22,7 +22,11 @@ interface BoxFactsProps {
  * can be corrected here because its place is seen here.
  */
 export function BoxFacts({ project, box, footprint }: BoxFactsProps) {
-  const facts = box && ["allsmith has made up a simple body for it.", sentence(box.reason), madeUpHeight(box, project.units)];
+  const facts = box && [
+    !box.is_similar && "allsmith has made up a simple body for it.",
+    sentence(box.reason),
+    madeUpHeight(box, project.units),
+  ];
   return (
     <>
       {facts && <p className="bx-remark">{facts.filter(Boolean).join(" ")}</p>}
@@ -39,14 +43,19 @@ export function BoxFacts({ project, box, footprint }: BoxFactsProps) {
 function RealShape({ project, box, footprint }: BoxFactsProps & { footprint: Footprint }) {
   const { name, models } = footprint;
   // One that KiCad should have and has not is of no use here, but one from a file can be taken away again.
-  const isListed = !box || box.is_loading || models.some(({ origin }) => origin?.type === "file");
+  const isListed = !box || box.is_loading || box.is_similar || models.some(({ origin }) => origin?.type === "file");
   const hasList = isListed && models.length > 0;
   if (!box && !hasList) return null;
   const keep = (failure: Failure) =>
     keepLostRefusal(`The 3D shapes of ${name} stay as they were. ${fieldReason(failure)}`);
   const reach = reachOf(project, footprint);
   return (
-    <ChooseShape footprint={footprint} hint={hasList ? `Adds another 3D shape. ${reach}` : reach} onLost={keep}>
+    <ChooseShape
+      footprint={footprint}
+      units={project.units}
+      hint={hasList ? `Adds another 3D shape. ${reach}` : reach}
+      onLost={keep}
+    >
       {hasList && <ShapeList footprint={footprint} units={project.units} onLost={keep} />}
     </ChooseShape>
   );

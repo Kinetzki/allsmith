@@ -169,6 +169,12 @@ pub fn footprint_called<'p>(project: &'p Project, name: &str) -> Outcome<&'p Arc
     the_one(&project.footprints, name, |footprint| (footprint.source.as_ref(), &footprint.name))
 }
 
+/// As the other tools show it.
+pub fn footprint_name(project: &Project, id: FootprintId) -> Outcome<String> {
+    let footprint = project.catalog().footprint(id).map_err(SessionError::from)?;
+    Ok(shown_name(footprint.source.as_ref(), &footprint.name))
+}
+
 /// The project's copy that is called so. The number of a second copy belongs to its name in the project only (A174).
 pub fn the_one<'p, T>(
     items: &'p [Arc<T>],

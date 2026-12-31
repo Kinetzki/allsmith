@@ -11,7 +11,7 @@ use allsmith_fabrication_writer::FabricationError;
 use allsmith_flat_files::{MAX_CURVES, NotCut, NotPrinted, NotRead};
 use allsmith_kernel_proto::KernelError;
 use allsmith_kicad_format::{KicadError, ProjectError, SaveError};
-use allsmith_part_library::LibraryError;
+use allsmith_part_library::{LibraryError, ShapeError};
 use allsmith_part_templates::TemplateError;
 use allsmith_project_store::StoreError;
 use allsmith_rebuilder::{FailureCode, FeatureFailure, RebuildError};
@@ -153,6 +153,17 @@ impl From<LibraryError> for SessionError {
             LibraryError::Exists { name } => (ErrorCode::FileExists, json!({ "id": name })),
             LibraryError::NotWritten { name, .. } => (ErrorCode::SaveFailed, json!({ "id": name })),
             LibraryError::NoFolder => (ErrorCode::SaveFailed, Value::Null),
+        };
+        Self::new(code, error.to_string()).with_details(details)
+    }
+}
+
+impl From<ShapeError> for SessionError {
+    fn from(error: ShapeError) -> Self {
+        let (code, details) = match &error {
+            ShapeError::NotFound { name } => (ErrorCode::NotFound, json!({ "what": "3D shape", "id": name })),
+            ShapeError::NoFolder => (ErrorCode::LibraryUnavailable, Value::Null),
+            ShapeError::Unreadable { name, .. } => (ErrorCode::LibraryUnavailable, json!({ "id": name })),
         };
         Self::new(code, error.to_string()).with_details(details)
     }

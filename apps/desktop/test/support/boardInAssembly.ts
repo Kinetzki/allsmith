@@ -29,6 +29,7 @@ export const boxed = (item: string, reference: string, is_height_known: boolean,
   is_loading: reason === LOADING,
   is_height_known,
   usual_height: null,
+  is_similar: false,
 });
 
 export const onlyBoard = (): Instance => ({

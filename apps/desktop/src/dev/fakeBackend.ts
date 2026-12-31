@@ -453,6 +453,13 @@ export class FakeBackend extends FakeSession {
       case "exchange_add_shape":
         this.refuseBeforeRecovery();
         return this.shapes.add(args.footprint as string);
+      case "exchange_use_similar":
+        this.refuseBeforeRecovery();
+        return this.shapes.use(args.footprints as string[], args.like as string | null);
+      case "query_similar_shapes":
+        return this.shapes.similarTo(args.footprints as string[]);
+      case "query_similar_height":
+        return this.shapes.heightOf(args.like as string);
       case "exchange_turn_shape":
         this.refuseBeforeRecovery();
         return this.shapes.turn(args.footprint as string, args.index as number, args.about as Axis | null);

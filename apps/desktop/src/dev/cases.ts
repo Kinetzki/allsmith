@@ -86,7 +86,7 @@ export function planOfCase(project: Project, board: Board, choices: CaseChoices)
   });
 
   const guesses = components.flatMap(({ component, box }) =>
-    component && box && !box.is_height_known && box.usual_height === null ? [component.reference] : [],
+    component && box && !box.is_height_known && (box.is_similar || box.usual_height === null) ? [component.reference] : [],
   );
   const openings = components
     .filter(({ solid }) => isAtEdge(solid.topology, plate.solid.topology))

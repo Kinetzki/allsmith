@@ -27,7 +27,21 @@ pub struct Item {
     pub pins: u32,
     /// The item of the same library that this one is derived from.
     pub parent: Option<u32>,
+    /// None for a symbol, and for a footprint whose 3D shape cannot stand in for others.
+    pub outline: Option<Outline>,
     pub place: Place,
+}
+
+/// What tells without reading a footprint that its 3D shape does not fit on another one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Outline {
+    /// As the footprint calls its 3D shape.
+    pub shape: String,
+    /// The pads around the body.
+    pub pads: u32,
+    /// Of the body, in micrometres.
+    pub width: u32,
+    pub height: u32,
 }
 
 /// A file of KiCad with simulation models.

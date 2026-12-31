@@ -1,8 +1,8 @@
 # allsmith: more 3D shapes for the parts on boards (design)
 
-**Status:** Agreed on 2026-12-30. Built so far: B91 to B95 · **Last updated:** 2026-12-31 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
+**Status:** Agreed on 2026-12-30. Built so far: B91 to B96 · **Last updated:** 2026-12-31 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
 
-Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131, A561, S151, P16, B91), so every ID means one thing in all documents. Defaults that came up while B94 was built begin at A621, those of B92 at A641, those of B93 at A651, those of B95 at A658. What the earlier designs say still holds unless this document changes it.
+Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131, A561, S151, P16, B91), so every ID means one thing in all documents. Defaults that came up while B94 was built begin at A621, those of B92 at A641, those of B93 at A651, those of B95 at A658, those of B96 at A663. What the earlier designs say still holds unless this document changes it.
 
 ## Decision brief
 
@@ -23,7 +23,7 @@ Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131
 | Simple bodies | up to 96 %, but simple | nothing |
 | Single files from makers and part services | any part that is sold with a 3D file | a person, mostly a login, a few minutes for each |
 
-**Open now:** the defaults A658 to A662, which came up while B95 was built, wait for the owner's word. The decisions D131 to D138 and the defaults A561 to A586, A621 to A628 and A641 to A657 are accepted since 2026-12-30.
+**Open now:** nothing. The decisions D131 to D138 and the defaults A561 to A586, A621 to A628 and A641 to A657 are accepted since 2026-12-30, and A658 to A669, which came up while B95 and B96 were built, since 2026-12-31.
 
 **Decisions that shaped the design most:**
 - D131: allsmith still fetches nothing by itself. It opens the right page in the browser and reads what was downloaded.
@@ -174,7 +174,7 @@ S15 to S69 exist since releases 1 and 2. The table says what they carry in addit
 | S154 | AppShell → browser | call to Windows | open(address) | message with the address to copy | T-SHELL-51 |
 | S15 | AgentTools → Session | call | add_shape, turn_shape, use_similar, missing_shapes | structured tool error | T-E2E-56 |
 | S21 | AppShell → Session | call | the same as user actor | typed error to UI | T-SHELL-52 |
-| S43 | Session → PartLibrary | call | shapes_for(footprint), similar(footprint) | a simple body | T-SEAM-99 |
+| S43 | Session → PartLibrary | call | shape(file), similar(footprint) | a simple body | T-SEAM-99 |
 | S44 | PartLibrary → KicadFormat | call | older part files, names of shapes | item skipped and listed | T-LIB-29 |
 | S45 | Session → KicadFormat | call | shapes of a project, both ways | shape listed, the rest arrives | T-SEAM-100 |
 | S51 | Session → BoardSolid | call | simple bodies, a shape read before it is used | simple body with the reason | T-SEAM-97 |
@@ -205,12 +205,16 @@ crates/
     src/lib.rs            open(bytes), with the limits
     src/services.rs       how each service packs its files
   library/part-library/src/similar.rs       new: which footprints are alike
+    src/similar/look.rs   compares pads and bodies, in four quarter turns
+    src/similar/names.rs  what the names say: the same body, the same kind
   library/part-library/src/own/shapes.rs    new: shapes of the own library and of downloaded ones
   library/part-library/src/own/files.rs, own/writing.rs, shapes.rs, source.rs, packing/footprints.rs
   library/kicad-format/src/embedded.rs      new: files inside a KiCad file
   library/kicad-format/src/footprint/model.rs, write/footprint/model.rs, version.rs
   documents/electronics-model/src/footprint.rs, corrections.rs
-  session/session/src/own_shapes.rs         new: a shape from a file, a similar one, what is missing
+  session/session/src/own_shapes.rs         new: a shape from a file
+  session/session/src/similar_shapes.rs     new: KiCad's shape of a similar part
+  session/session/src/project_view/similar.rs   new: what is missing, and what is similar
   session/session/src/shape_files.rs, kicad.rs, kicad_parts.rs
   agent/agent-tools/src/catalog/shapes.rs   new
 apps/desktop/
@@ -269,7 +273,7 @@ apps/desktop/
 ### BoardSolid (modified) · Full
 - A component that is a box today gets what StandIn makes up. For the kernel it is one extruded block. Pins and feet belong only to its picture (A571).
 - Why it has no shape, and whether its height is known, is told as before. New is the usual height, if that was taken (A572).
-- **New:** `read(shape)` → its picture before it is on a footprint, for ShapePlacer. It is kept for the component that uses it right after.
+- **New:** `read(shape)` → its picture before it is on a footprint, for ShapePlacer. It is kept for the component that uses it right after. `has_simple_body(footprint)` → whether anything stands on the board while no 3D shape can be used, for the preview in the library.
 - **Data, invariants, failure behavior, concurrency, security, observability:** as before.
 - Depends on: StandIn
 
@@ -285,12 +289,11 @@ apps/desktop/
 
   | Operation | Input | Output | Errors | Idempotent? |
   |---|---|---|---|---|
-  | `shapes_for` | footprint | its shapes as files with their places, each with where it comes from | none, a shape that is not there is left out | yes, it only reads |
-  | `similar` | footprint | up to 10 footprints of KiCad with a shape that would fit, and the turn | LIBRARY_UNAVAILABLE | yes, it only reads |
+  | `similar` | footprint | up to 10 footprints of KiCad with their shape as it would stand here, and whether only the pad below differs | LIBRARY_UNAVAILABLE | yes, it only reads |
   | `add` | also the shapes of a footprint | as before | FILE_EXISTS, SAVE_FAILED | replaces only when asked |
 
-- **Order in `shapes_for`:** the library that the footprint comes from, KiCad's folder, and then the shape of a footprint that differs only in the pad below or its vias (A567).
-- **Data:** the packed library notes the size of each footprint's body beside its number of pads, so only a few candidates have to be read (Q41). In the own library `Own.3dshapes` holds the shapes of own parts. Downloaded libraries stay as they are.
+- **Order:** the library that the footprint comes from, KiCad's folder, and then the shape of a footprint that differs only in the pad below or its vias (A567). Session goes by it, because only there is it known whether a height has been entered.
+- **Data:** the packed library notes the shape and the size of the body of each footprint beside its number of pads, so only a few candidates have to be read (Q41). In the own library `Own.3dshapes` holds the shapes of own parts. Downloaded libraries stay as they are.
 - **Invariants:** nothing but `Own.*` is ever written. Two files that could both be meant are none (A576).
 - **Failure behavior:** a shape that cannot be read is left out with a line in the log. When adding a part fails halfway, none of its files stays.
 - **Security:** names from files are only compared with what lies in the folder. Links that lead out of it are not followed.
@@ -311,7 +314,9 @@ apps/desktop/
   | `add_shape` | footprint, path of a STEP file, source, licence | the change, the place, other places | NOT_FOUND, IMPORT_FAILED, FILE_TOO_LARGE, PATH_OUTSIDE_PROJECT, LIMIT_REACHED, KERNEL_* | no, the revision keeps it from happening twice |
   | `turn_shape` | footprint, which of its shapes, and an axis or none | the change, the place, other places | NOT_FOUND, IMPORT_FAILED, KERNEL_* | no, as above |
   | `use_similar` | footprints, and which one stands in, or the one that differs only below | the change | NOT_FOUND, KERNEL_* | the second time nothing changes |
-  | `missing_shapes` | a board or the project | footprints without a shape of their own, with components, reason and similar ones | NOT_FOUND | yes, it only reads |
+  | `missing_shapes` | a board | footprints without a shape of their own, with components, reason and similar ones | NOT_FOUND | yes, it only reads |
+  | `similar_shapes`, `similar_height` | footprints, or one of them and which one stands in | similar ones, or how high one is | NOT_FOUND, KERNEL_* | yes, they only read |
+  | `shape_in_sight` | a footprint of the library | its own shape, that of a similar one, none, or that nothing stands on the board for it | NOT_FOUND | yes, it only reads |
   | `import_parts` | now also a ZIP file | symbols, footprints and shapes, what was left out, whether the shape may be passed on | IMPORT_FAILED, KICAD_UNREADABLE | as before |
 
 - All of them carry the revision and are one undo step.
@@ -329,7 +334,7 @@ apps/desktop/
 - Depends on: Session
 
 ### AppShell (modified) · Compact
-- **New:** `add_shape`, `turn_shape`, `use_similar` and `missing_shapes` as in Session, and `open_page(service, text)`.
+- **New:** `add_shape`, `turn_shape`, `use_similar`, `similar_shapes`, `similar_height` and `shape_in_sight` as in Session, and `open_page(service, text)`.
 - **Failure behavior:** if no browser opens, the window shows the address to copy.
 - **Security:** the window names a service and a text, never an address. The addresses are fixed, start with `https://`, and take the text encoded, at most 100 characters. Agents cannot open pages.
 - Depends on: Session, PartLibrary
@@ -402,7 +407,7 @@ Each follows the recommendation, and the owner accepted all of them on 2026-12-3
 
 ## 8. Assumptions
 
-The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, which came up while B92 was built, and A651 to A657, which came up while B93 was built. A658 to A662 came up while B95 was built, and are ASSUMED until the owner accepts them.
+The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, which came up while B92 was built, and A651 to A657, which came up while B93 was built. On 2026-12-31 followed A658 to A662, which came up while B95 was built, and A663 to A669, which came up while B96 was built.
 
 | ID | Default | If it is wrong |
 |---|---|---|
@@ -457,11 +462,18 @@ The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, wh
 | A655 | The shapes with their buttons are also at a component that is seen with its real shape, and while one is loading, because that is where their place is seen. At a component with a simple body they are listed only if one of them is from a file. The buttons for KiCad's shapes are in a fold, because these stand right already | Only in the details of a footprint |
 | A656 | Source and licence are for shapes from files only | Fields for KiCad's shapes as well |
 | A657 | When an agent turns a shape and does not say which, the last one of the footprint is meant | It has to say so each time |
-| A658 | ASSUMED. For KiCad and in the own library a footprint says in two hidden fields where a shape from a file comes from: `Source of <file>` and `License of <file>`. KiCad keeps them, and its checks say nothing about them | Whoever gets the folder does not see what may be passed on, and a part from the own library comes back without both |
-| A659 | ASSUMED. A circuit without a board is saved for KiCad with the folder of shapes too, because the library beside it names them | The board that KiCad makes from it lacks these shapes |
-| A660 | ASSUMED. In `Own.3dshapes` nothing is ever overwritten or removed, because another part could name it. A file with the same content is used again, another one with the same name gets a number | The folder does not grow, but replacing a part can take the shape of another |
-| A661 | ASSUMED. A component that is added to the own library takes its footprint along if that has a shape from a file. If the own library has the footprint with the same shapes, that one is used. With other shapes it becomes another part with a number, but not if only source or licence were corrected | The component comes back with the library's footprint, without the shape |
-| A662 | ASSUMED. If the project's copy of a shape is gone, saving for KiCad lists it as left out, and adding the part to the own library is refused | Nothing can be saved for KiCad any more, or the own library gets a part without its shape |
+| A658 | For KiCad and in the own library a footprint says in two hidden fields where a shape from a file comes from: `Source of <file>` and `License of <file>`. KiCad keeps them, and its checks say nothing about them | Whoever gets the folder does not see what may be passed on, and a part from the own library comes back without both |
+| A659 | A circuit without a board is saved for KiCad with the folder of shapes too, because the library beside it names them | The board that KiCad makes from it lacks these shapes |
+| A660 | In `Own.3dshapes` nothing is ever overwritten or removed, because another part could name it. A file with the same content is used again, another one with the same name gets a number | The folder does not grow, but replacing a part can take the shape of another |
+| A661 | A component that is added to the own library takes its footprint along if that has a shape from a file. If the own library has the footprint with the same shapes, that one is used. With other shapes it becomes another part with a number, but not if only source or licence were corrected | The component comes back with the library's footprint, without the shape |
+| A662 | If the project's copy of a shape is gone, saving for KiCad lists it as left out, and adding the part to the own library is refused | Nothing can be saved for KiCad any more, or the own library gets a part without its shape |
+| A663 | A footprint with an entered height gets no similar shape by itself when it is added, because the file would have to be read first. "Use similar shapes" compares the height, within 0.25 mm | Adding a part takes up to a second longer, and fails when the kernel does |
+| A664 | If the entered height differs from the similar shape by more than 0.25 mm, the component stays in the list of those whose height is not certain, because it is compared with a shape that is too low or too high | It counts as known |
+| A665 | A similar shape comes in the place of the one that KiCad does not have, or of another similar one. All other shapes of the footprint stay | The missing one stays beside it, and is listed as missing for ever |
+| A666 | In the own library and in files for KiCad a similar shape is an ordinary shape of KiCad's folder. That it belongs to a similar part is only noted in the project | Another hidden field |
+| A667 | What is missing is listed for one board at a time. In an assembly the window lists all of its boards, as before | A list for the whole project |
+| A668 | For each footprint of a board agents see the three best similar ones and how many more there are. Asked for one footprint they see all, with heights | Longer replies |
+| A669 | Footprints that name no shape at all get none by itself, but are offered similar ones. KiCad leaves the name out where nothing stands on the board, such as test points | Those with the same pads and body get one by themselves too |
 
 ## 9. Build plan
 
@@ -482,7 +494,7 @@ The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, wh
 | B93 | Any file, any place: refusals, corrections, source and licence, several shapes | ElectronicsModel (describe_shape), ShapePlacer, Session (turn_shape), AgentTools (turn_shape, edits), AppShell (turn_shape), LibraryUI (place) | B92 | T-ELEC-37, T-SEAT-02, T-SEAT-04, T-SEAT-05, T-SEAT-07, T-SESSION-96, T-SESSION-125, T-TOOLS-86, T-TOOLS-123, T-SHELL-63, T-LIBRARYUI-08, T-E2E-56 |
 | B94 | Simple bodies instead of boxes | StandIn, BoardSolid, BoardUI (details) | none | T-BODY-01, T-BODY-02, T-BODY-03, T-BODY-04, T-BODY-05, T-BODY-06, T-SOLID-11, T-BOARDUI-26 |
 | B95 | Shapes from files stay with their parts, in the own library and for KiCad | KicadFormat (writing), PartLibrary (own shapes), Session (save) | B91, B92 | T-KICAD-32, T-LIB-28, T-SESSION-101, T-SEAM-100 |
-| B96 | Similar shapes of KiCad, and the list of what is missing | PartLibrary (similar, shapes_for), Session (use_similar, missing_shapes), AgentTools (find_shapes), LibraryUI (Similar shapes), BoardUI (list) | B95 | T-LIB-25, T-LIB-26, T-LIB-27, T-SESSION-97, T-SESSION-98, T-SESSION-102, T-TOOLS-87, T-LIBRARYUI-09, T-BOARDUI-25, T-SEAM-99 |
+| B96 | Similar shapes of KiCad, and the list of what is missing | PartLibrary (similar), Session (use_similar, missing_shapes), AgentTools (find_shapes), LibraryUI (Similar shapes), BoardUI (list) | B95 | T-LIB-25, T-LIB-26, T-LIB-27, T-SESSION-97, T-SESSION-98, T-SESSION-102, T-TOOLS-87, T-LIBRARYUI-09, T-BOARDUI-25, T-SEAM-99 |
 | B97 | Downloaded libraries in the folder of the own library, also older ones | KicadFormat (older part files, names), PartLibrary (folders) | B96 | T-KICAD-33, T-KICAD-34, T-LIB-29 |
 | B98 | A downloaded part in one step, and pages to find one | PartArchive, ShapePlacer (a place that came along), Session (import_parts), AgentTools (import_kicad, pages), AppShell (pages), LibraryUI (Import, Find online) | B97 | T-SEAT-03, T-PARTZIP-01, T-PARTZIP-02, T-PARTZIP-03, T-SESSION-99, T-TOOLS-88, T-TOOLS-89, T-SHELL-51, T-LIBRARYUI-10, T-SEAM-98 |
 | B99 | KiCad projects bring their own shapes | KicadFormat (embedded files), Session (open) | B97 | T-KICAD-35, T-SESSION-100 |
@@ -496,6 +508,8 @@ The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, wh
 **B94 is built** (2026-12-30). Of the 7,337 gaps, 6,999 have a body with the outline that is drawn for them (95.4 %), and of all footprints that name a shape 97.7 %. Most of the others are 270 rows of soldered wires, which get one block, and coils of which only the corners are drawn. Making up a body takes 0.15 ms on average. What looks least like the real part: such wires, flat coils of a kind that usually stands, and kinds of which KiCad has no shape at all, such as rotary encoders, which stay 1 mm high until somebody enters their height.
 
 **B95 is built** (2026-12-31). A shape from a file goes along when a part is added to the own library and when a project is saved for KiCad, with its place, its source and its licence. Names that end in `.wrl` stay as they came: whoever wants them in a STEP file has KiCad's own option for it (`--subst-models` of `kicad-cli`).
+
+**B96 is built** (2026-12-31). Of the footprints that name a shape KiCad does not have, 241 get that of a similar one by themselves, where only the pad below or its vias differ, and 892 have at least one to choose from. An answer takes at most 27 ms. The packed library has a new format for that, so `scripts/fetch-libraries.ps1` packs it once more. KiCad's shapes for chips with a pad below serve most of them: 4 x 4 mm with 24 pins on the racing drone, for instance, but its QFN with 28 pins and its shunt have none that fits.
 
 **B94 touches none of the files of B92 and B93,** so another session can build it at the same time. Between B92 and B95, saving for KiCad lists shapes from files as left out. The writer learns that with B92, because KiCad's folder does not have them.
 

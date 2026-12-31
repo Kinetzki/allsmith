@@ -12,14 +12,14 @@ use allsmith_doc_model::{
     Point2, Sketch, SketchEntity, SketchGeometry,
 };
 use allsmith_electronics_model::{
-    Angle, BoardOutline, ComponentModel, Footprint, FootprintId, Frame, Layer, LayerDrawing, LayerSet, Length, Pad,
-    PadKind, PadRules, PadShape, Point, Shape, Side, Size,
+    Angle, BoardOutline, ComponentModel, Footprint, FootprintId, Frame, Layer, LayerDrawing, LayerSet, Length,
+    LibraryRef, Pad, PadKind, PadRules, PadShape, Point, Shape, Side, Size,
     testing::{Sample, header},
 };
 use allsmith_kicad_format::testing::kicad;
 use allsmith_part_library::KicadShapes;
 use allsmith_session::{
-    Actor, ExportFormat, ExportRequest, ExportTarget, HostMode, Session, ShapeRequest,
+    Actor, ExportFormat, ExportRequest, ExportTarget, HostMode, PartSource, Session, ShapeRequest, SimilarRequest,
     testing::samples::{electronics, rectangle},
 };
 use serde_json::json;
@@ -34,6 +34,16 @@ const SIDE: f64 = 14.0;
 const HEIGHT: f64 = 11.6;
 /// The upper side of a board of 1.6 mm, which parts stand 0.05 mm away from.
 const TOP: f64 = 1.65;
+
+/// Chips that KiCad has no shape for, and whether that of a similar one stands in by itself. The last two are on the
+/// boards of a racing drone.
+const SIMILAR: [(&str, bool); 5] = [
+    ("Package_SO:TSSOP-16-1EP_4.4x5mm_P0.65mm_EP3x3mm", true),
+    ("Package_DFN_QFN:VQFN-48-1EP_7x7mm_P0.5mm_EP2.6x2.6mm_ThermalVias", true),
+    ("Package_SON:WSON-8-1EP_3x3mm_P0.5mm_EP1.2x2mm", true),
+    ("Package_DFN_QFN:HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias", false),
+    ("Package_SON:VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm", false),
+];
 
 /// Lies on its side with a corner of its block at the origin, as other programs may hold it.
 fn switch(folder: &Path) -> PathBuf {
@@ -197,6 +207,44 @@ fn solids_of_kicad(board: &Path, workshop: &Path) -> Vec<Bounds> {
     session.import_step(Actor::User, None, &step, None).unwrap();
     let part = session.snapshot().project.parts[0].id;
     session.view().topology(part).unwrap().bodies.iter().map(|body| [body.bounds_min, body.bounds_max]).collect()
+}
+
+#[test]
+#[ignore = "needs KiCad 10"]
+fn t_seam_99_chips_without_a_shape_get_that_of_a_similar_one_the_right_way_round() {
+    let folder = tempfile::tempdir().unwrap();
+    let shapes = KicadShapes::from_folder(kicad().join("share/kicad/3dmodels"));
+    let session = open_with(folder.path(), HostMode::App, Arc::new(real_kernel()), shapes);
+    let read = |name: &LibraryRef| session.view().electronic_parts().footprint(name).unwrap();
+    for (name, is_by_itself) in SIMILAR {
+        let footprint = read(&name.parse().unwrap());
+        let id = footprint.id;
+        assert!(!footprint.models.is_empty(), "{name} names one that KiCad does not have");
+        user(&session, vec![Command::AddFootprint { footprint: Arc::new(footprint) }]).unwrap();
+        let best = session.view().similar_shapes(&[id]).unwrap().remove(&id).unwrap().remove(0);
+        assert_eq!(best.has_same_body, is_by_itself, "{name}");
+        if !is_by_itself {
+            let (actor, like) = (Actor::User, Some(best.name.clone()));
+            let request = SimilarRequest { actor, base_revision: None, footprints: vec![id], like };
+            session.use_similar(request).unwrap();
+        }
+        let project = session.snapshot().project.clone();
+        let own = project.catalog().footprint(id).unwrap();
+        let [shape] = &own.models[..] else { panic!("{name} has {} shapes", own.models.len()) };
+        assert_eq!((&shape.file, shape.place(), shape.copy.is_some()), (&best.shape.file, best.shape.place(), true));
+        let height = session.view().similar_height(id, &best.name).unwrap();
+        assert!((0.3..4.0).contains(&height.mm()), "{name} is {} mm high", height.mm());
+
+        let (sin, cos) = (-shape.rotation[2].degrees()).to_radians().sin_cos();
+        let [right, up, _] = shape.offset.map(|along| along.mm());
+        let theirs = read(&best.name);
+        for number in ["1", "2"] {
+            let of = |footprint: &Footprint| footprint.pads.iter().find(|pad| pad.number == number).unwrap().at.mm();
+            let ([x, y], [to_x, to_y]) = (of(&theirs), of(own));
+            let off = [cos * x - sin * y + right - to_x, sin * x + cos * y + up - to_y];
+            assert!(off.iter().all(|off| off.abs() < 0.6), "pad {number} of {name} is {off:?} mm off");
+        }
+    }
 }
 
 #[test]

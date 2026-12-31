@@ -60,7 +60,7 @@ describe("T-PANEL-06 exporting an assembly with a board", () => {
     press("Show the list");
     await settle();
     expect(workspace.get()).toMatchObject({ document: ASSEMBLY, task: { type: "boxed_components" } });
-    expect(screen.getByRole("region", { name: "Simple bodies" })).toBeDefined();
+    expect(screen.getByRole("region", { name: "Missing 3D shapes" })).toBeDefined();
     expect(notice.isConnected).toBe(false);
   });
 

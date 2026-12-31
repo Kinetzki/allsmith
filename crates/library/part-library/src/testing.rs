@@ -7,7 +7,7 @@ use allsmith_electronics_model::{ComponentModel, Footprint, LibraryRef, Symbol};
 
 use crate::{
     Entry, Folders, Library, LibraryError, OwnPart, OwnState, PartKind, PartSimulation, PartSource, Query, SearchPage,
-    ShapeError,
+    ShapeError, SimilarPart,
 };
 
 /// Holds what a test puts into it. Its search finds names that contain the text.
@@ -23,6 +23,8 @@ struct Parts {
     shapes: BTreeMap<String, Vec<u8>>,
     /// By the footprint and by what its shape calls them.
     shapes_from_files: BTreeMap<(LibraryRef, String), Vec<u8>>,
+    /// By what the footprint is called that they are similar to.
+    similar: BTreeMap<String, Vec<SimilarPart>>,
     simulations: BTreeMap<LibraryRef, PartSimulation>,
     model_files: BTreeMap<String, Vec<u8>>,
     folders: Folders,
@@ -38,6 +40,11 @@ impl MemoryLibrary {
     /// Puts a STEP file where footprints find it by this name. Before the first one, no KiCad is installed.
     pub fn add_shape(&self, name: &str, file: &[u8]) {
         self.parts().shapes.insert(name.to_owned(), file.to_vec());
+    }
+
+    /// Says which footprints are similar to those with this name, the best first.
+    pub fn add_similar(&self, name: &str, similar: Vec<SimilarPart>) {
+        self.parts().similar.insert(name.to_owned(), similar);
     }
 
     /// Says how the symbol with this source behaves. All others have no model.
@@ -111,6 +118,10 @@ impl PartSource for MemoryLibrary {
     fn shape_from_file(&self, footprint: &LibraryRef, shape: &ComponentModel) -> Result<Vec<u8>, LibraryError> {
         let file = self.parts().shapes_from_files.get(&(footprint.clone(), shape.file.clone())).cloned();
         file.ok_or_else(|| LibraryError::NotFound { kind: "3D shape for", name: footprint.clone() })
+    }
+
+    fn similar(&self, footprint: &Footprint) -> Result<Vec<SimilarPart>, LibraryError> {
+        Ok(self.parts().similar.get(&footprint.name).cloned().unwrap_or_default())
     }
 
     fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError> {

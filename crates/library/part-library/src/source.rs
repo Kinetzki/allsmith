@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use ts_rs::TS;
 
-use crate::{Folders, OwnState, ShapeError};
+use crate::{Folders, OwnState, ShapeError, SimilarPart};
 
 /// Where parts are found and copied from.
 pub trait PartSource: Send + Sync {
@@ -18,6 +18,8 @@ pub trait PartSource: Send + Sync {
     fn shape(&self, name: &str) -> Result<Vec<u8>, ShapeError>;
     /// The STEP file of a 3D shape that this footprint of the library has from a file, and that lies beside it.
     fn shape_from_file(&self, footprint: &LibraryRef, shape: &ComponentModel) -> Result<Vec<u8>, LibraryError>;
+    /// KiCad's footprints whose 3D shapes fit on this one, the best first. None while KiCad is not installed.
+    fn similar(&self, footprint: &Footprint) -> Result<Vec<SimilarPart>, LibraryError>;
     fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError>;
     /// One that KiCad keeps among its symbols, so that projects can name it.
     fn kicad_model_file(&self, name: &str) -> Result<Vec<u8>, LibraryError>;

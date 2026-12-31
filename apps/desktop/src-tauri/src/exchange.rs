@@ -7,11 +7,11 @@ use std::{
 };
 
 use allsmith_doc_model::{ExportItem, FootprintId, PartId, Project};
-use allsmith_electronics_model::Axis;
+use allsmith_electronics_model::{Axis, LibraryRef};
 use allsmith_session::{
     Actor, ChangeOutcome, CuttingFile, CuttingRequest, ErrorCode, ExportFormat, ExportRequest, ExportTarget, Exported,
     FlatShape, ImportedParts, OpenedKicad, PlacedShape, PrintingFile, PrintingRequest, Session, SessionError,
-    ShapeRequest, ShapeTurn,
+    ShapeRequest, ShapeTurn, SimilarRequest,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
@@ -284,6 +284,19 @@ pub async fn exchange_turn_shape(
     let session = desktop.projects.session()?;
     let request = ShapeTurn { actor: Actor::User, base_revision: None, footprint, index, about };
     background::run(move || session.turn_shape(request)).await
+}
+
+/// Lets KiCad's 3D shape of `like` stand in for that of a footprint. Without it, each footprint gets the shape of one
+/// that differs only in the pad below or its vias, if there is one.
+#[tauri::command]
+pub async fn exchange_use_similar(
+    desktop: State<'_, Arc<Desktop>>,
+    footprints: Vec<FootprintId>,
+    like: Option<LibraryRef>,
+) -> Result<ChangeOutcome, SessionError> {
+    let session = desktop.projects.session()?;
+    let request = SimilarRequest { actor: Actor::User, base_revision: None, footprints, like };
+    background::run(move || session.use_similar(request)).await
 }
 
 /// Adds a project of KiCad to the open one. Returns nothing when cancelled.

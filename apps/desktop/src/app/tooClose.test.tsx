@@ -33,6 +33,7 @@ const FOUND: InterferenceReport = {
     between(BRACKET, PIN),
   ],
   unknown_heights: [],
+  uncertain_heights: [],
   boxes: [],
   without_body: {},
 };

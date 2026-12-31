@@ -361,6 +361,8 @@ pub struct InterferenceReport {
     pub too_close: Vec<TooClose>,
     /// Components of boards that were not compared, because nobody has entered how high they are (D47).
     pub unknown_heights: Vec<BoxedComponent>,
+    /// Components that were compared with the 3D shape of a similar part, which can be lower or higher (A570).
+    pub uncertain_heights: Vec<BoxedComponent>,
     /// Components that were compared as boxes as high as somebody entered, because their 3D shapes are not loaded.
     pub boxes: Vec<BoxedComponent>,
     /// Boards that were not compared, because they have no body, and why.
@@ -402,7 +404,7 @@ pub struct ComponentName {
     pub reference: String,
 }
 
-/// A component on a board that a simple body stands in for.
+/// A component on a board without a 3D shape of its own. A simple body stands in for it, or a similar part.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct BoxedComponent {
@@ -414,8 +416,11 @@ pub struct BoxedComponent {
     pub is_loading: bool,
     /// Whether somebody has entered how high the component is.
     pub is_height_known: bool,
-    /// The body is as high as most parts of this kind, if that is all that is known (A572).
+    /// If nobody has entered a height, that of the body: most parts of this kind are as high (A572), or the similar
+    /// part is.
     pub usual_height: Option<Length>,
+    /// Whether the 3D shape of a similar part stands in for it (R83).
+    pub is_similar: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema, TS)]

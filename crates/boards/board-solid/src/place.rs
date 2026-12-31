@@ -2,6 +2,7 @@
 
 use allsmith_doc_model::{Point3, Transform};
 use allsmith_electronics_model::{Angle, ComponentModel, Length, Point, Side};
+use allsmith_mesh_data::Mesh;
 use glam::{DQuat, DVec3};
 
 /// KiCad holds shapes this far away from the board when it exports STEP, in millimetres.
@@ -41,12 +42,25 @@ impl Place {
         self.then(Self { rotation: DQuat::IDENTITY, translation: DVec3::from_array(by) })
     }
 
+    /// Where a point ends up that is given as seen from what has this place.
+    fn point(&self, at: Point3) -> DVec3 {
+        self.translation + self.rotation * DVec3::from_array(at)
+    }
+
     fn then(&self, inner: Self) -> Self {
         Self {
             rotation: self.rotation * inner.rotation,
             translation: self.translation + self.rotation * inner.translation,
         }
     }
+}
+
+/// How far a 3D shape stands out from the side of the board that its footprint is on, to a whole micrometre.
+pub fn height_of(shape: &ComponentModel, mesh: &Mesh) -> Length {
+    let place = Place { rotation: DQuat::IDENTITY, translation: DVec3::new(0.0, 0.0, -GAP) }.of_shape(shape);
+    let corners = mesh.positions.as_chunks::<3>().0.iter();
+    let highest = corners.map(|at| place.point(at.map(f64::from)).z).fold(0.0, f64::max);
+    Length::from_um((highest * 1e3).round() as i64)
 }
 
 impl From<Place> for Transform {
