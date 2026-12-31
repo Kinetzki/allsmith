@@ -86,6 +86,11 @@ impl ComponentModel {
         Self { file: file.into(), copy: None, origin: None, offset, rotation, scale }
     }
 
+    /// Whether somebody has brought it along, so that nobody finds it in KiCad's folder.
+    pub fn is_from_file(&self) -> bool {
+        matches!(self.origin, Some(ShapeOrigin::File { .. }))
+    }
+
     pub fn place(&self) -> ShapePlace {
         ShapePlace { offset: self.offset, rotation: self.rotation, scale: self.scale }
     }

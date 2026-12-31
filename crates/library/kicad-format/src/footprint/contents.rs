@@ -9,15 +9,18 @@ use allsmith_electronics_model::{
 use super::{
     EDITOR,
     drawing::Drawn,
-    keepout, model, pad, pad_rules,
+    keepout,
+    model::{self, Found},
+    pad, pad_rules,
     text::{ON_ITS_HEAD, Standing, TextBox, read_words},
 };
 use crate::{
-    KicadError, LibraryPart, Reading, SymbolSimulation,
+    KicadError, LibraryPart, OtherShape, Reading, SymbolSimulation,
     escapes::{has_variables, unguarded},
     geometry::Places,
     left_out::{LeftOuts, PRIVATE},
     reader::{List, Word},
+    shape_fields::Origins,
     source_words,
 };
 
@@ -48,6 +51,8 @@ pub(crate) struct Contents<'v> {
     /// For the pads that set none of their own.
     rules: PadRules,
     private_layers: LayerSet,
+    other_shapes: Vec<OtherShape>,
+    origins: Origins,
     pub left_out: LeftOuts,
     fill_in: &'v dyn Fn(&str) -> String,
 }
@@ -79,15 +84,22 @@ impl<'v> Contents<'v> {
             turned_by: Angle::ZERO,
             rules: PadRules::default(),
             private_layers: LayerSet::default(),
+            other_shapes: Vec::new(),
+            origins: Origins::default(),
             left_out: LeftOuts::default(),
             fill_in,
         }
     }
 
     pub fn complete(self, root: &List<'_, '_>) -> Result<Reading<LibraryPart<Footprint>>, KicadError> {
-        let Self { footprint: part, keywords, left_out, .. } = self.finish();
+        let Self { footprint: part, keywords, mut other_shapes, origins, left_out, .. } = self.finish();
         check::footprint(&part).map_err(|error| root.error(error.to_string()))?;
-        let item = LibraryPart { part, keywords, simulation: SymbolSimulation::default() };
+        for OtherShape { shape, .. } in &mut other_shapes {
+            // Another program can have written more than ours keep.
+            let origin = Some(origins.of(&shape.file)).filter(|origin| check::shape_origin(origin).is_ok());
+            shape.origin = origin.or(shape.origin.take());
+        }
+        let item = LibraryPart { part, keywords, simulation: SymbolSimulation::default(), other_shapes };
         Ok(Reading { item, left_out: left_out.into_list() })
     }
 
@@ -128,8 +140,14 @@ impl<'v> Contents<'v> {
                 list.at_most(MAX_MARKS, footprint.keepouts.len(), "keep-out areas")?;
             }
             "model" => {
-                footprint.models.extend(model::read(list, left_out)?);
-                list.at_most(MAX_MARKS, footprint.models.len(), "3D shapes")?;
+                match model::read(list, left_out)? {
+                    Some(Found::InKicadsFolder(shape)) => footprint.models.push(shape),
+                    Some(Found::Elsewhere(path, shape)) => {
+                        self.other_shapes.push(OtherShape { path, shape, after: footprint.models.len() });
+                    }
+                    None => {}
+                }
+                list.at_most(MAX_MARKS, footprint.models.len() + self.other_shapes.len(), "3D shapes")?;
             }
             "net_tie_pad_groups" => {
                 while let Some(word) = list.next_word()? {
@@ -197,11 +215,17 @@ impl<'v> Contents<'v> {
             "Reference" => self.read_reference(list),
             "Value" => self.read_value(list),
             _ if self.is_known_already(&name, &text) => Ok(()),
+            _ if self.is_about_shape(&name, &text) => self.read_other_field(&text, list).map(drop),
             _ => {
                 self.left_out.add("additional fields", list);
                 self.read_other_field(&text, list).map(drop)
             }
         }
+    }
+
+    /// Whether a field says where a 3D shape has come from.
+    pub fn is_about_shape(&mut self, name: &str, text: &str) -> bool {
+        self.origins.takes(name, text)
     }
 
     /// Whether a field repeats what the footprint says elsewhere, or where it comes from.

@@ -168,6 +168,7 @@ impl<'v> Reading<'v> {
             // Which footprints the symbol wants is told in the schematic.
             "ki_fp_filters" => {}
             _ if self.contents.is_known_already(&name, &text) => {}
+            _ if self.contents.is_about_shape(&name, &text) => drop(self.contents.read_other_field(&text, list)?),
             _ => {
                 let is_visible = self.contents.read_other_field(&text, list)?;
                 let losses = if is_visible { &mut self.contents.left_out } else { &mut self.hidden_fields };

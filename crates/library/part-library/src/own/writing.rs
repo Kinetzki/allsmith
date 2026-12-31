@@ -8,14 +8,15 @@ use std::{
 
 use allsmith_electronics_model::{LibraryRef, Symbol};
 use allsmith_kicad_format::{
-    PartModel, SavedPart, SavedSymbol, write_footprint, write_symbol, write_symbol_with_model,
+    PartModel, SavedPart, SavedSymbol, write_footprint_with_shapes, write_symbol, write_symbol_with_model,
 };
 
-use super::models;
+use super::{models, shapes::NewShapes};
 use crate::{LibraryError, OwnPart};
 
 /// An existing file is replaced only when asked (A148).
 pub fn write(folder: &Path, part: OwnPart<'_>, replace: bool) -> Result<LibraryRef, LibraryError> {
+    let mut shapes = None;
     let (library, ending, SavedPart { name: file, text, left_out }, model, name) = match part {
         OwnPart::Symbol { symbol, model: None } => {
             ("Own.kicad_symdir", "kicad_sym", write_symbol(symbol, ""), None, Some(&symbol.name))
@@ -24,7 +25,14 @@ pub fn write(folder: &Path, part: OwnPart<'_>, replace: bool) -> Result<LibraryR
             let SavedSymbol { symbol: saved, model } = with_model(folder, symbol, model)?;
             ("Own.kicad_symdir", "kicad_sym", saved, Some(model), Some(&symbol.name))
         }
-        OwnPart::Footprint(footprint) => ("Own.pretty", "kicad_mod", write_footprint(footprint, ""), None, None),
+        OwnPart::Footprint { footprint, shapes: files } => {
+            let not_written = |error: io::Error| LibraryError::NotWritten {
+                name: LibraryRef::own(&footprint.name),
+                reason: error.to_string(),
+            };
+            let new = shapes.insert(NewShapes::of(folder, footprint, files).map_err(not_written)?);
+            ("Own.pretty", "kicad_mod", write_footprint_with_shapes(footprint, "", &new.folder), None, None)
+        }
     };
     let model = model.map(|text| (models::path(folder, &file), text));
     // KiCad knows a footprint by the name of its file.
@@ -35,6 +43,12 @@ pub fn write(folder: &Path, part: OwnPart<'_>, replace: bool) -> Result<LibraryR
     let folder = folder.join(library);
     let path = folder.join(format!("{file}.{ending}"));
     let put = || {
+        if !replace && path.exists() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        if let Some(shapes) = &mut shapes {
+            shapes.write()?;
+        }
         // As long as somebody else could have the name, the model stays beside its place.
         let model = model.map(|(path, text)| Written::new(path, &text)).transpose()?;
         fs::create_dir_all(&folder)?;
@@ -51,7 +65,12 @@ pub fn write(folder: &Path, part: OwnPart<'_>, replace: bool) -> Result<LibraryR
         })
     };
     match put() {
-        Ok(()) => Ok(name),
+        Ok(()) => {
+            if let Some(shapes) = shapes {
+                shapes.keep();
+            }
+            Ok(name)
+        }
         // It can also be a file in the place of the folder that exists already.
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists && path.exists() => {
             Err(LibraryError::Exists { name })
@@ -62,14 +81,15 @@ pub fn write(folder: &Path, part: OwnPart<'_>, replace: bool) -> Result<LibraryR
 
 fn with_model(folder: &Path, symbol: &Symbol, model: &PartModel) -> Result<SavedSymbol, LibraryError> {
     let others = models::all(folder).map_err(|error| error.to_string());
-    let saved =
-        others.and_then(|others| write_symbol_with_model(symbol, "", model, &models::for_kicad(folder), &others));
+    let saved = others.and_then(|others| {
+        write_symbol_with_model(symbol, "", model, &models::for_kicad(folder, models::FOLDER), &others)
+    });
     saved.map_err(|reason| LibraryError::NotWritten { name: LibraryRef::own(&symbol.name), reason })
 }
 
 fn put_new(path: &Path, text: &str) -> io::Result<()> {
     let file = OpenOptions::new().write(true).create_new(true).open(path)?;
-    fill(file, text).inspect_err(|_| forget(path))
+    fill(file, text.as_bytes()).inspect_err(|_| forget(path))
 }
 
 /// A file beside its place. Whoever reads the library meanwhile finds the old one or the new one there, never half of
@@ -83,7 +103,7 @@ impl Written {
     fn new(path: PathBuf, text: &str) -> io::Result<Self> {
         fs::create_dir_all(path.parent().unwrap_or(&path))?;
         let written = Self { temporary: path.with_extension("new"), path };
-        fill(File::create(&written.temporary)?, text)?;
+        fill(File::create(&written.temporary)?, text.as_bytes())?;
         Ok(written)
     }
 
@@ -100,12 +120,12 @@ impl Drop for Written {
     }
 }
 
-fn fill(mut file: File, text: &str) -> io::Result<()> {
-    file.write_all(text.as_bytes())?;
+pub fn fill(mut file: File, content: &[u8]) -> io::Result<()> {
+    file.write_all(content)?;
     file.sync_all()
 }
 
-fn forget(path: &Path) {
+pub fn forget(path: &Path) {
     if let Err(cause) = fs::remove_file(path) {
         tracing::warn!(%cause, "a file of the own library that is not finished could not be removed");
     }

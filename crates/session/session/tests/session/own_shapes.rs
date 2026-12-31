@@ -1,13 +1,15 @@
-//! T-SESSION-95: a STEP file becomes a 3D shape of a footprint.
+//! T-SESSION-95: a STEP file becomes a 3D shape of a footprint. T-SESSION-101: KiCad gets it with the project.
 
-use std::{sync::Arc, thread};
+use std::{path::Path, sync::Arc, thread};
 
 use allsmith_doc_model::Command;
 use allsmith_electronics_model::{
     BoardId, ComponentModel, Footprint, FootprintEdit, Length, ShapeOrigin, ShapePlace, testing::Sample,
 };
+use allsmith_project_store::ProjectRepository as _;
 use allsmith_session::{
-    Actor, ChangedItem, ErrorCode, PlacedShape, SessionError, ShapeRequest, testing::samples::electronics,
+    Actor, ChangedItem, ErrorCode, ExportFormat, ExportRequest, ExportTarget, PlacedShape, SessionError, ShapeRequest,
+    testing::samples::electronics,
 };
 
 use crate::common::{Rig, code, wait_until};
@@ -61,6 +63,17 @@ impl Bench {
 
     pub fn add(&self, footprint: &str, file: &str) -> Result<PlacedShape, SessionError> {
         self.rig.session.add_shape(self.request(footprint, file))
+    }
+
+    /// Saves a project for KiCad, and gives what it lists about 3D shapes.
+    fn save_for_kicad(&self, target: ExportTarget, folder: &str, overwrite: bool) -> Vec<String> {
+        let (actor, path) = (Actor::User, folder.into());
+        let request =
+            ExportRequest { actor, target, format: ExportFormat::Kicad, path, overwrite, despite_problems: false };
+        let exported = self.rig.session.export(request).unwrap();
+        assert_eq!(exported.path, Path::new(folder));
+        let lost = exported.left_out.into_iter().filter(|lost| lost.what.contains("3D"));
+        lost.map(|lost| format!("{}: {}", lost.file, lost.what)).collect()
     }
 
     /// Everything that a refused shape must leave alone, the folder of the project included.
@@ -145,6 +158,38 @@ fn t_session_95_the_same_file_is_copied_and_read_once() {
     assert_eq!((bench.rig.repository.imports().len(), bench.rig.kernel.calls()), (1, calls));
     let [resistor, pins] = ["R_0603", "Pins_1x02"].map(|name| bench.footprint(name).models[0].copy.clone());
     assert!(resistor.is_some() && resistor == pins, "{resistor:?} and {pins:?}");
+}
+
+#[test]
+fn t_session_101_shapes_from_files_lie_beside_the_board_of_kicad() {
+    let bench = Bench::new(Some("Resistor_SMD.3dshapes/R_0603.step"));
+    let written = |file: &str| bench.rig.repository.export(file);
+    let board = ExportTarget::Board(bench.board);
+    assert_eq!(bench.save_for_kicad(board, "Before", false), [""; 0]);
+    assert!(written("Before/Before.kicad_pcb").is_some());
+    assert_eq!(written("Before/Before.3dshapes/switch.step"), None);
+
+    bench.add("R_0603", SWITCH).unwrap();
+    bench.add("Pins_1x02", SOCKET).unwrap();
+    let circuit = ExportTarget::Circuit(bench.rig.session.snapshot().project.circuits[0].id);
+    for (target, folder, overwrite) in [(board, "Board", false), (board, "Board", true), (circuit, "Circuit", false)] {
+        assert_eq!(bench.save_for_kicad(target, folder, overwrite), [""; 0]);
+        for file in [SWITCH, SOCKET] {
+            assert_eq!(written(&format!("{folder}/{folder}.3dshapes/{file}")).as_deref(), Some(file.as_bytes()));
+        }
+        let board = String::from_utf8(written(&format!("{folder}/{folder}.kicad_pcb")).unwrap()).unwrap();
+        assert_eq!(board.matches(&format!("${{KIPRJMOD}}/{folder}.3dshapes/{SWITCH}")).count(), 3, "R1, R2 and R3");
+    }
+}
+
+#[test]
+fn t_session_101_a_shape_whose_copy_is_gone_is_listed() {
+    let bench = Bench::new(None);
+    bench.add("R_0603", SWITCH).unwrap();
+    bench.rig.repository.remove_import(&bench.rig.repository.imports()[0]).unwrap();
+    let lost = bench.save_for_kicad(ExportTarget::Board(bench.board), "Board", false);
+    assert_eq!(lost, ["Board.3dshapes/switch.step: 3D shapes whose files cannot be read"]);
+    assert!(bench.rig.repository.export("Board/Board.kicad_pcb").is_some());
 }
 
 #[test]

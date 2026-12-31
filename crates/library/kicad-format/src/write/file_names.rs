@@ -24,11 +24,16 @@ impl Taken {
 
     /// The name, or if someone has it, the first free one with a number behind it.
     pub fn free(&mut self, name: String) -> String {
-        if self.0.insert(name.to_lowercase()) {
+        if self.takes(&name) {
             return name;
         }
         let mut numbered = (2_u32..).map(|number| format!("{name}_{number}"));
-        numbered.find(|name| self.0.insert(name.to_lowercase())).unwrap_or(name)
+        numbered.find(|name| self.takes(name)).unwrap_or(name)
+    }
+
+    /// Whether the name was free. From now on it is in use.
+    pub fn takes(&mut self, name: &str) -> bool {
+        self.0.insert(name.to_lowercase())
     }
 }
 

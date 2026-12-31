@@ -78,6 +78,13 @@ impl KicadShapes {
         Err(not_found())
     }
 
+    /// Whether the STEP file of a shape is there.
+    pub(crate) fn has(&self, name: &str) -> bool {
+        let candidates = candidates(name).unwrap_or_default();
+        let is_there = |folder: &PathBuf| candidates.iter().any(|path| matches!(find(folder, path), Ok(Some(_))));
+        self.folders().iter().any(is_there)
+    }
+
     /// Free of links.
     fn folders(&self) -> Vec<PathBuf> {
         let folders = match &self.place {
@@ -124,7 +131,7 @@ fn is_plain(name: &str) -> bool {
 }
 
 /// `None` when there is no such file, or when a link leads out of the folder.
-fn read(folder: &Path, path: &Path) -> io::Result<Option<Vec<u8>>> {
+fn find(folder: &Path, path: &Path) -> io::Result<Option<PathBuf>> {
     let file = match fs::canonicalize(folder.join(path)) {
         Ok(file) => file,
         Err(error) if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => {
@@ -132,9 +139,11 @@ fn read(folder: &Path, path: &Path) -> io::Result<Option<Vec<u8>>> {
         }
         Err(error) => return Err(error),
     };
-    if !file.starts_with(folder) || !file.is_file() {
-        return Ok(None);
-    }
+    Ok(Some(file).filter(|file| file.starts_with(folder) && file.is_file()))
+}
+
+fn read(folder: &Path, path: &Path) -> io::Result<Option<Vec<u8>>> {
+    let Some(file) = find(folder, path)? else { return Ok(None) };
     let mut contents = Vec::new();
     File::open(&file)?.take(MAX_BYTES + 1).read_to_end(&mut contents)?;
     if contents.len() as u64 > MAX_BYTES {

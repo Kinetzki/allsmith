@@ -12,13 +12,17 @@ use allsmith_electronics_model::{
 };
 use allsmith_kicad_format::LeftOut;
 use allsmith_part_library::{KicadShapes, Library, PartKind, PartLibrary, PartSimulation, PartSource, Places, Query};
+use allsmith_project_store::ProjectRepository as _;
 use allsmith_session::{
     Actor, AddedParts, ChangeOutcome, ChangeRequest, CircuitStep, DraftRequest, ErrorCode, HostMode, NewComponent,
     ProjectPart, Session, SessionDeps,
     testing::{FakeKernel, MemoryRepository, samples::electronics},
 };
 
-use crate::common::{Rig, code};
+use crate::{
+    common::{Rig, code},
+    own_shapes::{Bench, SWITCH},
+};
 
 const SYMBOL: &str = r#"(kicad_symbol_lib (version 20251024) (symbol "Clip" (property "Reference" "X")
 (property "Value" "Clip") (property "Footprint" "Own:Clip")
@@ -244,6 +248,67 @@ fn t_session_43_a_footprint_that_no_library_has_goes_along_and_replaces_none() {
     assert_eq!(add("D3", true), (vec![second.clone()], second.clone()));
     assert_eq!(add("D4", true), (vec![], second));
     assert_eq!(rig.library.footprint(&first), Ok(other), "another one with this name");
+}
+
+fn of_bench(bench: &Bench, reference: &str) -> ProjectPart {
+    let circuit = Arc::clone(&bench.rig.session.snapshot().project.circuits[0]);
+    ProjectPart::Component { circuit: circuit.id, component: circuit.by_reference(reference).unwrap().id }
+}
+
+#[test]
+fn t_lib_28_a_component_takes_its_shape_from_a_file_into_another_project() {
+    let bench = Bench::new(Some("Resistor_SMD.3dshapes/R_0603.step"));
+    let session = &bench.rig.session;
+    let add = |replace| session.add_to_library(Actor::User, of_bench(&bench, "R1"), replace).unwrap().names;
+    let kicads = add(false);
+    assert_eq!(kicads.len(), 1, "its footprint is KiCad's");
+
+    bench.add("R_0603", SWITCH).unwrap();
+    let [symbol, footprint] = add(true).try_into().unwrap();
+    assert_eq!((&symbol, &footprint), (&kicads[0], &LibraryRef::own("R_0603")));
+    assert_eq!(add(true), std::slice::from_ref(&symbol), "the footprint is there already");
+
+    let repository = Arc::new(MemoryRepository::new());
+    let deps = SessionDeps {
+        kernel: Arc::new(FakeKernel::new()),
+        repository: repository.clone(),
+        library: bench.rig.library.clone(),
+    };
+    let other = Session::open(deps, HostMode::App).unwrap();
+    let circuit = Circuit::new(CircuitId::new(), "Main", Sample::new().circuit.pages);
+    let id = circuit.id;
+    let commands = vec![Command::AddCircuit { circuit: Arc::new(circuit) }];
+    other.apply(ChangeRequest { actor: Actor::User, base_revision: None, commands, label: None }).unwrap();
+    place(&other, id, &symbol);
+    let models = other.snapshot().project.footprints[0].models.clone();
+    let expected = bench.footprint("R_0603").models.clone();
+    assert_eq!(models, expected, "with a copy of the file, its place and where it came from");
+    assert_eq!(repository.imports(), [expected[1].copy.clone().unwrap()]);
+}
+
+#[test]
+fn t_lib_28_a_footprint_with_another_shape_is_another_one() {
+    let bench = Bench::new(None);
+    let add = || bench.rig.session.add_to_library(Actor::User, of_bench(&bench, "R1"), true).unwrap().names;
+    add();
+    bench.add("R_0603", SWITCH).unwrap();
+    assert_eq!(add()[1..], [LibraryRef::own("R_0603")]);
+    bench.add("R_0603", SWITCH).unwrap();
+    assert_eq!(add()[1..], [LibraryRef::own("R_0603_2")]);
+    assert_eq!(bench.rig.library.footprint(&LibraryRef::own("R_0603")).unwrap().models.len(), 1, "it stays as it is");
+}
+
+#[test]
+fn t_lib_28_a_shape_whose_copy_is_gone_keeps_its_footprint_out() {
+    let bench = Bench::new(None);
+    bench.add("R_0603", SWITCH).unwrap();
+    bench.rig.repository.remove_import(&bench.rig.repository.imports()[0]).unwrap();
+    let footprint = ProjectPart::Footprint { footprint: bench.footprint("R_0603").id };
+    for part in [footprint, of_bench(&bench, "R1")] {
+        assert_eq!(code(bench.rig.session.add_to_library(Actor::User, part, false)), ErrorCode::NotFound);
+    }
+    let query = Query { kind: PartKind::Footprint, text: "own".into(), page: 0 };
+    assert_eq!(bench.rig.library.search(&query).unwrap().total, 0);
 }
 
 #[test]

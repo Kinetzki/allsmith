@@ -8,7 +8,9 @@ use std::{collections::BTreeSet, sync::Arc};
 use allsmith_electronics_model::{Footprint, FootprintId, Symbol};
 use allsmith_electronics_state::{BoardState, CircuitState};
 
-use super::{SaveError, SavedFile, SavedProject, board, footprint_file, names, schematic, symbol_library, tables};
+use super::{
+    SaveError, SavedFile, SavedProject, SavedShape, board, footprint_file, names, schematic, symbol_library, tables,
+};
 use crate::left_out::LeftOuts;
 use names::Names;
 
@@ -24,7 +26,12 @@ pub(super) fn write(
     let footprints = names::all_footprints(footprints, board);
     let names = Names::new(name, circuit, board, &footprints);
     let project = &names.project;
-    let mut saved = SavedProject { files: Vec::new(), left_out: Vec::new() };
+    let shape = |(copy, file): (&String, &String)| SavedShape {
+        path: format!("{project}.3dshapes/{file}"),
+        copy: copy.clone(),
+    };
+    let shapes = names.shapes.files.iter().map(shape).collect();
+    let mut saved = SavedProject { files: Vec::new(), shapes, left_out: Vec::new() };
     let mut add = |path: String, (text, left_out): (String, LeftOuts)| {
         saved.left_out.extend(left_out.into_list());
         saved.files.push(SavedFile { path, bytes: text.into_bytes() });
@@ -65,7 +72,7 @@ pub(super) fn write(
     for footprint in footprints {
         let name = names.footprint_in_library(footprint.id);
         let file = format!("{project}.pretty/{name}.kicad_mod");
-        let (text, left_out) = footprint_file(&file, footprint, name, "");
+        let (text, left_out) = footprint_file(&file, footprint, name, "", &names.shapes);
         // The board has listed the same already.
         let left_out = if on_board.contains(&footprint.id) { LeftOuts::default() } else { left_out };
         add(file, (text, left_out));

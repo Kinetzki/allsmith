@@ -1,15 +1,18 @@
 //! Parts on their way from a project into the user's own library.
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use allsmith_doc_model::{CircuitId, ComponentId, FootprintId, Project, name_from};
 use allsmith_electronics_model::{
-    Component, ComponentSimulation, Footprint, LibraryRef, Shelf, SimulationModel, Symbol,
+    Component, ComponentModel, ComponentSimulation, Footprint, LibraryRef, Shelf, SimulationModel, Symbol,
 };
 use allsmith_kicad_format::PartModel;
 use allsmith_part_library::{LibraryError, OwnPart};
+use allsmith_project_store::stored_name;
 
-use crate::{Actor, AddedParts, ErrorCode, ProjectPart, Session, SessionError, model::not_found};
+use crate::{
+    Actor, AddedParts, ErrorCode, ProjectPart, Session, SessionError, error_mapping::while_importing, model::not_found,
+};
 
 impl Session {
     /// Copies a part of the project into the user's own library, where agents replace nothing (D62).
@@ -21,8 +24,9 @@ impl Session {
         let project = &self.snapshot().project;
         match part {
             ProjectPart::Footprint { footprint } => {
-                let footprint = OwnPart::Footprint(project.catalog().footprint(footprint)?);
-                Ok(AddedParts { names: vec![self.library.add(footprint, replace)?], ..AddedParts::default() })
+                let footprint = project.catalog().footprint(footprint)?;
+                let part = OwnPart::Footprint { footprint, shapes: &self.shape_files(footprint)? };
+                Ok(AddedParts { names: vec![self.library.add(part, replace)?], ..AddedParts::default() })
             }
             ProjectPart::Symbol { symbol } => {
                 let symbol = project.catalog().symbol(symbol)?;
@@ -83,26 +87,61 @@ impl Session {
         Ok(AddedParts { names, simulation_model: model.map(|taken| taken.model.name), ..AddedParts::default() })
     }
 
+    /// The files of its 3D shapes that are not KiCad's, by the names of the project's copies.
+    fn shape_files(&self, footprint: &Footprint) -> Result<BTreeMap<String, Vec<u8>>, SessionError> {
+        let copies = shapes_from_files(footprint).filter_map(|shape| shape.copy.as_ref());
+        let file = |copy: &String| Ok((copy.clone(), self.repository.read_import(copy).map_err(while_importing)?));
+        copies.map(file).collect()
+    }
+
     /// Where every project finds this footprint, and whether that is new. The own library gets those that no library
-    /// has, such as most of a KiCad project. Another one with the same name stays there as it is (A174).
+    /// has, such as most of a KiCad project, and those that somebody has given a 3D shape from a file (A661). Another one
+    /// with the same name stays there as it is (A174).
     fn find_or_add(&self, project: &Project, footprint: &Arc<Footprint>) -> Result<(LibraryRef, bool), SessionError> {
-        if let Some(name) = footprint.source.as_ref().filter(|name| self.library.footprint(name).is_ok()) {
+        let has_its_shapes = |known: &Footprint| shapes_from_files(known).eq(shapes_from_files(footprint));
+        let is_known = |name: &&LibraryRef| {
+            let known = self.library.footprint(name);
+            known.is_ok_and(|known| has_its_shapes(&self.as_in_project(name, known, footprint)))
+        };
+        if let Some(name) = footprint.source.as_ref().filter(is_known) {
             return Ok((name.clone(), false));
         }
+        let shapes = self.shape_files(footprint)?;
         let mut copy = Footprint::clone(footprint);
         let mut number = 1;
         loop {
-            let name = match self.library.add(OwnPart::Footprint(&copy), false) {
+            let name = match self.library.add(OwnPart::Footprint { footprint: &copy, shapes: &shapes }, false) {
                 Err(LibraryError::Exists { name }) => name,
                 added => return Ok((added?, true)),
             };
-            if self.library.footprint(&name).is_ok_and(|known| is_same(project, footprint, known)) {
-                return Ok((name, false));
+            if let Ok(known) = self.library.footprint(&name) {
+                let known = self.as_in_project(&name, known, footprint);
+                if has_its_shapes(&known) && is_same(project, footprint, known) {
+                    return Ok((name, false));
+                }
             }
             number += 1;
             copy.name = format!("{}_{number}", footprint.name);
         }
     }
+
+    /// A footprint of the library with those shapes of the project's own whose files are the same. The library can call
+    /// them differently.
+    fn as_in_project(&self, name: &LibraryRef, mut known: Footprint, footprint: &Footprint) -> Footprint {
+        let from_files = known.models.iter_mut().filter(|shape| shape.is_from_file());
+        for (shape, own) in from_files.zip(shapes_from_files(footprint)) {
+            let file = self.library.shape_from_file(name, shape);
+            if file.is_ok_and(|file| own.copy == Some(stored_name(&file))) {
+                *shape = own.clone().placed(&shape.place());
+            }
+        }
+        known
+    }
+}
+
+/// Those of its 3D shapes that somebody has brought along and the project still has.
+fn shapes_from_files(footprint: &Footprint) -> impl Iterator<Item = &ComponentModel> {
+    footprint.models.iter().filter(|shape| shape.is_from_file() && shape.copy.is_some())
 }
 
 /// Whether a footprint of the library is the project's own, apart from what KiCad's files have no place for.

@@ -11,6 +11,7 @@ use allsmith_electronics_state::{BoardState, CircuitState};
 use super::{
     file_names::{NAMELESS_PART, Taken, file_name, part_file_name},
     nets::NetNames,
+    shapes::ShapeFolder,
 };
 use crate::{escapes, left_out::LeftOuts};
 
@@ -25,6 +26,7 @@ pub(super) struct Names {
     /// Of the project, of its files without their endings, and of its library.
     pub project: String,
     pub nets: NetNames,
+    pub shapes: ShapeFolder,
     footprints: BTreeMap<FootprintId, String>,
     symbols: BTreeMap<SymbolId, String>,
 }
@@ -36,12 +38,15 @@ impl Names {
         board: Option<&BoardState>,
         footprints: &[&Footprint],
     ) -> Self {
+        let project = file_name(project, NAMELESS);
+        let shapes = ShapeFolder::for_all(format!("${{KIPRJMOD}}/{project}.3dshapes"), footprints);
         let footprints = footprints.iter().map(|part| (part.id, part_file_name(&part.name)));
         let symbols = circuit.into_iter().flat_map(|state| state.symbols.values());
         let symbols = symbols.map(|part| (part.id, symbol_name(&part.name)));
         Self {
-            project: file_name(project, NAMELESS),
+            project,
             nets: NetNames::new(named_nets(circuit, board)),
+            shapes,
             footprints: without_doubles(footprints),
             symbols: without_doubles(symbols),
         }

@@ -6,10 +6,10 @@ use allsmith_doc_model::{BoardId, CircuitId, Command, ComponentId, FootprintId, 
 use allsmith_electronics_builder::adopt;
 use allsmith_electronics_model::{Board, Circuit, ComponentSimulation, Footprint, LibraryRef, Shelf};
 use allsmith_kicad_format::{
-    Difference, KicadProject, LeftOut, ModelPlace, Reading, SavedProject, read_project, write_project,
+    Difference, KicadProject, LeftOut, ModelPlace, Reading, SavedProject, SavedShape, read_project, write_project,
 };
 use allsmith_part_library::{LibraryError, PartSource};
-use allsmith_project_store::{ExportScope, SourceFolder, StoreError};
+use allsmith_project_store::{ExportScope, FolderFiles, ProjectRepository, SourceFolder, StoreError};
 use serde::Serialize;
 use serde_json::json;
 use ts_rs::TS;
@@ -75,29 +75,50 @@ impl Session {
 
 impl Model {
     /// With its board, if there is one.
-    pub fn circuit_for_kicad(&self, id: CircuitId, folder: &Path) -> Result<Contents, SessionError> {
+    pub fn circuit_for_kicad(
+        &self,
+        id: CircuitId,
+        folder: &Path,
+        copies: &dyn ProjectRepository,
+    ) -> Result<Contents, SessionError> {
         let board = self.project.boards.iter().find(|board| board.circuit == Some(id));
-        self.for_kicad(Some(id), board.map(|board| board.id), folder)
+        self.for_kicad(Some(id), board.map(|board| board.id), folder, copies)
     }
 
     /// With its circuit, if there is one.
-    pub fn board_for_kicad(&self, id: BoardId, folder: &Path) -> Result<Contents, SessionError> {
-        self.for_kicad(self.board(id)?.board.circuit, Some(id), folder)
+    pub fn board_for_kicad(
+        &self,
+        id: BoardId,
+        folder: &Path,
+        copies: &dyn ProjectRepository,
+    ) -> Result<Contents, SessionError> {
+        self.for_kicad(self.board(id)?.board.circuit, Some(id), folder, copies)
     }
 
-    /// The project is called like its folder, as KiCad does it itself.
+    /// The project is called like its folder, as KiCad does it itself. `copies` has the 3D shapes that came from files.
     fn for_kicad(
         &self,
         circuit: Option<CircuitId>,
         board: Option<BoardId>,
         folder: &Path,
+        copies: &dyn ProjectRepository,
     ) -> Result<Contents, SessionError> {
         let name = folder.file_name().unwrap_or_default().to_string_lossy();
         let circuit = circuit.map(|id| self.circuit(id)).transpose()?;
         let board = board.map(|id| self.settled_board(id)).transpose()?;
-        let SavedProject { files, left_out } =
+        let SavedProject { files, shapes, mut left_out } =
             write_project(&name, circuit.map(AsRef::as_ref), board.map(AsRef::as_ref), &self.project.footprints)?;
-        let files = files.into_iter().map(|file| (file.path, file.bytes)).collect();
+        let mut files: FolderFiles = files.into_iter().map(|file| (file.path, file.bytes)).collect();
+        for SavedShape { path, copy } in shapes {
+            match copies.read_import(&copy) {
+                Ok(bytes) => drop(files.insert(path, bytes)),
+                Err(error) => {
+                    tracing::warn!(%error, "a 3D shape cannot be saved for KiCad");
+                    let what = "3D shapes whose files cannot be read".to_owned();
+                    left_out.push(LeftOut { file: path, what, count: 1, line: 0 });
+                }
+            }
+        }
         Ok(Contents { data: Data::Folder(files), left_out, ..Contents::default() })
     }
 }

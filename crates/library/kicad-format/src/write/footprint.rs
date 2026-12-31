@@ -4,6 +4,8 @@ mod keepout;
 mod model;
 mod pad;
 
+use std::collections::BTreeMap;
+
 use allsmith_electronics_model::{
     Angle, Footprint, Keepout, Layer, LayerText, Length, Mount, Point, Presence, REFERENCE, Side, TextPlace, TextStyle,
     VALUE,
@@ -12,8 +14,8 @@ use allsmith_electronics_model::{
 pub(super) use keepout::{bans, hatching};
 pub(super) use pad::PadLink;
 
-use super::{grid::Grid, ids::derived, list::Lists, shape::Owner, text::in_footprint};
-use crate::{escapes, footprint::contents::pads_of_group};
+use super::{grid::Grid, ids::derived, list::Lists, shape::Owner, shapes::ShapeFolder, text::in_footprint};
+use crate::{escapes, footprint::contents::pads_of_group, shape_fields};
 
 /// Fields that every footprint of KiCad has besides reference and value.
 pub(super) const DATASHEET: &str = "Datasheet";
@@ -62,6 +64,8 @@ pub(super) struct Body<'a> {
     pub link: &'a Link,
     /// For each pad, or none at all.
     pub pads: &'a [PadLink],
+    /// Where KiCad finds the 3D shapes that are not its own.
+    pub shapes: &'a ShapeFolder,
 }
 
 fn id_of(seed: &str, what: &str, index: usize) -> String {
@@ -105,7 +109,7 @@ impl Body<'_> {
             lists.leave_out("heights of components");
         }
         lists.flag("embedded_fonts", false);
-        footprint.models.iter().for_each(|model| model::write(lists, model));
+        footprint.models.iter().for_each(|model| model::write(lists, model, self.shapes));
     }
 
     fn id(&self, what: &str, index: usize) -> String {
@@ -126,11 +130,17 @@ impl Body<'_> {
         }
         let usual = [DATASHEET, DESCRIPTION].map(|name| (name.to_owned(), String::new()));
         let fields = if self.link.fields.is_empty() { &usual[..] } else { &self.link.fields };
-        for (index, (name, text)) in fields.iter().enumerate() {
+        let mut write = |what: &str, index: usize, (name, text): &(String, String)| {
             let place = in_footprint(&FIELD_PLACE, self.turned_by);
             let text = LayerText { layer: Layer::Body(self.side), text: text.clone(), place };
-            lists.field(&escapes::protected(name), &text, &self.id("field", index));
-        }
+            lists.field(&escapes::protected(name), &text, &self.id(what, index));
+        };
+        fields.iter().enumerate().for_each(|(index, field)| write("field", index, field));
+        // KiCad has one field for a name, so of two shapes with the same file the first one counts.
+        let of_shape = |shape| Some(shape_fields::of(shape, self.shapes.file_of(shape)?));
+        let about_shapes: BTreeMap<String, String> =
+            footprint.models.iter().rev().filter_map(of_shape).flatten().collect();
+        about_shapes.into_iter().enumerate().for_each(|(index, field)| write("shape field", index, &field));
     }
 
     fn write_units(&self, lists: &mut Lists) {

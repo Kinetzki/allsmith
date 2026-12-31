@@ -68,6 +68,7 @@ pub fn write(lists: &mut Lists, placed: &PlacedFootprint, names: &Names, links: 
         only_on_board,
         link: &component.link,
         pads: &pad_links(placed, &id, component, names),
+        shapes: &names.shapes,
     };
     lists.list("footprint", |lists| {
         lists.text(&names.footprint(placed.footprint.id));

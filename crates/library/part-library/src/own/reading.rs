@@ -10,6 +10,7 @@ use allsmith_kicad_format::{
 use super::{
     Contents, Parts, SkippedFile,
     files::{Found, FoundFile, FoundLibrary, name_in},
+    shapes::OwnFootprint,
 };
 use crate::{
     PartKind,
@@ -63,7 +64,7 @@ fn read_symbols(
     let sources: Vec<Source<'_>> = texts.iter().map(|(file, text)| Source { file, text }).collect();
     let mut read = BTreeMap::new();
     for symbol in read_symbol_files(&sources) {
-        let LibraryPart { part, keywords, simulation } = match symbol {
+        let LibraryPart { part, keywords, simulation, .. } = match symbol {
             Ok(reading) => reading.item,
             Err(error) => {
                 skipped.unreadable(&error);
@@ -79,15 +80,17 @@ fn read_symbols(
 }
 
 /// KiCad knows a footprint by the name of its file, whatever name stands in it.
-fn read_footprints(library: &str, files: &[FoundFile], skipped: &mut Skipped<'_>) -> Vec<Read<Footprint>> {
+fn read_footprints(library: &str, files: &[FoundFile], skipped: &mut Skipped<'_>) -> Vec<Read<OwnFootprint>> {
     let read = files.iter().filter_map(|found| {
         let (file, text) = skipped.text(found)?;
         let read = read_footprint(Source { file: &file, text: &text });
-        let LibraryPart { part, keywords, .. } = read.map_err(|error| skipped.unreadable(&error)).ok()?.item;
+        let read = read.map_err(|error| skipped.unreadable(&error)).ok()?;
+        let LibraryPart { part, keywords, other_shapes, .. } = read.item;
         let name = found.path.file_stem()?.to_string_lossy().into_owned();
         let pads = count_numbers(part.pads.iter().map(|pad| &pad.number));
         let item = item(&name, &part.description, keywords, pads);
-        Some(Read { item, part: Footprint { source: Some(LibraryRef::new(library, &name)), name, ..part } })
+        let part = Footprint { source: Some(LibraryRef::new(library, &name)), name, ..part };
+        Some(Read { item, part: OwnFootprint::new(skipped.folder, part, other_shapes) })
     });
     read.collect()
 }

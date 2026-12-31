@@ -1,6 +1,6 @@
 //! The user's own library beside the one that ships with allsmith.
 
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
 use allsmith_part_library::{Folders, Library, LibraryError, OwnPart, PartKind, PartLibrary, PartSource, Places};
@@ -146,7 +146,12 @@ fn t_lib_03_a_part_that_is_added_is_a_file_of_kicad_and_is_found_from_then_on() 
     assert_eq!(names(&find(&library, PartKind::Symbol, "shunt", 0)), ["Own:Shunt 1/2 W"]);
 
     let pads = library.footprint(&"Parts:R_0603".parse().unwrap()).unwrap();
-    let name = library.add(OwnPart::Footprint(&Footprint { name: "Pads".into(), ..pads }), false).unwrap();
+    let name = library
+        .add(
+            OwnPart::Footprint { footprint: &Footprint { name: "Pads".into(), ..pads }, shapes: &BTreeMap::new() },
+            false,
+        )
+        .unwrap();
     assert_eq!(library.footprint(&name).unwrap().pads.len(), 2);
     let state = library.own();
     let folder = Path::new(state.folder.as_ref().unwrap());

@@ -1,4 +1,6 @@
-use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
+use std::collections::BTreeMap;
+
+use allsmith_electronics_model::{ComponentModel, Footprint, LibraryRef, Symbol};
 use allsmith_kicad_format::{LeftOut, PartModel};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -14,6 +16,8 @@ pub trait PartSource: Send + Sync {
     fn footprint(&self, name: &LibraryRef) -> Result<Footprint, LibraryError>;
     /// The STEP file of a 3D shape, by the name that footprints give it.
     fn shape(&self, name: &str) -> Result<Vec<u8>, ShapeError>;
+    /// The STEP file of a 3D shape that this footprint of the library has from a file, and that lies beside it.
+    fn shape_from_file(&self, footprint: &LibraryRef, shape: &ComponentModel) -> Result<Vec<u8>, LibraryError>;
     fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError>;
     /// One that KiCad keeps among its symbols, so that projects can name it.
     fn kicad_model_file(&self, name: &str) -> Result<Vec<u8>, LibraryError>;
@@ -44,7 +48,11 @@ pub enum OwnPart<'p> {
         /// How it behaves in a simulation (A328).
         model: Option<&'p PartModel>,
     },
-    Footprint(&'p Footprint),
+    Footprint {
+        footprint: &'p Footprint,
+        /// The files of its 3D shapes that are not KiCad's, by the names of the project's copies (A584).
+        shapes: &'p BTreeMap<String, Vec<u8>>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, TS)]

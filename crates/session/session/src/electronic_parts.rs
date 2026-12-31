@@ -3,7 +3,7 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use allsmith_doc_model::{Command, Project};
-use allsmith_electronics_model::{Footprint, LibraryRef, Shelf, Symbol};
+use allsmith_electronics_model::{ComponentModel, Footprint, LibraryRef, Shelf, Symbol};
 use allsmith_kicad_format::{LeftOut, PartModel};
 use allsmith_part_library::{Entry, LibraryError, PartKind, PartSimulation, PartSource, Query, SearchPage, ShapeError};
 
@@ -82,6 +82,10 @@ impl PartSource for ElectronicParts<'_> {
 
     fn shape(&self, name: &str) -> Result<Vec<u8>, ShapeError> {
         self.library.shape(name)
+    }
+
+    fn shape_from_file(&self, footprint: &LibraryRef, shape: &ComponentModel) -> Result<Vec<u8>, LibraryError> {
+        self.library.shape_from_file(footprint, shape)
     }
 
     /// What the library knows counts for the project's copy as well, as long as that still has the pins for it.

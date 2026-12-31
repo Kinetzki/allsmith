@@ -4,7 +4,7 @@ use std::{
     time::Instant,
 };
 
-use allsmith_electronics_model::{Footprint, FootprintId, LibraryRef, Symbol, SymbolId};
+use allsmith_electronics_model::{ComponentModel, Footprint, LibraryRef, Symbol, SymbolId};
 use allsmith_kicad_format::{
     KicadError, LeftOut, LibraryPart, ModelPlace, Source, SymbolSimulation, read_footprint, read_symbol_files,
 };
@@ -165,10 +165,11 @@ impl PartSource for PartLibrary {
     }
 
     fn footprint(&self, name: &LibraryRef) -> Result<Footprint, LibraryError> {
+        let own = &self.of_user().library;
         if !self.is_shipped(PartKind::Footprint, name)
-            && let Some(own) = self.contents(&self.of_user().library).footprints.get(name)
+            && let Some(footprint) = own.footprint(&self.contents(own), name)
         {
-            return Ok(Footprint { id: FootprintId::new(), ..own.clone() });
+            return Ok(footprint);
         }
         let texts = self.texts(PartKind::Footprint, name)?;
         let source = Source { file: &name.to_string(), text: &texts.concat() };
@@ -178,6 +179,11 @@ impl PartSource for PartLibrary {
 
     fn shape(&self, name: &str) -> Result<Vec<u8>, ShapeError> {
         self.of_user().shapes.step(name)
+    }
+
+    fn shape_from_file(&self, footprint: &LibraryRef, shape: &ComponentModel) -> Result<Vec<u8>, LibraryError> {
+        let own = &self.of_user().library;
+        own.shape_file(&self.contents(own), footprint, shape)
     }
 
     fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError> {

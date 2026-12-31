@@ -3,7 +3,7 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
-use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
+use allsmith_electronics_model::{ComponentModel, Footprint, LibraryRef, Symbol};
 
 use crate::{
     Entry, Folders, Library, LibraryError, OwnPart, OwnState, PartKind, PartSimulation, PartSource, Query, SearchPage,
@@ -21,6 +21,8 @@ struct Parts {
     symbols: Vec<Symbol>,
     footprints: Vec<Footprint>,
     shapes: BTreeMap<String, Vec<u8>>,
+    /// By the footprint and by what its shape calls them.
+    shapes_from_files: BTreeMap<(LibraryRef, String), Vec<u8>>,
     simulations: BTreeMap<LibraryRef, PartSimulation>,
     model_files: BTreeMap<String, Vec<u8>>,
     folders: Folders,
@@ -106,6 +108,11 @@ impl PartSource for MemoryLibrary {
         parts.shapes.get(name).cloned().ok_or_else(|| ShapeError::NotFound { name: name.to_owned() })
     }
 
+    fn shape_from_file(&self, footprint: &LibraryRef, shape: &ComponentModel) -> Result<Vec<u8>, LibraryError> {
+        let file = self.parts().shapes_from_files.get(&(footprint.clone(), shape.file.clone())).cloned();
+        file.ok_or_else(|| LibraryError::NotFound { kind: "3D shape for", name: footprint.clone() })
+    }
+
     fn simulation(&self, symbol: &LibraryRef) -> Result<PartSimulation, LibraryError> {
         self.symbol(symbol)?;
         Ok(self.parts().simulations.get(symbol).cloned().unwrap_or_default())
@@ -127,11 +134,11 @@ impl Library for MemoryLibrary {
     fn add(&self, part: OwnPart<'_>, replace: bool) -> Result<LibraryRef, LibraryError> {
         let name = LibraryRef::own(match part {
             OwnPart::Symbol { symbol, .. } => &symbol.name,
-            OwnPart::Footprint(footprint) => &footprint.name,
+            OwnPart::Footprint { footprint, .. } => &footprint.name,
         });
         let is_there = match part {
             OwnPart::Symbol { .. } => self.symbol(&name).is_ok(),
-            OwnPart::Footprint(_) => self.footprint(&name).is_ok(),
+            OwnPart::Footprint { .. } => self.footprint(&name).is_ok(),
         };
         if is_there && !replace {
             return Err(LibraryError::Exists { name });
@@ -142,7 +149,18 @@ impl Library for MemoryLibrary {
                 self.replace_symbol(Symbol { source, ..symbol.clone() });
                 self.add_simulation(name.clone(), PartSimulation { model: model.cloned(), left_out: Vec::new() });
             }
-            OwnPart::Footprint(footprint) => self.replace_footprint(Footprint { source, ..footprint.clone() }),
+            OwnPart::Footprint { footprint, shapes } => {
+                let mut footprint = Footprint { source, ..footprint.clone() };
+                footprint.models.retain_mut(|shape| {
+                    if !shape.is_from_file() {
+                        return true;
+                    }
+                    let Some(file) = shape.copy.take().and_then(|copy| shapes.get(&copy)) else { return false };
+                    self.parts().shapes_from_files.insert((name.clone(), shape.file.clone()), file.clone());
+                    true
+                });
+                self.replace_footprint(footprint);
+            }
         }
         Ok(name)
     }

@@ -296,8 +296,12 @@ fn contents(view: &ProjectView<'_>, request: &ExportRequest) -> Result<Contents,
         (ExportTarget::Circuit(circuit), ExportFormat::Pdf) => {
             Ok(allsmith_flat_view::pdf(view.model().circuit(circuit)?).into())
         }
-        (ExportTarget::Circuit(circuit), ExportFormat::Kicad) => view.model().circuit_for_kicad(circuit, path),
-        (ExportTarget::Board(board), ExportFormat::Kicad) => view.model().board_for_kicad(board, path),
+        (ExportTarget::Circuit(circuit), ExportFormat::Kicad) => {
+            view.model().circuit_for_kicad(circuit, path, view.repository())
+        }
+        (ExportTarget::Board(board), ExportFormat::Kicad) => {
+            view.model().board_for_kicad(board, path, view.repository())
+        }
         (_, _) => {
             let message = "models export as step or stl, parts also as 3mf or cutting files, drawings as pdf or dxf, \
                            circuits as pdf or kicad, boards as fabrication files, jlcpcb or kicad, and simulations \

@@ -4,7 +4,7 @@ use std::{borrow::Cow, sync::Arc};
 
 use allsmith_board_solid::ShapeFiles;
 use allsmith_doc_model::Command;
-use allsmith_electronics_model::{ComponentModel, Footprint};
+use allsmith_electronics_model::{ComponentModel, Footprint, LibraryRef};
 use allsmith_part_library::{PartSource, ShapeError};
 use allsmith_project_store::{ProjectRepository, StoreError, StoredImport, stored_name};
 
@@ -52,8 +52,8 @@ impl<'a> NewCopies<'a> {
         Self { repository, names: Vec::new() }
     }
 
-    /// Copies the 3D shapes of new footprints, so that the project looks the same on a computer without KiCad. A shape
-    /// that cannot be copied is still taken from KiCad's folder wherever there is one.
+    /// Copies the 3D shapes of new footprints, so that the project looks the same on a computer without KiCad and without
+    /// the user's own library. A shape that cannot be copied is still taken from KiCad's folder wherever there is one.
     pub fn make<'c>(&mut self, library: &dyn PartSource, commands: &'c [Command]) -> Cow<'c, [Command]> {
         let lacks_copies = |command: &Command| match command {
             Command::AddFootprint { footprint } => footprint.models.iter().any(|model| model.copy.is_none()),
@@ -66,7 +66,7 @@ impl<'a> NewCopies<'a> {
             Command::AddFootprint { footprint } => {
                 let mut footprint = Footprint::clone(footprint);
                 for model in footprint.models.iter_mut().filter(|model| model.copy.is_none()) {
-                    model.copy = self.copy(library, &model.file);
+                    model.copy = self.copy(library, footprint.source.as_ref(), model);
                 }
                 Command::AddFootprint { footprint: Arc::new(footprint) }
             }
@@ -75,17 +75,25 @@ impl<'a> NewCopies<'a> {
         commands.iter().map(copied).collect()
     }
 
-    fn copy(&mut self, library: &dyn PartSource, name: &str) -> Option<String> {
-        let file = match library.shape(name) {
-            Ok(file) => file,
-            Err(ShapeError::NoFolder | ShapeError::NotFound { .. }) => return None,
-            Err(error) => {
-                tracing::warn!(%error, "a 3D shape cannot be copied into the project");
-                return None;
+    /// `source` is what the library calls the footprint.
+    fn copy(
+        &mut self,
+        library: &dyn PartSource,
+        source: Option<&LibraryRef>,
+        shape: &ComponentModel,
+    ) -> Option<String> {
+        let refused = |error: &dyn std::error::Error| {
+            tracing::warn!(%error, "a 3D shape cannot be copied into the project");
+        };
+        let file = if shape.is_from_file() {
+            library.shape_from_file(source?, shape).inspect_err(|error| refused(error)).ok()?
+        } else {
+            match library.shape(&shape.file) {
+                Err(ShapeError::NoFolder | ShapeError::NotFound { .. }) => return None,
+                file => file.inspect_err(|error| refused(error)).ok()?,
             }
         };
-        let copy = self.add(&file);
-        copy.inspect_err(|error| tracing::warn!(%error, "a 3D shape cannot be copied into the project")).ok()
+        self.add(&file).inspect_err(|error| refused(error)).ok()
     }
 
     /// Returns what the copy is called.

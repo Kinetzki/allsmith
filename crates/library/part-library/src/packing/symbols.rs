@@ -50,7 +50,7 @@ fn parts(symbols: Symbols) -> Result<Vec<LibraryPart<Symbol>>, Problems> {
 
 fn item(
     library: &str,
-    LibraryPart { part, keywords, simulation }: LibraryPart<Symbol>,
+    LibraryPart { part, keywords, simulation, .. }: LibraryPart<Symbol>,
     shortened: LibraryPart<Symbol>,
     file: SymbolFile,
 ) -> Result<NewItem, Problems> {

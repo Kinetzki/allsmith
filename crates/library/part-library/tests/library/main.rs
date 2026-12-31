@@ -4,6 +4,7 @@ mod damaged;
 mod items;
 mod own;
 mod own_models;
+mod own_shapes;
 mod packing;
 mod search;
 mod shapes;

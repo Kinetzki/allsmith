@@ -14,6 +14,7 @@ mod number;
 mod project;
 mod schematic;
 mod shape;
+pub mod shapes;
 mod simulation;
 mod symbol;
 mod tables;
@@ -35,6 +36,7 @@ pub(crate) use file_names::part_file_name;
 use footprint::{Body, Link};
 use grid::Grid;
 use list::Lists;
+use shapes::ShapeFolder;
 use symbol::SymbolBody;
 
 /// The version of KiCad whose files these are.
@@ -46,6 +48,8 @@ const NO_REFERENCE: &str = "REF**";
 #[derive(Debug, Clone, PartialEq)]
 pub struct SavedProject {
     pub files: Vec<SavedFile>,
+    /// Further files, whose contents only the project has.
+    pub shapes: Vec<SavedShape>,
     /// What KiCad has no place for. It names the file that would have to hold it. As it stands in none, its line is 0.
     pub left_out: Vec<LeftOut>,
 }
@@ -55,6 +59,15 @@ pub struct SavedFile {
     /// Inside the new folder, with `/`.
     pub path: String,
     pub bytes: Vec<u8>,
+}
+
+/// The file of a 3D shape that KiCad has to find beside the board (A583).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedShape {
+    /// Inside the new folder, with `/`.
+    pub path: String,
+    /// What the project calls its copy of the file.
+    pub copy: String,
 }
 
 /// A part as a file for a library, and what KiCad has no place for.
@@ -144,18 +157,29 @@ fn symbol_library(
     })
 }
 
-/// The file of a footprint in a library.
+/// The file of a footprint in a library. It lists 3D shapes from files, because KiCad does not find them.
 pub fn write_footprint(footprint: &Footprint, keywords: &str) -> SavedPart {
+    write_footprint_with_shapes(footprint, keywords, &ShapeFolder::default())
+}
+
+/// The same with the 3D shapes whose files lie in this folder.
+pub fn write_footprint_with_shapes(footprint: &Footprint, keywords: &str, shapes: &ShapeFolder) -> SavedPart {
     let name = part_file_name(&footprint.name);
     let file = format!("{name}.kicad_mod");
-    let (text, mut left_out) = footprint_file(&file, footprint, &name, keywords);
+    let (text, mut left_out) = footprint_file(&file, footprint, &name, keywords, shapes);
     if names::is_changed(&name, &footprint.name) {
         left_out.add_unwritten(names::OTHER_FOOTPRINTS, &file);
     }
     SavedPart { name, text, left_out: left_out.into_list() }
 }
 
-fn footprint_file(file: &str, footprint: &Footprint, name: &str, keywords: &str) -> (String, LeftOuts) {
+fn footprint_file(
+    file: &str,
+    footprint: &Footprint,
+    name: &str,
+    keywords: &str,
+    shapes: &ShapeFolder,
+) -> (String, LeftOuts) {
     let seed = footprint.id.to_string();
     let link = Link::default();
     Lists::write(file, "footprint", Grid::FOOTPRINT, |lists| {
@@ -178,6 +202,7 @@ fn footprint_file(file: &str, footprint: &Footprint, name: &str, keywords: &str)
             only_on_board: false,
             link: &link,
             pads: &[],
+            shapes,
         };
         body.write(lists);
     })

@@ -3,6 +3,7 @@
 mod files;
 mod models;
 mod reading;
+mod shapes;
 mod writing;
 
 use std::{
@@ -12,13 +13,14 @@ use std::{
     time::Instant,
 };
 
-use allsmith_electronics_model::{Footprint, LibraryRef, Symbol};
+use allsmith_electronics_model::{ComponentModel, Footprint, FootprintId, LibraryRef, Symbol};
 use allsmith_kicad_format::SymbolSimulation;
 use serde::Serialize;
 use ts_rs::TS;
 
 use crate::{LibraryError, OwnPart, PartKind, packed::Library, search::Catalog};
 use files::Found;
+use shapes::OwnFootprint;
 
 /// A file of the own library whose parts nobody can use.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -49,7 +51,7 @@ pub struct OwnLibrary {
 #[derive(Default)]
 pub struct Contents {
     pub symbols: Parts<(Symbol, SymbolSimulation)>,
-    pub footprints: Parts<Footprint>,
+    pub footprints: Parts<OwnFootprint>,
     pub skipped: Vec<SkippedFile>,
 }
 
@@ -91,6 +93,25 @@ impl OwnLibrary {
             *read = (found, contents);
         }
         Arc::clone(&read.1)
+    }
+
+    /// With an id of its own.
+    pub fn footprint(&self, contents: &Contents, name: &LibraryRef) -> Option<Footprint> {
+        let known = contents.footprints.get(name)?;
+        Some(Footprint { id: FootprintId::new(), ..known.with_shapes(self.folder.as_deref()?) })
+    }
+
+    /// The file of one of the shapes that a footprint has here.
+    pub fn shape_file(
+        &self,
+        contents: &Contents,
+        name: &LibraryRef,
+        shape: &ComponentModel,
+    ) -> Result<Vec<u8>, LibraryError> {
+        let missing = || LibraryError::NotFound { kind: "footprint", name: name.clone() };
+        let known = contents.footprints.get(name).ok_or_else(missing)?;
+        let folder = self.folder.as_deref().ok_or(LibraryError::NoFolder)?;
+        known.file(folder, shape).map_err(|reason| LibraryError::Unreadable { name: name.clone(), reason })
     }
 
     /// A file with models, by the path that one of the symbols gives it.

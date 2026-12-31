@@ -12,10 +12,11 @@ use allsmith_doc_model::{
     Point2, Sketch, SketchEntity, SketchGeometry,
 };
 use allsmith_electronics_model::{
-    Angle, Footprint, Frame, Layer, LayerDrawing, LayerSet, Length, Pad, PadKind, PadRules, PadShape, Point, Shape,
-    Side, Size,
+    Angle, BoardOutline, ComponentModel, Footprint, FootprintId, Frame, Layer, LayerDrawing, LayerSet, Length, Pad,
+    PadKind, PadRules, PadShape, Point, Shape, Side, Size,
     testing::{Sample, header},
 };
+use allsmith_kicad_format::testing::kicad;
 use allsmith_part_library::KicadShapes;
 use allsmith_session::{
     Actor, ExportFormat, ExportRequest, ExportTarget, HostMode, Session, ShapeRequest,
@@ -91,19 +92,33 @@ fn footprint() -> Footprint {
     Footprint { pads, drawings: vec![body], ..header("Switch") }
 }
 
+fn request(footprint: FootprintId, path: PathBuf) -> ShapeRequest {
+    ShapeRequest {
+        actor: Actor::User,
+        base_revision: None,
+        footprint,
+        path,
+        source: "made for this test".into(),
+        license: String::new(),
+    }
+}
+
 /// Of the only component on a board, in millimetres on it.
 fn corners_on(session: &Session, board: BoardId) -> Vec<[f64; 3]> {
     let scene = session.view().board_scene(board).unwrap().unwrap();
     let [_plate, component] = &scene[..] else { panic!("{} bodies", scene.len()) };
+    corners(&component.transform, &component.shape.mesh().positions)
+}
+
+fn corners(transform: &[f32; 16], positions: &[f32]) -> Vec<[f64; 3]> {
     let place = |corner: &[f32; 3]| {
         let [x, y, z] = corner.map(f64::from);
         [0, 1, 2].map(|row| {
-            let [along_x, along_y, along_z, start] =
-                [0, 4, 8, 12].map(|column| f64::from(component.transform[column + row]));
+            let [along_x, along_y, along_z, start] = [0, 4, 8, 12].map(|column| f64::from(transform[column + row]));
             along_x * x + along_y * y + along_z * z + start
         })
     };
-    component.shape.mesh().positions.as_chunks::<3>().0.iter().map(place).collect()
+    positions.as_chunks::<3>().0.iter().map(place).collect()
 }
 
 /// The lowest and the highest one.
@@ -134,15 +149,7 @@ fn t_seam_97_a_switch_from_a_file_stands_on_the_board_with_its_pins_in_the_holes
     let [_, simple] = heights(&corners_on(&session, board_id));
     assert!(simple < 5.0, "nobody knows how high it is");
 
-    let request = ShapeRequest {
-        actor: Actor::User,
-        base_revision: None,
-        footprint: id,
-        path: file.clone(),
-        source: "made for this test".into(),
-        license: String::new(),
-    };
-    let added = session.add_shape(request).unwrap();
+    let added = session.add_shape(request(id, file.clone())).unwrap();
     assert_eq!((added.index, added.places.len()), (0, 6));
     let shown = corners_on(&session, board_id);
     let frame = Frame::new(place.at, place.angle);
@@ -161,6 +168,102 @@ fn t_seam_97_a_switch_from_a_file_stands_on_the_board_with_its_pins_in_the_holes
     fs::remove_file(file).unwrap();
     let session = open();
     wait_until("loading the project's copy", Duration::from_secs(20), || corners_on(&session, board_id) == shown);
+}
+
+/// The lowest and the highest corner of a box around something.
+type Bounds = [[f64; 3]; 2];
+
+fn around(parts: impl IntoIterator<Item = Bounds>) -> Bounds {
+    let nothing = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
+    parts.into_iter().fold(nothing, |[low, high], [from, to]| {
+        let pick = |pick: fn(f64, f64) -> f64, a: [f64; 3], b: [f64; 3]| [0, 1, 2].map(|axis| pick(a[axis], b[axis]));
+        [pick(f64::min, low, from), pick(f64::max, high, to)]
+    })
+}
+
+/// Seen from the lowest corner of the plate, because KiCad counts from a corner of the sheet.
+fn seen_from(plate: Bounds, bounds: Bounds) -> Bounds {
+    bounds.map(|corner| [0, 1, 2].map(|axis| corner[axis] - plate[0][axis]))
+}
+
+/// The solids that KiCad's command line makes of a board.
+fn solids_of_kicad(board: &Path, workshop: &Path) -> Vec<Bounds> {
+    let step = board.with_extension("step");
+    let mut export = std::process::Command::new(kicad().join("bin/kicad-cli.exe"));
+    let done = export.args(["pcb", "export", "step", "--output"]).args([&step, board]).output().unwrap();
+    let said = [done.stdout, done.stderr].map(|said| String::from_utf8_lossy(&said).into_owned()).concat();
+    assert!(done.status.success() && !said.contains("Could not") && !said.contains("not found"), "{said}");
+    let session = open(workshop, HostMode::App);
+    session.import_step(Actor::User, None, &step, None).unwrap();
+    let part = session.snapshot().project.parts[0].id;
+    session.view().topology(part).unwrap().bodies.iter().map(|body| [body.bounds_min, body.bounds_max]).collect()
+}
+
+#[test]
+#[ignore = "needs KiCad 10"]
+fn t_seam_100_kicad_finds_every_shape_and_puts_it_where_it_stands_here() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = switch(folder.path());
+    let [project, again] = ["project", "again"].map(|name| folder.path().join(name));
+    for folder in [&project, &again] {
+        fs::create_dir(folder).unwrap();
+    }
+    let mut sample = Sample::new().with("R", &["S1", "S2", "R1"]);
+    let footprint = footprint();
+    let id = footprint.id;
+    let resistor = sample.circuit.components[2].footprint;
+    let resistor = sample.footprints.iter_mut().find(|known| Some(known.id) == resistor).unwrap();
+    Arc::make_mut(resistor).models = vec![ComponentModel::new("Resistor_SMD.3dshapes/R_0603_1608Metric.step")];
+    sample.footprints.push(Arc::new(footprint));
+    for component in &mut sample.circuit.components[..2] {
+        Arc::make_mut(component).footprint = Some(id);
+    }
+    let mut board = sample.board();
+    let outline = Shape::Rectangle { from: Point::ORIGIN, to: Point::um(70_000, 30_000) };
+    board.outline = BoardOutline::Own { shapes: vec![outline] };
+    let places = [(14_000, 30, Side::Front), (40_000, 120, Side::Back), (60_000, 45, Side::Front)];
+    for (placement, (x, degrees, side)) in board.placements.iter_mut().zip(places) {
+        let placement = Arc::make_mut(placement);
+        (placement.at, placement.angle, placement.side) = (Point::um(x, 15_000), Angle::from_degrees(degrees), side);
+    }
+    let board_id = board.id;
+    let kicads = KicadShapes::from_folder(kicad().join("share/kicad/3dmodels"));
+    let session = open_with(&project, HostMode::App, Arc::new(real_kernel()), kicads);
+    user(&session, electronics(&sample, board)).unwrap();
+    session.add_shape(request(id, file)).unwrap();
+    let is_shown = || session.view().boxes_on_board(board_id).unwrap().is_empty();
+    wait_until("loading the shapes", Duration::from_secs(20), is_shown);
+    let scene = session.view().board_scene(board_id).unwrap().unwrap();
+    let corners = scene.iter().map(|body| corners(&body.transform, &body.shape.mesh().positions));
+    let ours: Vec<Bounds> = corners.map(|corners| around(corners.into_iter().map(|corner| [corner; 2]))).collect();
+    let [our_plate, components @ ..] = &ours[..] else { panic!("nothing is shown") };
+    assert_eq!(components.len(), 3);
+
+    let saved = session.export(ExportRequest {
+        actor: Actor::User,
+        target: ExportTarget::Board(board_id),
+        format: ExportFormat::Kicad,
+        path: folder.path().join("Switches"),
+        overwrite: false,
+        despite_problems: false,
+    });
+    let saved = saved.unwrap();
+    assert!(!saved.left_out.iter().any(|lost| lost.what.contains("3D")), "{:?}", saved.left_out);
+    let mut solids = solids_of_kicad(&saved.path.join("Switches.kicad_pcb"), &again);
+    let width = |[low, high]: &Bounds| high[0] - low[0];
+    solids.sort_by(|a, b| width(b).total_cmp(&width(a)));
+    let mut their_plate = solids.remove(0);
+    // It is only the core, without copper of 0.035 mm and mask of 0.01 mm on each side.
+    their_plate[0][2] -= 0.045;
+    for component in components {
+        let ours = seen_from(*our_plate, *component);
+        let is_inside = |[low, high]: &Bounds| {
+            [0, 1].iter().all(|axis| (ours[0][*axis]..ours[1][*axis]).contains(&low[*axis].midpoint(high[*axis])))
+        };
+        let theirs = around(solids.iter().map(|solid| seen_from(their_plate, *solid)).filter(is_inside));
+        let pairs = ours.as_flattened().iter().zip(theirs.as_flattened());
+        assert!(pairs.clone().all(|(ours, theirs)| (ours - theirs).abs() < 0.02), "{ours:?} in KiCad: {theirs:?}");
+    }
 }
 
 #[test]

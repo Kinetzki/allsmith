@@ -56,7 +56,8 @@ impl<'s, 'a> Library<'s, 'a> {
         check::symbol(&part).map_err(|reason| error(symbol, reason))?;
         let mut simulation = Fields::default();
         ancestry.iter().flat_map(|symbol| &symbol.simulation).for_each(|(name, text)| simulation.take(name, text));
-        let item = LibraryPart { part, keywords: keywords.to_owned(), simulation: SymbolSimulation(simulation) };
+        let simulation = SymbolSimulation(simulation);
+        let item = LibraryPart { part, keywords: keywords.to_owned(), simulation, other_shapes: Vec::new() };
         let mut left_out = LeftOuts::default();
         ancestry.iter().for_each(|symbol| left_out.append(&symbol.left_out));
         Ok(Reading { item, left_out: left_out.into_list() })

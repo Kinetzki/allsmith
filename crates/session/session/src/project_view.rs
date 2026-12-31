@@ -16,6 +16,7 @@ mod weights;
 use std::{sync::Arc, time::Instant};
 
 use allsmith_doc_model::{AssemblyId, BoardId};
+use allsmith_project_store::ProjectRepository;
 pub use cables::{Cable, KnownPlug, PlugName};
 pub use interference::LARGEST_GAP;
 pub use lifting::{Lifted, LooseLine};
@@ -87,6 +88,11 @@ impl ProjectView<'_> {
     }
 
     /// Before and during whatever takes long, because a transaction can be cancelled or run out of time.
+    /// For the files that the project only names.
+    pub(crate) fn repository(&self) -> &dyn ProjectRepository {
+        &*self.session.repository
+    }
+
     fn check_may_go_on(&self) -> Result<(), SessionError> {
         match &self.version {
             Version::Published(_) => Ok(()),

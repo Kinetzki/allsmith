@@ -1,8 +1,8 @@
 # allsmith: more 3D shapes for the parts on boards (design)
 
-**Status:** Agreed on 2026-12-30. Built so far: B91 to B94 · **Last updated:** 2026-12-30 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
+**Status:** Agreed on 2026-12-30. Built so far: B91 to B95 · **Last updated:** 2026-12-31 · **Builds on:** [release 2](pcb-foundation.md), [boards in 3D](board-3d-view.md) · **Test spec:** [part-shapes.tests.md](part-shapes.tests.md) · **What can be downloaded:** [part-shapes.sources.md](part-shapes.sources.md)
 
-Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131, A561, S151, P16, B91), so every ID means one thing in all documents. Defaults that came up while B94 was built begin at A621, those of B92 at A641, those of B93 at A651. What the earlier designs say still holds unless this document changes it.
+Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131, A561, S151, P16, B91), so every ID means one thing in all documents. Defaults that came up while B94 was built begin at A621, those of B92 at A641, those of B93 at A651, those of B95 at A658. What the earlier designs say still holds unless this document changes it.
 
 ## Decision brief
 
@@ -23,7 +23,7 @@ Numbers begin where the work of other sessions leaves room (R81, Q41, F121, D131
 | Simple bodies | up to 96 %, but simple | nothing |
 | Single files from makers and part services | any part that is sold with a 3D file | a person, mostly a login, a few minutes for each |
 
-**Open now:** nothing waits for the owner's word. The decisions D131 to D138 and the defaults A561 to A586, A621 to A628 and A641 to A657 are accepted since 2026-12-30.
+**Open now:** the defaults A658 to A662, which came up while B95 was built, wait for the owner's word. The decisions D131 to D138 and the defaults A561 to A586, A621 to A628 and A641 to A657 are accepted since 2026-12-30.
 
 **Decisions that shaped the design most:**
 - D131: allsmith still fetches nothing by itself. It opens the right page in the browser and reads what was downloaded.
@@ -274,7 +274,7 @@ apps/desktop/
 - Depends on: StandIn
 
 ### KicadFormat (modified) · Pure
-- **Writing:** what a shape is called depends on where it comes from, no longer on whether the project has a copy. KiCad's own and similar ones are named in KiCad's folder. Shapes from files are given out as files, to be written beside the board or into the own library, and are named there (A583, A584).
+- **Writing:** what a shape is called depends on where it comes from, no longer on whether the project has a copy. KiCad's own and similar ones are named in KiCad's folder. Shapes from files are given out as files, to be written beside the board or into the own library, and are named there (A583, A584). Hidden fields say where they come from (A658).
 - **Reading:** names that lead elsewhere are given out with their place, together with embedded files. The caller finds them or lists them as left out.
 - **Part files** of KiCad 5 to 7 (D136): symbols from version 20211014, footprints from `(module …` on. What has no counterpart today is listed. Projects of these versions are refused as before.
 - **Embedded files:** unpacked up to 200 MB. One that does not fit its checksum is still read, because versions 9 and 10 of KiCad write wrong ones for some lengths, and the kernel checks the shape anyway.
@@ -402,7 +402,7 @@ Each follows the recommendation, and the owner accepted all of them on 2026-12-3
 
 ## 8. Assumptions
 
-The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, which came up while B92 was built, and A651 to A657, which came up while B93 was built.
+The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, which came up while B92 was built, and A651 to A657, which came up while B93 was built. A658 to A662 came up while B95 was built, and are ASSUMED until the owner accepts them.
 
 | ID | Default | If it is wrong |
 |---|---|---|
@@ -457,6 +457,11 @@ The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, wh
 | A655 | The shapes with their buttons are also at a component that is seen with its real shape, and while one is loading, because that is where their place is seen. At a component with a simple body they are listed only if one of them is from a file. The buttons for KiCad's shapes are in a fold, because these stand right already | Only in the details of a footprint |
 | A656 | Source and licence are for shapes from files only | Fields for KiCad's shapes as well |
 | A657 | When an agent turns a shape and does not say which, the last one of the footprint is meant | It has to say so each time |
+| A658 | ASSUMED. For KiCad and in the own library a footprint says in two hidden fields where a shape from a file comes from: `Source of <file>` and `License of <file>`. KiCad keeps them, and its checks say nothing about them | Whoever gets the folder does not see what may be passed on, and a part from the own library comes back without both |
+| A659 | ASSUMED. A circuit without a board is saved for KiCad with the folder of shapes too, because the library beside it names them | The board that KiCad makes from it lacks these shapes |
+| A660 | ASSUMED. In `Own.3dshapes` nothing is ever overwritten or removed, because another part could name it. A file with the same content is used again, another one with the same name gets a number | The folder does not grow, but replacing a part can take the shape of another |
+| A661 | ASSUMED. A component that is added to the own library takes its footprint along if that has a shape from a file. If the own library has the footprint with the same shapes, that one is used. With other shapes it becomes another part with a number, but not if only source or licence were corrected | The component comes back with the library's footprint, without the shape |
+| A662 | ASSUMED. If the project's copy of a shape is gone, saving for KiCad lists it as left out, and adding the part to the own library is refused | Nothing can be saved for KiCad any more, or the own library gets a part without its shape |
 
 ## 9. Build plan
 
@@ -489,6 +494,8 @@ The owner accepted A561 to A628 on 2026-12-30, and the same day A641 to A650, wh
 **B93 is built** (2026-12-30). A shape that stands wrong is put right with "Next place", with quarter turns or with numbers, in the window and by agents. Shapes can now also belong below the board. T-SEAT-03 went to B98, because before that no shape brings its place along.
 
 **B94 is built** (2026-12-30). Of the 7,337 gaps, 6,999 have a body with the outline that is drawn for them (95.4 %), and of all footprints that name a shape 97.7 %. Most of the others are 270 rows of soldered wires, which get one block, and coils of which only the corners are drawn. Making up a body takes 0.15 ms on average. What looks least like the real part: such wires, flat coils of a kind that usually stands, and kinds of which KiCad has no shape at all, such as rotary encoders, which stay 1 mm high until somebody enters their height.
+
+**B95 is built** (2026-12-31). A shape from a file goes along when a part is added to the own library and when a project is saved for KiCad, with its place, its source and its licence. Names that end in `.wrl` stay as they came: whoever wants them in a STEP file has KiCad's own option for it (`--subst-models` of `kicad-cli`).
 
 **B94 touches none of the files of B92 and B93,** so another session can build it at the same time. Between B92 and B95, saving for KiCad lists shapes from files as left out. The writer learns that with B92, because KiCad's folder does not have them.
 

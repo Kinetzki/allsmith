@@ -1,13 +1,19 @@
 //! 3D shapes of components.
 
-use allsmith_electronics_model::{Angle, ComponentModel, Length, Ratio};
+use allsmith_electronics_model::{Angle, ComponentModel, Length, Ratio, ShapeOrigin};
 
 use crate::{KicadError, left_out::LeftOuts, reader::List};
 
 const MM_PER_INCH: f64 = 25.4;
 
-/// None for a shape that is hidden or lies elsewhere, which is noted.
-pub(super) fn read(list: &mut List<'_, '_>, left_out: &mut LeftOuts) -> Result<Option<ComponentModel>, KicadError> {
+pub(super) enum Found {
+    InKicadsFolder(ComponentModel),
+    /// With the path of its file, which is noted as well.
+    Elsewhere(String, ComponentModel),
+}
+
+/// None for a shape that is hidden, which is noted, and for one that lies elsewhere and has no usable name.
+pub(super) fn read(list: &mut List<'_, '_>, left_out: &mut LeftOuts) -> Result<Option<Found>, KicadError> {
     let path = list.text()?;
     let mut model = ComponentModel::new("");
     let mut is_hidden = false;
@@ -31,11 +37,17 @@ pub(super) fn read(list: &mut List<'_, '_>, left_out: &mut LeftOuts) -> Result<O
         left_out.add("hidden 3D shapes", list);
         return Ok(None);
     }
-    let Some(file) = within_shapes(&path) else {
-        left_out.add("3D shapes from elsewhere", list);
+    if let Some(file) = within_shapes(&path) {
+        return Ok(Some(Found::InKicadsFolder(ComponentModel { file, ..model })));
+    }
+    left_out.add("3D shapes from elsewhere", list);
+    let path = path.replace('\\', "/");
+    let Some(file) = path.rsplit('/').next().filter(|name| !name.is_empty() && is_plain_name(name)) else {
         return Ok(None);
     };
-    Ok(Some(ComponentModel { file, ..model }))
+    let origin = Some(ShapeOrigin::File { source: String::new(), license: String::new() });
+    let model = ComponentModel { file: file.to_owned(), origin, ..model };
+    Ok(Some(Found::Elsewhere(path, model)))
 }
 
 fn read_offset(list: &mut List<'_, '_>, mm_per_unit: f64) -> Result<[Length; 3], KicadError> {
